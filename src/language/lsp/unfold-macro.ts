@@ -46,6 +46,7 @@ import {
   type DeclHeader,
   type HeaderItem,
   isAggregate,
+  isApi,
   isBoundedContext,
   isCapability,
   isImplementsDecl,

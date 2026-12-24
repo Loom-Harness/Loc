@@ -5,6 +5,7 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.capability-event-sourced": "../capabilities.md#feature-compositions",
   "loom.deployable-channel-unrelated": "../channels.md#listing-errors",
   "loom.resource-api-args": "../resources.md#rules",
   "loom.resource-index-no-column": "14-apis-storage-resources-channels.md#manual-indexes",

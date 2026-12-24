@@ -12,9 +12,12 @@ import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Api,
   type Deployable,
+  isArea,
   isDeployable,
+  isPage,
   isProjection,
   isProperty,
+  isRouteProp,
   isSubdomain,
   type Projection,
 } from "../../../language/generated/ast.js";
@@ -33,7 +36,15 @@ import type {
   Ui,
   Workflow,
 } from "../../api/index.js";
-import { area, boolLit, callExpr, modelTextExpr, page, stringLit } from "../../api/index.js";
+import {
+  area,
+  boolLit,
+  callExpr,
+  modelTextExpr,
+  originOf,
+  page,
+  stringLit,
+} from "../../api/index.js";
 import {
   listReadGateForAggregate,
   listShapeForAggregate,
@@ -466,4 +477,19 @@ function humanize(s: string): string {
     .split(/\s+/)
     .filter(Boolean);
   return parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(" ");
+}
+
+/** True when a user-declared page (top level or inside any `area`) routes at
+ *  `/`.  Routes are absolute, so an area does not re-prefix them.  A
+ *  macro-synthesised page (it carries an origin token — e.g. this macro's own
+ *  `Home`, already spliced in by an earlier expansion pass) is not a user
+ *  declaration and never suppresses the landing page. */
+export function declaresRootPage(
+  members: readonly (Ui["members"][number] | Area["members"][number])[],
+): boolean {
+  return members.some((m) => {
+    if (isArea(m)) return declaresRootPage(m.members);
+    if (!isPage(m) || originOf(m)) return false;
+    return m.props.some((p) => isRouteProp(p) && (p.value === "/" || p.value === ""));
+  });
 }
