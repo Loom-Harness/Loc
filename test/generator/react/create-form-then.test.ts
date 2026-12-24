@@ -44,14 +44,14 @@ describe("scaffolded tenant-registry create page", () => {
     // Any other aggregate still opens what it created.
     const plan = page(files, "web/src/pages/plans/new.tsx");
     expect(plan).not.toContain("separate");
-    expect(plan).toContain("navigate(`/plans/${out.id}`)");
+    expect(plan).toContain("navigate(`/plans/${created.id}`)");
   });
 
   it("writes only the explanation on a frozen target, which has no `then:`", async () => {
     const files = await generateSystemFiles(SRC("mantine"));
     const registry = page(files, "web/src/pages/organizations/new.tsx");
     expect(registry).toContain("This creates a separate organization.");
-    expect(registry).toContain("navigate(`/organizations/${out.id}`)");
+    expect(registry).toContain("navigate(`/organizations/${created.id}`)");
   });
 
   it("refuses a hand-written `then:` on a frozen target", async () => {
