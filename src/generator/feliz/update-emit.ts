@@ -137,7 +137,7 @@ function boundSetArm(b: FelizBoundState, refetch?: FelizRead): string {
             ? "(match System.Decimal.TryParse v with | true, n -> n | _ -> 0m)"
             : "v";
   if (refetch) {
-    return `  | Set${field} v -> let __m = { model with ${field} = ${conv} } in __m, ${pagedReadCmd(refetch, "__m")}`;
+    return `  | Set${field} v -> let __nextModel = { model with ${field} = ${conv} } in __nextModel, ${pagedReadCmd(refetch, "__nextModel")}`;
   }
   return `  | Set${field} v -> { model with ${field} = ${conv} }, Cmd.none`;
 }
@@ -420,11 +420,11 @@ const CLIENT_PREFILL_FN = "prefillOpenedForms";
  *  `yyyy-MM-ddTHH:mm`, a `date` input's `yyyy-MM-dd`, in the browser's local
  *  time. */
 function fsClockText(kind: string): string {
-  const n = "(let __n = System.DateTime.Now in ";
+  const n = "(let __now = System.DateTime.Now in ";
   if (kind === "datetime") {
-    return `${n}sprintf "%04d-%02d-%02dT%02d:%02d" __n.Year __n.Month __n.Day __n.Hour __n.Minute)`;
+    return `${n}sprintf "%04d-%02d-%02dT%02d:%02d" __now.Year __now.Month __now.Day __now.Hour __now.Minute)`;
   }
-  if (kind === "date") return `${n}sprintf "%04d-%02d-%02d" __n.Year __n.Month __n.Day)`;
+  if (kind === "date") return `${n}sprintf "%04d-%02d-%02d" __now.Year __now.Month __now.Day)`;
   return `System.DateTime.Now.ToString("o")`;
 }
 
@@ -525,7 +525,7 @@ export function renderInit(
   // entry reads of the page the URL names go together (`startupCmds`).  A paged
   // read's first fetch already carries the state's initial page and sort, so it
   // can't disagree with what the pager renders.
-  const cmds = authUi ? [] : startupCmds(reads, routed, "__m", "page");
+  const cmds = authUi ? [] : startupCmds(reads, routed, "__model", "page");
   // `I18n.setLocale` -> `LocaleChanged`: one listener for the life of the app.
   if (locale) {
     cmds.push(
@@ -549,14 +549,14 @@ export function renderInit(
   const prefill = renderClientPrefill(forms, pageGate);
   if (prefill) {
     const body = inits.map((l) => `  ${l}`).join("\n");
-    return `${prefill}\n\n${prefix}  let __m =\n    {\n${body}\n    }\n  let __m = ${CLIENT_PREFILL_FN} __m\n  __m, ${cmd}`;
+    return `${prefill}\n\n${prefix}  let __model =\n    {\n${body}\n    }\n  let __model = ${CLIENT_PREFILL_FN} __model\n  __model, ${cmd}`;
   }
   // A paged read's init `Cmd` reads the model's own page/sort cells, so the
   // record has to be BOUND before the `Cmd` is built rather than returned
   // inline as the tuple's first element.
   if (reads.some((r) => r.paging?.controls) || hasPageCmd) {
     const body = inits.map((l) => `  ${l}`).join("\n");
-    return `${prefix}  let __m =\n    {\n${body}\n    }\n  __m, ${cmd}`;
+    return `${prefix}  let __model =\n    {\n${body}\n    }\n  __model, ${cmd}`;
   }
   return `${prefix}  {\n${inits.join("\n")}\n  }, ${cmd}`;
 }
@@ -931,7 +931,7 @@ export function renderUpdate(
   // test them; `None` (401 / decode failure) falls to Anon.  Authed is also the
   // moment the app's reads may first fire (`init` issues none under a gate): the
   // eager lists plus the entry reads of the page the URL names.
-  const startup = startupCmds(reads, routed, "__m", "__m.CurrentPage");
+  const startup = startupCmds(reads, routed, "__nextModel", "__nextModel.CurrentPage");
   // A create form's client-prefilled cells are computed again whenever the
   // form may have opened: the session arrived, or the URL changed.
   const prefills = renderClientPrefill(forms, pageGate) !== undefined;
@@ -941,7 +941,7 @@ export function renderUpdate(
       ? prefills
         ? `${opened(`{ model with ${fields} }`)}, Cmd.none`
         : `{ model with ${fields} }, Cmd.none`
-      : `(let __m = ${opened(`{ model with ${fields} }`)} in __m, ${batchCmds(startup)})`;
+      : `(let __nextModel = ${opened(`{ model with ${fields} }`)} in __nextModel, ${batchCmds(startup)})`;
   const authArms = authUi
     ? pageGate
       ? [
@@ -967,12 +967,12 @@ export function renderUpdate(
             "      let page = parseUrl segments\n" +
             "      if page = model.CurrentPage then model, Cmd.none\n" +
             "      else\n" +
-            `        let __m = ${opened(
+            `        let __nextModel = ${opened(
               `{ model with CurrentPage = page${byIdReads
                 .map((r) => `; ${r.field} = Loading`)
                 .join("")} }`,
             )}\n` +
-            `        __m, ${authUi ? "(if __m.Session = Authed then pageCmd __m page else Cmd.none)" : "pageCmd __m page"}`,
+            `        __nextModel, ${authUi ? "(if __nextModel.Session = Authed then pageCmd __nextModel page else Cmd.none)" : "pageCmd __nextModel page"}`,
         ]
       : [
           `  | UrlChanged segments -> ${opened("{ model with CurrentPage = parseUrl segments }")}, Cmd.none`,
@@ -1052,7 +1052,7 @@ export function renderUpdate(
     const seedSets = seeded
       .map(
         (f) =>
-          `; ${f.formField} = (match data with | Some __r -> ${f.seed} | None -> ${f.emptyBinding})`,
+          `; ${f.formField} = (match data with | Some __record -> ${f.seed} | None -> ${f.emptyBinding})`,
       )
       .join("");
     return (
@@ -1111,16 +1111,14 @@ export function renderUpdate(
     // collection — the standard create→detail CRUD flow every other Loom frontend
     // follows.  The create Api fn resolves the new record's id (from the `{ id }`
     // response envelope), so append it to the collection segments.
-    const nav = `Cmd.navigatePath(${[...f.navigateSegs.map((s) => `"${s}"`), "created"].join(
-      ", ",
-    )})`;
+    const nav = `Cmd.navigatePath(${[...f.navigateSegs.map((s) => `"${s}"`), "__id"].join(", ")})`;
     return [
       ...setters,
       ...touchArm(f),
       ...fieldArrayUpdateArms(f),
       ignoreWhilePending(f, f.submitMsg),
       `  | ${f.submitMsg} -> { model with ${clearServer(f)}; ${pendingOn(f)} }, ${submitCmd(`Api.${f.apiFn}`, `model.${f.formField}`, f.resultMsg)}`,
-      `  | ${f.resultMsg} (Ok created) -> { model with ${f.formField} = ${f.emptyBinding}; ${pendingOff(f)} }, ${nav}`,
+      `  | ${f.resultMsg} (Ok __id) -> { model with ${f.formField} = ${f.emptyBinding}; ${pendingOff(f)} }, ${nav}`,
       `  | ${f.resultMsg} (Error e) -> { model with ${formServerField(f.formField)} = e; ${pendingOff(f)} }, Cmd.none`,
     ].join("\n");
   });

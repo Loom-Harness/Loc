@@ -34,7 +34,7 @@
 //           and never into a displayed amount.
 //
 // Emitted ON DEMAND, like `lib/chart.dart` / `lib/modal.dart`: `index.ts` scans
-// the rendered sources for the `LoomMoney.` marker and emits both the file and
+// the rendered sources for the `Money.` marker and emits both the file and
 // the matching per-file import, so neither can dangle (an unused Dart import is
 // an analyzer warning, and `flutter analyze` is a per-PR gate).
 
@@ -43,15 +43,15 @@ import { MONEY_WIRE_SCALE, MONEY_WIRE_ZERO } from "../money-scale.js";
 
 /** The marker `index.ts` / the component + store emitters scan for to decide
  *  whether a file needs `import '…money.dart';` (and whether the runtime file
- *  is emitted at all).  Same use-driven discipline as `LoomChart(`. */
-export const LOOM_MONEY_MARKER = "LoomMoney.";
+ *  is emitted at all).  Same use-driven discipline as `AppChart(`. */
+export const LOOM_MONEY_MARKER = "__Money.";
 
 /** True when rendered Dart references the money runtime. */
 export function usesMoney(dart: string): boolean {
   return dart.includes(LOOM_MONEY_MARKER);
 }
 
-/** `lib/money.dart` — emitted only for a ui whose Dart references `LoomMoney`. */
+/** `lib/money.dart` — emitted only for a ui whose Dart references `Money`. */
 export function renderFlutterMoneyRuntime(): string {
   return `${lines(
     "// Auto-generated.  Do not edit by hand.",
@@ -79,8 +79,8 @@ export function renderFlutterMoneyRuntime(): string {
     "/// Every method is total: junk or null in yields zero rather than throwing,",
     "/// so a hand-rolled `extern` endpoint outside the generated contract cannot",
     "/// crash a page that merely renders a number.",
-    "class LoomMoney {",
-    "  const LoomMoney._();",
+    "class __Money {",
+    "  const __Money._();",
     "",
     "  /// Fractional digits money carries on the wire (and in `NUMERIC(19,4)`).",
     `  static const int scale = ${MONEY_WIRE_SCALE};`,
@@ -259,8 +259,8 @@ export function renderFlutterMoneyRuntime(): string {
     "    final r = u.abs() % p;",
     "    final twice = r * BigInt.two;",
     "    final up = twice > p || (twice == p && q.isOdd) ? q + BigInt.one : q;",
-    "    final res = up * p;",
-    "    return _fromUnits(u.isNegative ? -res : res);",
+    "    final __rounded__0 = up * p;",
+    "    return _fromUnits(u.isNegative ? -__rounded__0 : __rounded__0);",
     "  }",
     "",
     "  /// Toward NEGATIVE infinity, keeping the money type (a whole-valued",

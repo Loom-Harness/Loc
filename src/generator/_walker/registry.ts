@@ -523,7 +523,7 @@ export const WALKER_PRIMITIVES: Record<string, PrimitiveDef> = {
   // plus their procedural packs, Feliz and Flutter, which render it as inline
   // SVG / a `CustomPainter` with no library at all.  HEEx overrides the whole
   // primitive (`renderChart`) on the same terms: the rows are already server-side in an assign, so
-  // the geometry is arithmetic (`renderChart` → the generated `LoomChart.chart/1`
+  // the geometry is arithmetic (`renderChart` → the generated `AppChart.chart/1`
   // component).  Vue, Svelte and Angular render it too — one SHARED template
   // per format (`vue/`, `sveltekit/`, `angular/` `primitive-chart.hbs`) that
   // the loader merges into every pack of that format, which is why they carry

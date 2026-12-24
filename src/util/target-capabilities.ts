@@ -994,7 +994,7 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
         "primitive:Chart@body": SUPPORTED,
         // No target renders the menu button yet; each lands with its packs.
         "primitive:Dropdown@body": refused("dropdown"),
-        // `LoomMoney.display` splices the digit string into `intl`'s pattern.
+        // `Money.display` splices the digit string into `intl`'s pattern.
         "primitive:Money-locale-format@body": SUPPORTED,
         "read:entity-history@body": SUPPORTED,
         "form:payload-array-param@workflow-form": SUPPORTED,

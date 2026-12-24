@@ -118,6 +118,7 @@ import {
   renderFlutterRefLabel,
 } from "./ref-label-runtime.js";
 import { hasRiverpodState, renderRiverpod, stateCtx } from "./riverpod-emit.js";
+import { spellProjectNames } from "./spell-names.js";
 import { renderFlutterStores } from "./store-builder.js";
 import { storeProviderName } from "./store-names.js";
 import {
@@ -147,7 +148,7 @@ export interface GenerateFlutterOptions {
    *  `FlutterComponentsFile`).  Everything else Flutter emits is either a
    *  runtime file with no `.ddd` origin (`money.dart`, `nav.dart`, the realtime
    *  transport) or a pooled projection of many constructs (`models.dart`,
-   *  `reads.dart`, `forms.dart`, `stores.dart`), so it stays unmapped rather
+   *  `providers.dart`, `forms.dart`, `stores.dart`), so it stays unmapped rather
    *  than getting a misleading single-origin region — the recorder's own
    *  documented rule. */
   sourcemap?: SourceMapRecorder;
@@ -259,7 +260,7 @@ export function generateFlutterFromContract(
   // above, ahead of the models emit).  Emitted only when the ui issues reads,
   // alongside the `AppConfig` api-base helper.
   if (reads.length > 0) {
-    out.set("lib/reads.dart", renderReadProviders(reads, apiClient));
+    out.set("lib/providers.dart", renderReadProviders(reads, apiClient));
   }
 
   // Realtime SSE handlers (channels.md Part I) — gated on BOTH halves: this ui
@@ -427,7 +428,7 @@ export function generateFlutterFromContract(
     out.set("lib/api_client.dart", flutterApiClientDart({ credentialed: true, i18n: uiI18n }));
     out.set("lib/api_client_web.dart", FLUTTER_API_CLIENT_WEB_DART);
     out.set("lib/api_client_io.dart", FLUTTER_API_CLIENT_IO_DART);
-    out.set("lib/loom_bearer.dart", FLUTTER_BEARER_STORE_DART);
+    out.set("lib/bearer_token.dart", FLUTTER_BEARER_STORE_DART);
   } else if (uiI18n) {
     // No credential to carry, but the active locale still rides every request
     // (`Accept-Language`), so the same drop-in exists without its bearer halves.
@@ -470,12 +471,12 @@ export function generateFlutterFromContract(
   }
   // The controlled-Modal bridge — emitted only when a page opens one, matched to
   // the same marker the per-page import sniffs so neither can dangle.
-  if (rendered.some((r) => r.source.includes("LoomModalHost("))) {
+  if (rendered.some((r) => r.source.includes("__AppModalHost("))) {
     out.set("lib/modal.dart", renderFlutterModalRuntime());
   }
   // The chart painter — same use-driven rule and the same marker discipline as
   // the modal bridge above, so the file and the per-page import cannot dangle.
-  if (rendered.some((r) => r.source.includes("LoomChart("))) {
+  if (rendered.some((r) => r.source.includes("__AppChart("))) {
     out.set("lib/chart.dart", renderFlutterChartRuntime());
   }
   // `persist:` wiring for the app root: a web-storage tier must be loaded before
@@ -567,28 +568,28 @@ export function generateFlutterFromContract(
   out.set("test/a11y_test.dart", renderA11yTest(pkg, rendered));
 
   // A page that invalidates reads after an inline op with no read of its own
-  // still resolves `invalidateReads`: the ui then ships the (empty) cache-drop
+  // still resolves `invalidateQueries`: the ui then ships the (empty) cache-drop
   // entry points alone.
   if (
     reads.length === 0 &&
     [...out.values()].some((content) => content.includes(FLUTTER_INVALIDATE_MARKER))
   ) {
-    out.set("lib/reads.dart", renderReadsInvalidationOnly());
+    out.set("lib/providers.dart", renderReadsInvalidationOnly());
   }
 
   // The money runtime.  Same use-driven rule as the modal bridge and
   // the chart painter above, but the scan is over EVERY emitted file and it
-  // runs LAST — `LoomMoney.` lands in the PAGES (written below those two), in
+  // runs LAST — `Money.` lands in the PAGES (written below those two), in
   // `components.dart` (a component body doing money arithmetic) and in
   // `stores.dart` (a store action doing the same).  Scanning before the pages
   // are written would emit the per-page `import '../money.dart';` with no file
-  // behind it: `uri_does_not_exist` + `Undefined name 'LoomMoney'` under
+  // behind it: `uri_does_not_exist` + `Undefined name 'Money'` under
   // `flutter analyze`.
   if ([...out.values()].some((content) => usesMoney(content))) {
     out.set("lib/money.dart", renderFlutterMoneyRuntime());
   }
   // The value-object equality helper — same use-driven, scan-last rule: a
-  // `loomValueEquals(` lands in pages, `components.dart` and `stores.dart`.
+  // `valueEquals(` lands in pages, `components.dart` and `stores.dart`.
   if ([...out.values()].some((content) => usesValueEquals(content))) {
     out.set("lib/value_equals.dart", renderFlutterValueEqualsRuntime());
   }
@@ -610,6 +611,7 @@ export function generateFlutterFromContract(
   }
 
   hideShadowedRiverpodNames(out);
+  spellProjectNames(out);
   return out;
 }
 
@@ -1223,15 +1225,15 @@ function renderStatelessPage(
   if (bodyWidget.includes("Consumer(builder:")) {
     imports.push("import 'package:flutter_riverpod/flutter_riverpod.dart';");
   }
-  if (bodyWidget.includes(FLUTTER_INVALIDATE_MARKER)) imports.push("import '../reads.dart';");
+  if (bodyWidget.includes(FLUTTER_INVALIDATE_MARKER)) imports.push("import '../providers.dart';");
   if (opts.hostsForm || bodyWidget.includes(FLUTTER_REFUSAL_TOAST_MARKER))
     imports.push("import '../forms.dart';");
   if (usesGateProbe(bodyWidget)) imports.push("import '../gates.dart';");
   // The controlled-Modal bridge, imported only where a page actually opens one
   // (an unused Dart import is an analyzer warning, and `flutter analyze` is a
   // per-PR gate).  Same content-sniff as `apiUri(` below.
-  if (bodyWidget.includes("LoomModalHost(")) imports.push("import '../modal.dart';");
-  if (bodyWidget.includes("LoomChart(")) imports.push("import '../chart.dart';");
+  if (bodyWidget.includes("__AppModalHost(")) imports.push("import '../modal.dart';");
+  if (bodyWidget.includes("__AppChart(")) imports.push("import '../chart.dart';");
   if (bodyWidget.includes(FLUTTER_REF_LABEL_MARKER)) imports.push("import '../ref_label.dart';");
   if (usesMoney(bodyWidget)) imports.push("import '../money.dart';");
   if (usesValueEquals(bodyWidget)) imports.push("import '../value_equals.dart';");
@@ -1429,7 +1431,7 @@ function renderConsumerPage(
   if (b.pageGate) imports.push("import '../auth.dart';");
   if (b.navMenu) imports.push("import '../nav_menu.dart';");
   if (b.dataBindings.size > 0 || bodyWidget.includes(FLUTTER_INVALIDATE_MARKER)) {
-    imports.push("import '../reads.dart';");
+    imports.push("import '../providers.dart';");
   }
   if (b.hostsForm || bodyWidget.includes(FLUTTER_REFUSAL_TOAST_MARKER))
     imports.push("import '../forms.dart';");
@@ -1439,8 +1441,8 @@ function renderConsumerPage(
   // The controlled-Modal bridge (the state-bearing page path — its stateless
   // sibling above sniffs the same marker).  A controlled Modal only exists on a
   // page WITH state, so this is the branch that actually fires.
-  if (bodyWidget.includes("LoomModalHost(")) imports.push("import '../modal.dart';");
-  if (bodyWidget.includes("LoomChart(")) imports.push("import '../chart.dart';");
+  if (bodyWidget.includes("__AppModalHost(")) imports.push("import '../modal.dart';");
+  if (bodyWidget.includes("__AppChart(")) imports.push("import '../chart.dart';");
   if (bodyWidget.includes(FLUTTER_REF_LABEL_MARKER)) imports.push("import '../ref_label.dart';");
   // Content scan over BOTH the Notifier projection AND the rendered body: a
   // `match await` method (projSource) decodes JSON + reifies wire models, and a
@@ -1483,7 +1485,7 @@ function renderConsumerPage(
   if (scan.includes(FLUTTER_NAV_MARKER)) imports.push("import '../nav.dart';");
   // `toast(<expr>)` in an ACTION body — same story, same bridge shape
   // (`lib/toast.dart`).  A realtime handler's toast is IN the tree
-  // (`LoomRealtime`) and keeps `ScaffoldMessenger.maybeOf(context)`.
+  // (`AppRealtime`) and keeps `ScaffoldMessenger.maybeOf(context)`.
   if (scan.includes(FLUTTER_TOAST_MARKER)) imports.push("import '../toast.dart';");
   // A FileUpload primitive picks a file via file_picker (the http / config /
   // models / dart:convert imports it also needs are added by the content scans
@@ -1646,7 +1648,7 @@ function mainFn(boot: AppBoot): string[] {
         ]
       : []),
     "    WidgetsFlutterBinding.ensureInitialized();",
-    ...(boot.initPrefs ? ["    await LoomStorePersist.init();"] : []),
+    ...(boot.initPrefs ? ["    await __StorePersist.init();"] : []),
     ...(boot.localeSwitch
       ? [
           "    // The locale (`?lang=`, the stored choice, the platform's) and its date",
@@ -1663,8 +1665,8 @@ function mainFn(boot: AppBoot): string[] {
 }
 
 /** The extra `main.dart` imports a `persist:`-bearing app pulls: the runtime
- *  (`LoomStorePersist.init`) and/or the store providers the `url`-tier observer
- *  `LoomUrlStoreSync` reaches through. */
+ *  (`StorePersist.init`) and/or the store providers the `url`-tier observer
+ *  `UrlStoreSync` reaches through. */
 function persistMainImports(boot: AppBoot): string[] {
   const out: string[] = [];
   if (boot.authGate) out.push("import 'auth.dart';");
@@ -1677,7 +1679,7 @@ function persistMainImports(boot: AppBoot): string[] {
 /** The wrapper between `ProviderScope` and `MaterialApp` — the `persist: url`
  *  back/forward observer, which has to outlive route changes. */
 function appWrapOpen(boot: AppBoot): string {
-  return boot.urlSync ? "LoomUrlStoreSync(child: " : "";
+  return boot.urlSync ? "__UrlStoreSync(child: " : "";
 }
 
 function appWrapClose(boot: AppBoot): string {
@@ -1695,7 +1697,7 @@ function authGateBuilder(boot: AppBoot): string[] {
   if (boot.authGate) wraps.push("AuthGate");
   // Innermost, so a toast resolves the `ScaffoldMessenger` the route provides
   // and an unauthenticated visitor never opens a subscription.
-  if (boot.realtime) wraps.push("LoomRealtime");
+  if (boot.realtime) wraps.push("__AppRealtime");
   if (wraps.length === 0 && !boot.localeSwitch) return [];
   const open = wraps.map((w) => `${w}(child: `).join("");
   const close = ")".repeat(wraps.length);
@@ -2031,7 +2033,7 @@ function renderA11yTest(pkg: string, pages: readonly RenderedPage[]): string {
           (p) => `
   testWidgets('${p.className} meets WCAG accessibility guidelines', (WidgetTester tester) async {
     final SemanticsHandle handle = tester.ensureSemantics();
-    await tester.pumpWidget(_probe(const ${p.className}()));
+    await tester.pumpWidget(_wrapPage(const ${p.className}()));
     await tester.pump();
     // Drain expected NetworkImage / api load failures (flutter_test answers
     // HTTP 400 for every request) so they don't fail the guideline checks.
@@ -2074,7 +2076,7 @@ function renderA11yTest(pkg: string, pages: readonly RenderedPage[]): string {
 /// One page under a router that answers every route with THAT page and hands it
 /// the same placeholder arguments a ':id' route would carry, so a detail page
 /// binds an id instead of throwing before a single frame is laid out.
-Widget _probe(Widget page) {
+Widget _wrapPage(Widget page) {
   return ProviderScope(
     child: MaterialApp(
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),

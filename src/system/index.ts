@@ -575,16 +575,19 @@ function emitSystem(
   for (const d of sys.deployables) {
     if (!platformFor(d.platform).mountsUi) continue;
     if (!d.uiName) continue;
-    // A frozen target keeps the spelling its output is locked to.
+    // LiveView's spec, and a React ui's on a frozen platform, keep the
+    // spelling their output is locked to.
     const framework = sys.uis.find((u) => u.name === d.uiName)?.framework ?? d.uiFramework;
-    const frozen =
-      platformFor(d.platform).facts.frozen || frameworkFacts(framework)?.frozen === true;
+    const facts = frameworkFacts(framework);
+    const frozen = facts?.frozen
+      ? facts.packFormat === "heex"
+      : platformFor(d.platform).facts.frozen;
     const uiSpec = renderUIE2EFile(
       sys,
       modulesByName,
       d,
       !frozen,
-      frameworkFacts(framework)?.dashedFiles ? kebabFile : (path) => path,
+      facts?.dashedFiles ? kebabFile : (path) => path,
     );
     if (uiSpec) {
       const slug = serviceSlug(d.name);

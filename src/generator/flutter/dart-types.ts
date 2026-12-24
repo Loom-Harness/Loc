@@ -35,7 +35,7 @@ function dartPrimitive(name: PrimitiveName): string {
       // (`money-scale.ts`, RS-12).  A Dart `double` is a binary float with
       // ~15–17 significant digits, so it cannot hold that range exactly, and
       // every read→write round trip through one re-quantizes the value.  The
-      // string IS the value here; `LoomMoney` (`money-runtime.ts`) owns the
+      // string IS the value here; `Money` (`money-runtime.ts`) owns the
       // arithmetic on it, exactly as `decimal.js` does on the JS frontends and
       // `System.Decimal` does on Feliz.  `decimal` (RS-24, a JSON number) is
       // unaffected and stays `double` — the deliberate contrast.

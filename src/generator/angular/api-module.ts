@@ -533,17 +533,17 @@ export function buildAngularApiModule(
       `  const service = inject(${serviceName});`,
       "  const queryClient = inject(QueryClient);",
       "  return injectMutation(() => ({",
-      `    mutationFn: (vars: { id: string; input: ${reqType} }) =>`,
+      `    mutationFn: ({ id, input }: { id: string; input: ${reqType} }) =>`,
       ...(sendsIfMatch(op.name)
         ? [
             `      firstValueFrom(`,
-            `        service.${op.name}(vars.id, vars.input, ifMatch(queryClient.getQueryData<${responseName}>(["${oneTag}", vars.id])?.${ROW_VERSION_FIELD})),`,
+            `        service.${op.name}(id, input, ifMatch(queryClient.getQueryData<${responseName}>(["${oneTag}", id])?.${ROW_VERSION_FIELD})),`,
             `      ),`,
           ]
-        : [`      firstValueFrom(service.${op.name}(vars.id, vars.input)),`]),
-      "    onSuccess: (_data, vars) =>",
+        : [`      firstValueFrom(service.${op.name}(id, input)),`]),
+      "    onSuccess: (_, { id }) =>",
       `      queryClient`,
-      `        .invalidateQueries({ queryKey: ["${oneTag}", vars.id] })`,
+      `        .invalidateQueries({ queryKey: ["${oneTag}", id] })`,
       `        .then(() => queryClient.invalidateQueries({ queryKey: ["${tag}"] })),`,
       "  }));",
       "}",

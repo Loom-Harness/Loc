@@ -75,6 +75,7 @@ import type { LoadedPack } from "../_packs/loader.js";
 import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
 import { packChromeCatalog } from "../_packs/pack-chrome.js";
 import { requireDesign } from "../_packs/require-design.js";
+import { spellFileLocals } from "../_symbols/component-locals.js";
 import { collectUiMessages } from "../_walker/i18n-extract.js";
 import { underRouteBase } from "../_walker/walker-core.js";
 import { walkerModelOfContract } from "../_walker/walker-model.js";
@@ -419,7 +420,7 @@ export function generateSvelteFromContract(
   // The chart component — emitted only when a page actually charts, the same
   // use-driven rule every sibling leg applies.
   if (uiUsesChart(ui)) {
-    out.set("src/lib/components/LoomChart.svelte", renderSvelteChartRuntime());
+    out.set("src/lib/components/AppChart.svelte", renderSvelteChartRuntime());
   }
   // `CodeBlock { ... }` pulls in the VENDORED highlighter — the `highlight.js`
   // dependency plus `src/lib/highlight.ts`, armed by a side-effect import from
@@ -617,13 +618,15 @@ export function generateSvelteFromContract(
   emitShellFiles(pack, out);
   emitShellGlobs(pack, out);
 
-  // Value-object `==` in a page body renders `loomValueEquals(…)`; define it
+  // Value-object `==` in a page body renders `valueEquals(…)`; define it
   // in every finished file that calls it (`_frontend/value-equals.ts`).
-  emitJsValueEqualsHelpers(out);
+  emitJsValueEqualsHelpers(out, "__valueEquals__0");
 
   // Path-prefix transform — applied once at the end so every emitter
   // above stays path-agnostic (same shape as the react generator's).
   const pathPrefix = options.pathPrefix ?? "";
+  // The locals the emitters reserve are spelled as words.
+  for (const [path, content] of [...out]) out.replace(path, spellFileLocals(path, content));
   if (pathPrefix === "") return out;
   const prefixed = emissionSink("generator/svelte/from-contract");
   for (const [path, content] of out) {

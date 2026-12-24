@@ -2,12 +2,12 @@
 //
 // The shape:
 //
-//     const reads = files.get("web/lib/reads.dart") ?? "";
-//     expect(reads).not.toContain("class LoomPage<T>");
+//     const reads = files.get("web/lib/providers.dart") ?? "";
+//     expect(reads).not.toContain("class AppPage<T>");
 //
 // If the emitter never produced that path, `?? ""` makes the assertion
 // vacuously true.  It shipped exactly like that (#2384) and spent its whole life
-// passing for the wrong reason, hiding a dangling Flutter `reads.dart` import
+// passing for the wrong reason, hiding a dangling Flutter `providers.dart` import
 // underneath.  The suite that carried it ALREADY had the warning written in a
 // comment — one call site in the same file did it anyway.  A comment is not a
 // gate.
@@ -91,8 +91,8 @@ describe("no vacuous negative assertions on emitted files", () => {
   // reports zero — the very failure mode it exists to prevent.
   it("the detector catches the shape it is meant to catch", () => {
     const positive = `
-      const reads = files.get("web/lib/reads.dart") ?? "";
-      expect(reads).not.toContain("class LoomPage<T>");`;
+      const reads = files.get("web/lib/providers.dart") ?? "";
+      expect(reads).not.toContain("class AppPage<T>");`;
     const withMessage = `
       const src = files.get("x.ts") ?? "";
       expect(src, "why").not.toContain("foo");`;

@@ -66,7 +66,7 @@ describe("vue generator — project shape", () => {
       "src/lib/format.ts",
       "src/lib/form.ts",
       "src/pages/NotFound.vue",
-      "src/pages/customer_home.vue",
+      "src/pages/customer-home.vue",
     ]) {
       expect(files.has(expected), `missing ${expected}`).toBe(true);
     }
@@ -89,14 +89,14 @@ describe("vue generator — project shape", () => {
   it("router.ts mounts the declared page at its route + a catch-all NotFound", async () => {
     const files = await vueFiles();
     const router = files.get("src/router.ts")!;
-    expect(router).toContain(`{ path: "/", component: () => import("./pages/customer_home.vue") }`);
+    expect(router).toContain(`{ path: "/", component: () => import("./pages/customer-home.vue") }`);
     expect(router).toContain(`{ path: "/:pathMatch(.*)*", component: NotFound }`);
     expect(router).toContain("createWebHistory");
   });
 
   it("page stubs carry the page testid + static title", async () => {
     const files = await vueFiles();
-    const page = files.get("src/pages/customer_home.vue")!;
+    const page = files.get("src/pages/customer-home.vue")!;
     expect(page).toContain('data-testid="page-customer-home"');
     expect(page).toContain("Customers home");
     expect(page).toContain('<script setup lang="ts">');

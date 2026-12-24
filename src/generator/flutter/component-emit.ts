@@ -11,7 +11,7 @@
 //     `ConsumerWidget`, exactly as a read-bearing PAGE is: `build` receives the
 //     `WidgetRef` and hoists `ref.watch(<var>Provider…)` through the same
 //     `renderDataBindings` seam, and `collectFlutterReads` scans component bodies
-//     so the provider it watches exists in `reads.dart`.
+//     so the provider it watches exists in `providers.dart`.
 //   • STATEFUL (`state {}` + named `action`s) → a `StatefulWidget` whose `State`
 //     holds an immutable `<Comp>Model` (the same data-class shape a Riverpod page
 //     projects), exposes each param as a `widget.<param>` getter, and wraps each
@@ -316,7 +316,7 @@ function needsModels(components: readonly ComponentIR[]): boolean {
  *  `WidgetRef`, hoists one `final <var> = ref.watch(<var>Provider…)` per
  *  distinct read through the SAME `renderDataBindings` seam, and returns the
  *  walked body (whose `QueryView` dispatches on that `AsyncValue` via `.when`).
- *  The providers themselves come from `reads.dart` — `collectFlutterReads` now
+ *  The providers themselves come from `providers.dart` — `collectFlutterReads` now
  *  scans component bodies alongside page bodies, so the watch and the provider
  *  cannot disagree. */
 function renderConsumerComponent(
@@ -551,11 +551,11 @@ export function renderComponentsFile(
 
   const imports = ["import 'package:flutter/material.dart';"];
   // A read-bearing component is a `ConsumerWidget` watching a provider from
-  // `reads.dart` — both imports are needed exactly when one emitted.
+  // `providers.dart` — both imports are needed exactly when one emitted.
   if (anyConsumer) {
     imports.push(
       "import 'package:flutter_riverpod/flutter_riverpod.dart';",
-      "import 'reads.dart';",
+      "import 'providers.dart';",
     );
   }
   if (needsModels(used)) imports.push("import 'models.dart';");

@@ -121,6 +121,6 @@ const RESERVED_PACKAGE_NAMES: ReadonlySet<string> = new Set([
  *  `package:<pkg>/main.dart` imports in the two emitted test files.  They must
  *  agree, so they read this rather than each snake-casing the deployable. */
 export function dartPackageName(deployableName: string): string {
-  const base = snake(deployableName) || "loom_app";
+  const base = snake(deployableName) || "app";
   return RESERVED_PACKAGE_NAMES.has(base) ? `${base}_app` : base;
 }

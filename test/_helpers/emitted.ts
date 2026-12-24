@@ -2,12 +2,12 @@
 //
 // The trap this closes:
 //
-//     const reads = files.get("web/lib/reads.dart") ?? "";
-//     expect(reads).not.toContain("class LoomPage<T>");
+//     const reads = files.get("web/lib/providers.dart") ?? "";
+//     expect(reads).not.toContain("class AppPage<T>");
 //
 // If the emitter never produced that path, `?? ""` makes the assertion
 // VACUOUSLY TRUE — it passes on the empty string whether the emitter is right
-// or wrong.  That exact code shipped (#2384): Flutter emits no `reads.dart` for
+// or wrong.  That exact code shipped (#2384): Flutter emits no `providers.dart` for
 // a parameterized find, so the assertion had been passing for the wrong reason
 // and was hiding a real dangling-import bug underneath.
 //

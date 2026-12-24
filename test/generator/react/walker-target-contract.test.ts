@@ -496,15 +496,15 @@ describe("WalkerTarget — vueTarget (vue-frontend-plan.md)", () => {
   });
 
   it("renderApiCall is var-only, like TSX (composable handle hoisted once)", () => {
-    expect(vueTarget.renderApiCall(SAMPLE_API_CALL_MUTATION, "{}")).toBe("customerCreate");
-    expect(vueTarget.renderApiCall(SAMPLE_API_CALL_QUERY, "")).toBe("customerList");
+    expect(vueTarget.renderApiCall(SAMPLE_API_CALL_MUTATION, "{}")).toBe("__createCustomer__0");
+    expect(vueTarget.renderApiCall(SAMPLE_API_CALL_QUERY, "")).toBe("__customers__0");
   });
 
   it("renderDataBindings emits script-position const-decls with TSX-identical shape", () => {
     const lines = vueTarget.renderDataBindings([SAMPLE_API_CALL_MUTATION, SAMPLE_API_CALL_QUERY]);
     expect(lines).toEqual([
-      "const customerCreate = useCreateCustomer();",
-      "const customerList = useCustomerList();",
+      "const __createCustomer__0 = useCreateCustomer();",
+      "const __customers__0 = useCustomerList();",
     ]);
   });
 
@@ -611,15 +611,15 @@ describe("WalkerTarget — angularTarget (angular-frontend-plan.md)", () => {
   });
 
   it("renderApiCall is var-only; hoisting emits class fields (the component has no fn body)", () => {
-    expect(angularTarget.renderApiCall(SAMPLE_API_CALL_MUTATION, "{}")).toBe("customerCreate");
+    expect(angularTarget.renderApiCall(SAMPLE_API_CALL_MUTATION, "{}")).toBe("__createCustomer__0");
     // Angular components have no function body, so the read handles live as
     // `readonly` class fields (the field initializer is the injection context
     // the `use*` factory's `inject()` needs) — not the TSX/Vue `const` lines.
     expect(
       angularTarget.renderDataBindings([SAMPLE_API_CALL_MUTATION, SAMPLE_API_CALL_QUERY]),
     ).toEqual([
-      "readonly customerCreate = useCreateCustomer();",
-      "readonly customerList = useCustomerList();",
+      "readonly __createCustomer__0 = useCreateCustomer();",
+      "readonly __customers__0 = useCustomerList();",
     ]);
   });
 

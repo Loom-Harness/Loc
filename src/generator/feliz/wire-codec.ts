@@ -186,7 +186,7 @@ export function encodeExprFor(t: TypeIR, access: string, optional = false): stri
   // JSON `null` when nothing has been uploaded yet.  Required-ness is enforced
   // by the submit guard (`Validation`), not by the encoder.
   if (info && !info.isCollection && info.primitive === "File") {
-    return `(match ${access} with | Some __f -> fileRefEncoder __f | None -> Encode.nil)`;
+    return `(match ${access} with | Some __file -> fileRefEncoder __file | None -> Encode.nil)`;
   }
   // A collection → split the comma-separated input, trim/drop blanks, encode
   // each element.  An empty input yields `[]` (never null), so it needs no

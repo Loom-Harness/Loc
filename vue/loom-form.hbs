@@ -35,7 +35,7 @@ type FileRefValue = { url: string; key: string; contentType: string; size: numbe
  *
  *  A request field's optionality is a WIRE fact — "the client may omit it" —
  *  and types as `T | null | undefined`.  It is not a fact about the bound
- *  value: `useLoomForm` SEEDS every field the form renders, and a scalar's seed
+ *  value: `useAppForm` SEEDS every field the form renders, and a scalar's seed
  *  is its type's zero (`""` / `0` / `false`), a value object's seed a whole
  *  object.  Typing `values` straight off the schema therefore handed every
  *  binding a `T | null | undefined`: a typed pack input rejected it
@@ -90,17 +90,18 @@ type BoundField<V> = null extends V
     : FormValues<NonNullable<V>>
   : FormValues<NonNullable<V>>;
 
-export interface LoomForm<T extends Record<string, unknown>> {
+export interface AppForm<T extends Record<string, unknown>> {
   /** Reactive form values — field inputs bind `v-model="form.values.x"`.
    *  Held locally (not vee-validate's internal `values`, which is not
    *  meant to be mutated directly) so array push/splice + nested
    *  `v-model` writes the pack templates emit keep working; the current
    *  snapshot is pushed into vee-validate on each submit. */
   values: FormValues<T>;
-  /** Per-field error messages keyed by dot-path; `__global` carries
-   *  whole-form failures (server rejections that don't map to a
-   *  field).  Inputs bind `:error-messages='form.errors["x"]'`. */
+  /** Per-field error messages keyed by dot-path.  Inputs bind
+   *  `:error-messages='form.errors["x"]'`. */
   errors: Record<string, string | undefined>;
+  /** The whole form's failure (a server rejection no field answers for). */
+  readonly failure: string | undefined;
   /** True while an async submit handler is in flight. */
   submitting: boolean;
   /** Build a form `@submit.prevent` handler: pushes the current values
@@ -108,8 +109,8 @@ export interface LoomForm<T extends Record<string, unknown>> {
    *  `errors`), and only then runs the supplied handler with the PARSED
    *  data.  A handler throw is captured as a server error (each
    *  ProblemDetails `errors[]` entry on the field its `pointer` names,
-   *  `__global` otherwise). */
-  handleSubmit(handler: (vals: T) => Promise<void> | void): (e?: Event) => Promise<void>;
+   *  `failure` otherwise). */
+  handleSubmit(handler: (values: T) => Promise<void> | void): (e?: Event) => Promise<void>;
   /** Put `message` on `path`.  With a catalog `code` it renders through
    *  `t` (falling back to `message`); without one it renders as given. */
   setError(path: string, message: string, code?: string, params?: Record<string, unknown>): void;
@@ -152,6 +153,9 @@ function toTypedSchema<T>(
   };
 }
 
+/** Where `errors` keeps the whole form's failure; no field path holds a `$`. */
+const FORM_FAILURE = "$form";
+
 /** Leaf paths of a draft value map, each with its string form.  Plain objects
  *  and arrays are walked; anything else (a `Decimal`, a `Date`, a scalar) is a
  *  leaf. */
@@ -168,7 +172,7 @@ function flattenLeaves(v: unknown, prefix: string, out: Map<string, string>): Ma
   return out;
 }
 
-export function useLoomForm<T extends Record<string, unknown>>(
+export function useAppForm<T extends Record<string, unknown>>(
   schema: z.ZodType<T>,
   // DRAFT values, deliberately looser than T: an enum field starts
   // as "" and a user is mid-typing until submit — only the zod parse
@@ -176,7 +180,7 @@ export function useLoomForm<T extends Record<string, unknown>>(
   // wire shape with each bound field's `null | undefined` stripped, which
   // is what the seed below actually guarantees.
   initialValues: Record<string, unknown>,
-): LoomForm<T> {
+): AppForm<T> {
   const values = reactive(initialValues) as unknown as FormValues<T>;
   const meta = reactive<Record<string, ErrorMeta>>({});
   // A schema error shows only once its field was edited or a submit was
@@ -198,7 +202,7 @@ export function useLoomForm<T extends Record<string, unknown>>(
     { deep: true, flush: "sync" },
   );
   const isShown = (key: string): boolean => {
-    if (attempted.value || key === "__global" || shown.has(key)) return true;
+    if (attempted.value || key === FORM_FAILURE || shown.has(key)) return true;
     for (const p of shown) if (p.startsWith(`${key}.`)) return true;
     return false;
   };
@@ -230,10 +234,10 @@ export function useLoomForm<T extends Record<string, unknown>>(
     else delete meta[path];
   }
 
-  function handleSubmit(handler: (vals: T) => Promise<void> | void) {
-    const run = form.handleSubmit(async (vals) => {
+  function handleSubmit(handler: (input: T) => Promise<void> | void) {
+    const run = form.handleSubmit(async (input) => {
       try {
-        await handler(vals as T);
+        await handler(input as T);
       } catch (err) {
         applyServerError(err, setError);
       }
@@ -242,8 +246,8 @@ export function useLoomForm<T extends Record<string, unknown>>(
       e?.preventDefault();
       attempted.value = true;
       // The previous attempt's form message goes when a new one starts.
-      form.setFieldError("__global", undefined);
-      delete meta.__global;
+      form.setFieldError(FORM_FAILURE, undefined);
+      delete meta[FORM_FAILURE];
       // Feed the locally-held draft into vee-validate, then validate +
       // dispatch through its submit runner (which short-circuits when
       // invalid, leaving `errors` populated).
@@ -255,6 +259,9 @@ export function useLoomForm<T extends Record<string, unknown>>(
   return {
     values,
     errors,
+    get failure() {
+      return errors[FORM_FAILURE];
+    },
     get submitting() {
       return form.isSubmitting.value;
     },
@@ -268,7 +275,7 @@ export function useLoomForm<T extends Record<string, unknown>>(
  *  `{ pointer, code, message }` lands each entry on the field its JSON pointer
  *  names (`/price/amount` → `price.amount`); an entry with no pointer (a
  *  whole-object rule) is the form's message.  Every other failure — a refusal,
- *  no answer at all — is ONE message, `__global`, which the form renders in its
+ *  no answer at all — is ONE message, `failure`, which the form renders in its
  *  alert element: the problem code's catalog text, or the unreachable sentence
  *  (`classifySubmitFailure`).  The same decoding as the React projects'
  *  `apply-server-errors.ts`. */
@@ -278,7 +285,7 @@ function applyServerError(
 ): void {
   const failure = classifySubmitFailure(err);
   if (failure.kind === "form") {
-    setError("__global", failure.message);
+    setError(FORM_FAILURE, failure.message);
     return;
   }
   const body = (err as { body?: { errors?: unknown[] } }).body;
@@ -293,7 +300,7 @@ function applyServerError(
     if (typeof message !== "string" || message.length === 0) continue;
     const path = typeof pointer === "string" ? pointerToPath(pointer) : "";
     if (path) setError(path, message, typeof code === "string" ? code : "field.rule", params);
-    else setError("__global", message, typeof code === "string" ? code : "problem.internal", params);
+    else setError(FORM_FAILURE, message, typeof code === "string" ? code : "problem.internal", params);
   }
 }
 

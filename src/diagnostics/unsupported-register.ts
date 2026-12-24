@@ -466,7 +466,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "`GlobalKey<ScaffoldMessengerState>` installed on MaterialApp, the same shape " +
       "`navigate(…)` has used since Wave C1 packet 1e-ii, emitted use-driven off one marker so " +
       "a non-toasting app stays byte-identical.  A realtime handler's toast is IN the widget " +
-      "tree (`LoomRealtime`) and deliberately keeps `ScaffoldMessenger.maybeOf(context)`.  Both " +
+      "tree (`AppRealtime`) and deliberately keeps `ScaffoldMessenger.maybeOf(context)`.  Both " +
       "shapes emitted a `// TODO(flutter full-parity)` comment into the Dart before Wave C1 " +
       "1d-ii — the action was wired and silently did nothing." +
       "  Flutter is frozen, so the limit stands with no owning work while it is.",

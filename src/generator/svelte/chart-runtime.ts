@@ -1,4 +1,4 @@
-// The `Chart` primitive's Svelte runtime — `src/lib/components/LoomChart.svelte`.
+// The `Chart` primitive's Svelte runtime — `src/lib/components/AppChart.svelte`.
 //
 // Third framework to reach the same conclusion, and the reasoning has not
 // changed: a chart plots a grouped projection's rows, those rows are already
@@ -7,7 +7,7 @@
 //
 // It is a COMPONENT rather than markup inlined at the call site because the
 // scale maths needs the whole row set before it can place anything — the same
-// argument that made `LoomChart` a component on HEEx and Vue, a widget on
+// argument that made `AppChart` a component on HEEx and Vue, a widget on
 // Flutter and a `View.chart` helper on Feliz.
 //
 // `rows` is the flat `{ label, value }[]` point shape (applied by
@@ -16,18 +16,18 @@
 
 import { lines } from "../../util/code-builder.js";
 
-/** `src/lib/components/LoomChart.svelte` — emitted only for a ui that charts. */
+/** `src/lib/components/AppChart.svelte` — emitted only for a ui that charts. */
 export function renderSvelteChartRuntime(): string {
   return lines(
     "<!-- Auto-generated.  Do not edit by hand. -->",
     "<script lang='ts'>",
-    "  export interface LoomChartPoint {",
+    "  export interface AppChartPoint {",
     "    label: string;",
     "    value: number;",
     "  }",
     "",
     // Svelte 5 runes: props via `$props()`, derived values via `$derived`.
-    "  const { isBar, label, rows }: { isBar: boolean; label: string; rows: LoomChartPoint[] } =",
+    "  const { isBar, label, rows }: { isBar: boolean; label: string; rows: AppChartPoint[] } =",
     "    $props();",
     "",
     "  const WIDTH = 320;",

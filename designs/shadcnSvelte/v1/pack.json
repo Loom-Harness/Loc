@@ -152,7 +152,7 @@
     "primitive-modal": [
       {
         "from": "$lib/forms.svelte",
-        "named": ["createForm", "type LoomForm"]
+        "named": ["createForm", "type AppForm"]
       },
       {
         "from": "$lib/toast.svelte",

@@ -11,7 +11,7 @@
 //             `sveltekit/root-layout.hbs` (one file, both Svelte packs).
 //             Needs Svelte >= 5.3, so the sv1 stack floor moved with it.
 //   angular → no component-level boundary exists, and the DEFAULT
-//             `ErrorHandler` only logs.  A `LoomErrorHandler` records the
+//             `ErrorHandler` only logs.  A `AppErrorHandler` records the
 //             error in a signal, `app.config.ts` provides it as the app's
 //             `ErrorHandler`, and the shell renders it as a banner.
 //
@@ -72,23 +72,23 @@ describe("root render-time error boundary", () => {
   });
 
   for (const pack of ["angularMaterial", "primeng", "spartanNg"]) {
-    it(`angular/${pack}: a LoomErrorHandler is emitted, provided and rendered`, async () => {
+    it(`angular/${pack}: an AppErrorHandler is emitted, provided and rendered`, async () => {
       const files = await project("angular", pack);
       const handler = files.get("web/src/app/error-handler.ts")!;
       expect(handler).toBeTruthy();
-      expect(handler).toContain("export class LoomErrorHandler implements ErrorHandler {");
+      expect(handler).toContain("export class AppErrorHandler implements ErrorHandler {");
       expect(handler).toContain("readonly lastError = signal<Error | null>(null);");
       expect(handler).toContain('console.error("Uncaught render error:", err);');
 
       // Provided as THE app's ErrorHandler — otherwise it records nothing.
       const config = files.get("web/src/app/app.config.ts")!;
-      expect(config).toContain("{ provide: ErrorHandler, useExisting: LoomErrorHandler }");
-      expect(config).toContain('import { LoomErrorHandler } from "./error-handler";');
+      expect(config).toContain("{ provide: ErrorHandler, useExisting: AppErrorHandler }");
+      expect(config).toContain('import { AppErrorHandler } from "./error-handler";');
 
       // …and the shell RENDERS it: a handler that only logs is the default
       // Angular behaviour this row exists to replace.
       const shell = files.get("web/src/app/app.component.ts")!;
-      expect(shell).toContain("readonly errors = inject(LoomErrorHandler);");
+      expect(shell).toContain("readonly errors = inject(AppErrorHandler);");
       expect(shell).toContain("@if (errors.lastError(); as err) {");
       // `app-error`, not `root-error`: one spelling across every target, so a
       // gate keyed on it cannot silently skip a whole framework.

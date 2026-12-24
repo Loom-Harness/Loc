@@ -10,7 +10,14 @@ import type {
   UiApiParamIR,
 } from "../../../ir/types/loom-ir.js";
 import { typeUsesMoney } from "../../../ir/types/loom-ir.js";
-import { escapeTsIdent, humanize, lowerFirst, snake, upperFirst } from "../../../util/naming.js";
+import {
+  escapeTsIdent,
+  humanize,
+  kebabFile,
+  lowerFirst,
+  snake,
+  upperFirst,
+} from "../../../util/naming.js";
 import { coerceMoneyStateInit, usesDecimalBinding } from "../../_expr/js-intrinsics.js";
 import { forbiddenTexts } from "../../_frontend/auth-ui.js";
 import {
@@ -169,7 +176,7 @@ function opFormSeeds(
   );
   return {
     setup: formSeedTs(spec, st.home, {}),
-    recordParam: `, record?: ${st.recordType}`,
+    recordParam: `record?: ${st.recordType}`,
     onOpen: `if (record) Object.assign(${formVar}.values, ${st.defaultValuesTs}); `,
   };
 }
@@ -192,7 +199,7 @@ function opFormSeeds(
 //     local `const navigate = (to: string) => { void router.push(to) }`
 //     adapter keeps that contract without a new WalkerTarget seam.
 //   - form wiring assembles from the FormOfState records: an
-//     aggregate create-form gets the `form` LoomForm instance + the
+//     aggregate create-form gets the `form` AppForm instance + the
 //     `create` mutation handle the pack's primitive-form-of markup
 //     references; a workflow run-form gets the same with the `run`
 //     mutation handle; each operation form gets a v-dialog appended
@@ -274,8 +281,8 @@ export function renderVuePage(input: VuePageShellInput): string {
   // the bare name (`id`), so bind plain consts off `useRoute()`; a
   // param change remounts via the router's default behaviour for
   // generated CRUD pages.
-  // Form wiring (the vee-validate `useLoomForm` runtime, D-VUE-FRONTEND):
-  //   - an aggregate create-form gets `const form = useLoomForm(...)`
+  // Form wiring (the vee-validate `useAppForm` runtime, D-VUE-FRONTEND):
+  //   - an aggregate create-form gets `const form = useAppForm(...)`
   //     + the `create` mutation handle the pack's primitive-form-of
   //     markup references;
   //   - each operation form gets a v-dialog appended after the walked
@@ -287,7 +294,7 @@ export function renderVuePage(input: VuePageShellInput): string {
   );
   const aggFormState = result.formOfs.find((f) => f.kind === "aggregate");
   const wfFormState = result.formOfs.find((f) => f.kind === "workflow");
-  const usesLoomForm =
+  const usesAppForm =
     aggFormState !== undefined || wfFormState !== undefined || opFormStates.length > 0;
   // A default-submit create/workflow form (no custom `onSubmit:`) renders
   // the pack's `form-default-onsubmit` body, which pushes a success toast
@@ -461,10 +468,10 @@ export function renderVuePage(input: VuePageShellInput): string {
       vueImports.add("ref");
     }
   }
-  // Controlled tab state — a `Tabs` on the body v-models `__loomTab` in the
+  // Controlled tab state — a `Tabs` on the body v-models `__activeTab__0` in the
   // vuetify pack, so declare the ref (defaulting to the first tab's value).
   if (result.tabsDefault !== undefined) {
-    stateLines.push(`const __loomTab = ref(${JSON.stringify(result.tabsDefault)});`);
+    stateLines.push(`const __activeTab__0 = ref(${JSON.stringify(result.tabsDefault)});`);
     vueImports.add("ref");
   }
   const scriptArgs = (rendered: readonly string[]): string =>
@@ -498,7 +505,7 @@ export function renderVuePage(input: VuePageShellInput): string {
     apiImports.set(use.importFrom, names);
   }
   // Aggregate create-form wiring — the pack's primitive-form-of
-  // markup references `form` (the LoomForm instance) and `create`
+  // markup references `form` (the AppForm instance) and `create`
   // (the mutation handle); its default submit body navigates.
   if (aggFormState && aggFormState.kind === "aggregate") {
     const agg = aggFormState.agg.name;
@@ -508,7 +515,7 @@ export function renderVuePage(input: VuePageShellInput): string {
       vueImports.add("reactive");
     }
     opFormLines.push(
-      `const form = useLoomForm(Create${agg}Request, ${aggFormState.defaultValuesTs});`,
+      `const form = useAppForm(Create${agg}Request, ${aggFormState.defaultValuesTs});`,
     );
     const from = `../api/${lowerFirst(agg)}`;
     const names = apiImports.get(from) ?? new Set<string>();
@@ -530,14 +537,14 @@ export function renderVuePage(input: VuePageShellInput): string {
       opFormLines.push(`const run = reactive(use${wf}Workflow());`);
       vueImports.add("reactive");
     }
-    opFormLines.push(`const form = useLoomForm(${wf}Request, ${wfFormState.defaultValuesTs});`);
+    opFormLines.push(`const form = useAppForm(${wf}Request, ${wfFormState.defaultValuesTs});`);
     const from = "../api/workflows";
     const names = apiImports.get(from) ?? new Set<string>();
     names.add(`use${wf}Workflow`);
     names.add(`${wf}Request`);
     apiImports.set(from, names);
   }
-  // Operation forms — dialog state + open-fn + per-op LoomForm.
+  // Operation forms — dialog state + open-fn + per-op AppForm.
   const dialogBlocks: string[] = [];
   for (const state of opFormStates) {
     if (state.kind !== "operation") continue;
@@ -576,10 +583,10 @@ export function renderVuePage(input: VuePageShellInput): string {
       apiImports.set(from, names);
     }
     opFormLines.push(
-      `const ${openFn} = (_mut: unknown${seeds1.recordParam}) => { ${seeds1.onOpen}${opCamel}Open.value = true; };`,
+      `const ${openFn} = (${seeds1.recordParam}) => { ${seeds1.onOpen}${opCamel}Open.value = true; };`,
     );
     opFormLines.push(
-      `const ${opCamel}Form = useLoomForm(${opPascal}${agg}Request, ${seeds1.setup});`,
+      `const ${opCamel}Form = useAppForm(${opPascal}${agg}Request, ${seeds1.setup});`,
     );
     // Field markup was walked with the create-form instance name
     // (`form.`) — re-point it at this dialog's instance.  Provisional
@@ -724,8 +731,8 @@ export function renderVuePage(input: VuePageShellInput): string {
   if (needsUser) {
     script.push(`import { useSession } from "${relPrefix(input)}auth/useSession";`);
   }
-  if (usesLoomForm) {
-    script.push(`import { useLoomForm } from "${relPrefix(input)}lib/form";`);
+  if (usesAppForm) {
+    script.push(`import { useAppForm } from "${relPrefix(input)}lib/form";`);
   }
   if (usesFormToast) {
     script.push(`import { pushToast } from "${relPrefix(input)}lib/toast";`);
@@ -826,10 +833,10 @@ export function renderVuePage(input: VuePageShellInput): string {
   // specifier (React-pipeline leakage), and a Vue SFC is a DEFAULT export,
   // which the walker's named-import map cannot express either.  So the page
   // imports it off the same MARKER the template carries — the discipline the
-  // Flutter shell already uses for `LoomModalHost`, which keeps the emitted
+  // Flutter shell already uses for `AppModalHost`, which keeps the emitted
   // file and its import from ever dangling apart.
-  if (result.tsx.includes("<LoomChart")) {
-    script.push(`import LoomChart from "${adjustDepth("../components/LoomChart.vue", input)}";`);
+  if (result.tsx.includes("<AppChart")) {
+    script.push(`import AppChart from "${adjustDepth("../components/AppChart.vue", input)}";`);
   }
   // The `IdLink` reference-label child — same marker discipline, same reason
   // (`vue/ref-label-runtime.ts`).
@@ -868,7 +875,7 @@ export function renderVuePage(input: VuePageShellInput): string {
     script.push(`const currentUser = (useSession().user.value ?? {}) as Record<string, any>;`);
   }
   if (gated) {
-    script.push(`const loomPageAllowed = ${renderGateExpr(page.requires!, "currentUser")};`);
+    script.push(`const __allowed__0 = ${renderGateExpr(page.requires!, "currentUser")};`);
   }
   for (const line of storeWiring.decls) script.push(line);
   script.push(...stateLines);
@@ -890,7 +897,7 @@ export function renderVuePage(input: VuePageShellInput): string {
   // `v-else` body sit side by side).  Ungated pages keep the bare body.
   const forbidden = forbiddenTexts(input.i18nPrefix !== undefined, (call) => `{{ ${call} }}`);
   const templateBody = gated
-    ? `  <div v-if="!loomPageAllowed" style="padding: 24px;">
+    ? `  <div v-if="!__allowed__0" style="padding: 24px;">
     <h2>${forbidden.title}</h2>
     <p>${forbidden.body}</p>
   </div>
@@ -965,7 +972,9 @@ function renderStoreWiring(
   for (const storeName of [...usedStores.keys()].sort()) {
     const hook = storeHookName(storeName);
     const local = lowerFirst(storeName);
-    imports.push(`import { ${hook} } from "${srcImportPrefix}stores/${snake(storeName)}";`);
+    imports.push(
+      `import { ${hook} } from "${srcImportPrefix}stores/${kebabFile(snake(storeName))}";`,
+    );
     decls.push(`const ${local} = ${hook}();`);
     const store = storesByName.get(storeName);
     const actionNames = new Set((store?.actions ?? []).map((a) => a.name));
@@ -1228,7 +1237,7 @@ export function renderVueComponentFile(
     i18nPrefix,
   );
   // Operation forms (Action dialogs).  Same op-dialog host + per-op
-  // LoomForm the page shell emits — the only twist is the instance
+  // AppForm the page shell emits — the only twist is the instance
   // `idExpr`: in a component the instance is an aggregate-typed PROP
   // (`OperationForm { order.confirm }`), so `idExpr` reads off `props`
   // (rewritten below) rather than a route param.
@@ -1394,17 +1403,17 @@ export function renderVueComponentFile(
   // files sit one hop from `src/`, matching the page's `../api` / `../lib`
   // import depth).  Operation forms were rejected above.
   const formLines: string[] = [];
-  let usesLoomForm = false;
+  let usesAppForm = false;
   if (aggFormState && aggFormState.kind === "aggregate") {
     const agg = aggFormState.agg.name;
-    usesLoomForm = true;
+    usesAppForm = true;
     if (!seenVars.has("create")) {
       seenVars.add("create");
       formLines.push(`const create = reactive(useCreate${agg}());`);
       vueImports.add("reactive");
     }
     formLines.push(
-      `const form = useLoomForm(Create${agg}Request, ${aggFormState.defaultValuesTs});`,
+      `const form = useAppForm(Create${agg}Request, ${aggFormState.defaultValuesTs});`,
     );
     const from = `../api/${lowerFirst(agg)}`;
     const names = apiImports.get(from) ?? new Set<string>();
@@ -1417,26 +1426,26 @@ export function renderVueComponentFile(
     // re-derivation from the workflow's name — it must match what
     // `api/workflows.ts` exported.
     const wf = wfFormState.requestBase;
-    usesLoomForm = true;
+    usesAppForm = true;
     if (!seenVars.has("run")) {
       seenVars.add("run");
       formLines.push(`const run = reactive(use${wf}Workflow());`);
       vueImports.add("reactive");
     }
-    formLines.push(`const form = useLoomForm(${wf}Request, ${wfFormState.defaultValuesTs});`);
+    formLines.push(`const form = useAppForm(${wf}Request, ${wfFormState.defaultValuesTs});`);
     const from = "../api/workflows";
     const names = apiImports.get(from) ?? new Set<string>();
     names.add(`use${wf}Workflow`);
     names.add(`${wf}Request`);
     apiImports.set(from, names);
   }
-  // Operation forms — dialog state + open-fn + per-op LoomForm + the
+  // Operation forms — dialog state + open-fn + per-op AppForm + the
   // pack op-dialog host appended after the body.  Identical to the page
   // shell except the mutation-hook arg is `rewriteScript(state.idExpr)`
   // (the instance is a prop, so `order.id` → `props.order.id`).
   const dialogBlocks: string[] = [];
   for (const st of opFormStates) {
-    usesLoomForm = true;
+    usesAppForm = true;
     const opCamel = lowerFirst(st.op.name);
     const opPascal = upperFirst(st.op.name);
     const agg = st.agg.name;
@@ -1472,11 +1481,9 @@ export function renderVueComponentFile(
       apiImports.set(from, names);
     }
     formLines.push(
-      `const ${openFn} = (_mut: unknown${seeds2.recordParam}) => { ${seeds2.onOpen}${opCamel}Open.value = true; };`,
+      `const ${openFn} = (${seeds2.recordParam}) => { ${seeds2.onOpen}${opCamel}Open.value = true; };`,
     );
-    formLines.push(
-      `const ${opCamel}Form = useLoomForm(${opPascal}${agg}Request, ${seeds2.setup});`,
-    );
+    formLines.push(`const ${opCamel}Form = useAppForm(${opPascal}${agg}Request, ${seeds2.setup});`);
     const fields = st.fieldHtmls
       .map((h) => h.replaceAll("form.values.", `${opCamel}Form.values.`))
       .map((h) => h.replaceAll("form.errors[", `${opCamel}Form.errors[`))
@@ -1577,8 +1584,8 @@ export function renderVueComponentFile(
   if (result.usesCurrentUser) {
     script.push(`import { useSession } from "../auth/useSession";`);
   }
-  if (usesLoomForm) {
-    script.push(`import { useLoomForm } from "../lib/form";`);
+  if (usesAppForm) {
+    script.push(`import { useAppForm } from "../lib/form";`);
   }
   // A component is a sibling of the reference-label SFC in `src/components/`.
   if (result.tsx.includes("<RefLabel")) {
@@ -1691,7 +1698,7 @@ ${indent(result.tsx, "  ")}${dialogs}
  *  (and a component rewrites param refs to `props.<name>`), matching the
  *  api-hook hoists. */
 /** The `computed` local the page `title:` rides on; `document.title` follows it. */
-const TITLE_LOCAL = "__loomPageTitle";
+const TITLE_LOCAL = "__pageTitle__0";
 
 function buildDerivedLines(
   derived: readonly DerivedIR[],

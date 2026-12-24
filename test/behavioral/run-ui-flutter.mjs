@@ -171,7 +171,7 @@ const PROBES = [
     // over the money STRING, which compiles, analyzes clean and throws on the
     // first read.  Asserting the RENDERED text (not merely that the row
     // appeared) is what makes a silently-wrong decode fail too, not only a
-    // throwing one: `money` renders through `LoomMoney.toNum` +
+    // throwing one: `money` renders through `Money.toNum` +
     // `NumberFormat.decimalPattern`, `decimal`/`int`/`long` through Dart's own
     // `toString`, so a double-backed money or a truncated `long` reads
     // differently here while still rendering SOMETHING.

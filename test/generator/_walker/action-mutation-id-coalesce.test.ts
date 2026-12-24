@@ -90,14 +90,14 @@ const CASES: Array<{ framework: string; page: string; hoist: string; unfixed: st
     framework: "vue",
     page: "src/pages/projects/detail.vue",
     hoist:
-      'const softDeleteProject = reactive(useSoftDeleteProject(() => projectById.data?.id ?? ""));',
-    unfixed: "useSoftDeleteProject(() => projectById.data?.id)",
+      'const softDeleteProject = reactive(useSoftDeleteProject(() => project.data?.id ?? ""));',
+    unfixed: "useSoftDeleteProject(() => project.data?.id)",
   },
   {
     framework: "svelte",
     page: "src/routes/(app)/projects/[id]/+page.svelte",
-    hoist: 'const softDeleteProject = useSoftDeleteProject(() => projectById.data?.id ?? "");',
-    unfixed: "useSoftDeleteProject(() => projectById.data?.id)",
+    hoist: 'const softDeleteProject = useSoftDeleteProject(() => project.data?.id ?? "");',
+    unfixed: "useSoftDeleteProject(() => project.data?.id)",
   },
 ];
 

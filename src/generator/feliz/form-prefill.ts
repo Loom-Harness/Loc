@@ -30,7 +30,7 @@ function scalarText(kind: FormScalarKind | "other", acc: string): string {
     case "datetime":
       // The wire decodes to a UTC `System.DateTime`; a datetime-local input holds
       // `YYYY-MM-DDTHH:mm`.
-      return `(let __d = (${acc}).ToUniversalTime() in __d.ToString("yyyy-MM-dd") + "T" + __d.ToString("HH:mm"))`;
+      return `(let __date = (${acc}).ToUniversalTime() in __date.ToString("yyyy-MM-dd") + "T" + __date.ToString("HH:mm"))`;
     case "int":
     case "decimal":
     case "money":
@@ -42,7 +42,9 @@ function scalarText(kind: FormScalarKind | "other", acc: string): string {
 
 /** `Some`-unwrap `acc` into `inner`, falling back to the empty input. */
 function unwrapped(optional: boolean, acc: string, inner: (a: string) => string): string {
-  return optional ? `(match ${acc} with | Some __v -> ${inner("__v")} | None -> "")` : inner(acc);
+  return optional
+    ? `(match ${acc} with | Some __value -> ${inner("__value")} | None -> "")`
+    : inner(acc);
 }
 
 function scalarKindOfSpec(f: FormFieldSpec): FormScalarKind | "other" {
@@ -72,7 +74,8 @@ function cellText(f: FormFieldSpec, acc: string): string | undefined {
       return unwrapped(
         f.optional,
         acc,
-        (a) => `(${a} |> List.map (fun __e -> ${scalarText(el, "__e")}) |> String.concat ", ")`,
+        (a) =>
+          `(${a} |> List.map (fun __item -> ${scalarText(el, "__item")}) |> String.concat ", ")`,
       );
     }
     default:
@@ -99,7 +102,11 @@ function fieldCells(f: FormFieldSpec, acc: string, emptyBinding: string): Cell[]
       return [
         ...presence,
         ...(f.children ?? []).flatMap((c) => {
-          const sub = fieldCells(c, `${optional ? "__vo" : acc}.${fsIdent(c.name)}`, emptyBinding);
+          const sub = fieldCells(
+            c,
+            `${optional ? "__valueObject" : acc}.${fsIdent(c.name)}`,
+            emptyBinding,
+          );
           return sub.map((s) => {
             const name = `${f.name}${upperFirst(s.name)}`;
             // An absent optional VO keeps the empty form's starting cell (a
@@ -107,7 +114,7 @@ function fieldCells(f: FormFieldSpec, acc: string, emptyBinding: string): Cell[]
             return {
               name,
               value: optional
-                ? `(match ${acc} with | Some __vo -> ${s.value} | None -> ${emptyBinding}.${fsIdent(name)})`
+                ? `(match ${acc} with | Some __valueObject -> ${s.value} | None -> ${emptyBinding}.${fsIdent(name)})`
                 : s.value,
             };
           });
@@ -125,7 +132,7 @@ function fieldCells(f: FormFieldSpec, acc: string, emptyBinding: string): Cell[]
   }
 }
 
-/** The F# function body seeding an op form from the loaded record `__r`, or
+/** The F# function body seeding an op form from the loaded record `__record`, or
  *  undefined when no param prefills from the record.  Only cells the Feliz form
  *  really carries are assigned (a nested value object is not flattened). */
 export function felizOperationFormSeed(
@@ -142,7 +149,7 @@ export function felizOperationFormSeed(
     if (f.prefill.from !== "record") continue;
     // A provenanced field's record value is its carrier's `value`.
     const carrier = f.prefill.carrier ? ".value" : "";
-    for (const c of fieldCells(f, `__r.${fsIdent(f.name)}${carrier}`, form.emptyBinding)) {
+    for (const c of fieldCells(f, `__record.${fsIdent(f.name)}${carrier}`, form.emptyBinding)) {
       if (cellNames.has(c.name)) assigns.push(`${fsIdent(c.name)} = ${c.value}`);
     }
     if (f.kind === "objectArray") {
@@ -154,7 +161,7 @@ export function felizOperationFormSeed(
         return [`${rf.fsName} = ${text ?? '""'}`];
       });
       assigns.push(
-        `${fa.fieldName} = __r.${fsIdent(f.name)} |> List.map (fun __row -> ({ ${rowCells.join("; ")} } : ${fa.rowType}))`,
+        `${fa.fieldName} = __record.${fsIdent(f.name)} |> List.map (fun __row -> ({ ${rowCells.join("; ")} } : ${fa.rowType}))`,
       );
     }
   }

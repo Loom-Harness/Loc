@@ -51,7 +51,7 @@
 // direction, since `getAutoSortDir` branches on `typeof value === "string"`) —
 // the opposite of the point.  The money-sort weakness that leaves is real and
 // SHARED, so it was fixed once across all five: a money column carries an
-// explicit numeric `sortingFn` (`loomCompareDecimal` here, `compareDecimal` on
+// explicit numeric `sortingFn` (`__compareDecimal` here, `compareDecimal` on
 // the JSX targets), which is the only place the raw value is not what TanStack
 // should compare.
 
@@ -89,25 +89,25 @@ export const FELIZ_GRID_PRELUDE: string = lines(
   "// is the framework-agnostic package every official adapter wraps, so Feliz",
   "// shares the behaviour rather than re-implementing it.",
   '[<Fable.Core.Import("createTable", "@tanstack/table-core")>]',
-  "let private loomCreateTable (options: obj) : obj = jsNative",
+  "let private __createTable (options: obj) : obj = jsNative",
   "",
   '[<Fable.Core.Import("getCoreRowModel", "@tanstack/table-core")>]',
-  "let private loomCoreRowModel () : obj = jsNative",
+  "let private __coreRowModel () : obj = jsNative",
   "",
   '[<Fable.Core.Import("getSortedRowModel", "@tanstack/table-core")>]',
-  "let private loomSortedRowModel () : obj = jsNative",
+  "let private __sortedRowModel () : obj = jsNative",
   "",
   '[<Fable.Core.Import("getFilteredRowModel", "@tanstack/table-core")>]',
-  "let private loomFilteredRowModel () : obj = jsNative",
+  "let private __filteredRowModel () : obj = jsNative",
   "",
   '[<Fable.Core.Import("getPaginationRowModel", "@tanstack/table-core")>]',
-  "let private loomPaginationRowModel () : obj = jsNative",
+  "let private __paginationRowModel () : obj = jsNative",
   "",
   "/// TanStack hands each `onXChange` either the next value or a function of the",
   "/// previous one; `table-core` leaves that union to the caller (the adapters",
   "/// normally resolve it).",
   "[<Fable.Core.Emit(\"typeof $0 === 'function' ? $0($1) : $0\")>]",
-  "let private loomApplyUpdater (updater: obj) (current: obj) : obj = jsNative",
+  "let private __applyUpdater (updater: obj) (current: obj) : obj = jsNative",
   "",
   "/// `table.getState()` returns the RAW `state` option — `table-core` does NOT",
   "/// merge its defaults in.  A partial state therefore throws inside",
@@ -115,27 +115,27 @@ export const FELIZ_GRID_PRELUDE: string = lines(
   "/// see.  The official adapters spread `table.initialState` in; with no adapter",
   "/// we do it ourselves.",
   '[<Fable.Core.Emit("Object.assign({}, $0, $1)")>]',
-  "let private loomMergeState (defaults: obj) (own: obj) : obj = jsNative",
+  "let private __mergeState (defaults: obj) (own: obj) : obj = jsNative",
   "",
   "/// A computed column's cell thunk, looked up on the projected row by column",
   "/// id; `null` for a plain `accessorKey` column, which renders its value.",
   `[<Fable.Core.Emit("$0.row.original['${CELL_KEY_PREFIX}' + $0.column.id] ?? null")>]`,
-  "let private loomCellThunk (cell: obj) : obj = jsNative",
+  "let private __cellRenderer (cell: obj) : obj = jsNative",
   "",
   "/// Display text for a plain cell — `String(value)`, matching what the JSX",
   "/// grids render, with null/undefined collapsing to the empty string.",
   "[<Fable.Core.Emit(\"$0 == null ? '' : String($0)\")>]",
-  "let private loomText (v: obj) : string = jsNative",
+  "let private __cellText (v: obj) : string = jsNative",
   "",
   "/// The selected row's id, read off the projected row with the array index as",
   "/// the fallback — the same rule the Svelte/Vue/Angular selection effects use.",
   '[<Fable.Core.Emit("$0 != null && $0.id != null ? String($0.id) : String($1)")>]',
-  "let private loomRowId (original: obj) (index: int) : string = jsNative",
+  "let private __rowId (original: obj) (index: int) : string = jsNative",
   "",
   "/// Invoke a TanStack handler that expects a DOM/synthetic event (the sort",
   "/// toggle reads `shiftKey` off it to decide multi-sort).",
   '[<Fable.Core.Emit("$0($1)")>]',
-  "let private loomHandle (handler: obj) (ev: obj) : unit = jsNative",
+  "let private __handleEvent (handler: obj) (ev: obj) : unit = jsNative",
   "",
   "/// Comparator for a money / decimal column.  Fable maps those to a Decimal",
   "/// OBJECT whose valueOf() returns a string, so TanStack's default a < b orders",
@@ -143,11 +143,11 @@ export const FELIZ_GRID_PRELUDE: string = lines(
   "/// frontends parse money into a decimal.js Decimal with the same valueOf and",
   "/// get the same wrong order, so this is a SHARED fix, applied identically.",
   '[<Fable.Core.Emit("((a,b,id) => { const x = Number(a.getValue(id) ?? 0), y = Number(b.getValue(id) ?? 0); return x < y ? -1 : x > y ? 1 : 0; })")>]',
-  "let private loomCompareDecimal () : obj = jsNative",
+  "let private __compareDecimal () : obj = jsNative",
   "",
   "/// Invoke a zero-argument TanStack method captured as a value.",
   '[<Fable.Core.Emit("$0()")>]',
-  "let private loomInvoke (fn: obj) : unit = jsNative",
+  "let private __invoke (fn: obj) : unit = jsNative",
 );
 
 /** Build a `DataGrid`'s F# child component + the page's call site. */
@@ -173,13 +173,13 @@ export function renderFelizDataGridChild(spec: DataGridSpec, ctx: WalkContext): 
  *  the opening paren (F# is offside-sensitive). */
 function renderCallSite(spec: DataGridSpec): string {
   const projection = rowProjection(spec);
-  const rowsArg = `(${spec.rowsExpr} |> List.mapi (fun __i ${FELIZ_GRID_ROW_VAR} -> ${projection}) |> List.toArray)`;
+  const rowsArg = `(${spec.rowsExpr} |> List.mapi (fun __index ${FELIZ_GRID_ROW_VAR} -> ${projection}) |> List.toArray)`;
   // A bound `selection:` writes the page-state field the Elmish way — by
   // dispatching its `Set<Field>` Msg (`renderStateWrite` is a no-op on Feliz
   // because state lives in `update`).  `DataGrid` is registered in
   // `BOUND_INPUT_PRIMITIVES`, so that Msg case and its update arm exist.
   const onSelection = spec.selection
-    ? `(fun __ids -> dispatch (Set${upperFirstLocal(spec.selection)} __ids))`
+    ? `(fun __selected -> dispatch (Set${upperFirstLocal(spec.selection)} __selected))`
     : "(fun _ -> ())";
   return `(${spec.componentName} ${rowsArg} ${onSelection})`;
 }
@@ -192,7 +192,7 @@ function renderCallSite(spec: DataGridSpec): string {
 function rowProjection(spec: DataGridSpec): string {
   const entries: string[] = [];
   if (spec.selection !== undefined) {
-    entries.push(`"id" ==> box (loomRowId (box ${FELIZ_GRID_ROW_VAR}) __i)`);
+    entries.push(`"id" ==> box (__rowId (box ${FELIZ_GRID_ROW_VAR}) __index)`);
   }
   for (const c of spec.columns) {
     if (c.accessorKey) {
@@ -278,18 +278,18 @@ function renderComponent(spec: DataGridSpec, ctx: WalkContext): string {
     `      "renderFallbackValue" ==> null`,
     ...(selection ? [`      "enableRowSelection" ==> true`] : []),
     `      "enableMultiSort" ==> ${multiSort}`,
-    `      "getCoreRowModel" ==> loomCoreRowModel ()`,
-    `      "getSortedRowModel" ==> loomSortedRowModel ()`,
-    ...(anyFilterable ? [`      "getFilteredRowModel" ==> loomFilteredRowModel ()`] : []),
-    `      "getPaginationRowModel" ==> loomPaginationRowModel ()`,
+    `      "getCoreRowModel" ==> __coreRowModel ()`,
+    `      "getSortedRowModel" ==> __sortedRowModel ()`,
+    ...(anyFilterable ? [`      "getFilteredRowModel" ==> __filteredRowModel ()`] : []),
+    `      "getPaginationRowModel" ==> __paginationRowModel ()`,
     `    ]`,
     ``,
     `  // The defaults never change, so one throwaway instance on first render is`,
     `  // enough to source them (this is what the official adapters keep on their`,
     `  // persistent instance).  Without the merge, \`getHeaderGroups()\` throws.`,
     `  let defaultState =`,
-    `    React.useMemo ((fun () -> (loomCreateTable (options (createObj [])))?initialState), [||])`,
-    `  let table = loomCreateTable (options (loomMergeState defaultState ownState))`,
+    `    React.useMemo ((fun () -> (__createTable (options (createObj [])))?initialState), [||])`,
+    `  let table = __createTable (options (__mergeState defaultState ownState))`,
     ...(selection ? ["", ...selectionEffect()] : []),
     ``,
     ...indent(body, 2),
@@ -322,7 +322,7 @@ function columnDefs(columns: readonly DataGridColumn[], selection: boolean): str
     parts.push(`"enableColumnFilter" ==> ${c.filterable}`);
     // A money/decimal column needs an explicit numeric comparator — see
     // `DataGridColumn.numericSort`.
-    if (c.numericSort) parts.push(`"sortingFn" ==> loomCompareDecimal ()`);
+    if (c.numericSort) parts.push(`"sortingFn" ==> __compareDecimal ()`);
     out.push(def(parts));
   }
   return out;
@@ -349,7 +349,7 @@ function changeHandlers(spec: DataGridSpec): string[] {
   pairs.push(["onPaginationChange", "pagination", "setPagination"]);
   return pairs.map(
     ([handler, name, setter]) =>
-      `"${handler}" ==> (fun (u: obj) -> ${setter} (loomApplyUpdater u ${name}))`,
+      `"${handler}" ==> (fun (u: obj) -> ${setter} (__applyUpdater u ${name}))`,
   );
 }
 
@@ -364,7 +364,7 @@ function selectionEffect(): string[] {
     `    (fun () ->`,
     `      onSelectionChange (`,
     `        unbox<obj array> (table?getSelectedRowModel()?rows)`,
-    `        |> Array.map (fun r -> loomRowId (r?original) (unbox<int> (r?index)))`,
+    `        |> Array.map (fun r -> __rowId (r?original) (unbox<int> (r?index)))`,
     `        |> List.ofArray)),`,
     `    [| box rowSelection |])`,
   ];
@@ -383,7 +383,7 @@ function selectionEffect(): string[] {
  *  decide multi-sort.  Re-implementing it would fork exactly the behaviour this
  *  target exists to share. */
 function headerBody(selection: boolean, selectAllRowsAria: string): string {
-  const label = `loomText (h?column?columnDef?header)`;
+  const label = `__cellText (h?column?columnDef?header)`;
   const indicator =
     `(match unbox<obj> (h?column?getIsSorted()) with` +
     ` | :? string as d when d = "asc" -> " ↑"` +
@@ -391,7 +391,7 @@ function headerBody(selection: boolean, selectAllRowsAria: string): string {
     ` | _ -> "")`;
   const sortButton =
     `Html.button [ prop.className "inline-flex items-center gap-1 font-inherit cursor-pointer bg-transparent border-0 p-0";` +
-    ` prop.onClick (fun (e: Browser.Types.MouseEvent) -> loomHandle (h?column?getToggleSortingHandler()) (box e));` +
+    ` prop.onClick (fun (e: Browser.Types.MouseEvent) -> __handleEvent (h?column?getToggleSortingHandler()) (box e));` +
     ` prop.text (${label} + ${indicator}) ]`;
   const plain = `Html.text (${label})`;
   if (!selection) {
@@ -400,7 +400,7 @@ function headerBody(selection: boolean, selectAllRowsAria: string): string {
   const selectAll =
     `Html.input [ prop.type' "checkbox"; prop.ariaLabel ${selectAllRowsAria};` +
     ` prop.isChecked (unbox<bool> (table?getIsAllPageRowsSelected()));` +
-    ` prop.onChange (fun (_: bool) -> loomInvoke (table?toggleAllPageRowsSelected)) ]`;
+    ` prop.onChange (fun (_: bool) -> __invoke (table?toggleAllPageRowsSelected)) ]`;
   return (
     `(if unbox<string> (h?column?id) = "${SELECT_COL}" then ${selectAll}` +
     ` elif unbox<bool> (h?column?getCanSort()) then ${sortButton}` +
@@ -416,17 +416,17 @@ function cellBody(
   selection: boolean,
   selectRowAria: string,
 ): string {
-  const plain = `Html.text (loomText (c?getValue()))`;
+  const plain = `Html.text (__cellText (c?getValue()))`;
   const computed =
-    `(let __cell = loomCellThunk c in` +
-    ` if isNull __cell then ${plain} else (unbox<unit -> ReactElement> __cell) ())`;
+    `(let __content = __cellRenderer c in` +
+    ` if isNull __content then ${plain} else (unbox<unit -> ReactElement> __content) ())`;
   const hasComputed = columns.some((col) => col.cell !== undefined);
   const value = hasComputed ? computed : plain;
   if (!selection) return value;
   const checkbox =
     `Html.input [ prop.type' "checkbox"; prop.ariaLabel ${selectRowAria};` +
     ` prop.isChecked (unbox<bool> (c?row?getIsSelected()));` +
-    ` prop.onChange (fun (_: bool) -> loomInvoke (c?row?toggleSelected)) ]`;
+    ` prop.onChange (fun (_: bool) -> __invoke (c?row?toggleSelected)) ]`;
   return `(if unbox<string> (c?column?id) = "${SELECT_COL}" then ${checkbox} else ${value})`;
 }
 

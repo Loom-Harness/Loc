@@ -61,8 +61,8 @@ export interface PageObjectEmitOptions {
    *  frontends rendering a real `<select>` — Playwright drives those with
    *  `selectOption`, and native mode needs no per-option testids. */
   selectStyle?: SelectStyle;
-  /** How a module path is spelled; as it stands when left out.  React spells
-   *  its files with dashes (`kebabFile`). */
+  /** How a module path is spelled; as it stands when left out.  A framework
+   *  with the `dashedFiles` fact passes `kebabFile`. */
   spellPath?: (path: string) => string;
   /** See `buildPageObjectModule`. */
   rowLink?: "test-id" | "href";

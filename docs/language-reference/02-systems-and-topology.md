@@ -420,7 +420,7 @@ web_feliz/
 web_flutter/
   pubspec.yaml  Makefile  Dockerfile     # make apk / ipa build the native targets
   lib/
-    main.dart  config.dart  models.dart  reads.dart  i18n.dart
+    main.dart  config.dart  models.dart  providers.dart  i18n.dart
     pages/
   web/  test/
 ```

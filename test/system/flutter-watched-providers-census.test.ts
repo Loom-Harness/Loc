@@ -88,11 +88,11 @@ function undeclaredReadModels(files: ReadonlyMap<string, string>, root: string):
       [...src.matchAll(/^(?:sealed |abstract |final )?class (\w+)/gm)].map((m) => m[1]!),
     ),
   );
-  const reads = `${root}lib/reads.dart`;
+  const reads = `${root}lib/providers.dart`;
   const src = files.get(reads) ?? "";
   const decoded = new Set([...src.matchAll(/\b([A-Z]\w*)\.fromJson\b/g)].map((m) => m[1]!));
   return [...decoded]
-    .filter((name) => name !== "LoomPage" && !declared.has(name))
+    .filter((name) => name !== "AppPage" && !declared.has(name))
     .map((name) => ({ file: reads, name }));
 }
 
@@ -126,7 +126,7 @@ describe("generated Flutter apps define every provider and read model they use",
     }, 120_000);
   }
 
-  it("scaffolded workflow-instance pages watch providers reads.dart defines", async () => {
+  it("scaffolded workflow-instance pages watch providers providers.dart defines", async () => {
     const files = await generateSystemFiles(WORKFLOW_INSTANCES);
     const { roots, watched, gaps } = await audit(files);
     expect(roots).toHaveLength(1);
@@ -135,7 +135,7 @@ describe("generated Flutter apps define every provider and read model they use",
     // means the providers were found, not that no page watched them.
     const pages = [...files].filter(([p]) => p.includes("/lib/pages/book_instance"));
     expect(pages.map(([, s]) => s).join("\n")).toMatch(/ref\.watch\(bookAllProvider\)/);
-    expect(pages.map(([, s]) => s).join("\n")).toMatch(/ref\.watch\(bookByIdProvider\(id\)\)/);
+    expect(pages.map(([, s]) => s).join("\n")).toMatch(/ref\.watch\(bookProvider\(id\)\)/);
     expect(gaps).toEqual([]);
   }, 120_000);
 });

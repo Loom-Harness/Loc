@@ -744,7 +744,7 @@ const NESTED_ARRAY: Case = {
   mustEmit: [
     "tags: new FormControl<string[]>([], { nonNullable: true })",
     "rowsRouteStops(parent: AbstractControl | null)",
-    "@for (__row1 of rowsRoutesStops(__row)",
+    "@for (row2 of rowsRoutesStops(row)",
   ],
   source: `
     system AArrays {

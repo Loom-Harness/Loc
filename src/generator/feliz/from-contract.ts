@@ -29,9 +29,13 @@ import { GATEWAY_APPS_PATH } from "../../util/api-base.js";
 import { DAISYUI_THEMES } from "../../util/builtin-formats.js";
 import { lines } from "../../util/code-builder.js";
 import { emissionSink } from "../../util/emission-sink.js";
-import { humanize, lowerFirst, snake, upperFirst } from "../../util/naming.js";
+import { humanize, kebabFile, lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { RETURN_TO_PARAM } from "../../util/return-to.js";
-import { e2ePackageName, systemNamespace } from "../../util/system-namespace.js";
+import {
+  e2ePackageName,
+  projectPackageName,
+  systemNamespace,
+} from "../../util/system-namespace.js";
 import { DEBIAN_CERTS_BLOCK, NPM_FETCH_RETRY_FLAGS } from "../_docker/node-stage.js";
 import { frontendAggregatesOfContract } from "../_frontend/aggregate-model.js";
 import { clientWorkflows, contractUiOf } from "../_frontend/contract.js";
@@ -54,6 +58,7 @@ import { staticNginxRuntime } from "../_frontend/static-nginx.js";
 import { workflowPageObjectsOfContract } from "../_frontend/workflow-page-object.js";
 import { sourceText } from "../_i18n/source-text.js";
 import { wireErrorMessage } from "../_i18n/wire-error-text.js";
+import { spellLocals } from "../_symbols/ts-locals.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import {
   APP_SHELL_CHROME,
@@ -123,6 +128,7 @@ import {
   renderFelizRealtime,
 } from "./realtime.js";
 import { FELIZ_REF_LABEL, FELIZ_REF_LABEL_MARKER } from "./ref-label-runtime.js";
+import { spellAppNames } from "./spell-names.js";
 import {
   felizPersistedStores,
   renderStorePersistModule,
@@ -2216,10 +2222,10 @@ const FELIZ_HTTP_LOCALE = lines(
   "  let request (url: string) =",
   "    Fable.SimpleHttp.Http.request url",
   '    |> Fable.SimpleHttp.Http.header (Headers.create "Accept-Language" (I18n.getLocale ()))',
-  "  let method m req = Fable.SimpleHttp.Http.method m req",
-  "  let content c req = Fable.SimpleHttp.Http.content c req",
-  "  let header h req = Fable.SimpleHttp.Http.header h req",
-  "  let send req = Fable.SimpleHttp.Http.send req",
+  "  let method m request = Fable.SimpleHttp.Http.method m request",
+  "  let content c request = Fable.SimpleHttp.Http.content c request",
+  "  let header h request = Fable.SimpleHttp.Http.header h request",
+  "  let send request = Fable.SimpleHttp.Http.send request",
   "  let get (url: string) : Async<int * string> =",
   "    async {",
   "      let! response = request url |> method GET |> send",
@@ -2555,7 +2561,16 @@ export function generateFelizFromContract(
     systemNamespace(host.system),
     basePath || undefined,
   );
-  out.set("src/App.fs", appFs);
+  // Lines keep their numbers, so the anchors below read the unspelled text.
+  out.set(
+    "src/App.fs",
+    spellAppNames(appFs, {
+      forms: formsForUi(ui, uiModel),
+      operationForms: operationFormsForUi(ui, uiModel),
+      workflowForms: workflowFormsForUi(ui, uiModel),
+      reads: readsForUi(ui, readScopeOf(ui, uiModel, contract, host.contexts), stemCtx),
+    }),
+  );
   if (options.sourcemap) {
     const appPath = `${options.pathPrefix ?? ""}src/App.fs`;
     for (const { page, text } of pageViews) {
@@ -2577,7 +2592,11 @@ export function generateFelizFromContract(
   const theme = felizThemeFor(host.design);
   out.set(
     "package.json",
-    PACKAGE_JSON(`${host.deployable}-feliz`, uiUsesDataGrid(ui), felizI18nEnabled(ui)),
+    PACKAGE_JSON(
+      projectPackageName(host.system, host.deployable),
+      uiUsesDataGrid(ui),
+      felizI18nEnabled(ui),
+    ),
   );
   out.set(
     "vite.config.js",
@@ -2619,9 +2638,9 @@ export function generateFelizFromContract(
       frontendAggregate: frontendAggregatesOfContract(contract),
     },
     // No walker target, so no custom-page objects (below).
-    { selectStyle: "native" },
+    { selectStyle: "native", spellPath: kebabFile },
   );
-  for (const [p, content] of pageObjects) out.set(p, content);
+  for (const [p, content] of pageObjects) out.set(p, spellLocals(content));
   for (const [path, content] of e2eHarnessFiles(ui, stemCtx, e2eSignsIn(authUi, host))) {
     out.set(path, content);
   }

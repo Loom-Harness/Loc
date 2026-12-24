@@ -74,14 +74,14 @@ export const FELIZ_CHILDREN_FIELD = "children";
  *  (`RecentOrders model {| … |}`), matching the `let RecentOrders (model: Model)
  *  …` head `component-emit.ts` writes.  Spelled with a `__loom` prefix so it
  *  cannot collide with a declared `component` param. */
-export const FELIZ_MODEL_PARAM = "__loomModel";
+export const FELIZ_MODEL_PARAM = "__model";
 
 /** The `dispatch` twin of `FELIZ_MODEL_PARAM` — marks a component whose own
  *  named `action`s fold into the single Elmish `Msg`/`update`, so its function
  *  binds `let <a> () = dispatch <Msg>` and therefore takes the dispatcher as a
  *  leading curried argument (`Counter model dispatch {| … |}`).  Same `__loom`
  *  prefix, same "not a prop" contract. */
-export const FELIZ_DISPATCH_PARAM = "__loomDispatch";
+export const FELIZ_DISPATCH_PARAM = "__dispatch";
 
 /** Pure F# leaf formatters — one per divergent expression arm.  Sub-expressions
  *  arrive already rendered.  Signatures match the optional `WalkerTarget`
@@ -213,15 +213,15 @@ export const FS_COLLECTION_RENDERERS: Record<
   sortBy: (recv, args, desc, key) => {
     if (!args[0]) return `(List.sort ${recv})`;
     const units = (s: string) =>
-      `[ for __c in ${s} -> (let __n = int __c in if __n >= 0xD800 && __n <= 0xDFFF then __n + 0x2000 elif __n >= 0xE000 then __n - 0x800 else __n) ]`;
+      `[ for __char in ${s} -> (let __unit = int __char in if __unit >= 0xD800 && __unit <= 0xDFFF then __unit + 0x2000 elif __unit >= 0xE000 then __unit - 0x800 else __unit) ]`;
     const cmp = (x: string, y: string) =>
       key.cls === "text" || key.cls === "enum"
         ? `compare ${units(x)} ${units(y)}`
         : `compare ${x} ${y}`;
     const ordered = key.optional
-      ? `(match ka, kb with | None, None -> 0 | None, _ -> 1 | _, None -> -1 | Some __x, Some __y -> ${cmp("__x", "__y")})`
-      : `(${cmp("ka", "kb")})`;
-    return `(${recv} |> List.sortWith (fun __a __b -> let ka = ${args[0]} __a in let kb = ${args[0]} __b in ${desc ? `-${ordered}` : ordered}))`;
+      ? `(match __leftKey, __rightKey with | None, None -> 0 | None, _ -> 1 | _, None -> -1 | Some __first, Some __second -> ${cmp("__first", "__second")})`
+      : `(${cmp("__leftKey", "__rightKey")})`;
+    return `(${recv} |> List.sortWith (fun __left __right -> let __leftKey = ${args[0]} __left in let __rightKey = ${args[0]} __right in ${desc ? `-${ordered}` : ordered}))`;
   },
   // `List.truncate` and NOT `List.take`: `List.take` RAISES when the list is
   // shorter than `n`, while Loom's `take` (and JS `.slice(0, n)`, and Dart
@@ -327,7 +327,7 @@ export function fsMoneyBinary(
     return FS_LEAVES.binary(opt(left, lt), opt(right, rt), e.op);
   }
   if (e.op === "<" || e.op === "<=" || e.op === ">" || e.op === ">=") {
-    return `(Option.map2 (fun loomL loomR -> loomL ${e.op} loomR) ${opt(left, lt)} ${opt(right, rt)} |> Option.defaultValue false)`;
+    return `(Option.map2 (fun __left __right -> __left ${e.op} __right) ${opt(left, lt)} ${opt(right, rt)} |> Option.defaultValue false)`;
   }
   return null;
 }

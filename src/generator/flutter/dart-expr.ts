@@ -117,15 +117,15 @@ export const DART_LEAVES = {
     if (target === "string") return from === "money" ? value : `${value}.toString()`;
     if (target === "money") {
       return from === "string" || from === "money"
-        ? `LoomMoney.normalize(${value})`
-        : `LoomMoney.fromNum(${value})`;
+        ? `__Money.normalize(${value})`
+        : `__Money.fromNum(${value})`;
     }
     if (target === "int" || target === "long") {
-      if (from === "money") return `LoomMoney.toNum(${value}).toInt()`;
+      if (from === "money") return `__Money.toNum(${value}).toInt()`;
       return from === "string" ? `int.parse(${value})` : `(${value}).toInt()`;
     }
     if (target === "decimal") {
-      if (from === "money") return `LoomMoney.toNum(${value}).toDouble()`;
+      if (from === "money") return `__Money.toNum(${value}).toDouble()`;
       return from === "string" ? `double.parse(${value})` : `(${value}).toDouble()`;
     }
     return value;
@@ -217,14 +217,14 @@ export const DART_COLLECTION_RENDERERS: Record<
     if (!key) return `([...${recv}]..sort())`;
     const cmp =
       sortKey.cls === "text" || sortKey.cls === "enum"
-        ? "((String x, String y) { final p = x.runes.toList(); final q = y.runes.toList(); for (var n = 0; n < p.length && n < q.length; n++) { if (p[n] != q[n]) return p[n] - q[n]; } return p.length - q.length; })(ka as String, kb as String)"
+        ? "((String x, String y) { final p = x.runes.toList(); final q = y.runes.toList(); for (var n = 0; n < p.length && n < q.length; n++) { if (p[n] != q[n]) return p[n] - q[n]; } return p.length - q.length; })(__leftKey as String, __rightKey as String)"
         : sortKey.cls === "money"
-          ? "num.parse(ka as String).compareTo(num.parse(kb as String))"
-          : "Comparable.compare(ka as Comparable, kb as Comparable)";
+          ? "num.parse(__leftKey as String).compareTo(num.parse(__rightKey as String))"
+          : "Comparable.compare(__leftKey as Comparable, __rightKey as Comparable)";
     const ordered = sortKey.optional
-      ? `ka == null ? (kb == null ? 0 : 1) : kb == null ? -1 : ${cmp}`
+      ? `__leftKey == null ? (__rightKey == null ? 0 : 1) : __rightKey == null ? -1 : ${cmp}`
       : cmp;
-    return `(() { final __l = [...${recv}]; final __ix = List<int>.generate(__l.length, (i) => i); __ix.sort((i, j) { final ka = (${key})(__l[i]); final kb = (${key})(__l[j]); final int c = ${ordered}; final d = ${desc ? "-c" : "c"}; return d != 0 ? d : i - j; }); return [for (final i in __ix) __l[i]]; })()`;
+    return `(() { final __items = [...${recv}]; final __order = List<int>.generate(__items.length, (i) => i); __order.sort((__left, __right) { final __leftKey = (${key})(__items[__left]); final __rightKey = (${key})(__items[__right]); final int __compared = ${ordered}; return __compared != 0 ? ${desc ? "-__compared" : "__compared"} : __left - __right; }); return [for (final i in __order) __items[i]]; })()`;
   },
   // Dart's `take`/`skip` already CLAMP on a short list (they are lazy views,
   // not range checks) — matching Loom's contract without a guard, unlike F#'s
@@ -301,7 +301,7 @@ export function dartTemporalBinary(
  *
  *  Dispatch is type-driven off the lowering's `leftType`/`rightType` stamps,
  *  the same way `dartTemporalBinary` above dispatches.  Either side being money
- *  is enough: `LoomMoney` coerces both operands through `units`, so a
+ *  is enough: `Money` coerces both operands through `units`, so a
  *  `money * int` and an `int * money` are both exact. */
 export function dartMoneyBinary(
   left: string,
@@ -319,26 +319,26 @@ export function dartMoneyBinary(
   // zero (`null < 10` held), so the null-aware runtime answers instead —
   // ordering against an absent side is false, equality is null-safe.
   if (plan.kind === "absent-ordering" || plan.kind === "absent-equality") {
-    return `LoomMoney.compareNullable(${left}, '${e.op}', ${right})`;
+    return `__Money.compareNullable(${left}, '${e.op}', ${right})`;
   }
   switch (e.op) {
     case "+":
-      return `LoomMoney.add(${left}, ${right})`;
+      return `__Money.add(${left}, ${right})`;
     case "-":
-      return `LoomMoney.sub(${left}, ${right})`;
+      return `__Money.sub(${left}, ${right})`;
     case "*":
-      return `LoomMoney.mul(${left}, ${right})`;
+      return `__Money.mul(${left}, ${right})`;
     case "/":
-      return `LoomMoney.div(${left}, ${right})`;
+      return `__Money.div(${left}, ${right})`;
     case "<":
     case "<=":
     case ">":
     case ">=":
-      return `(LoomMoney.compare(${left}, ${right}) ${e.op} 0)`;
+      return `(__Money.compare(${left}, ${right}) ${e.op} 0)`;
     case "==":
-      return `(LoomMoney.compare(${left}, ${right}) == 0)`;
+      return `(__Money.compare(${left}, ${right}) == 0)`;
     case "!=":
-      return `(LoomMoney.compare(${left}, ${right}) != 0)`;
+      return `(__Money.compare(${left}, ${right}) != 0)`;
     default:
       // Logical/other operators never take a money operand; fall through.
       return null;
@@ -407,11 +407,11 @@ export const DART_INTRINSIC_RENDERERS: Record<string, (recv: string, args: strin
   "int.abs": (recv) => `(${recv}.abs())`,
   "long.abs": (recv) => `(${recv}.abs())`,
   "decimal.abs": (recv) => `(${recv}.abs())`,
-  // ---- money: the wire STRING, so every arm routes through `LoomMoney`
+  // ---- money: the wire STRING, so every arm routes through `Money`
   // (`money-runtime.ts`) rather than through Dart's `num` methods, which a
   // `String` does not have (M-T1.21).  The `decimal` arms above are untouched
   // — `decimal` really is a Dart `double`.
-  "money.abs": (recv) => `LoomMoney.abs(${recv})`,
+  "money.abs": (recv) => `__Money.abs(${recv})`,
   // Dart's `~/` is documented as truncating TOWARD ZERO (num.operator~/),
   // matching the catalogue contract directly — unlike Python's floor-only `//`.
   "int.divTrunc": (recv, args) => `(${recv} ~/ ${args[0]})`,
@@ -420,25 +420,25 @@ export const DART_INTRINSIC_RENDERERS: Record<string, (recv: string, args: strin
   "int.min": (recv, args) => `(math.min(${recv}, ${args[0]}))`,
   "long.min": (recv, args) => `(math.min(${recv}, ${args[0]}))`,
   "decimal.min": (recv, args) => `(math.min(${recv}, ${args[0]}))`,
-  "money.min": (recv, args) => `LoomMoney.min(${recv}, ${args[0]})`,
+  "money.min": (recv, args) => `__Money.min(${recv}, ${args[0]})`,
   "int.max": (recv, args) => `(math.max(${recv}, ${args[0]}))`,
   "long.max": (recv, args) => `(math.max(${recv}, ${args[0]}))`,
   "decimal.max": (recv, args) => `(math.max(${recv}, ${args[0]}))`,
-  "money.max": (recv, args) => `LoomMoney.max(${recv}, ${args[0]})`,
+  "money.max": (recv, args) => `__Money.max(${recv}, ${args[0]})`,
   // HALF-EVEN per the catalogue, on the double's own decimal digits (the
   // runtime's `format`), narrowed back: Dart's native `.round()` rounds `.5`
   // away from zero.  `places` defaults to 0.
-  "decimal.round": (recv, args) => `double.parse(LoomMoney.format(${recv}, ${args[0] ?? "0"}))`,
+  "decimal.round": (recv, args) => `double.parse(__Money.format(${recv}, ${args[0] ?? "0"}))`,
   // HALF-EVEN on the runtime's BigInt units.
   "money.round": (recv, args) =>
-    args.length > 0 ? `LoomMoney.round(${recv}, ${args[0]})` : `LoomMoney.round(${recv})`,
+    args.length > 0 ? `__Money.round(${recv}, ${args[0]})` : `__Money.round(${recv})`,
   // floor/ceil KEEP the receiver type (a whole-valued double, not an int) —
   // `floorToDouble`/`ceilToDouble` do exactly that (bare `.floor()`/`.ceil()`
   // on a Dart `double` return `int`, which would silently narrow the type).
   "decimal.floor": (recv) => `(${recv}.floorToDouble())`,
-  "money.floor": (recv) => `LoomMoney.floor(${recv})`,
+  "money.floor": (recv) => `__Money.floor(${recv})`,
   "decimal.ceil": (recv) => `(${recv}.ceilToDouble())`,
-  "money.ceil": (recv) => `LoomMoney.ceil(${recv})`,
+  "money.ceil": (recv) => `__Money.ceil(${recv})`,
   // ---- datetime -------------------------------------------------------------
   // MIDNIGHT UTC of the receiver's day (the catalogue contract).  `DateTime`'s
   // plain constructor builds a LOCAL-time value even when every field is read
@@ -482,8 +482,8 @@ export const DART_INTRINSIC_RENDERERS: Record<string, (recv: string, args: strin
   "date.format": (recv, args) => isoSliceFormat(`(${recv})`, args[0]!, dartString),
   "datetime.format": (recv, args) =>
     isoSliceFormat(`(${recv}).toUtc().toIso8601String()`, args[0]!, dartString),
-  "decimal.format": (recv, args) => `LoomMoney.format(${recv}, ${args[0]})`,
-  "money.format": (recv, args) => `LoomMoney.format(${recv}, ${args[0]})`,
+  "decimal.format": (recv, args) => `__Money.format(${recv}, ${args[0]})`,
+  "money.format": (recv, args) => `__Money.format(${recv}, ${args[0]})`,
 };
 
 /** A pattern printed as `substring`s of canonical ISO text. */
@@ -570,7 +570,7 @@ export function isMoneyType(t: TypeIR): boolean {
  *  into a `String` cell, which does not compile.  Keyed on the DECLARED TYPE
  *  rather than on the literal kind, because that is the fact that makes the
  *  coercion necessary.  A `money(…)` conversion form already renders through
- *  `LoomMoney`, and any other expression is already a money String, so both
+ *  `Money`, and any other expression is already a money String, so both
  *  pass through untouched. */
 export function coerceDartMoneyInit(t: TypeIR, rendered: string): string {
   if (!isMoneyType(t)) return rendered;
