@@ -3,9 +3,10 @@
 //
 //   openOrgs(db, systemScope("…")).isClosed(tenant)       // the row is soft-deleted
 //   openOrgs(db, systemScope("…")).recordEntry(…)      // the access record
+//   openOrgs(db, systemScope("…")).openTenants()       // every tenant that is not closed
 //   orgReadable(db, tenant)                               // the caller can read the row
 //
-// The first two name the table directly: no caller has entered a tenant yet, and
+// `openOrgs` names the table directly: no caller has entered a tenant yet, and
 // the registry's read scope hides the very row a closed tenant is.  `orgReadable` is
 // the opposite question, so it runs under the registry's read scope as the
 // principal of the frame it is asked in.  Which of them a request needs, and in
@@ -39,12 +40,18 @@ export interface OrgsStoreOptions {
   readonly closable: ClosableRegistry | undefined;
   /** Set when the deployable admits a tenant other than the caller's own. */
   readonly admission: OrgAdmission | undefined;
+  /** A body hosted here loops over every tenant (`for o in Org.all()`). */
+  readonly listsTenants?: boolean;
 }
+
+/** How many tenants the loop over all of them reads at a time. */
+const TENANT_PAGE = 200;
 
 export function renderOrgsStore(o: OrgsStoreOptions): string {
   const methods = [
     ...(o.closable ? isClosed(o.sys, o.closable, o.usingMikro) : []),
     ...(o.admission?.recorded ? recordEntry(o.sys, o.usingMikro) : []),
+    ...(o.listsTenants ? openTenants(o.sys, o.closable, o.usingMikro) : []),
   ];
   return lines(
     "// Auto-generated — the tenancy registry, read before a request is in a tenant.",
@@ -66,11 +73,50 @@ export function renderOrgsStore(o: OrgsStoreOptions): string {
   );
 }
 
+/** The condition of a registry row whose tenant is closed. */
+function closedSql(plan: ClosableRegistry): string {
+  return plan.aggregate.savingShape === "document"
+    ? `("data"->>'${plan.closedField}')::boolean`
+    : `"${snake(plan.closedField)}"`;
+}
+
+/** Page by key, not by offset: the work done in one tenant is committed before
+ *  the next page is read.  Only the id leaves the store.  Pass a handle that is
+ *  in no transaction of the loop's body. */
+function openTenants(
+  sys: SystemIR,
+  closable: ClosableRegistry | undefined,
+  usingMikro: boolean,
+): string[] {
+  const open = closable ? [`not coalesce(${closedSql(closable)}, false)`] : [];
+  const text = (after: string | undefined): string => {
+    const where = [...open, ...(after === undefined ? [] : [`"id" > ${after}`])];
+    return (
+      `select "id" from ${registryTableSql(sys)}` +
+      `${where.length > 0 ? ` where ${where.join(" and ")}` : ""} order by "id" limit ${TENANT_PAGE}`
+    );
+  };
+  const run = (after: boolean): string =>
+    usingMikro
+      ? `conn.execute(${JSON.stringify(text(after ? "?" : undefined))}${after ? ", [after]" : ""})`
+      : `conn.execute(${T.sql}\`${text(after ? "${after}" : undefined)}\`)`;
+  return [
+    "    /** The id of every tenant that is not closed, in id order. */",
+    "    async *openTenants(): AsyncGenerator<{ id: string }> {",
+    "      let after: string | null = null;",
+    "      for (;;) {",
+    `        const found: unknown = after === null ? await ${run(false)} : await ${run(true)};`,
+    `        const page = ${usingMikro ? "found as { id: string }[]" : "(found as { rows: { id: string }[] }).rows"};`,
+    "        for (const row of page) yield { id: String(row.id) };",
+    `        if (page.length < ${TENANT_PAGE}) return;`,
+    "        after = String(page[page.length - 1]!.id);",
+    "      }",
+    "    },",
+  ];
+}
+
 function isClosed(sys: SystemIR, plan: ClosableRegistry, usingMikro: boolean): string[] {
-  const closed =
-    plan.aggregate.savingShape === "document"
-      ? `("data"->>'${plan.closedField}')::boolean`
-      : `"${snake(plan.closedField)}"`;
+  const closed = closedSql(plan);
   const text = (org: string): string =>
     `select 1 from ${registryTableSql(sys)} where "id" = ${org} and ${closed} limit 1`;
   const rows = usingMikro
