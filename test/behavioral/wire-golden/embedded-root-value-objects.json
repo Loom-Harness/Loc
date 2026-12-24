@@ -101,6 +101,61 @@
     },
     {
       "seq": 6,
+      "method": "GET",
+      "path": "/api/parcels",
+      "status": 200,
+      "body": [
+        {
+          "code": "P1",
+          "id": "<volatile:key>",
+          "origin": {
+            "geo": null,
+            "street": "Dock",
+            "zone": "Inner"
+          },
+          "stops": [
+            {
+              "id": "<volatile:key>",
+              "sku": "A"
+            }
+          ],
+          "via": {
+            "geo": {
+              "lat": 0,
+              "lng": 0
+            },
+            "street": "Hub",
+            "zone": "Outer"
+          }
+        }
+      ]
+    },
+    {
+      "seq": 7,
+      "method": "DELETE",
+      "path": "/api/parcels/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/parcels/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Parcel {id} not found",
+        "instance": "/api/parcels/{id}",
+        "params": {
+          "type": "Sales.Parcel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
       "method": "PATCH",
       "path": "/api/parcels",
       "status": 405,
@@ -114,7 +169,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 10,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -128,7 +183,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 11,
       "method": "POST",
       "path": "/api/parcels",
       "status": 400,
@@ -142,7 +197,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 12,
       "method": "POST",
       "path": "/api/parcels/{id}/add_stop",
       "status": 422,
