@@ -432,8 +432,8 @@ read its row, and on a provider host spelled in an emitter.
 
 ## Who reads an uploaded file
 
-A node deployable with a `File` field serves `POST /files` and
-`GET /files/{key}`. Both go through `host/files.store.ts`, the only module that
+A node deployable with a `File` field serves `POST /api/files` and
+`GET /api/files/{key}`. Both go through `host/files.store.ts`, the only module that
 touches those objects. The key is not a secret.
 
 | Ask | Answered when |
@@ -441,6 +441,11 @@ touches those objects. The key is not a secret.
 | download a key a row holds | the caller can read that row: its read scope and `policy { read … requires }`, with the `File` field visible under `mask unless` |
 | download a key no row holds | the caller uploaded it, in the same tenant |
 | save a row naming a new key | the key is from the caller's tenant, the caller could download it now, and the object exists (else 422) |
+
+A client names a file by its `key` alone. The save writes the file's address, type
+and size from the upload, or from the row that already holds it, and ignores
+what the client sends for them. An answer derives the address from the key, so a
+row stored with another address still answers the right one.
 
 Every refused download is the same 404 as an unknown key. The server mints the
 key as `<tenant digest>~<uploader digest>~<uuid>`, so whoever can read a row

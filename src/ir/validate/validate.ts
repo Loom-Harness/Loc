@@ -75,6 +75,7 @@ import { validatePersistedCollectionPositions } from "./checks/persisted-collect
 import { validatePortBindings, validatePortContext } from "./checks/port-checks.js";
 import { validateProjections } from "./checks/projection-checks.js";
 import { validateProjectionForeignSources } from "./checks/projection-foreign-source-checks.js";
+import { validateProjectionReadGates } from "./checks/projection-read-gate-checks.js";
 import {
   validatePolicyReadGates,
   validateProjectionGates,
@@ -428,6 +429,7 @@ function validateLoomModelIn(
     perTenancy(sys, diags, validateDocumentAggregationFilters);
     validateCrossContextRepositoryProjections(sys, diags);
     validateProjectionForeignSources(sys, diags);
+    validateProjectionReadGates(sys, diags);
     validateDefaultDeny(sys, diags);
     validateAuth(sys, diags);
     validatePermissions(sys, diags);

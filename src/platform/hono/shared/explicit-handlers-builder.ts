@@ -156,6 +156,7 @@ const CURRENT_USER_BIND = `    const currentUser = (__c as unknown as { get(k: "
 // reject it.
 // ---------------------------------------------------------------------------
 
+import { groupOperand } from "../../../generator/_expr/grouping.js";
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
 import {
@@ -1632,6 +1633,14 @@ function emitRouteHandlerBody(
     // A `T?` entity return answers its miss as the find-absence 404, never a
     // `toWire(null)`: bind the value once, refuse null, project the binding.
     const absentIs404 = !!ret && routedAbsenceAnswers404(h, ctx);
+    // The answer as the operand a serializer is applied to: `c ? a : b` is
+    // grouped, or the step after it would take its last branch alone.
+    const rows = groupOperand(retExpr, h.returnValue!, { parent: "postfix" });
+    // Every row through `wire`; an absent list stays absent.
+    const mapped = (wire: string): string =>
+      h.returnType?.kind === "optional"
+        ? `((rows) => (rows == null ? null : rows.map(${wire})))(${retExpr})`
+        : `${rows}.map(${wire})`;
     let projected = retExpr;
     if (absentIs404) {
       out.push(`    const __found = ${retExpr};`);
@@ -1659,11 +1668,11 @@ function emitRouteHandlerBody(
       ? `${retExpr} as ${bodyCast}`
       : projRet
         ? projRet.many
-          ? `${retExpr}.map(${projWire}) as ${bodyCast}`
-          : `${projWire}(${retExpr}) as unknown`
+          ? `${mapped(projWire!)} as ${bodyCast}`
+          : `${projRet.optional ? `((row) => (row == null ? null : ${projWire}(row)))` : projWire}(${retExpr}) as unknown`
         : ret
           ? ret.isCollection
-            ? `${projected}.map((__e) => ${wireRespH(retMasked, retRepoVar!, "__e")})`
+            ? mapped(`(__e) => ${wireRespH(retMasked, retRepoVar!, "__e")}`)
             : typedResponseName
               ? `${wireRespH(retMasked, retRepoVar!, projected)} as z.infer<typeof ${typedResponseName}>`
               : `${wireRespH(retMasked, retRepoVar!, projected)}`
@@ -2983,12 +2992,15 @@ export function emitExternHandlerImpls(
   if (records !== undefined) out.set(contextFiles(ctx.name).recordTypes, records);
 }
 
-/** The projection a handler's declared return names (`P` or `P[]`), if any. */
-function projectionReturn(h: Handler): { name: string; many: boolean } | undefined {
-  const rt = h.returnType;
+/** The projection a handler's declared return names (`P`, `P?` or `P[]`), if any. */
+function projectionReturn(
+  h: Handler,
+): { name: string; many: boolean; optional: boolean } | undefined {
+  const optional = h.returnType?.kind === "optional";
+  const rt = h.returnType?.kind === "optional" ? h.returnType.inner : h.returnType;
   const el = rt?.kind === "array" ? rt.element : rt;
   if (el?.kind !== "entity" || el.declKind !== "projection") return undefined;
-  return { name: el.name, many: rt?.kind === "array" };
+  return { name: el.name, many: rt?.kind === "array", optional };
 }
 
 /** `v` spelled on the wire when the handler answers a scalar `money` or
