@@ -29,7 +29,7 @@ import { pyStateZero } from "./state-zero.js";
 // Python aggregates fold against private `self._field` backing + properties,
 // which doesn't fit a plain saga-state bag; so (like the Hono port) the fold
 // target is a small class with PUBLIC attributes and the appliers render via a
-// dedicated stmt renderer with `thisName: "state"` (target → `state.field`,
+// dedicated stmt renderer with `thisName: "__state"` (target → `__state.field`,
 // value → `renderPyExpr(.., { thisName: "state" })`).  These helpers live in
 // `app/host/dispatch.py` (where the handlers are); the dispatch handler's ES branch
 // (dispatch-builder.ts) folds-on-load and appends own-events.
@@ -127,8 +127,8 @@ function pyStateType(t: TypeIR): string {
  *  an internal invariant violation. */
 export function renderApplierStmt(s: StmtIR, indent: string): string {
   const target = (segments: readonly string[]): string =>
-    `state.${segments.map((x) => DOMAIN_NAMES.python.prop(x)).join(".")}`;
-  const rctx = { thisName: "state" } as const;
+    `__state.${segments.map((x) => DOMAIN_NAMES.python.prop(x)).join(".")}`;
+  const rctx = { thisName: "__state" } as const;
   const nested = (stmts: readonly StmtIR[]): string =>
     stmts.length === 0
       ? `${indent}    pass`
@@ -214,7 +214,7 @@ export function esWorkflowFoldBlock(
   const applierFns = (wf.appliers ?? []).flatMap((ap) => {
     const body = ap.statements.map((s) => renderApplierStmt(s, "    "));
     return [
-      `def _apply_${DOMAIN_NAMES.python.stem(wf.name)}_${DOMAIN_NAMES.python.stem(ap.event)}(state: ${T}, ${DOMAIN_NAMES.python.binding(ap.param)}: ${ap.event}) -> None:`,
+      `def _apply_${DOMAIN_NAMES.python.stem(wf.name)}_${DOMAIN_NAMES.python.stem(ap.event)}(__state: ${T}, ${DOMAIN_NAMES.python.binding(ap.param)}: ${ap.event}) -> None:`,
       ...(body.length > 0 ? body : ["    pass"]),
       "",
     ];

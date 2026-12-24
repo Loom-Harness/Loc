@@ -381,14 +381,14 @@ export function buildPyRepositoryFile(
         "        rows = (",
         `            await self._session.execute(${R.select}(${root})${allWhere}.order_by(*__order_by).limit(page_size).offset(offset))`,
         "        ).scalars().all()",
-        `        items = ${hydrateListExpr(agg)}`,
+        `        items = ${hydrateListExpr(agg, "rows")}`,
         findExecutedLine(agg, "all", "total"),
         `        return ${R.PagedResult}(items=items, page=page, page_size=page_size, total=total, total_pages=total_pages)`,
       ]
     : [
         `    async def all(self) -> list[${aggRef(agg)}]:`,
         `        rows = (await self._session.execute(${R.select}(${root})${allWhere})).scalars().all()`,
-        `        return ${hydrateListExpr(agg)}`,
+        `        return ${hydrateListExpr(agg, "rows")}`,
       ];
 
   const body = lines(
@@ -427,7 +427,7 @@ export function buildPyRepositoryFile(
     "",
     `    async def find_many_by_ids(self, ids: list[${pyIdType(agg.name)}]) -> list[${aggRef(agg)}]:`,
     `        rows = (await self._session.execute(${R.select}(${root}).where(${root}.id.in_(list(ids))))).scalars().all()`,
-    `        return ${hydrateListExpr(agg)}`,
+    `        return ${hydrateListExpr(agg, "rows")}`,
     ...queryProjectionViews(agg, ctx).flatMap((v) => ["", viewFindMethod(agg, v, ctx)]),
     ...aggregateRetrievals(agg, ctx).flatMap((r) => ["", runMethod(agg, r, ctx)]),
     "",
@@ -551,28 +551,28 @@ export function relationalFindMethod(
       : undefined;
     return lines(
       `    async def ${N.op(find.name)}(${sig}) -> ${R.PagedResult}[${aggRef(agg)}]:`,
-      "        offset = (page - 1) * page_size",
+      "        __offset = (page - 1) * page_size",
       ...pyClientSortLines(root, agg, declaredOrder),
-      `        total = (`,
+      `        __total = (`,
       `            await self._session.execute(${R.select}(${R.func}.count()).select_from(${root})${where})`,
       "        ).scalar_one()",
-      "        total_pages = (total + page_size - 1) // page_size if page_size > 0 else 0",
-      `        rows = (`,
-      `            await self._session.execute(${R.select}(${root})${where}.order_by(*__order_by).limit(page_size).offset(offset))`,
+      "        __total_pages = (__total + page_size - 1) // page_size if page_size > 0 else 0",
+      `        __rows = (`,
+      `            await self._session.execute(${R.select}(${root})${where}.order_by(*__order_by).limit(page_size).offset(__offset))`,
       "        ).scalars().all()",
-      `        items = ${hydrateListExpr(agg, bulkHydrate)}`,
-      findExecutedLine(agg, find.name, "total"),
-      `        return ${R.PagedResult}(items=items, page=page, page_size=page_size, total=total, total_pages=total_pages)`,
+      `        __items = ${hydrateListExpr(agg, "__rows", bulkHydrate)}`,
+      findExecutedLine(agg, find.name, "__total"),
+      `        return ${R.PagedResult}(items=__items, page=page, page_size=page_size, total=__total, total_pages=__total_pages)`,
     );
   }
   const sig = ["self", ...params].join(", ");
   if (isList) {
     return lines(
       `    async def ${N.op(find.name)}(${sig}) -> list[${aggRef(agg)}]:`,
-      `        rows = (await self._session.execute(${R.select}(${root})${where})).scalars().all()`,
-      `        items = ${hydrateListExpr(agg, bulkHydrate)}`,
-      findExecutedLine(agg, find.name, "len(items)"),
-      "        return items",
+      `        __rows = (await self._session.execute(${R.select}(${root})${where})).scalars().all()`,
+      `        __items = ${hydrateListExpr(agg, "__rows", bulkHydrate)}`,
+      findExecutedLine(agg, find.name, "len(__items)"),
+      "        return __items",
     );
   }
   // A natural-key `getBy` answers the find-absence 404, never a `None`.
@@ -610,7 +610,7 @@ export function relationalFindMethod(
  * relational branch uses, so an unknown `?sort=` key can never reach an
  * attribute name, and the default order is the id.
  *
- * `loadLines` binds `items`; `filteredExpr` is the caller's own comprehension
+ * `loadLines` binds `__items`; `filteredExpr` is the caller's own comprehension
  * over it, so each builder keeps its capability-filter composition.
  */
 export function pyInMemoryPagedFind(
@@ -626,9 +626,9 @@ export function pyInMemoryPagedFind(
   return lines(
     `    async def ${N.op(find.name)}(${opts.sig}) -> ${R.PagedResult}[${aggRef(agg)}]:`,
     ...opts.loadLines,
-    `        matched = ${opts.filteredExpr}`,
-    "        total = len(matched)",
-    "        total_pages = (total + page_size - 1) // page_size if page_size > 0 else 0",
+    `        __matched = ${opts.filteredExpr}`,
+    "        __total = len(__matched)",
+    "        __total_pages = (__total + page_size - 1) // page_size if page_size > 0 else 0",
     `        __sort_columns = {${sortMap}}`,
     '        __sort_field = __sort_columns.get(sort, "id")',
     // An absent key sorts last ascending (first descending); text compares by
@@ -636,11 +636,11 @@ export function pyInMemoryPagedFind(
     // route's `""` default) takes the read's declared order, one stable pass
     // per term from the last.
     ...declaredLines,
-    `        ${declaredLines.length > 0 ? "else:\n            " : ""}matched = sorted(matched, key=lambda ${self}: (lambda __key: (__key is None, __key))(getattr(${self}, __sort_field)), reverse=dir == "desc")`,
-    "        offset = (page - 1) * page_size",
-    "        page_items = matched[offset : offset + page_size]",
-    findExecutedLine(agg, find.name, "len(page_items)"),
-    `        return ${R.PagedResult}(items=page_items, page=page, page_size=page_size, total=total, total_pages=total_pages)`,
+    `        ${declaredLines.length > 0 ? "else:\n            " : ""}__matched = sorted(__matched, key=lambda ${self}: (lambda __key: (__key is None, __key))(getattr(${self}, __sort_field)), reverse=dir == "desc")`,
+    "        __offset = (page - 1) * page_size",
+    "        __page_items = __matched[__offset : __offset + page_size]",
+    findExecutedLine(agg, find.name, "len(__page_items)"),
+    `        return ${R.PagedResult}(items=__page_items, page=page, page_size=page_size, total=__total, total_pages=__total_pages)`,
   );
 }
 
@@ -656,7 +656,7 @@ function pyDeclaredOrderLines(find: FindIR, self: string): string[] {
       .reverse()
       .map(
         (t) =>
-          `            matched = sorted(matched, key=lambda ${self}: (lambda __key: (__key is None, __key))(${self}.${N.prop(t.field)}), reverse=${t.direction === "desc" ? "True" : "False"})`,
+          `            __matched = sorted(__matched, key=lambda ${self}: (lambda __key: (__key is None, __key))(${self}.${N.prop(t.field)}), reverse=${t.direction === "desc" ? "True" : "False"})`,
       ),
   ];
 }
@@ -748,10 +748,10 @@ function viewFindMethod(
   const viewSig = ["self", ...viewParams].join(", ");
   return lines(
     `    async def ${N.op(view.name)}(${viewSig}) -> list[${aggRef(agg)}]:`,
-    `        rows = (await self._session.execute(${R.select}(${root})${where})).scalars().all()`,
-    `        items = ${hydrateListExpr(agg)}`,
-    findExecutedLine(agg, view.name, "len(items)"),
-    "        return items",
+    `        __rows = (await self._session.execute(${R.select}(${root})${where})).scalars().all()`,
+    `        __items = ${hydrateListExpr(agg, "__rows")}`,
+    findExecutedLine(agg, view.name, "len(__items)"),
+    "        return __items",
   );
 }
 
@@ -805,15 +805,15 @@ export function runMethod(
     `    async def ${name}(${params.join(", ")}) -> list[${aggRef(agg)}]:`,
     // A widened read's own retrieval (`… ignoring …`) drops the restrictions
     // its stance names; the shared retrieval carries none.
-    `        query = ${R.select}(${root})${whereClause(pred)}${orderBy}${pyIgnoringOption(retrieval)}`,
+    `        __query = ${R.select}(${root})${whereClause(pred)}${orderBy}${pyIgnoringOption(retrieval)}`,
     "        if offset is not None:",
-    "            query = query.offset(offset)",
+    "            __query = __query.offset(offset)",
     "        if limit is not None:",
-    "            query = query.limit(limit)",
-    "        rows = (await self._session.execute(query)).scalars().all()",
-    `        items = ${hydrateListExpr(agg, bulkHydrate)}`,
-    findExecutedLine(agg, name, "len(items)"),
-    "        return items",
+    "            __query = __query.limit(limit)",
+    "        __rows = (await self._session.execute(__query)).scalars().all()",
+    `        __items = ${hydrateListExpr(agg, "__rows", bulkHydrate)}`,
+    findExecutedLine(agg, name, "len(__items)"),
+    "        return __items",
   );
 }
 
@@ -823,7 +823,7 @@ export function runMethod(
  *  saving shape): the `where` is evaluated in-app over the rehydrated
  *  instances, AND-ed with the carrier's in-app capability
  *  predicate, then the `sort:` terms and the call-site
- *  `offset`/`limit` page apply to the list.  `loadLines` must bind `items` to
+ *  `offset`/`limit` page apply to the list.  `loadLines` must bind `__items` to
  *  every candidate instance. */
 export function pyInMemoryRunMethod(
   agg: EnrichedAggregateIR,
@@ -860,20 +860,20 @@ export function pyInMemoryRunMethod(
     .reverse()
     .map(
       (t) =>
-        `        result.sort(key=lambda ${self}: (lambda __key: (__key is None, __key))(${self}.${t.path.map((s) => N.prop(s.name)).join(".")})${t.direction === "desc" ? ", reverse=True" : ""})`,
+        `        __result.sort(key=lambda ${self}: (lambda __key: (__key is None, __key))(${self}.${t.path.map((s) => N.prop(s.name)).join(".")})${t.direction === "desc" ? ", reverse=True" : ""})`,
     );
   return lines(
     `    async def ${name}(${params.join(", ")}) -> list[${aggRef(agg)}]:`,
     ...opts.loadLines,
     ...(bindPrincipal ? [`        current_user = ${R.require_current_user}()`] : []),
-    `        result = [${self} for ${self} in items if ${conds.join(" and ")}]`,
+    `        __result = [${self} for ${self} in __items if ${conds.join(" and ")}]`,
     ...sorts,
     "        if offset is not None:",
-    "            result = result[offset:]",
+    "            __result = __result[offset:]",
     "        if limit is not None:",
-    "            result = result[:limit]",
-    findExecutedLine(agg, name, "len(result)"),
-    "        return result",
+    "            __result = __result[:limit]",
+    findExecutedLine(agg, name, "len(__result)"),
+    "        return __result",
   );
 }
 
@@ -1039,7 +1039,7 @@ function hasChildCollections(agg: EnrichedAggregateIR): boolean {
   );
 }
 
-/** How a list-returning method hydrates its `rows`: aggregates with child
+/** How a list-returning method hydrates its rows: aggregates with child
  *  collections route through the bulk `_hydrate_many` (one `WHERE … IN` per
  *  child type instead of one SELECT per row); scalar-only aggregates keep the
  *  per-row comprehension (no N+1 to avoid).
@@ -1049,10 +1049,10 @@ function hasChildCollections(agg: EnrichedAggregateIR): boolean {
  *  reuse the shared find emitters yet load the whole aggregate from a single
  *  jsonb column (no per-row child SELECT → no `_hydrate_many` emitted).  Those
  *  callers pass `false` so the find methods stay on the per-row comprehension. */
-function hydrateListExpr(agg: EnrichedAggregateIR, bulkHydrate = true): string {
+function hydrateListExpr(agg: EnrichedAggregateIR, rows: string, bulkHydrate = true): string {
   return bulkHydrate && hasChildCollections(agg)
-    ? "await self._hydrate_many(rows)"
-    : "[await self._hydrate(row) for row in rows]";
+    ? `await self._hydrate_many(${rows})`
+    : `[await self._hydrate(row) for row in ${rows}]`;
 }
 
 /** TPH assert-narrow lines: a concrete kind's OWN columns are nullable on the

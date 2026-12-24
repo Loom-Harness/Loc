@@ -202,7 +202,7 @@ export function buildPyEventSourcedRepositoryFile(
       "",
       pyInMemoryRunMethod(agg, r, ctx, {
         loadLines: [
-          `        items = await ${allCond == null ? "self.all()" : "self._all_unfiltered()"}`,
+          `        __items = await ${allCond == null ? "self.all()" : "self._all_unfiltered()"}`,
         ],
       }),
     ]),
@@ -400,23 +400,23 @@ function inMemoryFind(agg: EnrichedAggregateIR, find: FindIR, load = "self.all()
   if (pagedReturn(find.returnType)) {
     return pyInMemoryPagedFind(agg, find, {
       sig: ["self", ...params, ...PY_PAGED_FIND_PARAMS].join(", "),
-      loadLines: [`        items = await ${load}`],
-      filteredExpr: `[${self} for ${self} in items if ${pred}]`,
+      loadLines: [`        __items = await ${load}`],
+      filteredExpr: `[${self} for ${self} in __items if ${pred}]`,
     });
   }
   if (find.returnType.kind === "array") {
     return lines(
       `    async def ${N.op(find.name)}(${sig}) -> list[${aggRef(agg)}]:`,
-      `        result = [${self} for ${self} in await ${load} if ${pred}]`,
-      findExecutedLine(agg, find.name, "len(result)"),
-      "        return result",
+      `        __result = [${self} for ${self} in await ${load} if ${pred}]`,
+      findExecutedLine(agg, find.name, "len(__result)"),
+      "        return __result",
     );
   }
   return lines(
     `    async def ${N.op(find.name)}(${sig}) -> ${aggRef(agg)} | None:`,
-    `        matches = [${self} for ${self} in await ${load} if ${pred}]`,
-    findExecutedLine(agg, find.name, "len(matches)"),
-    "        return matches[0] if matches else None",
+    `        __matches = [${self} for ${self} in await ${load} if ${pred}]`,
+    findExecutedLine(agg, find.name, "len(__matches)"),
+    "        return __matches[0] if __matches else None",
   );
 }
 

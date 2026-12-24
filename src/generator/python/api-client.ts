@@ -313,7 +313,9 @@ export function emitPythonApiClients(
           // A bare-array find has no envelope to name, so each row validates
           // individually — mypy --strict needs the comprehension typed, which
           // the declared `list[...]` return already provides.
-          body.push(`        return [${modelName}.model_validate(row) for row in __response.json()]`);
+          body.push(
+            `        return [${modelName}.model_validate(row) for row in __response.json()]`,
+          );
         } else if (adapter) {
           body.push(`        return ${adapter}.validate_python(__response.json())`);
         } else if (modelName) {

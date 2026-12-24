@@ -211,8 +211,8 @@ export function buildPyDocumentRepositoryFile(
       "",
       pyInMemoryRunMethod(agg, r, ctx, {
         loadLines: [
-          `        rows = (await self._session.execute(${R.select}(${row}).order_by(${row}.id))).scalars().all()`,
-          `        items = [${fromDocCall("__row")} for __row in rows]`,
+          `        __rows = (await self._session.execute(${R.select}(${row}).order_by(${row}.id))).scalars().all()`,
+          `        __items = [${fromDocCall("__row")} for __row in __rows]`,
         ],
         capability: documentCapabilityBody(agg, self, {
           bypassAll: r.bypassAll,
@@ -393,53 +393,60 @@ function findMethod(
     const findCond = find.filter ? renderPyExpr(find.filter, { thisName: self }) : undefined;
     const conds = [cap?.expr, findCond].filter((c): c is string => c != null).map((c) => `(${c})`);
     const filtered =
-      conds.length > 0 ? `[${self} for ${self} in items if ${conds.join(" and ")}]` : "items";
+      conds.length > 0 ? `[${self} for ${self} in __items if ${conds.join(" and ")}]` : "__items";
     const loadLines = [
       // ORDER BY id — see the node/java note: an unordered select over the
       // document table answers in Postgres heap order, which moves a row when
       // `update` rewrites its tuple.  `id` is the primary key.
-      `        rows = (await self._session.execute(${R.select}(${schemaRow(rowClassName(agg.name))}).order_by(${schemaRow(rowClassName(agg.name))}.id))).scalars().all()`,
+      `        __rows = (await self._session.execute(${R.select}(${schemaRow(rowClassName(agg.name))}).order_by(${schemaRow(rowClassName(agg.name))}.id))).scalars().all()`,
       ...(bindPrincipal ? [`        current_user = ${R.require_current_user}()`] : []),
       aggregateIsVersioned(agg)
-        ? `        items = [_${N.stem(agg.name)}_from_doc(__row.data, __row.${ROW_VERSION_COLUMN}) for __row in rows]`
-        : `        items = [_${N.stem(agg.name)}_from_doc(__row.data) for __row in rows]`,
+        ? `        __items = [_${N.stem(agg.name)}_from_doc(__row.data, __row.${ROW_VERSION_COLUMN}) for __row in __rows]`
+        : `        __items = [_${N.stem(agg.name)}_from_doc(__row.data) for __row in __rows]`,
     ];
     if (isPaged) {
       return pyInMemoryPagedFind(agg, find, { sig: pagedSig, loadLines, filteredExpr: filtered });
     }
     out = [`    async def ${N.op(find.name)}(${sig}) -> ${ret}:`, ...loadLines];
     if (isList) {
-      out.push(`        result = ${filtered}`);
-      out.push(findExecutedLine(agg, find.name, "len(result)"));
-      out.push("        return result");
+      out.push(`        __result = ${filtered}`);
+      out.push(findExecutedLine(agg, find.name, "len(__result)"));
+      out.push("        return __result");
     } else {
-      out.push(`        matches = ${filtered}`);
-      out.push(findExecutedLine(agg, find.name, "len(matches)"));
+      out.push(`        __matches = ${filtered}`);
+      out.push(findExecutedLine(agg, find.name, "len(__matches)"));
       out.push(
-        isOptional ? "        return matches[0] if matches else None" : "        return matches[0]",
+        isOptional
+          ? "        return __matches[0] if __matches else None"
+          : "        return __matches[0]",
       );
     }
     return out.join("\n");
   }
 
-  const filtered = pred ? `[${self} for ${self} in items if ${pred}]` : "items";
+  const filtered = pred ? `[${self} for ${self} in __items if ${pred}]` : "__items";
   if (isPaged) {
     return pyInMemoryPagedFind(agg, find, {
       sig: pagedSig,
-      loadLines: ["        items = await self.all()"],
+      loadLines: ["        __items = await self.all()"],
       filteredExpr: filtered,
     });
   }
-  out = [`    async def ${N.op(find.name)}(${sig}) -> ${ret}:`, "        items = await self.all()"];
+  out = [
+    `    async def ${N.op(find.name)}(${sig}) -> ${ret}:`,
+    "        __items = await self.all()",
+  ];
   if (isList) {
-    out.push(`        result = ${filtered}`);
-    out.push(findExecutedLine(agg, find.name, "len(result)"));
-    out.push("        return result");
+    out.push(`        __result = ${filtered}`);
+    out.push(findExecutedLine(agg, find.name, "len(__result)"));
+    out.push("        return __result");
   } else {
-    out.push(`        matches = ${filtered}`);
-    out.push(findExecutedLine(agg, find.name, "len(matches)"));
+    out.push(`        __matches = ${filtered}`);
+    out.push(findExecutedLine(agg, find.name, "len(__matches)"));
     out.push(
-      isOptional ? "        return matches[0] if matches else None" : "        return matches[0]",
+      isOptional
+        ? "        return __matches[0] if __matches else None"
+        : "        return __matches[0]",
     );
   }
   return out.join("\n");
