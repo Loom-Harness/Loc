@@ -149,3 +149,12 @@ export function answerProblem<S extends ContentfulStatusCode>(
   };
   return sender(c).json(body, status, { ...headers, "content-type": "application/problem+json" });
 }
+
+/** Push one serialized value onto a server-sent event stream. */
+export function sseEvent(
+  stream: { writeSSE(message: { data: string; event: string }): Promise<void> },
+  event: string,
+  data: Wire<object>,
+): Promise<void> {
+  return stream.writeSSE({ data: JSON.stringify(data), event });
+}
