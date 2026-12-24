@@ -57,6 +57,13 @@ import { valueCollectionsFor } from "../../../ir/util/value-collections.js";
 import { lines } from "../../../util/code-builder.js";
 import { snake } from "../../../util/naming.js";
 
+/** `digest`: how a key names its tenant and its uploader.  The tenant purge
+ *  (`ops-jobs-builder.ts`) tells a tenant's files by it. */
+export const FILE_KEY_DIGEST_TS: readonly string[] = [
+  "const digest = (uuid: string, id: string): string =>",
+  '  createHash("sha256").update(`${uuid}\\0${id}`).digest("hex").slice(0, 32);',
+];
+
 /** A field path on an aggregate's wire shape that ends in a `File`. */
 type FilePath = readonly string[];
 
@@ -282,8 +289,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "/** The principal of the request in flight; null for an anonymous caller. */",
       `const principal = (): ${user} | null => (requestContext()?.currentUser ?? null) as ${user} | null;`,
       "",
-      "const digest = (uuid: string, id: string): string =>",
-      '  createHash("sha256").update(`${uuid}\\0${id}`).digest("hex").slice(0, 32);',
+      ...FILE_KEY_DIGEST_TS,
       "",
       "/** The two shapes a stored key has: minted here, or a bare uuid. */",
       "const KEY_SHAPE =",
