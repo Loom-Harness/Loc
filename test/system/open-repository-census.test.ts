@@ -7,6 +7,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { openRepository } from "../../src/generator/typescript/open-repository.js";
+import { expectReach } from "../_helpers/census-reach.js";
 
 const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../src");
 const HOME = "generator/typescript/open-repository.ts";
@@ -36,6 +37,7 @@ describe("opening a repository", () => {
   );
 
   it("is spelled by `openRepository` alone", () => {
+    expectReach("node emitter files", files.length, 116);
     const rel = (f: string) => path.relative(src, f);
     const found = files
       .filter((f) => rel(f) !== HOME)

@@ -12,7 +12,10 @@
 // whether it is closed, whether it is a partner) is read through the `work` it
 // opens on, so it sees the body's own transaction and is asked as the new caller.
 
+import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { authModule, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
+import { T } from "../../../generator/typescript/ts-symbols.js";
+import { wireStatus } from "../../../ir/util/wire-policy.js";
 import { lines } from "../../../util/code-builder.js";
 
 /** What the model decides about the module. */
@@ -87,7 +90,6 @@ export function renderCallers(plan: CallersPlan): string {
     "// ambient one.  `inTenant` and `asPrincipal` are the two `with` blocks.",
     'import { randomUUID } from "node:crypto";',
     'import type { Context } from "hono";',
-    `import { ForbiddenError } from "${NODE_MODULES.errors}";`,
     `import { requestContext, requestContextStore, requestLog } from "${obsModule("als")}";`,
     `import { baseLogger } from "${obsModule("log")}";`,
     `import { anonymousScope, type Caller, type PrincipalScope, principalScope, type ReactionScope, reactionScope } from "${NODE_MODULES.store}";`,
@@ -189,7 +191,7 @@ export function renderCallers(plan: CallersPlan): string {
     "",
     "/** The tenant an insert is stamped with; `refusal` says what the caller lacks. */",
     "export function stampedTenant(caller: SignedIn, refusal: string): string {",
-    '  if (caller.tenant === null || caller.tenant === "") throw new ForbiddenError(refusal);',
+    `  if (caller.tenant === null || caller.tenant === "") throw new ${T.ForbiddenError}(refusal);`,
     "  return caller.tenant;",
     "}",
     "",
@@ -287,8 +289,8 @@ function renderInTenant(plan: CallersPlan): string[] {
     ...(plan.closable
       ? [
           "  if (await lookups().isClosed(work, target)) {",
-          '    requestLog().warn({ event: "org_closed_denied", tenant_context: target, status: 403 }, "org closed");',
-          '    throw new ForbiddenError("Forbidden: the organization is closed");',
+          `    ${renderHonoStoreLogCall("orgClosedDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
+          `    throw new ${T.ForbiddenError}("Forbidden: the organization is closed");`,
           "  }",
         ]
       : []),
