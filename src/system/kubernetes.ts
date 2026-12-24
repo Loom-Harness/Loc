@@ -12,9 +12,10 @@ import {
 } from "../generator/_channels/bindings.js";
 import { OTEL_ENDPOINT_ENV, OTEL_SERVICE_NAME_ENV } from "../generator/_obs/tracing.js";
 import { adapterSettings, portBinding } from "../ir/plan/ports.js";
-import type { DeployableIR, SystemIR } from "../ir/types/loom-ir.js";
+import type { DeclaredSystemIR, DeployableIR } from "../ir/types/loom-ir.js";
 import { apiResourceBindings } from "../ir/util/api-resource-binding.js";
 import { gatewaysOf } from "../ir/util/gateway.js";
+import { deployableView } from "../ir/util/tenancy-view.js";
 import { oidcClientSecretEnv } from "../platform/operations-env.js";
 import { platformFor } from "../platform/registry.js";
 import {
@@ -174,7 +175,7 @@ function exposesUi(d: DeployableIR): boolean {
 }
 
 /** Build the shared workload model for every deployable in the system. */
-export function buildWorkloads(sys: SystemIR): WorkloadModel[] {
+export function buildWorkloads(sys: DeclaredSystemIR): WorkloadModel[] {
   // A gateway runs no workload in a cluster: its Ingress is the front door
   // (`renderGatewayIngressRules`).
   const workloadDeployables = sys.deployables.filter(
@@ -183,7 +184,8 @@ export function buildWorkloads(sys: SystemIR): WorkloadModel[] {
   return workloadDeployables.map((d) => {
     const platform = platformFor(d.platform);
     const slug = serviceSlug(d.name);
-    const shape = platform.composeService({ deployable: d, sys, slug });
+    const view = deployableView(sys, d);
+    const shape = platform.composeService({ deployable: d, sys: view, slug });
     const name = kName(d.name);
     const configEnv: WorkloadEnv[] = [];
     const dbEnv: SecretEnv[] = [];
@@ -261,7 +263,7 @@ export function buildWorkloads(sys: SystemIR): WorkloadModel[] {
     // A confidential OIDC client's secret: a Secret slot the operator fills.
     const clientSecret = platform.isFrontend
       ? undefined
-      : oidcClientSecretEnv({ deployable: d, sys });
+      : oidcClientSecretEnv({ deployable: d, sys: view });
     if (clientSecret) {
       secretEnv.push({
         name: clientSecret,
@@ -281,7 +283,7 @@ export function buildWorkloads(sys: SystemIR): WorkloadModel[] {
       ]),
     );
     const deployEnv: WorkloadEnv[] = platform.operations
-      .env({ deployable: d, sys })
+      .env({ deployable: d, sys: view })
       .filter((e) => e.need !== "optional" && !wired.has(e.name))
       .map((e) => ({ name: e.name, value: inCluster.get(e.name) ?? "" }));
     return {
@@ -341,7 +343,7 @@ export interface BrokerModel {
   files: { fileName: string; mountPath: string; content: string }[];
 }
 
-export function buildBrokers(sys: SystemIR): BrokerModel[] {
+export function buildBrokers(sys: DeclaredSystemIR): BrokerModel[] {
   const out: BrokerModel[] = [];
   for (const storageName of channelTransportStorageNames(sys)) {
     const s = sys.storages.find((st) => st.name === storageName);
@@ -439,9 +441,9 @@ function serviceSlug(name: string): string {
 // Raw-manifest rendering.  Concrete YAML with the chart's defaults baked in.
 // ---------------------------------------------------------------------------
 
-const PART_OF = (sys: SystemIR) => kName(sys.name) || "app";
+const PART_OF = (sys: DeclaredSystemIR) => kName(sys.name) || "app";
 
-function commonLabels(sys: SystemIR, name: string): string[] {
+function commonLabels(sys: DeclaredSystemIR, name: string): string[] {
   return [
     `  labels:`,
     `    app.kubernetes.io/name: ${name}`,
@@ -449,7 +451,7 @@ function commonLabels(sys: SystemIR, name: string): string[] {
   ];
 }
 
-function renderDeployment(sys: SystemIR, w: WorkloadModel): string {
+function renderDeployment(sys: DeclaredSystemIR, w: WorkloadModel): string {
   const lines: string[] = [];
   lines.push("apiVersion: apps/v1");
   lines.push("kind: Deployment");
@@ -524,7 +526,7 @@ function renderDeployment(sys: SystemIR, w: WorkloadModel): string {
   return lines.join("\n") + "\n";
 }
 
-function renderService(sys: SystemIR, w: WorkloadModel): string {
+function renderService(sys: DeclaredSystemIR, w: WorkloadModel): string {
   const lines: string[] = [];
   lines.push("apiVersion: v1");
   lines.push("kind: Service");
@@ -542,7 +544,7 @@ function renderService(sys: SystemIR, w: WorkloadModel): string {
   return lines.join("\n") + "\n";
 }
 
-function renderConfigMap(sys: SystemIR, w: WorkloadModel): string {
+function renderConfigMap(sys: DeclaredSystemIR, w: WorkloadModel): string {
   const lines: string[] = [];
   lines.push("apiVersion: v1");
   lines.push("kind: ConfigMap");
@@ -556,7 +558,7 @@ function renderConfigMap(sys: SystemIR, w: WorkloadModel): string {
   return lines.join("\n") + "\n";
 }
 
-function renderSecret(sys: SystemIR, workloads: WorkloadModel[]): string {
+function renderSecret(sys: DeclaredSystemIR, workloads: WorkloadModel[]): string {
   const lines: string[] = [];
   lines.push("apiVersion: v1");
   lines.push("kind: Secret");
@@ -578,7 +580,7 @@ function renderSecret(sys: SystemIR, workloads: WorkloadModel[]): string {
 
 /** Raw broker workload — Deployment + Service (+ file ConfigMap), the
  *  chart-defaults view of the enabled-gated broker subchart (5b). */
-function renderBroker(sys: SystemIR, b: BrokerModel): string {
+function renderBroker(sys: DeclaredSystemIR, b: BrokerModel): string {
   const lines: string[] = [];
   if (b.files.length > 0) {
     lines.push("apiVersion: v1");
@@ -715,7 +717,7 @@ const GATEWAY_SELF_NGINX = [
  *  the indented label block under a `labels:` key.  Undefined when the gateway
  *  lists no apps: then the Ingress alone is the front door. */
 export function renderGatewaySelfObjects(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   gateway: DeployableIR,
   name: string,
   labels: string[],
@@ -788,7 +790,7 @@ export function renderGatewaySelfObjects(
   return lines.join("\n") + "\n";
 }
 
-function renderGatewayIngress(sys: SystemIR, gateway: DeployableIR): string {
+function renderGatewayIngress(sys: DeclaredSystemIR, gateway: DeployableIR): string {
   const name = kName(gateway.name);
   const lines: string[] = [];
   lines.push("apiVersion: networking.k8s.io/v1");
@@ -808,7 +810,7 @@ function renderGatewayIngress(sys: SystemIR, gateway: DeployableIR): string {
  *  chart.  A frontend's own Ingress is omitted (the chart ships it disabled by
  *  default); a gateway's is rendered, host-less, as the chart enables it. */
 export function renderKubernetesManifests(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   translations?: GatewayTranslations,
 ): Map<string, string> {
   const out = emissionSink("system/kubernetes");

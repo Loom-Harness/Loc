@@ -54,6 +54,13 @@ export {
   listenerDurableEvents,
 } from "./channel-plan.js";
 export {
+  type ClosableRegistry,
+  closableRegistry,
+  hostedClosableRegistry,
+  servesClosableTenancy,
+  servesUnseenClosing,
+} from "./closed-org.js";
+export {
   type CodeLayout,
   type CodeRole,
   codeLayout,
@@ -184,6 +191,7 @@ export {
   membershipAdmitsSwitch,
   membershipRole,
   membershipRoleExemptRoutes,
+  orglessEntryRoutes,
 } from "./membership-role.js";
 export {
   type AppendStmtIR,

@@ -41,6 +41,7 @@ const { parseProject } = await OUT("cli/project.js");
 const { sweepFacts, hasSomethingToProtect } = await OUT("conformance/sweep-facts.js");
 const { findingKey } = await OUT("conformance/sweep.js");
 const { serviceSlug } = await OUT("util/service-slug.js");
+const { deployableView } = await OUT("ir/util/tenancy-view.js");
 
 const CLI = process.env.LOOM_SWEEP_CLI ? resolve(process.env.LOOM_SWEEP_CLI) : undefined;
 const JOBS = Number(process.env.LOOM_SWEEP_JOBS ?? 4);
@@ -68,8 +69,9 @@ async function sweepCase(c) {
     sys.deployables
       .filter((d) => d.platform === "node" || d.platform.startsWith("node@"))
       .map((d) => {
-        const contexts = sys.subdomains.flatMap((s) => s.contexts).filter((x) => d.contextNames.includes(x.name));
-        return { deployable: d, facts: sweepFacts(sys, d, contexts) };
+        const view = deployableView(sys, d);
+        const contexts = view.subdomains.flatMap((s) => s.contexts).filter((x) => d.contextNames.includes(x.name));
+        return { deployable: d, facts: sweepFacts(view, d, contexts) };
       }),
   );
   if (targets.length === 0) return [{ skipped: "no node backend" }];

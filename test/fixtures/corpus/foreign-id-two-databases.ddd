@@ -30,16 +30,22 @@ system ForeignIdTwoDatabases {
       }
     }
 
-    context Customers has handlers {
-      aggregate Customer is tenantOwned, optimisticallyConcurrent {
+    context Regions has handlers {
+      aggregate Region is optimisticallyConcurrent {
         name: string
         create(name: string) { name := name }
       }
-      aggregate Vault is tenantOwned, optimisticallyConcurrent {
+    }
+    context Customers has handlers, multitenancy {
+      aggregate Customer is optimisticallyConcurrent {
+        name: string
+        create(name: string) { name := name }
+      }
+      aggregate Vault is optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
       }
-      aggregate Dossier is tenantOwned, optimisticallyConcurrent {
+      aggregate Dossier is optimisticallyConcurrent {
         title: string
         sealed: bool
         create(title: string, sealed: bool) {
@@ -47,23 +53,19 @@ system ForeignIdTwoDatabases {
           sealed := sealed
         }
       }
-      aggregate Region is optimisticallyConcurrent {
-        name: string
-        create(name: string) { name := name }
-      }
       policy {
         read Vault requires currentUser.role == manager
         allow local on Dossier as f where !f.sealed
       }
     }
 
-    context Orders has handlers {
-      aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
+    context Orders has handlers, multitenancy {
+      aggregate Order is optimisticallyConcurrent has crud {
         item: string
         customer: Customers.Customer id
         vault: Customers.Vault id?
         dossier: Customers.Dossier id?
-        regions: Customers.Region id[]
+        regions: Regions.Region id[]
         partner: Accounts.Org id?
       }
     }
@@ -74,12 +76,13 @@ system ForeignIdTwoDatabases {
   storage pg { type: postgres }
   storage crm { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: crm }
+  resource regionsState { for: Regions, kind: state, use: crm }
   resource customersState { for: Customers, kind: state, use: crm, shape: { Dossier: document } }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Accounts, Customers, Orders]
-    dataSources: [accountsState, customersState, ordersState]
+    contexts: [Accounts, Regions, Customers, Orders]
+    dataSources: [accountsState, regionsState, customersState, ordersState]
     serves: SalesApi
     port: 4000
     auth: required

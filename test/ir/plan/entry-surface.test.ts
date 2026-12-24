@@ -16,11 +16,12 @@ import { routeSlot } from "../../../src/ir/util/api-surface.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/index.js";
 import { deployableFiles, mountedRoutes } from "../../_helpers/mounted-entries.js";
+import { systemsOf, theSystem } from "../../_helpers/system-view.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 async function surfaceOf(feature: string, deployable = "d"): Promise<EntrySurface> {
   const loom = await buildLoomModel(corpusSourceFor(feature, "node"));
-  for (const sys of loom.systems) {
+  for (const sys of systemsOf(loom)) {
     const d = sys.deployables.find((x) => x.name === deployable);
     if (!d) continue;
     const contexts = sys.subdomains
@@ -114,7 +115,7 @@ system Gw {
 language Domain { term Product { plural: Products } }
 `;
     const surfaceOfSite = async (source: string): Promise<EntrySurface> => {
-      const sys = (await buildLoomModel(source)).systems[0]!;
+      const sys = theSystem(await buildLoomModel(source));
       const site = sys.deployables.find((d) => d.name === "site")!;
       return entrySurface({ deployable: site, contexts: [], sys });
     };
@@ -174,7 +175,7 @@ language Domain { term Order { plural: Orders } }
     "queryProjection",
   ];
   const slotsOf = async (src: string) => {
-    const sys = (await buildLoomModel(src)).systems[0]!;
+    const sys = theSystem(await buildLoomModel(src));
     const contexts = sys.subdomains.flatMap((x) => x.contexts);
     const planned = httpEntries(entrySurface({ deployable: sys.deployables[0]!, contexts, sys }));
     const mounted = mountedRoutes("node", deployableFiles(await generateSystemFiles(src), "d"));
