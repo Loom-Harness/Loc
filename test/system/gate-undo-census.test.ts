@@ -22,6 +22,7 @@ import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { errorsIn } from "../_helpers/generated-tsc.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { LIVE_FENCES } from "../_helpers/live-fences.js";
 import {
   aggregateFacts,
   gateFacts,
@@ -275,8 +276,12 @@ interface Row {
   readonly on: VariantId;
   readonly edits: readonly Edit[];
   readonly refusedBy: readonly Refuser[];
-  /** Why nobody refuses it: a row with no refuser is a finding. */
-  readonly open?: string;
+  /** Why nobody refuses it yet, the issue that closes it, and the day it is due. */
+  readonly open?: {
+    readonly deferred: string;
+    readonly blockedBy: string;
+    readonly reviewUntil: string;
+  };
 }
 
 const body = (act: string, from: string | RegExp, to: string): Edit => ({
@@ -405,7 +410,11 @@ const ROWS: readonly Row[] = [
       { file: DISPATCH, from: "principalScope }", to: "principalScope, reactionScope }" },
     ],
     refusedBy: [],
-    open: "any module may make a caller; it closes when the makers join the import table",
+    open: {
+      deferred: "any module may make a caller; it closes when the makers join the import table",
+      blockedBy: "#7878",
+      reviewUntil: "2027-01-23",
+    },
   },
   // Gates: the gated function hollowed out.
   ...(["newOrder", "shipOrder", "reopenOrder", "settleOrder", "destroyOrder"] as const).map(
@@ -645,7 +654,11 @@ const ROWS: readonly Row[] = [
         },
       ],
       refusedBy: [],
-      open: "a handler answers `unknown`; it closes when every exit goes through `answer()`",
+      open: {
+        deferred: "a handler answers `unknown`; tsc refuses it once `answer()` is the only exit",
+        blockedBy: "#7877",
+        reviewUntil: "2027-01-23",
+      },
     },
     {
       undo: "a body marks a value as serialized",
@@ -707,6 +720,16 @@ describe("the undo table", () => {
   it("covers every way a rule is applied", () => {
     expectReach("undo rows", ROWS.length, 36);
     for (const r of ROWS) expect(r.refusedBy.length === 0, r.undo).toBe(r.open !== undefined);
+  });
+
+  it("a row nobody refuses is deferred to live work, for sixty days at most", () => {
+    const due = (day: string): number => Date.parse(`${day}T23:59:59Z`) - Date.now();
+    for (const { undo, open } of ROWS) {
+      if (!open) continue;
+      expect(LIVE_FENCES, undo).toHaveProperty([open.blockedBy]);
+      expect(due(open.reviewUntil), `${undo}: the deferral is past its day`).toBeGreaterThan(0);
+      expect(due(open.reviewUntil), `${undo}: parked too far out`).toBeLessThan(60 * 86_400_000);
+    }
   });
 
   it.each(ROWS.map((r) => [r.on, r.undo, r] as const))("%s: %s", (_on, _undo, row) => {
