@@ -25,6 +25,7 @@ import {
   stampingCapabilities,
 } from "../../plan/imported-stamps.js";
 import { hasStateRow, isWorkflowSelfType, refsRead } from "../../plan/index.js";
+import { isTenantLoop } from "../../plan/tenant-loop.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
 import { verbsForKind } from "../../resource-verbs.js";
@@ -2336,7 +2337,8 @@ function validateWorkflowStatements(
         // aggregate-array producer in v1).  A bare `ref` to such a
         // binding is the supported shape.
         const iterableBinding = st.iterable.kind === "ref" ? st.iterable.name : undefined;
-        const isArrayBinding = iterableBinding ? arrayBindingAgg.has(iterableBinding) : false;
+        const isArrayBinding =
+          isTenantLoop(st) || (iterableBinding ? arrayBindingAgg.has(iterableBinding) : false);
         if (st.varAggName === "Unknown" || !isArrayBinding) {
           diags.push({
             severity: "error",
