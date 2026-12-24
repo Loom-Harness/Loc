@@ -1309,12 +1309,15 @@ still drops a masked field's change from the history for a caller who fails the
 predicate.
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
 
+On **node** the redaction is in the aggregate's serializer,
+`<context>/<aggregate>.wire.ts`: each masked field is one expression, and a
+second function gives the full copy the audit trail stores
+([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)).
+
 ```ts
-// generated (Hono) — the aggregate's read serializer
-toWireMasked(root: Person, currentUser: User | null): unknown {
-  const wire = this.toWire(root) as Record<string, unknown>;
-  if (!(currentUser !== null && ((currentUser.permissions).includes("hr.salaryUnmask")))) wire.salary = null;
-  return wire;
+// generated (Hono) — people/person.wire.ts
+export function personWire(root: Person, currentUser: User | null) {
+  return wire({ id: root.id as string, name: root.name, salary: currentUser !== null && ((currentUser.permissions).includes("people.salaryUnmask")) ? root.salary.toFixed(4, Decimal.ROUND_HALF_EVEN) : null, rowVersion: root.rowVersion });
 }
 ```
 
@@ -1401,9 +1404,9 @@ The root's response serializer is then the redacting one, even when no root fiel
 is masked, and it descends into the containment:
 
 ```ts
-// generated (Hono) — `toWireMasked`
-for (const __m0 of (wire["comments"] ?? []) as Record<string, unknown>[]) {
-  if (!(currentUser !== null && (currentUser.role === "agent"))) __m0.internal = null;
+// generated (Hono) — people/ticket.wire.ts
+export function ticketWire(root: Ticket, currentUser: User | null) {
+  return wire({ id: root.id as string, subject: root.subject, rowVersion: root.rowVersion, comments: root.comments.map((e: Comment) => ({ id: e.id as string, body: e.body, internal: currentUser !== null && (currentUser.role === "agent") ? e.internal : null })) });
 }
 ```
 
@@ -1418,6 +1421,7 @@ wire =
   end)
 ```
 
+Node writes the part's masked member inside the root's serializer, as above;
 Python walks the same plan in `to_wire_masked`; .NET wraps the part's argument
 inside the inlined `new CommentResponse(...)` projection; Java gives
 `CommentResponse` its own `fromMasked`, which the root's `fromMasked` maps the
@@ -1512,9 +1516,8 @@ aggregate Employee is optimisticallyConcurrent, has crud {
 ```
 
 ```ts
-// generated (Hono) — the masked serializer nulls the derived too
-if (!(currentUser !== null && ((currentUser.permissions).includes("hr.unmask")))) wire.salary = null;
-if (!(currentUser !== null && ((currentUser.permissions).includes("hr.unmask")))) wire.band = null;
+// generated (Hono) — the serializer's `band` member redacts too
+band: currentUser !== null && ((currentUser.permissions).includes("hr.unmask")) ? root.band : null
 ```
 
 **Who may change a masked field.** Choosing the stored value counts as sending
@@ -1530,6 +1533,9 @@ operation reset() { pay := 0 }                                                  
 A [named policy function](#named-policy-functions) called on a masked field is
 read as if its body stood there: its result is refused, hidden or gated like the
 comparison it makes.
+
+Why one analysis and not a check per position, and why `exposed(…)` is the only
+way out: [D-MASK-FLOW](decisions/D-MASK-FLOW.md).
 
 #### Accepting that a masked value leaves — `exposed(…)`
 
