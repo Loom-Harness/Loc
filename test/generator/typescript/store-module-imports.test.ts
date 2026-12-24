@@ -6,12 +6,16 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ref } from "../../../src/generator/_imports/symbol.js";
 import { tsNamed } from "../../../src/generator/_imports/ts.js";
-import { UNCONVERTED } from "../../../src/generator/typescript/store-imports.js";
+import { MAKES_ITS_CALLER, UNCONVERTED } from "../../../src/generator/typescript/store-imports.js";
 import { TsOutputMap } from "../../../src/generator/typescript/ts-output.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const write = (file: string, text: string) => () => new TsOutputMap("t").set(file, `${text}\n`);
 const refused = /only a store module/;
+const corpus = (name: string): string =>
+  fs
+    .readFileSync(path.resolve(__dirname, `../../fixtures/corpus/${name}.ddd`), "utf8")
+    .replaceAll("__PLATFORM__", "node");
 
 describe("the database handle", () => {
   const opened = `const x = ${ref(tsNamed("~/platform/store", "sqlOf"))};`;
@@ -28,8 +32,8 @@ describe("the database handle", () => {
     expect(write("sales/bus.ts", 'import * as store from "../platform/store";')).toThrow(refused);
   });
 
-  it("leaves the scopes to every module", () => {
-    const line = 'import { type Db, tenantScope } from "../platform/store";';
+  it("leaves the types to every module", () => {
+    const line = 'import type { Caller, Db } from "../platform/store";';
     expect(write("sales/bus.ts", line)).not.toThrow();
   });
 });
@@ -71,10 +75,6 @@ describe("the tables", () => {
 });
 
 describe("the modules not converted yet", async () => {
-  const corpus = (name: string): string =>
-    fs
-      .readFileSync(path.resolve(__dirname, `../../fixtures/corpus/${name}.ddd`), "utf8")
-      .replaceAll("__PLATFORM__", "node");
   // Between them these apps need every entry.
   const apps = await Promise.all(
     ["multitenancy", "tenant-links", "projection-aggregation", "provenance"].map((name) =>
@@ -94,6 +94,27 @@ describe("the modules not converted yet", async () => {
       naming.some((file) => u.file.test(file)),
       `no app needs it: delete the entry for ${u.rows}`,
     ).toBe(true);
+  });
+});
+
+describe("the shrinking list of modules that make their user's caller", async () => {
+  const files = await generateSystemFiles(corpus("fold-operating-org"));
+  const making = [...files]
+    .filter(([, text]) => /\b(principal|reaction|anonymous)Scope\(/.test(text))
+    .map(([file]) => file.split("/").slice(1).join("/"));
+
+  it.each(
+    MAKES_ITS_CALLER.map((m) => [String(m.file), m] as const),
+  )("%s still makes one", (_, m) => {
+    expect(
+      making.some((file) => m.file.test(file)),
+      `no app needs it: delete the entry for ${m.caller}`,
+    ).toBe(true);
+  });
+
+  it("opens no table", () => {
+    for (const { file } of MAKES_ITS_CALLER)
+      expect(UNCONVERTED.some((u) => String(u.file) === String(file))).toBe(false);
   });
 });
 
