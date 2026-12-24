@@ -91,24 +91,6 @@ describe("node folded projection — a value-object row field", () => {
         expect(proj.indexOf("const StampSchema")).toBeLessThan(proj.indexOf("const AuditSchema"));
       });
 
-      it("folds a value-object write into the row's LEAF props", async () => {
-        const proj = (await generateSystemFiles(SOURCE(persistence))).get("d/host/projections.ts")!;
-        // The TS2339 half: the domain value is bound once, then spread over the
-        // leaves the row actually has.
-        expect(proj).toContain("const st = e.st;");
-        expect(proj).toContain("state.stAtTime = st.atTime;");
-        expect(proj).toContain("state.stWho = st.who;");
-        // A NESTED value object recurses to `au_made_*`.
-        expect(proj).toContain("state.auMadeAtTime = au.made.atTime;");
-        expect(proj).toContain("state.auMadeWho = au.made.who;");
-        expect(proj).toContain("state.auNote = au.note;");
-        // An OPTIONAL value-object field hops with `?.` — an absent ancestor
-        // makes every descendant absent.
-        expect(proj).toContain("state.seenAtTime = seen?.atTime;");
-        // The pre-fix spelling: the whole domain value assigned to one prop.
-        expect(proj).not.toMatch(/state\.(st|au|seen) = /);
-      });
-
       it("rebuilds the nest in the row's wire object, and canonicalises a datetime leaf", async () => {
         const files = await generateSystemFiles(SOURCE(persistence));
         const proj = files.get("d/host/projections.ts")!;

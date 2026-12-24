@@ -25,7 +25,7 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
-import { memberNames } from "../../../generator/typescript/file-keys.js";
+import { FILE_KEY_DIGEST_TS, memberNames } from "../../../generator/typescript/file-keys.js";
 import {
   barrel,
   NODE_MODULES,
@@ -34,6 +34,7 @@ import {
   resourceModule,
 } from "../../../generator/typescript/layout.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
+import { fileUrlExpr } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { partTableName } from "../../../ir/enrich/storage-names.js";
 import {
@@ -54,14 +55,8 @@ import { directParentName } from "../../../ir/util/containment-parent.js";
 import { tableOwnerName } from "../../../ir/util/inheritance.js";
 import { byIdRouteFind, isAlwaysDenyGate } from "../../../ir/util/read-gates.js";
 import { resolveDataSourceConfig } from "../../../ir/util/resolve-datasource.js";
+import { FILES_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
-
-/** `digest`: how a key names its tenant and its uploader.  The tenant purge
- *  (`ops-jobs-builder.ts`) tells a tenant's files by it. */
-export const FILE_KEY_DIGEST_TS: readonly string[] = [
-  "const digest = (uuid: string, id: string): string =>",
-  '  createHash("sha256").update(`${uuid}\\0${id}`).digest("hex").slice(0, 32);',
-];
 
 export interface FilesStoreOptions {
   contexts: readonly EnrichedBoundedContextIR[];
@@ -194,7 +189,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     );
     const union = selects.join(" union ");
     const query = o.usingMikro
-      ? `(await ${conn}(${handle}).getConnection().execute(${JSON.stringify(union)}, [${[...union.matchAll(/\?::text/g)].map(() => "key").join(", ")}])) as { id: string }[]`
+      ? `(await ${conn}(${handle}).execute(${JSON.stringify(union)}, [${[...union.matchAll(/\?::text/g)].map(() => "key").join(", ")}])) as { id: string }[]`
       : `(await ${conn}(${handle}).execute(${T.sql}\`${union}\`)).rows as { id: string }[]`;
     const idType = `${T.Ids}.${agg.name}Id`;
     return [
@@ -255,24 +250,18 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "  const uuid = randomUUID();",
       `  const key = \`\${digest(uuid, ${tenantOf})}~\${digest(uuid, ${idOf})}~\${uuid}\`;`,
       `  await ${put}(key, bytes, contentType);`,
-      '  return { url: "/files/" + key, key, contentType, size: bytes.byteLength };',
+      `  return { url: ${JSON.stringify(`${FILES_PATH}/`)} + key, key, contentType, size: bytes.byteLength };`,
       "}",
       "",
-      "/** Every `File` key at `paths` of a wire value. */",
-      "function keysAt(paths: readonly (readonly string[])[], wire: unknown): Set<string> {",
-      "  const out = new Set<string>();",
-      "  const walk = (value: unknown, path: readonly string[]): void => {",
-      "    if (Array.isArray(value)) {",
-      "      for (const item of value) walk(item, path);",
-      "      return;",
-      "    }",
-      '    if (typeof value !== "object" || value === null) return;',
-      "    const [head, ...tail] = path;",
-      "    if (head !== undefined) walk((value as Record<string, unknown>)[head], tail);",
-      '    else if (typeof (value as { key?: unknown }).key === "string") out.add((value as { key: string }).key);',
-      "  };",
-      "  for (const path of paths) walk(wire, path);",
-      "  return out;",
+      "interface FileRef { url: string; key: string; contentType: string; size: number }",
+      "",
+      "/** The `File`s at `path` of a row or its wire value: the objects themselves. */",
+      "function filesAt(path: readonly string[], holder: unknown): FileRef[] {",
+      "  if (Array.isArray(holder)) return holder.flatMap((item) => filesAt(path, item));",
+      '  if (typeof holder !== "object" || holder === null) return [];',
+      "  const [head, ...tail] = path;",
+      "  if (head !== undefined) return filesAt(tail, (holder as Record<string, unknown>)[head]);",
+      '  return typeof (holder as { key?: unknown }).key === "string" ? [holder as FileRef] : [];',
       "}",
       "",
       "/** Whether the caller may read `key`: through a row they can read that",
@@ -285,7 +274,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "    for (const id of await holder.candidates(db, key)) {",
       "      held = true;",
       "      const wire = await holder.visible(db, events, id);",
-      "      if (wire !== null && keysAt(holder.paths, wire).has(key)) return true;",
+      "      if (wire !== null && holder.paths.some((p) => filesAt(p, wire).some((f) => f.key === key))) return true;",
       "    }",
       "  }",
       "  return !held && mintedFor(key, true);",
@@ -293,25 +282,30 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "",
       "/** Refuse a save that brings in a key from another tenant, one the writer",
       " *  may not read, or one naming no object.  A key the stored row holds is",
-      " *  kept. */",
-      "export async function assertAttachable(",
+      " *  kept.  The client names a file by its key alone: its address, type and",
+      " *  size are written here, from the stored row or the object store. */",
+      "export async function admitFiles(",
       "  paths: readonly (readonly string[])[],",
-      "  wire: unknown,",
+      "  row: unknown,",
       "  stored: () => Promise<unknown>,",
       `  db: ${TT.Db},`,
       `  events: ${events},`,
       "): Promise<void> {",
-      "  if (keysAt(paths, wire).size === 0) return;",
+      "  if (paths.every((path) => filesAt(path, row).length === 0)) return;",
       "  const before = await stored();",
       "  // Field by field: a key moved to another field is a new one there, so it",
       "  // cannot slip past the mask of the field it came from.",
       "  for (const path of paths) {",
-      "    const held = keysAt([path], before);",
-      "    for (const key of keysAt([path], wire)) {",
-      "      if (held.has(key)) continue;",
-      `      if (!mintedFor(key, false) || !(await mayRead(db, events, key)) || !(await ${get}(key))) {`,
+      "    const held = new Map<string, FileRef>(filesAt(path, before).map((f) => [f.key, f]));",
+      "    for (const file of filesAt(path, row)) {",
+      "      let facts: { contentType: string; size: number } | undefined = held.get(file.key);",
+      "      if (!facts && mintedFor(file.key, false) && (await mayRead(db, events, file.key))) {",
+      `        facts = (await ${get}(file.key)) ?? undefined;`,
+      "      }",
+      "      if (!facts) {",
       `        throw new ${T.DomainError}("a file must be one you uploaded, or one you may read");`,
       "      }",
+      `      Object.assign(file, { url: ${fileUrlExpr("file")}, contentType: facts.contentType, size: facts.size });`,
       "    }",
       "  }",
       "}",

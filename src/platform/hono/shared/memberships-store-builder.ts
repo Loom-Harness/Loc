@@ -11,14 +11,16 @@
 // elsewhere.
 
 import { ref } from "../../../generator/_imports/symbol.js";
-import { tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
 import { activeMembershipSql } from "../../../generator/_persistence/membership-sql.js";
+import { PG_UNIQUE_VIOLATION } from "../../../generator/_persistence/pg-sqlstate.js";
 import { rowClassOf } from "../../../generator/typescript/emit/mikroorm-entities.js";
 import { barrel } from "../../../generator/typescript/layout.js";
 import { drizzleScopeFnName } from "../../../generator/typescript/repository-find-predicate.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { MembershipRolePlan } from "../../../ir/plan/membership-role.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
+import { revokedSinceInviteSql } from "../../../ir/util/membership-aggregate.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, plural } from "../../../util/naming.js";
 
@@ -38,17 +40,43 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
   const table = `${T.schema}.${lowerFirst(plural(plan.aggregate.name))}`;
   const cutoff = `new Date(Date.now() - ${b.ttlDays * 24 * 60 * 60 * 1000})`;
   const claimed = `${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ...(name === null ? {} : { ${b.nameField}: name })`;
+  // A concurrent request of the same person may claim a tenant first: the
+  // active-row unique index refuses the second claim, which is then done.
+  const unlessClaimed = [
+    ".catch((err: unknown) => {",
+    "          const e = err as { code?: string; cause?: { code?: string } };",
+    `          if ((e.code ?? e.cause?.code) !== "${PG_UNIQUE_VIOLATION}") throw err;`,
+    "        });",
+  ];
   const invited = JSON.stringify(b.invitedValue);
   const active = JSON.stringify(plan.activeValue);
   const sql = activeMembershipSql(o.sys, plan);
   const text = (param: string): string => sql.replace(/\{(user|org)\}/g, param);
   const isActive = usingMikro
-    ? `(await conn.fork().getConnection().execute(${JSON.stringify(text("?"))}, [user, org])) as unknown[]`
+    ? `(await conn.execute(${JSON.stringify(text("?"))}, [user, org])) as unknown[]`
     : `(await conn.execute(${T.sql}\`${text("${$1}")}\`)).rows as unknown[]`;
-  const bind = usingMikro
-    ? // The entity's tenant filter would narrow the update to the frame's org.
-      `await conn.fork().nativeUpdate(${row}, { ${plan.statusField}: ${invited}, ${b.emailField}: { $ilike: email.replace(/[\\\\%_]/g, (m) => "\\\\" + m) }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { ${claimed} }, { filters: false });`
-    : `await conn.update(${table}).set({ ${claimed} }).where(${T.and}(${T.eq}(${table}.${plan.statusField}, ${invited}), ${T.sql}\`lower(\${${table}.${b.emailField}}) = lower(\${email})\`, ${T.sql}\`(\${${table}.${b.invitedAtField}} is null or \${${table}.${b.invitedAtField}} > \${${cutoff}})\`));`;
+  // An invite issued before the caller's latest revocation in its tenant stays
+  // pending (`revokedSinceInviteSql`).
+  const pending = usingMikro
+    ? [
+        // The entity's tenant filter would narrow these to the frame's tenant.
+        "      const em = conn.fork();",
+        '      const address = email.replace(/[\\\\%_]/g, (m) => "\\\\" + m);',
+        `      const invites = await em.find(${row}, { ${plan.statusField}: ${invited}, ${b.emailField}: { $ilike: address }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { filters: false, orderBy: [{ ${b.invitedAtField}: "asc" }, { id: "asc" }] });`,
+        `      const held = new ${jsGlobal("Set")}((await em.find(${row}, { ${plan.userField}: userId, ${plan.statusField}: ${active} }, { filters: false })).map((m) => m.${plan.tenantField}));`,
+        `      const meta = em.getMetadata().get(${row});`,
+        '      const table = [meta.schema, meta.tableName].filter(Boolean).map((part) => `"${part}"`).join(".");',
+        `      const stale = new ${jsGlobal("Set")}((await conn.execute<{ id: string }[]>(\`select i."id" from \${table} i where ${revokedSinceInviteSql("i", "${table}", "?")}\`, [userId])).map((r) => r.id));`,
+      ]
+    : [
+        `      const open = ${T.and}(${T.eq}(${table}.${plan.statusField}, ${invited}), ${T.sql}\`lower(\${${table}.${b.emailField}}) = lower(\${email})\`, ${T.sql}\`(\${${table}.${b.invitedAtField}} is null or \${${table}.${b.invitedAtField}} > \${${cutoff}})\`, ${T.sql}\`not ${revokedSinceInviteSql(`\${${table}}`, `\${${table}}`, "${userId}")}\`);`,
+        `      const invites = await conn.select({ id: ${table}.id, tenant: ${table}.${plan.tenantField} }).from(${table}).where(open).orderBy(${table}.${b.invitedAtField}, ${table}.id);`,
+        `      const held = new ${jsGlobal("Set")}((await conn.select({ tenant: ${table}.${plan.tenantField} }).from(${table}).where(${T.and}(${T.eq}(${table}.${plan.userField}, userId), ${T.eq}(${table}.${plan.statusField}, ${active})))).map((m) => m.tenant));`,
+      ];
+  const tenantOf = usingMikro ? `invite.${plan.tenantField}` : "invite.tenant";
+  const claim = usingMikro
+    ? `await conn.fork().nativeUpdate(${row}, { id: invite.id, ${plan.statusField}: ${invited} }, { ${claimed} }, { filters: false })`
+    : `await conn.update(${table}).set({ ${claimed} }).where(${T.and}(${T.eq}(${table}.id, invite.id), ${T.eq}(${table}.${plan.statusField}, ${invited})))`;
   const role = usingMikro
     ? `(await ${T.sqlOf}<${handle}>(db).fork().findOne(${row}, { ${plan.tenantField}: org, ${plan.userField}: user, ${plan.statusField}: ${active} }))?.${plan.roleField} ?? null`
     : `(await ${T.sqlOf}<${handle}>(db).select({ role: ${table}.${plan.roleField} }).from(${table}).where(${T.and}(${T.eq}(${table}.${plan.userField}, user), ${T.eq}(${table}.${plan.tenantField}, org), ${T.eq}(${table}.${plan.statusField}, ${active}), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(plan.aggregate)))}())).limit(1))[0]?.role ?? null`;
@@ -67,9 +95,17 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
           "    },",
         ]
       : []),
-    "    /** Give `userId` every pending invite sent to `email`, in any tenant. */",
+    "    /** Give `userId` the oldest pending invite sent to `email` in every tenant",
+    "     *  where they are not active yet: a person holds one membership in each. */",
     "    async bind(userId: string, email: string, name: string | null): Promise<void> {",
-    `      ${bind}`,
+    ...pending,
+    "      for (const invite of invites) {",
+    ...(usingMikro ? ["        if (stale.has(invite.id)) continue;"] : []),
+    `        if (held.has(${tenantOf})) continue;`,
+    `        held.add(${tenantOf});`,
+    `        ${claim}${unlessClaimed[0]}`,
+    ...unlessClaimed.slice(1),
+    "      }",
     "    },",
     "  };",
     "}",

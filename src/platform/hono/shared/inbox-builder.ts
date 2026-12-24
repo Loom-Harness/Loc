@@ -17,10 +17,7 @@ import { lines } from "../../../util/code-builder.js";
 /** `platform/inbox.store.ts`: the claims are platform rows, of every tenant. */
 export function renderInboxStore(usingMikro: boolean, tables: SystemTables): string {
   const [handle, prune] = usingMikro
-    ? [
-        TT.EntityManager,
-        `conn.fork().getConnection().execute(${JSON.stringify(inboxPurgeSql("?", tables))}, [cutoff])`,
-      ]
+    ? [TT.EntityManager, `conn.execute(${JSON.stringify(inboxPurgeSql("?", tables))}, [cutoff])`]
     : [TT.NodePgDatabase, `conn.execute(${T.sql}\`${inboxPurgeSql("${cutoff}", tables)}\`)`];
   return lines(
     "// Auto-generated — the consumer inbox's claims.",

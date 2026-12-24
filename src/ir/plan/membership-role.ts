@@ -17,8 +17,9 @@
 // server first claims every invited row whose e-mail equals the principal's,
 // case-insensitively and not older than the invite lifetime, setting `user`,
 // `name` (from the token, when the principal carries one) and `status` active.
-// A bound member's requests never run it, and the e-mail is never consulted
-// again once bound.
+// The caller's own memberships feed runs it too, bound member or not; no other
+// request of a bound member does.  It claims one row per tenant, and none in a
+// tenant where the caller is already active.
 //
 // This module decides WHICH aggregate that is and which of its fields carry the
 // lookup and the bind; each backend only renders them.
@@ -30,7 +31,13 @@ import {
   MEMBERSHIP_FEED_HANDLER,
   PRINCIPAL_ROLE,
 } from "../../util/principal.js";
-import type { AggregateIR, BoundedContextIR, RepositoryIR, SystemIR } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  RepositoryIR,
+  SystemIR,
+  TenantSourceIR,
+} from "../types/loom-ir.js";
 import { tenantContextPlan } from "../util/current-tenant.js";
 import { membershipAggregateOf } from "../util/membership-aggregate.js";
 import { TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
@@ -115,10 +122,11 @@ export function membershipRole(sys: SystemIR): MembershipRolePlan | undefined {
 export function membershipAdmitsSwitch(
   sys: SystemIR,
   hostedContextNames: readonly string[],
+  source: TenantSourceIR | undefined,
 ): MembershipRolePlan | undefined {
   const plan = membershipRole(sys);
   if (!plan || !hostedContextNames.includes(plan.context.name)) return undefined;
-  return tenantContextPlan(sys, hostedContextNames).registry ? plan : undefined;
+  return tenantContextPlan(sys, hostedContextNames, source).registry ? plan : undefined;
 }
 
 /** The `METHOD /path` (OpenAPI spelling) of the routes that admit a caller with
@@ -128,6 +136,21 @@ export function membershipAdmitsSwitch(
  *  probe `GET /api/auth/me`. */
 export function membershipRoleExemptRoutes(surface: EntrySurface, sys: SystemIR): string[] {
   return membershipRole(sys) ? orglessEntryRoutes(surface, sys) : [];
+}
+
+/** The `METHOD /path` (OpenAPI spelling) of the caller's own memberships feed.
+ *  It binds the caller's pending invites in every tenant, bound member or not:
+ *  it is how a person active in one tenant sees an invite into another. */
+export function membershipFeedRoutes(surface: EntrySurface, sys: SystemIR): string[] {
+  const membership = membershipRole(sys);
+  if (!membership) return [];
+  return surface.entries.flatMap((e) =>
+    e.trigger.via === "http" &&
+    e.owner.context === membership.context.name &&
+    e.owner.handler === MEMBERSHIP_FEED_HANDLER
+      ? [`${e.trigger.method.toUpperCase()} ${e.trigger.path}`]
+      : [],
+  );
 }
 
 /** The `METHOD /path` (OpenAPI spelling) of the routes a caller whose own tenant is

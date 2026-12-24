@@ -4,15 +4,28 @@
 
 import { type FilePath, filePaths } from "../../ir/plan/file-columns.js";
 import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
+import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { T } from "./ts-symbols.js";
 
-/** The paths as the emitted module holds them. */
+/** The paths as the wire spells them. */
 export const memberNames = (paths: readonly FilePath[]): string[][] =>
   paths.map((p) => p.map((s) => s.name));
 
+/** The paths as the domain class spells its members. */
+const rowPaths = (paths: readonly FilePath[]): string[][] =>
+  paths.map((p) => p.map((s) => DOMAIN_NAMES.ts.prop(s.name)));
+
+/** `digest`: how a key names its tenant and its uploader, in the file store that
+ *  mints keys and in the purge that finds a tenant's files by them. */
+export const FILE_KEY_DIGEST_TS: readonly string[] = [
+  "const digest = (uuid: string, id: string): string =>",
+  '  createHash("sha256").update(`${uuid}\\0${id}`).digest("hex").slice(0, 32);',
+];
+
 /** The first statement of the `save` of an aggregate holding a `File`: a key the
- *  stored row does not hold must be one the writer may read.  It runs before
- *  anything is written or any event is pulled. */
+ *  stored row does not hold must be one the writer may read, and the file's address,
+ *  type and size are written into the row from the server's own record.  It runs
+ *  before anything is written or any event is pulled. */
 export function attachCheckLines(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
@@ -21,9 +34,6 @@ export function attachCheckLines(
   const paths = filePaths(agg, ctx);
   if (paths.length === 0) return [];
   return [
-    `    await ${T.assertAttachable}(${JSON.stringify(memberNames(paths))}, this.toWire(aggregate), async () => {`,
-    "      const stored = await this.findById(aggregate.id);",
-    "      return stored ? this.toWire(stored) : null;",
-    `    }, ${handle}, this.events);`,
+    `    await ${T.admitFiles}(${JSON.stringify(rowPaths(paths))}, aggregate, () => this.findById(aggregate.id), ${handle}, this.events);`,
   ];
 }
