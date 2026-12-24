@@ -11,7 +11,7 @@ request and one context object, `(record, ctx)`. The request is the handler's
 one declared `command` / `query` record; a handler that declares other
 parameters receives them as one object keyed by name.
 
-`ctx` has exactly three members, spelled in each backend's casing:
+`ctx` has these members, spelled in each backend's casing:
 
 - `repositories` — the owning context's repositories, one per repository,
   keyed by the repository's name and constructed on the handler's unit of
@@ -25,6 +25,18 @@ parameters receives them as one object keyed by name.
   declares a `user`, `requiresSignIn`). Without sign-in no caller is
   resolved, so there is none to copy and the member is absent from the type,
   not null. The plan decides this (`ctx.principal`); no backend does.
+
+**On node** `ctx` carries `work` as well ([D-NODE-WORK](D-NODE-WORK.md)): the
+value the generated functions and stores take. It has no `transaction`, `as`,
+`apart` or `run`, so a hand-written body cannot open a transaction, name another
+caller or reach the database. The rows its repositories answer are read-only,
+and `save`, `insert` and `remove` take only what a generated function returned
+([D-GATED-WRITES](D-GATED-WRITES.md)). A change is therefore always gated:
+
+```ts
+const order = await ctx.repositories.orders.getById(id);
+await ctx.repositories.orders.save(await shipOrder(ctx.work, order, "DHL"));
+```
 
 It does not reach raw database access (the repositories are the only handle
 on the unit of work), another context's repositories, command sends (no bus

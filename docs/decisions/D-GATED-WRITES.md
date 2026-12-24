@@ -1,0 +1,65 @@
+# D-GATED-WRITES — on node, a row changes only through a generated function that checks the gate
+
+**Status:** PINNED (owner ruling, 2026-12-23).
+
+**Decision.** A row a store loaded is read-only: it has no operations, and its
+fields and lists cannot be assigned or pushed to. Each aggregate has one gates
+module, `<context>/<aggregate>.gates.ts`, whose functions are the only way to
+change a row:
+
+| act | call | what the store takes |
+|---|---|---|
+| operation | `await orders.save(await shipOrder(work, order, "DHL"))` | `Changed<…>` |
+| create | `await orders.insert(await newOrder(work, { code }))` | `New<…>` |
+| remove | `await orders.remove(await destroyOrder(work, order))` | `Removed<…>` |
+
+- Every operation gets a function, gated or not.
+- Every act is awaited, because a gate may ask the database. `save` refuses a
+  row an act is still running on.
+- The generic update is gated by its own `requires`, judged on the merged
+  values. A caller who sends a field they cannot read is refused
+  ([masked fields](../auth.md#masked-fields-and-the-generated-update)).
+- A gate that reads no row may also run early in a route, so that 403 comes
+  before 404 or 409. A gate checked early has no effect of its own.
+- A generated body casts no row, and imports neither an aggregate's class nor a
+  caller maker.
+
+```ddd
+aggregate Order {
+  code: string
+  carrier: string?
+  create(code: string) requires currentUser.role == agent { }
+  operation ship(carrier: string) requires currentUser.role == agent && code != "hold" {
+    this.carrier := carrier
+  }
+}
+```
+
+```ts
+// generated (node) — orders/order.gates.ts
+export type ReadOnlyOrder = ReadOnlyRow<Order, "ship">;
+export type LoadedOrder = Loaded<ReadOnlyOrder>;
+
+export function shipOrder<Row$ extends LoadedOrder | ChangedOrder | NewOrder>(work, order: Row$, carrier: string, onAllowed?: () => void) {
+  return gatedAsync(order, "shipOrder", async () => {
+    if (!(…)) throw new ForbiddenError("Forbidden: currentUser.role == \"agent\" && code != \"hold\"");
+    onAllowed?.();
+    writable(order).ship(carrier);
+    return order as unknown as Acted<Row$, NewOrder, ChangedOrder>;
+  });
+}
+```
+
+**Why.** When the check stands in each caller, nothing makes a caller have it: a
+hand-written handler, a workflow or a domain service that forgets it compiles
+and changes the row.
+
+**Rejected.**
+
+- *A proof passed to the operation* (`order.ship(allowed, "DHL")`). The compiler
+  accepts a proof made for another row, or used after the row changed. The
+  domain class would import authorization types, and every model unit test
+  would need a proof.
+- *The gate inside `save`.* `save` cannot know which operations ran.
+
+**Enforced by:** `test/generator/typescript/gates-builder.test.ts`, `test/kit/node-row.test.ts`

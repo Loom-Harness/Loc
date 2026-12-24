@@ -527,6 +527,18 @@ A model change reaches your file through the contract: an incompatible one
 (a different result type, a removed member you use) is a `tsc` error in your
 body; a compatible one changes nothing you wrote.
 
+On Hono the context also carries `work`, and a row changes only through the
+aggregate's generated functions ([D-GATED-WRITES](decisions/D-GATED-WRITES.md)).
+A loaded row has no operations and no assignable field, so this body runs `ship`
+and its gate together:
+
+```ts
+const order = await ctx.repositories.orders.getById(request.id);
+await ctx.repositories.orders.save(await shipOrder(ctx.work, order, request.carrier));
+```
+
+A caller the gate refuses gets 403, and the unit of work rolls back.
+
 `request` is the handler's one declared `command` / `query` record, or the
 declared parameters as one object keyed by name. `ctx.repositories` are the
 context's repositories on the handler's transaction, so tenant scope, row rules
