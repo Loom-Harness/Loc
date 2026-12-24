@@ -11,6 +11,7 @@ import { routeContext, routeHandler } from "../../plan/route-handler.js";
 import type { DeclaredSystemIR, WorkflowIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { isMacroEmitted, macroNameOf } from "../../types/origin.js";
 import { deriveContextOperations, isAllFind } from "../../util/api-surface.js";
+import { writtenByMembershipEntry } from "../../util/membership-aggregate.js";
 import { esCreateGateUnsupportedOn } from "../../util/op-gates.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -220,7 +221,9 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
       //
       // A built-in (`AccessRecord`, `AuditEntry`) stays a WARNING: it is not
       // the author's aggregate, and refused-until-gated is its posture under
-      // every enforcement.
+      // every enforcement.  So does the erasure request a `membership using`
+      // entry writes beside the member aggregate: the author declares nothing,
+      // and its reads stay refused until a `policy` line opens them.
       //
       // Read off `deriveContextOperations` — the same derivation every backend
       // route builder renders — so the check covers exactly the per-aggregate
@@ -231,7 +234,9 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
         const aggregateOrigin = (name: string) =>
           c.aggregates.find((a) => a.name === name)?.origin ?? c.origin;
         const readSeverity = (name: string): "error" | "warning" =>
-          c.aggregates.some((a) => a.name === name && a.builtin) ? "warning" : "error";
+          c.aggregates.some((a) => a.name === name && (a.builtin || writtenByMembershipEntry(a)))
+            ? "warning"
+            : "error";
         if (isAllFind(op)) {
           // A declared `find all` reports here too — the declared-find loop
           // below skips `all`, so it is this warning or nothing.

@@ -7,6 +7,7 @@
 
 import { TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import type { AggregateIR, BoundedContextIR, SystemIR } from "../types/loom-ir.js";
+import { macroNameOf } from "../types/origin.js";
 
 /** The membership aggregate of `sys` and its context, or `undefined` when the
  *  tenancy binds none. */
@@ -23,4 +24,11 @@ export function membershipAggregateOf(
             ? { aggregate, context }
             : undefined;
   return undefined;
+}
+
+/** True for an aggregate the `membership using` entry wrote itself (the
+ *  erasure request beside the member aggregate), which the author declares
+ *  nothing of. */
+export function writtenByMembershipEntry(agg: Pick<AggregateIR, "origin">): boolean {
+  return macroNameOf(agg.origin) === TENANT_MEMBERSHIP_CAPABILITY;
 }
