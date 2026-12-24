@@ -337,7 +337,7 @@ describe("projection comprehension — Hono emission", () => {
     expect(qp).toContain("customerName: customer === undefined ? null : customer.name");
     // The synthesised find lands on the Order repository.
     const repo = dotnetFile(files, "/order.repository.ts");
-    expect(repo).toContain("async ordersView(): Promise<Order[]>");
+    expect(repo).toContain("async ordersView(): Promise<StoredOrder[]>");
   });
 
   it("emits the Python twin — synthesised find + join map + alias select", async () => {
