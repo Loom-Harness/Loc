@@ -107,7 +107,7 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
   partField: {
     shared: "",
     one: (n, i) => ({
-      body: `aggregate K${i} is optimisticallyConcurrent has crud { name: string contains lines: Line[] entity Line { ${n}: string } }`,
+      body: `aggregate K${i} is optimisticallyConcurrent has crud { name: string contains lines: Line${i}[] entity Line${i} { ${n}: string } }`,
     }),
   },
   operationName: {
