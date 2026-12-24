@@ -22,6 +22,7 @@
 // `test/system/disclosure-census.test.ts` keeps every other module from
 // deriving any of this again.
 
+import { DEAD_LETTER } from "../../util/builtin-type-names.js";
 import { type FlowScope, labelOf } from "../enrich/mask-flow.js";
 import type {
   AggregateIR,
@@ -38,6 +39,7 @@ import { projectionSourceContext } from "../util/projection-source.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { walkExprChildren } from "../util/walk.js";
 import { auditRowTenant } from "./audit-snapshot.js";
+import { answersAcrossTenants } from "./cross-tenant-writes.js";
 import { ENTRY_KINDS, type Entry, entryCommand } from "./entry-surface.js";
 import { gatheredRead, type JoinedMember } from "./gathered-read.js";
 import { labelledAnswers } from "./mask-answers.js";
@@ -775,9 +777,14 @@ export function recordedPart(
 }
 
 /** Each contained part a handler of `ctx` answers by itself. */
-export function partAnswers(
-  ctx: BoundedContextIR,
-): { readonly handler: string; readonly part: EntityPartIR; readonly root: AggregateIR }[] {
+export function partAnswers(ctx: BoundedContextIR): {
+  readonly handler: string;
+  readonly part: EntityPartIR;
+  readonly root: AggregateIR;
+  /** The handler read the aggregate across tenants, and the part does not say
+   *  whose it is. */
+  readonly acrossTenants: boolean;
+}[] {
   return [...ctx.queryHandlers, ...ctx.commandHandlers].flatMap((h) => {
     const named = new Set<string>();
     const visit = (t: TypeIR): void => {
@@ -788,13 +795,14 @@ export function partAnswers(
       else if (t.kind === "entity") named.add(t.name);
     };
     if (h.returnType && !h.extern) visit(h.returnType);
+    const acrossTenants = answersAcrossTenants(h, ctx);
     return ctx.aggregates.flatMap((root) =>
       root.parts
         .filter(
           (p) =>
             named.has(p.name) || named.has(declaredResponseFor(ctx.payloads, p)?.name ?? p.name),
         )
-        .map((part) => ({ handler: h.name, part, root })),
+        .map((part) => ({ handler: h.name, part, root, acrossTenants })),
     );
   });
 }
@@ -868,6 +876,25 @@ export function entryDisclosures(
     }
   }
   return [...out.values()];
+}
+
+/** The tagged fields of the stored events whose dead letters `entry` answers.
+ *  Nobody reads one until a `read DeadLetter` line opens them.
+ *  The runtime's own rows run no read observer (`readObserversAt`), so none of
+ *  them is recorded (`loom.disclosure-dead-letter-unsupported`). */
+export function deadLetterDisclosures(
+  entry: Pick<Entry, "kind" | "principal" | "maskPoints">,
+  contexts: readonly BoundedContextIR[],
+): { readonly context: BoundedContextIR; readonly event: string; readonly field: FieldIR }[] {
+  if (!firesReads(entry)) return [];
+  return entry.maskPoints.flatMap((point) => {
+    if (point.kind !== "deadLetter") return [];
+    const context = contexts.find((c) => c.name === point.context);
+    const event = context?.events.find((e) => e.name === point.event);
+    const open = context?.policyReadGates.some((g) => g.aggregate === DEAD_LETTER);
+    if (!context || !event || !open) return [];
+    return event.fields.filter(isTagged).map((field) => ({ context, event: event.name, field }));
+  });
 }
 
 /** A tagged field a routed body answers as a value of its own, outside the row

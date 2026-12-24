@@ -2312,15 +2312,26 @@ function emitInstanceReaders(
   const db = wfDbType(usingMikro);
   const scoped = workflowInstanceRowScope(wf) !== undefined;
   // No principal, no read.
-  const user = scoped ? [`  const user = ${TS.requireCurrentUser}();`] : [];
+  const recorded = recordsInstances(wf, ctx);
+  // One value filters the rows and names whose they are in the entry: the store
+  // hands out that tenant's rows, and those no tenant started, which the
+  // reader's trail takes.
+  const named = scoped && recorded;
+  const tenantOf = scoped ? tenantOfUser(wf, "user", tenantMember) : "";
+  const user = scoped
+    ? [
+        `  const user = ${TS.requireCurrentUser}();`,
+        ...(named ? [`  const tenant = ${tenantOf};`] : []),
+      ]
+    : [];
   const store = openWorkflowInstances(
     wf,
     "db",
-    scoped ? `${TS.principalScope}(user, ${tenantOfUser(wf, "user", tenantMember)})` : "",
+    scoped ? `${TS.principalScope}(user, ${named ? "tenant" : tenantOf})` : "",
   );
+  const servedOf = `${named ? ", tenant" : ""}${servedArg}`;
   const wireRow = (row: string): string => instanceRowWire(wf, ctx, row);
   const corr = wf.correlationField as string;
-  const recorded = recordsInstances(wf, ctx);
   const listType = `z.infer<typeof ${SCHEMA_NAMES.instanceListResponse(wf.name)}>`;
   const oneType = `z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}>`;
   /** `value`, held with the rows `serve` names where they are recorded. */
@@ -2330,12 +2341,11 @@ function emitInstanceReaders(
   const served = recorded
     ? [
         "/** Names an instance to the answer it goes into. */",
-        `function ${serveRow}(r: { ${corr}: string }${servedParam()}): void {`,
+        `function ${serveRow}(r: { ${corr}: string }${named ? ", tenant: string" : ""}${servedParam()}): void {`,
         ...servedStateLines({ kind: "workflow", name: wf.name }, declarerIn(ctx, "workflows", wf), {
           row: "r",
           key: corr,
-          // The tenant never leaves the store: the entry takes the reader's.
-          tenant: undefined,
+          tenant: named ? "tenant" : undefined,
           fields: (wf.instanceWireShape ?? []).map((f) => f.name),
           passes: () => undefined,
           nullable: () => true,
@@ -2350,14 +2360,14 @@ function emitInstanceReaders(
     `export async function ${instancesReaderName(wf)}(db: ${db}): Promise<${recorded ? heldType(listType) : listType}> {`,
     ...user,
     `  const rows = await ${store}.all();`,
-    `  return ${handed(`${rowsExpr} as unknown as ${listType}`, `for (const r of rows) ${serveRow}(r${servedArg});`)};`,
+    `  return ${handed(`${rowsExpr} as unknown as ${listType}`, `for (const r of rows) ${serveRow}(r${servedOf});`)};`,
     `}`,
     ``,
     `export async function ${instanceReaderName(wf)}(db: ${db}, id: string): Promise<${recorded ? heldType(oneType) : oneType} | null> {`,
     ...user,
     `  const row = await ${store}.get(id);`,
     `  if (!row) return null;`,
-    `  return ${handed(`${wireRow("row")} as unknown as ${oneType}`, `${serveRow}(row${servedArg});`)};`,
+    `  return ${handed(`${wireRow("row")} as unknown as ${oneType}`, `${serveRow}(row${servedOf});`)};`,
     `}`,
   ];
 }

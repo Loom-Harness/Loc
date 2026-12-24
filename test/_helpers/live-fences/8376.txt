@@ -1,0 +1,1 @@
+node: a read of a dead letter's `payload` is not recorded as a disclosure

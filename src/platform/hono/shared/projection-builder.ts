@@ -672,6 +672,7 @@ function rowSerializer(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[]
   ];
   if (!recorded) return shown;
   const key = p.correlationField;
+  const tenant = foldTenancyFor(p)?.metadata[0]?.field;
   return [
     ...shown,
     "",
@@ -679,7 +680,7 @@ function rowSerializer(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[]
     ...servedStateLines({ kind: "projection", name: p.name }, declarerIn(ctx, "projections", p), {
       row: "r",
       key: key!,
-      tenant: foldTenancyFor(p)?.metadata[0]?.field,
+      tenant: tenant && `r.${tenant}`,
       fields: shape.map((f) => f.name),
       passes,
       nullable: (f) => f !== key,

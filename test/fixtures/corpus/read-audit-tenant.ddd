@@ -4,7 +4,9 @@
 //     tenant reads it, whoever asked: Cleo of Acme who enters Globex leaves her
 //     entry in Globex's trail, and none in her own;
 //   - a block run as a service principal reads for the person who asked, so the
-//     entry names them and not the service.
+//     entry names them and not the service;
+//   - a workflow's instance is the tenant's that started it: nobody else reads
+//     it, so its entry is always in that tenant's trail.
 //
 // What each entry's `actor` holds is the wire golden's claim: no criterion or
 // matcher compares it.
@@ -19,7 +21,16 @@ system ReadAuditTenant {
     }
     context Sales is readAudited has handlers, multitenancy {
       policy { read AuditEntry requires currentUser.role == auditor }
-      aggregate Order { title: string  create(title: string) { title := title } }
+      aggregate Order {
+        title: string
+        create(title: string) { title := title }
+        operation pack() { emit Packed { order: this.id } }
+      }
+      event Packed { order: Order id }
+      workflow Shipment {
+        orderId: Order id
+        create(p: Packed) by p.order { }
+      }
 
       query OrderOf { order: Order id }
       queryHandler OrderOfHandler(q: OrderOf): Order {
@@ -103,6 +114,21 @@ system ReadAuditTenant {
     expect(api.sales.trail(o.id).total).toBe(0)
     as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "auditor" }
     expect(api.sales.trail(o.id).total).toBe(2)
+  }
+
+  test e2e "an instance's entry is in the trail of the tenant that started it" against d {
+    as { id: "gil", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    let o = api.orders.create({ title: "Shelf" })
+    api.orders.pack(o)
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(api.shipment.instance(o)).toThrow(404)
+    expect(api.shipment.instances().count).toBe(0)
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "auditor" }
+    expect(api.sales.trail(o.id).total).toBe(0)
+    expect(api.shipment.instance(o).orderId).toBe(o.id)
+    expect(api.sales.trail(o.id).total).toBe(1)
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
+    expect(api.sales.trail(o.id).total).toBe(0)
   }
 }
 

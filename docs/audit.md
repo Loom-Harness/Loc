@@ -78,6 +78,19 @@ whose entries cannot be written answers 500. A `persistence: mikroorm`
 deployable renders neither and refuses both
 (`loom.observe-persistence-unsupported`).
 
+An entry belongs to the tenant whose row was read, also when the reader stood in
+another one (`ignoring tenantOwned`). That tenant's auditor sees that the read
+happened, when, which row and fields it served, and the id of the tenant the
+reader worked in (`operatingTenant`); not who read it: `actor` is an opaque id.
+The reader's own tenant gets no entry. A workflow's instance is read only in the
+tenant that started it, so its entry is in that trail; one no tenant started is
+recorded for the reader's.
+
+A read of a dead letter is not recorded. A context that records disclosures and
+opens its dead letters is refused while one can show a `sensitive(…)` field of
+its event (`loom.disclosure-dead-letter-unsupported`); under `is readAudited`
+reading one leaves no `read` entry, as with every built-in store.
+
 A list pays for each row it serves. Measured on one machine with a local
 PostgreSQL 16, a 50-row page with one tagged field per row went from a median of
 1.6 ms to 7.8 ms (500 sequential requests, three runs): 50 `read` and 50

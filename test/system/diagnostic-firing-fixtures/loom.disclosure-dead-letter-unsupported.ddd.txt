@@ -1,0 +1,20 @@
+system S {
+  roles { medic }
+  user { id: string  role: string }
+  subdomain Sub { sensitivity { phi }  context C is disclosureAudited has handlers {
+    policy {
+      read AuditEntry requires currentUser.role == medic
+      read DeadLetter requires currentUser.role == medic
+    }
+    aggregate Note has crud { title: string }
+    event Rung { note: Note id, text: string sensitive(phi) of this mask unless currentUser.role == medic }
+    channel Bells { carries: Rung  delivery: queue  retention: work }
+    workflow Bell { noteId: Note id  create(e: Rung) by e.note { } }
+    queryHandler Stuck(): DeadLetter paged { let r = DeadLetter.all()  return r }
+  } }
+  api A has routes(of: Sub)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+}
+language Domain { term Note { plural: Notes } }

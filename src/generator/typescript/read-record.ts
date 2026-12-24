@@ -116,7 +116,8 @@ export function servedPartLines(
     disclosed: found.row.fields.flatMap((f) =>
       f.members.map((m) => unlessHidden(m, plan, disclosedItem(f, of(f)))),
     ),
-    // The part carries no tenant: its entry takes the reader's.
+    // The part carries no tenant: its entry takes the reader's, whose row it is
+    // (`loom.disclosure-unnamed#part-tenant` refuses a read across tenants).
     tenant: tenant?.kind === "self" ? root : undefined,
   });
 }
@@ -331,8 +332,9 @@ export const recordsFoldedRows = (ctx: BoundedContextIR): boolean =>
 export interface StateRowAccess {
   /** The serializer's parameter. */
   readonly row: string;
-  /** The members holding its key and, for a row of a tenant, the tenant. */
+  /** The member holding its key. */
   readonly key: string;
+  /** The tenant it belongs to, as an expression. */
   readonly tenant?: string | undefined;
   /** The fields it serves. */
   readonly fields: readonly string[];
@@ -363,7 +365,7 @@ export function servedStateLines(
     disclosed: row.fields.flatMap((f) =>
       f.members.map((m) => where(at.passes(m), disclosedItem(f, of(f)))),
     ),
-    tenant: at.tenant && `${at.row}.${at.tenant}`,
+    tenant: at.tenant,
   });
 }
 

@@ -17,4 +17,5 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.observe-read-body": OBSERVE_READS,
   "loom.disclosure-subject-field": OBSERVE_READS,
   "loom.disclosure-unnamed": OBSERVE_READS,
+  "loom.disclosure-dead-letter-unsupported": OBSERVE_READS,
 };

@@ -533,8 +533,12 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *
  *  15 -> 14: `loom.observe-read-unsupported` left.  The node response records
  *  what it serves (#7283).
+ *
+ *  14 -> 15: `loom.disclosure-dead-letter-unsupported` joined.  A dead letter's
+ *  `payload` shows a stored event, and its read is not recorded; where that
+ *  would hide a disclosure the model is refused (#8376).
  */
-const MAX_OPEN_GAPS = 14;
+const MAX_OPEN_GAPS = 15;
 
 /** Exact count of `seam` rows.  Changes only for a reviewed reason: a gate
  *  deleted (down), a new target registered that turns a seam back into a live

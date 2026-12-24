@@ -126,6 +126,15 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     mission: "#7261",
   },
   {
+    code: "loom.disclosure-dead-letter-unsupported",
+    kind: "gap",
+    site: "src/ir/validate/checks/read-observe-checks.ts#validateDisclosures",
+    what:
+      "a disclosure-audited context that opens its dead letters while a parked event holds a " +
+      "`sensitive(…)` field: a read of a dead letter's `payload` is not recorded",
+    mission: "#8376",
+  },
+  {
     code: "loom.datasource-several-databases-unsupported",
     kind: "gap",
     site: "src/ir/validate/checks/workflow-send-checks.ts#checkDelivery",
