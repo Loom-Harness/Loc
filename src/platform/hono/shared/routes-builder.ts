@@ -2907,7 +2907,9 @@ export function zodForResponseInner(t: TypeIR): string {
       // list so this route schema and every other target name the same two keys.
       return `z.object({ ${provenancedEntries(
         zodForResponseInner(info.carried!),
-        "ProvenanceLineage.nullable()",
+        // Lazy: `.nullable()` on the registered schema itself would make the
+        // shared component nullable (`nullishZod`).
+        "z.lazy(() => ProvenanceLineage).nullable()",
       )
         .map(([k, v]) => `${k}: ${v}`)
         .join(", ")} })`;

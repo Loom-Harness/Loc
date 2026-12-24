@@ -92,7 +92,7 @@ describe("Provenanced<T> — the value+lineage carrier is one shape on all five 
   it("node (Hono) — zod object on the response schema, folded in `toWire`", async () => {
     const out = await emit("node");
     expect(out).toContain(
-      `total: z.object({ ${VALUE}: z.number().int().openapi({ format: "int32" }), ${LINEAGE}: ProvenanceLineage.nullable() }),`,
+      `total: z.object({ ${VALUE}: z.number().int().openapi({ format: "int32" }), ${LINEAGE}: z.lazy(() => ProvenanceLineage).nullable() }),`,
     );
     expect(out).toContain(
       `total: { ${VALUE}: root.total, ${LINEAGE}: root.total_provenance ?? null }`,
