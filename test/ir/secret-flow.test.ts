@@ -240,6 +240,18 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
     expect(hit?.message).toContain("sorts rows by the `secret` field 'Acct.hash'");
   });
 
+  it("nor does a workflow's state, or a projection's column", async () => {
+    const start = "event Go { a: Acct id }";
+    const go = "operation go() { emit Go { a: id } }";
+    const state = `${start} workflow W { a: Acct id  seen: string secret
+      create(g: Go) by g.a { let e = Acct.get(g.a)  seen := e.hash } }`;
+    expect(await codes(state, go)).toEqual(["loom.mask-flow"]);
+    const board = `${start} projection B keyed by a { a: Acct id  seen: string secret
+      on(g: Go) { seen := "" } }`;
+    const fill = `migration "add" { B := from Acct as e select a = e.id, seen = e.hash }`;
+    expect((await diagnostics(board, go, fill)).map((d) => d.code)).toEqual(["loom.mask-flow"]);
+  });
+
   it("no `requires` clears one", async () => {
     const op = "operation go(): string requires currentUser.role == hr { return hash }";
     expect(await codes("", op)).toContain("loom.mask-flow");
