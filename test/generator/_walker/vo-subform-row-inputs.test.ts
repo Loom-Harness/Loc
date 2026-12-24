@@ -96,7 +96,8 @@ describe("value-object subform rows render per type, not as free text (#2864)", 
       // Window around the attribute rather than around the path: the packs wrap
       // the row input differently (shadcn nests it inside a `FormField`), so a
       // fixed slice anchored on the path lands in a different place per pack.
-      const at = page.indexOf('type="datetime-local"');
+      // shadcn wraps the input in its `DateTimeInput`.
+      const at = page.search(/type="datetime-local"|<DateTimeInput\b/);
       expect(at, `${design}: no datetime-local input anywhere on the page`).toBeGreaterThan(-1);
       expect(
         page.slice(Math.max(0, at - 600), at + 600),

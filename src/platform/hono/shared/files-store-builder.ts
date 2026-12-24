@@ -351,7 +351,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "  // Field by field: a key moved to another field is a new one there, so it",
       "  // cannot slip past the mask of the field it came from.",
       "  for (const path of paths) {",
-      "    const held = new Map(filesAt(path, before).map((f) => [f.key, f]));",
+      "    const held = new Map<string, FileRef>(filesAt(path, before).map((f) => [f.key, f]));",
       "    for (const file of filesAt(path, row)) {",
       "      let facts: { contentType: string; size: number } | undefined = held.get(file.key);",
       "      if (!facts && mintedFor(file.key, false) && (await mayRead(db, events, file.key))) {",
