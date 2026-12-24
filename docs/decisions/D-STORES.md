@@ -7,12 +7,10 @@ handle belong to **store modules**: `*.store.ts` and `*.repository.ts`.
 
 - Code outside a store holds the database as `Db`, an opaque handle with no
   `select` or `insert`. Only a store may call `sqlOf(db)`.
-- A `*.store.ts` for tenant-owned or platform rows takes, when it is opened,
-  whose rows it may touch: `PrincipalScope` (a signed-in caller), `TenantScope`
-  (one tenant, for code that runs as nobody) or `SystemScope` (platform rows).
-  The last two carry a reason string, so every access without a caller can be
-  searched for. Aggregate repositories and the files store read the signed-in
-  caller from the request context (`requireCurrentUser()`).
+- A store is opened with `work`, which names whose rows it may touch
+  ([D-NODE-WORK](D-NODE-WORK.md)). A caller with no signed-in user carries a
+  reason string, so every such access can be searched for. A store of platform
+  rows takes only a system caller.
 - The generator refuses an import of a table, or of `sqlOf`, from any other
   module. The exceptions are listed in
   `src/generator/typescript/store-imports.ts`: the wiring that opens the
@@ -30,9 +28,8 @@ projection PlanViews keyed by plan {
 
 ```ts
 // generated (node) — host/projections.store.ts
-export function openPlanViews(db: Db, within: PrincipalScope<User>) {
-  const conn = sqlOf<NodePgDatabase<typeof schema>>(db);
-  const visible = eq(schema.planViewses.tenantId, within.tenant ?? "");
+export function openPlanViews(work: Work<SignedIn>) {
+  const visible = eq(schema.planViewses.tenantId, work.caller.tenant ?? "");
   …
 ```
 
