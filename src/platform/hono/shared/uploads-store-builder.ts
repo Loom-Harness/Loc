@@ -39,7 +39,7 @@ export function renderUploadStore(usingMikro: boolean, tables: SystemTables): st
   return lines(
     "// Auto-generated — the uploads, until a row is seen to hold each.",
     "",
-    "export interface DueUpload {",
+    "interface DueUpload {",
     "  key: string;",
     "  /** An earlier look found no row holding it. */",
     "  marked: boolean;",
