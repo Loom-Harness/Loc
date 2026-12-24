@@ -750,7 +750,6 @@ export function buildWorkflowsFile(
         },
         databaseOf(start.body),
         sys,
-        undefined,
         noticed.has(start.body.name),
       ),
       "",
@@ -780,8 +779,8 @@ export function buildWorkflowsFile(
       undefined,
       databaseOf(wf),
       sys,
-      beside,
       noticed.has(wf.name),
+      beside,
     ).map((l) => `  ${l}`);
     const database = databaseOf(wf);
     // On a deployable with several databases the route runs on its workflow's
@@ -1390,10 +1389,10 @@ function emitWorkflowRoute(
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
-  /** A named create routed beside the workflow's own start (`commandStarts`). */
-  beside?: string,
   /** A ui listens to this workflow's completion notice. */
   announced = false,
+  /** A named create routed beside the workflow's own start (`commandStarts`). */
+  beside?: string,
 ): string[] {
   // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const routeCrossOrg = tenancy ? crossOrgEmits(tenancy, wf.statements) : NO_CROSS_ORG;
