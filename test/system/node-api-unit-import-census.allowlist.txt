@@ -1231,6 +1231,9 @@ scaffold-projection-params.ddd d/ranking-api/run.routes.ts repository ranking/ru
 scaffold-scalar-returns.ddd d/shop-api/order.routes.ts repository orders/order.repository
 scaffold-scalar-returns.ddd d/shop-api/routes.ts host-schema host/schema
 scaffold-scalar-returns.ddd d/shop-api/routes.ts repository orders/order.repository
+secret-flow.ddd d/invites-api/invite.routes.ts repository invites/invite.repository
+secret-flow.ddd d/invites-api/routes.ts host-schema host/schema
+secret-flow.ddd d/invites-api/routes.ts repository invites/invite.repository
 seed-cross-context-order.ddd d/core-api/org.routes.ts repository directory/org.repository
 seed-cross-context-order.ddd d/core-api/partner.routes.ts repository links/partner.repository
 seed-cross-context-order.ddd d/core-api/routes.ts host-schema host/schema
