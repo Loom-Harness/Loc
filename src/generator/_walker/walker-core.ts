@@ -876,7 +876,7 @@ export type FormOfState = AggregateFormState | WorkflowFormState | OperationForm
 interface FormStateBase {
   /** The context the form's field types resolve in. */
   home: WalkerHome;
-  /** X id targets needing `useAllX()` injection at function top
+  /** X id targets needing `useXList()` injection at function top
    *  (resolved through `idTargetsInFields`).  One hook decl per
    *  target — collapsed across multiple `X id` fields on the same
    *  target aggregate. */
@@ -1573,7 +1573,7 @@ function stmtIsAwaited(s: StmtIR): boolean {
  *
  *  Link text — when the target aggregate ships a `display` and the id
  *  is a reference (not the row's own `.id`), the target wraps the
- *  pack's truncated id in a per-cell `LoomRefLabel` child that reads
+ *  pack's truncated id in a per-cell `RefLabel` child that reads
  *  the record's `display` (the `renderRefLabelWrap` seam).  A
  *  `useXById(id)` straight in the page would be one hook per Table
  *  row — a rules-of-hooks violation — but inside a child component
@@ -1603,7 +1603,7 @@ function stmtIsAwaited(s: StmtIR): boolean {
  *  What the shell (`renderCustomLayoutPage`) emits on top:
  *   - `useForm` import + declaration with zodResolver wiring
  *   - `useCreate<Agg>` mutation hook
- *   - One `useAll<Target>()` hook per `X id` target needing a
+ *   - One `use<Target>List()` hook per `X id` target needing a
  *     select picker
  *   - The submit handler — default scaffold behaviour
  *     (`create.mutateAsync` + notify + navigate) when no explicit

@@ -95,12 +95,12 @@ async function diagsFor(src: string): Promise<{ codes: string[]; messages: strin
 describe("e2e workflow accessor — the three verbs", () => {
   it("`run(body)` POSTs the command route every backend mounts", async () => {
     const e2e = await e2eOf(sys(`api.fulfillment.run({ orderId: "x" })`));
-    expect(e2e).toContain('await __post(`${base}/api/workflows/fulfillment`, ({ orderId: "x" }))');
+    expect(e2e).toContain('await post(`${base}/api/workflows/fulfillment`, { orderId: "x" })');
   });
 
   it("`run()` with no argument still sends a body, like `create()`", async () => {
     const e2e = await e2eOf(sys(`api.fulfillment.run()`));
-    expect(e2e).toContain("await __post(`${base}/api/workflows/fulfillment`, {})");
+    expect(e2e).toContain("await post(`${base}/api/workflows/fulfillment`, {})");
   });
 
   it("`instances()` GETs the list read", async () => {
@@ -108,7 +108,7 @@ describe("e2e workflow accessor — the three verbs", () => {
       sys(`let xs = api.fulfillment.instances()
       expect(xs.length).toBe(0)`),
     );
-    expect(e2e).toContain("await __get(`${base}/api/workflows/fulfillment/instances`)");
+    expect(e2e).toContain("await get(`${base}/api/workflows/fulfillment/instances`)");
   });
 
   it("`instance(key)` GETs the by-correlation read", async () => {
@@ -116,7 +116,7 @@ describe("e2e workflow accessor — the three verbs", () => {
       sys(`let one = api.fulfillment.instance("k")
       expect(one.status).toBe("Pending")`),
     );
-    expect(e2e).toContain('await __get(`${base}/api/workflows/fulfillment/instances/${"k"}`)');
+    expect(e2e).toContain('await get(`${base}/api/workflows/fulfillment/instances/${"k"}`)');
   });
 
   it("the workflow slug is `snake(name)` — the segment the backends route on", async () => {
@@ -145,7 +145,7 @@ describe("e2e workflow accessor — `.instance(key)` binds the correlation key",
       let one = api.fulfillment.instance(ord)
       expect(one.status).toBe("Pending")`),
     );
-    expect(e2e).toContain("await __get(`${base}/api/workflows/fulfillment/instances/${ord.id}`)");
+    expect(e2e).toContain("await get(`${base}/api/workflows/fulfillment/instances/${ord.id}`)");
   });
 
   it("an explicit `.id` is NOT doubled", async () => {
@@ -300,7 +300,7 @@ describe("e2e workflow accessor — the reserved `workflows` slug is ui-only", (
     const { codes } = await diagsFor(sys(`api.fulfillment.run({ orderId: "x" })`));
     expect(codes).toEqual([]);
     expect(await e2eOf(sys(`api.fulfillment.run({ orderId: "x" })`))).toContain(
-      "await __post(`${base}/api/workflows/fulfillment`",
+      "await post(`${base}/api/workflows/fulfillment`",
     );
   });
 });
@@ -354,7 +354,7 @@ describe("e2e workflow accessor — precedence", () => {
     const e2e = await e2eOf(COLLIDING);
     // `POST /api/orders` — the aggregate's create route, NOT the workflow's
     // `POST /api/workflows/orders`.
-    expect(e2e).toContain("await __post(`${base}/api/orders`,");
+    expect(e2e).toContain("await post(`${base}/api/orders`,");
     expect(e2e).not.toContain("/api/workflows/orders");
   });
 

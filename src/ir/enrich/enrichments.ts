@@ -72,7 +72,7 @@ import { explicitRouteSlot } from "../util/api-surface.js";
 import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { isTpcConcrete, isTphConcrete } from "../util/inheritance.js";
-import { membershipAggregateOf } from "../util/membership-aggregate.js";
+import { MEMBERSHIP_ACTIVE_KEY, membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
 import { responseWireFor } from "../util/response-wire.js";
@@ -95,6 +95,7 @@ import {
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
+import { forApiRead } from "../util/wire-access.js";
 import { applyBaseReadGates } from "./base-read-gates.js";
 import {
   liveHostedContexts,
@@ -397,6 +398,7 @@ function enrichSystem(
     // and write scope (`policy-scopes.ts`); deny then ANDs on top, so it wins.
     .map((m) => applyPolicyScopes(m, sys))
     .map((m) => applyRegistryMemberRead(m, sys))
+    .map((m) => applyMembershipActiveKey(m, sys))
     .map((m) => applyPolicyDenies(m))
     // The bundled dev Keycloak's demo tenant gets a first-boot registry row
     // whose id is the demo user's tenancy claim (#26).  See `demo-tenant.ts`.
@@ -705,6 +707,28 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
         };
       }),
     })),
+  };
+}
+
+/** The membership table's partial unique key: one active membership of a
+ *  person in a tenant. */
+function applyMembershipActiveKey(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
+  const membership = membershipAggregateOf(sys);
+  if (!membership) return m;
+  return {
+    ...m,
+    contexts: m.contexts.map((c) =>
+      c.name !== membership.context.name
+        ? c
+        : {
+            ...c,
+            aggregates: c.aggregates.map((a) =>
+              a.name === membership.aggregate.name
+                ? { ...a, activeUniqueKey: MEMBERSHIP_ACTIVE_KEY }
+                : a,
+            ),
+          },
+    ),
   };
 }
 
@@ -1357,7 +1381,7 @@ function synthesizeFindAllRetrievals(
   // one materialises its `findAllBy<Criterion>`
   // retrieval exactly like a workflow — without this the criterion is dropped
   // and the read hits the whole-table `findAll` (or references a missing
-  // `runFindAllBy...` method).  Underpins the paged-run queryHandler.
+  // method of it).  Underpins the paged-run queryHandler.
   for (const h of [...(queryHandlers ?? []), ...(commandHandlers ?? [])]) {
     for (const st of flattenHandlerStmts(h.statements)) noteStmt(st);
   }
@@ -1510,7 +1534,8 @@ function enrichWorkflowInstanceShape(wf: WorkflowIR): WorkflowIR {
 }
 
 /** Derive a projection's canonical wire shape (projection.md) — the correlation
- *  field as the id token, then the remaining state fields as properties.
+ *  field as the id token, then the remaining state fields a read discloses
+ *  (`forApiRead`) as properties.
  *  Structurally identical to a workflow instance's `instanceWireShape`, so the
  *  read endpoint + query-time projection read reuse the same DTO machinery.
  *
@@ -1564,7 +1589,7 @@ function enrichProjection(
       access: "token",
     });
   }
-  for (const f of fields) {
+  for (const f of forApiRead(fields)) {
     if (f.name === corr) continue;
     wireShape.push({
       name: f.name,
@@ -1596,7 +1621,8 @@ function selectDerivedFields(proj: ProjectionIR): readonly FieldIR[] {
   })) as readonly FieldIR[];
 }
 
-/** The wire shape of a persisted workflow instance: the correlation field as
+/** The wire shape of a persisted workflow instance, without the state no read
+ *  discloses (`forApiRead`): the correlation field as
  *  the `id`-shaped `token` row (mirroring an aggregate's synthetic `id`),
  *  then the remaining `stateFields` as `property` rows in declaration order.
  *  Order is the contract, exactly like an aggregate's read rows.  The
@@ -1617,7 +1643,7 @@ function workflowInstanceWire(wf: WorkflowIR): WireField[] {
       access: "token",
     });
   }
-  for (const f of fields) {
+  for (const f of forApiRead(fields)) {
     if (f.name === corr) continue;
     out.push({
       name: f.name,

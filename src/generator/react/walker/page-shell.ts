@@ -20,6 +20,7 @@ import { walkExprDeep } from "../../../ir/util/walk.js";
 import {
   escapeTsIdent,
   humanize,
+  kebabFile,
   lowerFirst,
   plural,
   snake,
@@ -71,6 +72,7 @@ import type {
 } from "../body-walker.js";
 import { emitExpr, walkBodyToTsx } from "../body-walker.js";
 import { idTargetHookVar } from "../form-helpers.js";
+import { stateType } from "../state-type.js";
 import { usesToastEffect } from "../toast-runtime.js";
 import { renderApiHookImports, renderImportLines, takeReactSpecifiers } from "./import-lines.js";
 import { indentJsx } from "./shared/args.js";
@@ -536,7 +538,7 @@ export function renderCustomLayoutPage(
     .join("");
   // RHF wiring when the body included `CreateForm(of:)` /
   // `WorkflowForm(runs:)` / `OperationForm(of:, op:)` primitives.  Emits the
-  // mutation-hook import, per-X id target `useAllX()` hooks, the
+  // mutation-hook import, per-X id target `useXList()` hooks, the
   // `useForm` declaration, and the `react-hook-form` import.  A
   // detail page can host several forms (one per operation modal)
   // plus its QueryView, so wiring is concatenated across every
@@ -746,7 +748,9 @@ export function renderStoreWiring(
   const declLines: string[] = [];
   for (const storeName of [...usedStores.keys()].sort()) {
     const hook = storeHookName(storeName);
-    importLines.push(`import { ${hook} } from "${srcImportPrefix}stores/${snake(storeName)}";`);
+    importLines.push(
+      `import { ${hook} } from "${srcImportPrefix}stores/${kebabFile(snake(storeName))}";`,
+    );
     for (const member of [...usedStores.get(storeName)!].sort()) {
       const local = storeMemberLocal(storeName, member, reserved);
       declLines.push(`  const ${local} = ${hook}((s) => s.${member});`);
@@ -783,7 +787,7 @@ function formGenericsFor(requestType: string, formStateType: string | undefined)
 
 type FormWiring = {
   /** Page-scope const declarations (the `useForm` destructure, the
-   *  mutation hook, idTarget `useAll<X>` calls) emitted above the
+   *  mutation hook, idTarget `use<X>List` calls) emitted above the
    *  `return (` JSX in the page component.  Imports are NOT
    *  carried here — every form variant routes its imports through
    *  the structured `ctx.imports` set (via `addImport` in the
@@ -1619,34 +1623,9 @@ function renderInitExpr(
  *  v0 covers the primitives that show up in click-counter-shaped
  *  toy pages; complex types fall back to `any`. */
 function stateTypeAsTsString(type: TypeIR): string {
-  if (type.kind === "primitive") {
-    switch (type.name) {
-      case "int":
-      case "long":
-      case "decimal":
-        return "number";
-      case "money":
-        return "Decimal";
-      case "bool":
-        return "boolean";
-      case "string":
-      case "date":
-      case "datetime":
-      case "guid":
-        return "string";
-    }
-  }
-  if (type.kind === "id" || type.kind === "enum") return "string";
-  if (type.kind === "optional") {
-    // `| null` too: an optional cell initialised `= null` (the absent value a
-    // `.ddd` author writes) holds `null`, not `undefined`.
-    return `${stateTypeAsTsString(type.inner)} | null | undefined`;
-  }
-  // `string[]` / `int[]` state — without this arm an array-typed field widened
-  // to `any`, which silently disables type-checking on every read of it (the
-  // generated-react-build `tsc` gate can't catch a bug behind `any`).
-  if (type.kind === "array") return `${stateTypeAsTsString(type.element)}[]`;
-  return "any";
+  // `| null` too: an optional cell initialised `= null` (the absent value a
+  // `.ddd` author writes) holds `null`, not `undefined`.
+  return stateType(type, { opaque: "any", named: () => "any", absent: " | null | undefined" });
 }
 
 /** Default initial value for a state field that doesn't declare an

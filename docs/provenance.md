@@ -121,7 +121,7 @@ field, the generator emits:
   invokes ops inline) is captured, not dropped, and the workflow
   runs the drain inside a child frame so its rows record their
   call-structure position (see below).
-- A `drainProv(): ProvLineage[]` method on the aggregate that
+- A `drainLineage(): ProvLineage[]` method on the aggregate that
   empties the buffer after a save.
 
 A persisted trace carries enough to answer "why is `order.total`
@@ -161,7 +161,7 @@ There is no separate `recordTrace(...)` function — the trace
 capture is inlined statement-by-statement.  See
 `src/generator/typescript/render-stmt.ts` (the `withTrace` wrapper)
 and `src/generator/typescript/emit/aggregate.ts` (the field +
-buffer + `drainProv` plumbing).
+buffer + `drainLineage` plumbing).
 
 ## Generated runtime (.NET)
 
@@ -349,9 +349,9 @@ operation review(at: datetime) { reviewedAt := at }
 
 ```ts
 // node
-const __prov_0 = [{ path: "comparable", value: (comparable == null ? null : comparable.toFixed(4)) }, { path: "units", value: units }];
-const __lin_0: ProvLineage = { …, inputs: __prov_0, computedValue: (this._market == null ? null : this._market.toFixed(4)) };
-const __prov_0 = [{ path: "at", value: (at == null ? null : at.toISOString().replace(/\.000Z$/, "Z")) }];
+const provenance = [{ path: "comparable", value: (comparable == null ? null : comparable.toFixed(4)) }, { path: "units", value: units }];
+const lineage: ProvLineage = { …, inputs: provenance, computedValue: (this._market == null ? null : this._market.toFixed(4)) };
+const provenance2 = [{ path: "at", value: (at == null ? null : at.toISOString().replace(/\.000Z$/, "Z")) }];
 ```
 
 ```python
@@ -436,14 +436,14 @@ The explicit `.value` / `.lineage` spellings are left alone (no
 The React generator renders the disclosure over `data.total.lineage`:
 
 ```tsx
-<Text>{orderById.data.total.value}</Text>
-{orderById.data.total.lineage != null ? (
+<Text>{order.data.total.value}</Text>
+{order.data.total.lineage != null ? (
   <details className="app-provenance" data-testid="orders-detail-total-prov">
     <summary aria-label="How this value was computed">?</summary>
     <dl className="app-provenance-tree">
-      <div><dt>Rule</dt><dd><code>{orderById.data.total.lineage.snapshotId}</code></dd></div>
-      <div><dt>Value</dt><dd>{String(orderById.data.total.lineage.computedValue)}</dd></div>
-      {orderById.data.total.lineage.inputs.map((inp) => (
+      <div><dt>Rule</dt><dd><code>{order.data.total.lineage.snapshotId}</code></dd></div>
+      <div><dt>Value</dt><dd>{String(order.data.total.lineage.computedValue)}</dd></div>
+      {order.data.total.lineage.inputs.map((inp) => (
         <div key={inp.path}><dt>{inp.path}</dt><dd>{String(inp.value)}</dd></div>
       ))}
     </dl>

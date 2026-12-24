@@ -86,7 +86,7 @@ async function pageSource(framework: string, ext: string): Promise<string> {
   const key = [...files.keys()].find((p) =>
     framework === "svelte"
       ? p.startsWith("web/src/routes/") && p.endsWith(`+page.${ext}`)
-      : p.startsWith("web/") && p.endsWith(`order_detail.${ext}`),
+      : p.startsWith("web/") && /order[-_]detail\.[a-z.]+$/.test(p) && p.endsWith(`.${ext}`),
   );
   expect(key, `${framework} page file emitted`).toBeDefined();
   return files.get(key!)!;
@@ -95,16 +95,16 @@ async function pageSource(framework: string, ext: string): Promise<string> {
 describe("provenanced-bare-read-in-page-body — react", () => {
   it("auto-unwraps the bare read to `.value`, leaves the explicit hop single, and leaves a plain field untouched", async () => {
     const src = await pageSource("react", "tsx");
-    expect(src).toContain("{orderById.data.reference}");
+    expect(src).toContain("{order.data.reference}");
     // Bare `row.total` gained the `.value` hop the wire carrier needs.
-    expect(src).toContain("{orderById.data.total.value}");
+    expect(src).toContain("{order.data.total.value}");
     // The explicit `.value` did NOT double-hop to `.value.value`.
     expect(src).not.toContain("total.value.value");
     // Exactly two `.total.value` reads (bare + explicit), never a bare
     // `.total}` reaching the carrier object directly.
-    const bareCarrier = src.match(/orderById\.data\.total\}/g) ?? [];
+    const bareCarrier = src.match(/order\.data\.total\}/g) ?? [];
     expect(bareCarrier).toHaveLength(0);
-    const hopped = src.match(/orderById\.data\.total\.value\}/g) ?? [];
+    const hopped = src.match(/order\.data\.total\.value\}/g) ?? [];
     expect(hopped).toHaveLength(2);
   });
 });

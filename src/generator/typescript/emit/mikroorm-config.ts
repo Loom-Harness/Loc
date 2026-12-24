@@ -21,10 +21,19 @@ export function renderMikroConfig(
   /** The deployable keeps state in several databases: the config of each
    *  further database's connection is `mikroConfigFor(<its url>)`. */
   severalDatabases = false,
+  /** Two entities map one table: a built-in aggregate's Row reads the outbox
+   *  table beside the runtime's own Row of it. */
+  sharesTable = false,
 ): string {
   const path = searchPath.map((s) => `"${s}"`).join(",");
   const options = [
     "  entities,",
+    ...(sharesTable
+      ? [
+          "  // The dead letters are rows of the outbox table, so two entities map it.",
+          "  discovery: { checkDuplicateTableNames: false },",
+        ]
+      : []),
     "  // No RequestContext middleware in the generated server, so repositories",
     "  // fork the EntityManager per call instead of relying on the global EM.",
     "  allowGlobalContext: true,",

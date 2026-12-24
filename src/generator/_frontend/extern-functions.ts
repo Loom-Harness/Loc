@@ -24,6 +24,7 @@
 import { diagMessage } from "../../diagnostics/messages.js";
 import type { TypeIR, UiFunctionIR } from "../../ir/types/loom-ir.js";
 import { lowerFirst, upperFirst } from "../../util/naming.js";
+import { clientTypeTs } from "./client-type.js";
 import type { PropValueObject } from "./component-prop-type.js";
 import { FILE_REF_TS, MONEY_IMPORT_SENTINEL } from "./component-prop-type.js";
 import { externFunctionSignatureSpecifier, externFunctionUserSpecifier } from "./extern-shim.js";
@@ -37,68 +38,27 @@ function signatureFloor(what: string): Error {
   return new Error(diagMessage("loom.frontend-prop-type-unsupported#emit-invariant", { what }));
 }
 
-/** Map a Loom type to its wire-side TS spelling for the signature.
- *  Aggregates use the wire DTO (`<Agg>Response`, recorded into
- *  `dtoImports` for the import block); primitives map to their TS
- *  equivalents.  Unsupported shapes fail loud — emitting `any` would
- *  silently void the contract the hatch exists to enforce. */
+/** A signature type on the wire side.  Aggregates use the wire DTO
+ *  (`<Agg>Response`, recorded into `dtoImports` for the import block). */
 function wireTsType(
   t: TypeIR,
   dtoImports: Map<string, string>,
   apiImportRoot: string,
   valueObjects: ReadonlyMap<string, PropValueObject> = new Map(),
 ): string {
-  switch (t.kind) {
-    case "primitive":
-      switch (t.name) {
-        case "int":
-        case "long":
-        case "decimal":
-          return "number";
-        case "bool":
-          return "boolean";
-        case "string":
-        case "date":
-        case "datetime":
-        case "guid":
-          return "string";
-        case "json":
-          return "unknown";
-        // Same three shapes the component-prop layer spells, and deliberately
-        // the SAME spellings — an extern function's signature is checked against
-        // the author's own module, so a `money` that types as `Decimal` in one
-        // place and `number` in the other would make the hatch reject correct
-        // code.  See `component-prop-type.ts` for why each is spelled this way.
-        case "money":
-          dtoImports.set(MONEY_IMPORT_SENTINEL, MONEY_IMPORT_SENTINEL);
-          return "Decimal";
-        case "File":
-          return FILE_REF_TS;
-        default:
-          throw signatureFloor(`primitive '${t.name}'`);
-      }
-    case "entity":
-      dtoImports.set(`${t.name}Response`, `${apiImportRoot}/${lowerFirst(t.name)}`);
-      return `${t.name}Response`;
-    case "id":
-      return "string";
-    case "enum":
-      return "string";
-    case "valueobject": {
-      const vo = valueObjects.get(t.name);
-      if (!vo) throw signatureFloor(`value object '${t.name}'`);
-      const fields = vo.fields.map(
-        (f) => `${f.name}: ${wireTsType(f.type, dtoImports, apiImportRoot, valueObjects)}`,
-      );
-      return fields.length > 0 ? `{ ${fields.join("; ")} }` : "Record<string, never>";
-    }
-    case "array":
-      return `${wireTsType(t.element, dtoImports, apiImportRoot, valueObjects)}[]`;
-    case "optional":
-      return `${wireTsType(t.inner, dtoImports, apiImportRoot, valueObjects)} | undefined`;
-    default:
-      throw signatureFloor(`type kind '${t.kind}'`);
-  }
+  return clientTypeTs(t, {
+    entity: (name) => {
+      dtoImports.set(`${name}Response`, `${apiImportRoot}/${lowerFirst(name)}`);
+      return `${name}Response`;
+    },
+    money: () => {
+      dtoImports.set(MONEY_IMPORT_SENTINEL, MONEY_IMPORT_SENTINEL);
+      return "Decimal";
+    },
+    fields: (name) => valueObjects.get(name)?.fields,
+    floor: signatureFloor,
+    file: FILE_REF_TS,
+  });
 }
 
 /** ① The machine-owned typed signature (`externFunctionSignaturePath`). */

@@ -226,14 +226,14 @@ describe("D7 — every custom page gets its own Playwright page object", () => {
   it("React does not drop the second same-named page's object", async () => {
     const files = await generateSystemFiles(DUPLICATE_NAME_ACROSS_AREAS(REACT));
     const objects = [...files.keys()].filter((k) => k.startsWith("web/e2e/pages/"));
-    expect(objects).toContain("web/e2e/pages/ops_dashboard.ts");
-    expect(objects).toContain("web/e2e/pages/finance_dashboard.ts");
+    expect(objects).toContain("web/e2e/pages/ops-dashboard.ts");
+    expect(objects).toContain("web/e2e/pages/finance-dashboard.ts");
     // The old path — one file, first page wins, second silently dropped while
     // `smoke.spec.ts` (route-keyed) still emitted BOTH tests.
     expect(objects).not.toContain("web/e2e/pages/dashboard.ts");
     // …and each object drives its own route.
-    expect(files.get("web/e2e/pages/ops_dashboard.ts")!).toContain("/ops/dashboard");
-    expect(files.get("web/e2e/pages/finance_dashboard.ts")!).toContain("/finance/dashboard");
+    expect(files.get("web/e2e/pages/ops-dashboard.ts")!).toContain("/ops/dashboard");
+    expect(files.get("web/e2e/pages/finance-dashboard.ts")!).toContain("/finance/dashboard");
   });
 
   it("Svelte does not drop the second same-named page's object", async () => {

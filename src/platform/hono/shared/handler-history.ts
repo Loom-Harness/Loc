@@ -19,6 +19,7 @@ import { leavesLineage } from "../../../ir/plan/handler-audit.js";
 import type { ObservedOperation } from "../../../ir/plan/handler-observation.js";
 import type { SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
+import { lowerFirst } from "../../../util/naming.js";
 
 /** Where the rows go and how a repository projects an aggregate. */
 export interface HistoryScope {
@@ -180,19 +181,20 @@ function provenanceFlushLines(
 ): string[] {
   const context = ctx.name;
   const agg = ctx.aggregates.find((a) => a.name === save.aggName)!;
-  const v = DOMAIN_NAMES.ts.binding(save.name);
+  const record = DOMAIN_NAMES.ts.binding(save.name);
+  const lineage = `__${lowerFirst(save.aggName)}Lineage__${n}`;
   return [
-    `${indent}const __prov${n} = ${v}.drainProv();`,
-    `${indent}const __provCtx${n} = ${T.requestContext}();`,
-    `${indent}for (const t of __prov${n}) {`,
+    `${indent}const ${lineage} = ${record}.drainLineage();`,
+    `${indent}for (const __entry of ${lineage}) {`,
+    `${indent}  const __reqCtx = ${T.requestContext}();`,
     scope.usingMikro
       ? `${indent}  await ${scope.handle}.insert(${T.provenanceRecordRowOf}.${context}.${save.aggName}, {`
       : `${indent}  await ${scope.handle}.insert(${historyTableOf("provenance", context, save.aggName, `${T.schema}`)}).values({`,
-    ...lineageRowMembers(agg, v, `__provCtx${n}`).map((m) => `${indent}    ${m}`),
+    ...lineageRowMembers(agg, "__entry", record, "__reqCtx").map((m) => `${indent}    ${m}`),
     `${indent}  });`,
     `${indent}}`,
-    `${indent}if (__prov${n}.length > 0) {`,
-    `${indent}  ${renderHonoStoreLogCall("provenanceRecorded", `aggregate: ${JSON.stringify(save.aggName)}, count: __prov${n}.length`, T.requestLog)}`,
+    `${indent}if (${lineage}.length > 0) {`,
+    `${indent}  ${renderHonoStoreLogCall("provenanceRecorded", `aggregate: ${JSON.stringify(save.aggName)}, count: ${lineage}.length`, T.requestLog)}`,
     `${indent}}`,
   ];
 }

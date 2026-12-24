@@ -14,16 +14,22 @@ function lineageTenant(agg: AggregateIR, row: string): string {
   return t.kind === "self" ? `String(${row}.id)` : `${row}.${t.field}`;
 }
 
-/** The members of the inserted row.  `t` is the lineage in the emitted code;
- *  `row` is the saved aggregate and `request` the request context. */
-export function lineageRowMembers(agg: AggregateIR, row: string, request: string): string[] {
+/** The members of the inserted row, spelled over names of the emitted code:
+ *  `entry` is the lineage, `row` the saved aggregate and `request` the request
+ *  context. */
+export function lineageRowMembers(
+  agg: AggregateIR,
+  entry: string,
+  row: string,
+  request: string,
+): string[] {
   return [
     `traceId: ${T.randomUUID}(),`,
-    "snapshotId: t.snapshotId,",
-    "targetType: t.target.type,",
-    "field: t.target.field,",
-    "inputs: t.inputs,",
-    "computedValue: t.computedValue,",
+    `snapshotId: ${entry}.snapshotId,`,
+    `targetType: ${entry}.target.type,`,
+    `field: ${entry}.target.field,`,
+    `inputs: ${entry}.inputs,`,
+    `computedValue: ${entry}.computedValue,`,
     "at: new Date(),",
     `correlationId: ${request}?.correlationId ?? null,`,
     `scopeId: ${request}?.scopeId ?? null,`,
