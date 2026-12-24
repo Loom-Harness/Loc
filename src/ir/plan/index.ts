@@ -323,6 +323,7 @@ export {
 } from "./snapshot.js";
 export {
   codePointSortFields,
+  orderingCollatesByCodePoint,
   type SortKey,
   type SortKeyClass,
   sortCollatesByCodePoint,
