@@ -41,6 +41,7 @@ import { isValueCollectionType } from "../../ir/util/value-collections.js";
 import { reasonPhrase, wireStatus } from "../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { lines } from "../../util/code-builder.js";
+import { lowerFirst } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { spellMarkers } from "../_imports/symbol.js";
 import { jsGlobal, tsImportSlot } from "../_imports/ts.js";
@@ -305,7 +306,7 @@ export function buildBaseReaderFile(
   );
 }
 
-/** `toWire(root)` — the row's tagged wire body: `{ type: "<Concrete>", …the
+/** `toWire(<base>)` — the row's tagged wire body: `{ type: "<Concrete>", …the
  *  concrete's own wire fields }`, the tagged-union shape (docs/payloads.md).
  *  A concrete in `masked` serializes through its own `toWireMasked` under the
  *  caller's principal, so the base read redacts exactly what that concrete's
@@ -316,14 +317,15 @@ function toWireLines(
   masked: ReadonlySet<string>,
 ): string[] {
   const param = masked.size > 0 ? `, currentUser: ${TT.User} | null = null` : "";
+  const instance = `__${lowerFirst(base.name)}__0`;
   return [
-    `  toWire(root: ${base.name}${param}): unknown {`,
+    `  toWire(${instance}: ${base.name}${param}): unknown {`,
     ...read.variants.map((v) => {
       const repo = `this.${repoField(v.aggregate)}`;
       const wire = masked.has(v.aggregate)
-        ? `${repo}.toWireMasked(root, currentUser)`
-        : `${repo}.toWire(root)`;
-      return `    if (root instanceof ${v.aggregate}) return { type: ${JSON.stringify(v.tag)}, ...(${wire} as object) };`;
+        ? `${repo}.toWireMasked(${instance}, currentUser)`
+        : `${repo}.toWire(${instance})`;
+      return `    if (${instance} instanceof ${v.aggregate}) return { type: ${JSON.stringify(v.tag)}, ...(${wire} as object) };`;
     }),
     `    throw new Error("unknown ${base.name} subtype");`,
     `  }`,
