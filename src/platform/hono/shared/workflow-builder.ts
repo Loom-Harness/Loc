@@ -65,7 +65,11 @@ import {
   rawRowWireExpr,
   renderRawInstantHelper,
 } from "../../../generator/typescript/raw-row-wire.js";
-import { renderTsExpr, renderTsType } from "../../../generator/typescript/render-expr.js";
+import {
+  renderTsExpr,
+  renderTsType,
+  type TsRenderContext,
+} from "../../../generator/typescript/render-expr.js";
 import { renderTsStatements } from "../../../generator/typescript/render-stmt.js";
 import { deletesByRowVersion } from "../../../generator/typescript/repository-guarded-write.js";
 import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
@@ -89,6 +93,7 @@ import {
   instanceLadder,
   ladderPredicates,
 } from "../../../ir/plan/gate-ladder.js";
+import { importedStampFields } from "../../../ir/plan/imported-stamps.js";
 import {
   type ByIdLoadScope,
   bodyIsolation,
@@ -127,6 +132,7 @@ import {
   workflowWritePoint,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { queryMethodName } from "../../../ir/plan/query-method.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import {
   referencedDeleteAnswer,
@@ -193,6 +199,7 @@ import {
 import { reactorNeedsPrincipal } from "../../../ir/util/system-principal.js";
 import { TENANT_OWNED_TENANT_ID_FIELD as TENANT_ROW_FIELD } from "../../../ir/util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtsDeep, workflowEmits } from "../../../ir/util/walk.js";
+import { isNeverRead } from "../../../ir/util/wire-access.js";
 import {
   errorVariantResponse,
   notFoundStmtDetail,
@@ -375,7 +382,7 @@ function relayRevivedValueObjects(
 function principalBinding(body: { reaction: boolean }, indent: string): string {
   return sendPrincipal(body) === "system"
     ? `${indent}const currentUser = systemPrincipal();`
-    : `${indent}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
+    : `${indent}const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
 }
 
 /** How a start's body renders as its record's `dispatch<Record>`. */
@@ -805,7 +812,7 @@ export function buildWorkflowsFile(
   }
 
   body.push(`  app.onError((err, c) => {`);
-  body.push(`    const trace_id = c.get("requestId") ?? "";`);
+  body.push(`    const traceId = c.get("requestId") ?? "";`);
   // The TERMINAL half of the workflow narrative.  A command route logs
   // `workflow_started` at entry, and every success path logs
   // `workflow_completed` — but a run that threw logged NEITHER a terminal
@@ -870,7 +877,7 @@ export function buildWorkflowsFile(
   const wfProblemUnion = [...wfStatuses].sort((a, b) => a - b).join(" | ");
   // RFC 7807 responder — application/problem+json + x-request-id header.
   body.push(
-    `    const problem = (status: ${wfProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
+    `    const problem = (status: ${wfProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
   );
   body.push(
     // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;
@@ -922,14 +929,14 @@ export function buildWorkflowsFile(
     // (`extern_handler_threw`); this one used to `console.error` the whole
     // exception object to raw stderr instead — same fault class, two different
     // log surfaces on the same backend.
-    `    if (err instanceof ${T.ExternHandlerError}) { ${renderHonoLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")} return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id }); }`,
+    `    if (err instanceof ${T.ExternHandlerError}) { ${renderHonoLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")} return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId }); }`,
   );
   body.push(
     // FRAMEWORK fault, not a domain one — hono raises `HTTPException` for the
     // faults it detects itself (a malformed JSON body is the common one, at
     // 400).  Without this arm it falls past every domain check into the
     // generic 500 below, reporting a CLIENT fault as a server fault.
-    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return c.body(frameworkProblemBody(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": trace_id }); }`,
+    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return c.body(frameworkProblemBody(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": traceId }); }`,
   );
   // The unhandled tail — the same catalog event, at the same level, as the
   // aggregate router's (`internal_error`), so both routers' 500s land in one
@@ -938,7 +945,7 @@ export function buildWorkflowsFile(
     `    ${renderHonoLogCall("internalError", `error: err instanceof Error ? err.message : String(err), status: ${wireStatus("internal")}`)}`,
   );
   body.push(
-    `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
+    `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId });`,
   );
   body.push(`  });`);
   body.push("");
@@ -1263,7 +1270,7 @@ function workflowBodyStmts(wf: WorkflowIR): WorkflowStmtIR[] {
 }
 
 /** True when `aggName` has an operation with a provenance write-site, so its
- *  instances carry `drainProv()`; every flush gates on this. */
+ *  instances carry `drainLineage()`; every flush gates on this. */
 function aggHasProvSite(ctx: BoundedContextIR, aggName: string): boolean {
   const agg = ctx.aggregates.find((a) => a.name === aggName);
   return !!agg && agg.operations.some((o) => opHasProvSite(o));
@@ -1289,7 +1296,7 @@ function hasNestedProvSave(ctx: BoundedContextIR, stmts: readonly WorkflowStmtIR
  *  per-operation route's flush would otherwise be missed and the writes lost.
  *  The caller wraps this in a child frame (`runInChildContext`) so each row
  *  records its call-structure scope.  Empty when no saved aggregate has a
- *  provenance write-site (gated identically to the aggregate's `drainProv`). */
+ *  provenance write-site (gated identically to the aggregate's `drainLineage`). */
 /** The context whose history table an aggregate's rows go to.  This file
  *  pools every hosted context's workflows, so the owning context is resolved
  *  by aggregate name (`buildWorkflowsFile`'s `resolveStreamContext`). */
@@ -1306,18 +1313,18 @@ function renderProvFlush(
   if (provSaves.length === 0) return [];
   const ls: string[] = [`${indent}const reqCtx = requestContext();`];
   for (const save of provSaves) {
-    ls.push(`${indent}for (const t of ${save.name}.drainProv()) {`);
+    ls.push(`${indent}for (const __entry of ${save.name}.drainLineage()) {`);
     ls.push(
       usingMikro
         ? `${indent}  await ${dbHandle}.insert(${historyRowOf("provenance", historyContextOf(save.aggName), save.aggName)}, {`
         : `${indent}  await ${dbHandle}.insert(${historyTableOf("provenance", historyContextOf(save.aggName), save.aggName, "schema")}).values({`,
     );
     ls.push(`${indent}    traceId: randomUUID(),`);
-    ls.push(`${indent}    snapshotId: t.snapshotId,`);
-    ls.push(`${indent}    targetType: t.target.type,`);
-    ls.push(`${indent}    field: t.target.field,`);
-    ls.push(`${indent}    inputs: t.inputs,`);
-    ls.push(`${indent}    computedValue: t.computedValue,`);
+    ls.push(`${indent}    snapshotId: __entry.snapshotId,`);
+    ls.push(`${indent}    targetType: __entry.target.type,`);
+    ls.push(`${indent}    field: __entry.target.field,`);
+    ls.push(`${indent}    inputs: __entry.inputs,`);
+    ls.push(`${indent}    computedValue: __entry.computedValue,`);
     ls.push(`${indent}    at: new Date(),`);
     ls.push(`${indent}    correlationId: reqCtx?.correlationId ?? null,`);
     ls.push(`${indent}    scopeId: reqCtx?.scopeId ?? null,`);
@@ -1454,17 +1461,17 @@ function emitWorkflowRoute(
     }
     out.push(`    },`);
     out.push(`  }),`);
-    out.push(`  async (httpCtx) => {`);
+    out.push(`  async (__c) => {`);
     // A foreign Content-Type SKIPS hono's zod body validator, leaving `body`
     // undefined for the param bindings below — refuse it explicitly with the
     // declared 415 instead (schemathesis F1).
-    out.push(`    requireJsonContentType(httpCtx);`);
-    out.push(`    const body = httpCtx.req.valid("json");`);
+    out.push(`    requireJsonContentType(__c);`);
+    out.push(`    const body = __c.req.valid("json");`);
   }
   // Workflow narrative — `workflow_started` at the command-route entry; the
   // shared catalog identity (field `workflow`) means a dashboard pivots on one
   // event name across every backend.  ALS-backed (`renderHonoStoreLogCall`)
-  // since the handler param is `httpCtx`, not the `c` the per-request renderer
+  // since the handler param is `__c`, not the `c` the per-request renderer
   // hardcodes; the request-bound child logger still resolves via ALS.
   out.push(`    ${renderHonoStoreLogCall("workflowStarted", `workflow: "${wf.name}"`)}`);
   // The name this run is announced under, parked on the request context so the
@@ -1474,7 +1481,7 @@ function emitWorkflowRoute(
   // cannot close over `wf` — and an instance READ is not a run, which is why
   // only the command route sets this.  Typed by the emitted
   // `ContextVariableMap` augmentation in `obs/log.ts`.
-  if (!dispatch) out.push(`    httpCtx.set("workflow", ${JSON.stringify(wf.name)});`);
+  if (!dispatch) out.push(`    __c.set("workflow", ${JSON.stringify(wf.name)});`);
   // Param-name → domain expression; precomputed so factory/repo/op-call
   // and emit references all resolve to the wire-converted body field.
   // A record start reads its one parameter from the whole (flat) body.  A
@@ -1578,12 +1585,15 @@ function emitWorkflowRoute(
     );
   }
   const renderValue = (e: ExprIR) =>
-    renderExprWithParams(e, paramExprs, wfThis, readRepoResolver(ctx, handleOf));
-  const selfRow = rawRowWireExpr(
-    "state",
-    rawInstantFields(wf.instanceWireShape),
-    [],
-    rawFileFields(wf.instanceWireShape),
+    renderExprWithParams(e, paramExprs, wfThis, readScopeOf(ctx, handleOf));
+  const selfRow = withoutMembers(
+    rawRowWireExpr(
+      "state",
+      rawInstantFields(wf.instanceWireShape),
+      [],
+      rawFileFields(wf.instanceWireShape),
+    ),
+    (wf.stateFields ?? []).filter(isNeverRead).map((f) => f.name),
   );
   const resultAssign = (ind: string): string[] =>
     er
@@ -1624,7 +1634,7 @@ function emitWorkflowRoute(
   // key, else this execution (`EFFECT_KEY_BASES`).
   if (apiCallSteps(wf.statements).length > 0)
     out.push(
-      `    beginEffectKeys(${dispatch ? "randomUUID()" : `httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`});`,
+      `    beginEffectKeys(${dispatch ? "randomUUID()" : `__c.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`});`,
     );
   // A send to another database is keyed under the request's own key first
   // (`SEND_EFFECT_KEY_BASES`).
@@ -1635,7 +1645,7 @@ function emitWorkflowRoute(
         sendsOfBody,
         dispatch
           ? "randomUUID()"
-          : `httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`,
+          : `__c.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`,
         "    ",
       ),
     );
@@ -1676,7 +1686,7 @@ function emitWorkflowRoute(
           `${ind}const state = (await ${stateHelper("load", wf)}(${handle}, ${corrParam.name}${tenantArg})) ?? ${allocateLiteral(
             wf,
             ctx,
-            { keyExpr: corrParam.name },
+            { keyExpr: corrParam.name, usingMikro },
           )};`,
         ]
       : [];
@@ -1880,9 +1890,7 @@ function emitWorkflowRoute(
       : result && commandCreateReturnsSelf(wf)
         ? `workflowResult as z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}>`
         : "workflowResult";
-  out.push(
-    result ? `    return httpCtx.json(${answered}, 200);` : `    return httpCtx.body(null, 204);`,
-  );
+  out.push(result ? `    return __c.json(${answered}, 200);` : `    return __c.body(null, 204);`);
   out.push(`  },`);
   out.push(`);`);
   return out;
@@ -2022,7 +2030,7 @@ export function entryErrorAnswer(
   ctx: BoundedContextIR,
   ind: string,
   v = "workflowResult",
-  c = "httpCtx",
+  c = "__c",
 ): string[] {
   const out: string[] = [];
   for (const tag of entryErrorTags(er)) {
@@ -2129,7 +2137,11 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
     : [];
   const wireRow = (row: string): string => {
     const expr = rawRowWireExpr(row, instants, [], rawFileFields(wf.instanceWireShape));
-    return scope && !wf.eventSourced ? `{ ...${expr}, ${scope!.field}: undefined }` : expr;
+    const left = [
+      ...(scope && !wf.eventSourced ? [scope.field] : []),
+      ...wf.stateFields.filter(isNeverRead).map((f) => f.name),
+    ];
+    return withoutMembers(expr, left);
   };
   const list = wf.eventSourced
     ? `  const rows = await ${helpers.loadAll}(db${scope ? ", __orgs" : ""});`
@@ -2186,6 +2198,10 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
   ];
 }
 
+/** `row` as a wire object without `names`: JSON leaves an undefined member out. */
+const withoutMembers = (row: string, names: readonly string[]): string =>
+  names.length === 0 ? row : `{ ...${row}, ${names.map((n) => `${n}: undefined`).join(", ")} }`;
+
 /** `read<Wf>Instances` — the instance list reader. */
 export function instancesReaderName(wf: { name: string }): string {
   return `read${DOMAIN_NAMES.ts.type(wf.name)}Instances`;
@@ -2214,7 +2230,7 @@ function emitInstanceRoutes(
     const gl: string[] = [];
     if (exprUsesCurrentUser(gate)) {
       gl.push(
-        `${pad}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
+        `${pad}const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
       );
     }
     gl.push(
@@ -2243,9 +2259,9 @@ function emitInstanceRoutes(
   out.push(...statuses.list.map(problemLine));
   out.push(`    },`);
   out.push(`  }),`);
-  out.push(`  async (httpCtx) => {`);
+  out.push(`  async (__c) => {`);
   out.push(...gateLines("    "));
-  out.push(`    return httpCtx.json(await ${instancesReaderName(wf)}(db), 200);`);
+  out.push(`    return __c.json(await ${instancesReaderName(wf)}(db), 200);`);
   out.push(`  },`);
   out.push(`);`);
   if (routes.list) all.push(...out);
@@ -2267,8 +2283,8 @@ function emitInstanceRoutes(
   out.push(...statuses.byId.map(problemLine));
   out.push(`    },`);
   out.push(`  }),`);
-  out.push(`  async (httpCtx) => {`);
-  out.push(`    const { id } = httpCtx.req.valid("param");`);
+  out.push(`  async (__c) => {`);
+  out.push(`    const { id } = __c.req.valid("param");`);
   // Gate BEFORE the lookup: a denied caller must not be able to tell an
   // existing correlation id from an absent one.
   out.push(...gateLines("    "));
@@ -2276,7 +2292,7 @@ function emitInstanceRoutes(
   // RS-27: an instance read is addressed by id, so its 404 carries the same
   // sentence the aggregate getById route does.
   out.push(`    if (!row) ${tsNotFoundThrow(T, "id")}`);
-  out.push(`    return httpCtx.json(row, 200);`);
+  out.push(`    return __c.json(row, 200);`);
   out.push(`  },`);
   out.push(`);`);
   if (routes.byId) all.push(...out);
@@ -2474,10 +2490,6 @@ function emitSubscriptionHandlers(
   }
   return out;
 }
-
-/** The relay's dead-letter line: one `event_dead_lettered` warning per row,
- *  carrying the row id an operator replays it by. */
-const TS_DEAD_LETTERED_LOG = `baseLogger.warn({ event: "event_dead_lettered", id: row.id, type: row.type, attempts, error: err instanceof Error ? err.message : String(err) });`;
 
 /** The relay's knobs, defaulting to the shared relay policy. */
 function relayOptionLines(): string[] {
@@ -3059,9 +3071,10 @@ function emitMikroOutboxMachinery(
     RELAY_HALT_ON_BROKER_DOWN,
     `            const attempts = row.attempts + 1;`,
     `            const dead = attempts >= maxAttempts;`,
-    `            await tx.nativeUpdate(${ROW}, { id: row.id }, { attempts, deadAt: dead ? new Date() : null });`,
+    `            const error = err instanceof Error ? err.message : String(err);`,
+    `            await tx.nativeUpdate(${ROW}, { id: row.id }, { attempts, deadAt: dead ? new Date() : null, lastError: error });`,
     `            if (dead) {`,
-    `              ${TS_DEAD_LETTERED_LOG}`,
+    `              baseLogger.warn({ event: "event_dead_lettered", id: row.id, type: row.type, attempts, error });`,
     `            }`,
     `          }`,
     `        }`,
@@ -3250,18 +3263,26 @@ function emitCodecStateHelpers(
 function allocateLiteral(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
-  opts: { keyExpr?: string } = {},
+  opts: { keyExpr?: string; usingMikro?: boolean } = {},
 ): string {
   const corr = wf.correlationField as string;
   // `__key` on the reactor path (it binds one); the command route allocates
   // straight off the correlation param local, which is already domain-typed.
   const parts = [`${corr}: ${opts.keyExpr ?? "__key"}`];
-  for (const f of requiredStateFields(wf)) {
+  const required = requiredStateFields(wf);
+  for (const f of required) {
     parts.push(`${f.name}: ${defaultLiteralFor(f.type, ctx)}`);
   }
   // `__tenant` is the tenant the load was keyed by.
   const scope = workflowInstanceRowScope(wf);
   if (scope) parts.push(`${scope.field}: __tenant`);
+  // A MikroORM state is the Row class, which declares its nullable columns.
+  if (opts.usingMikro) {
+    for (const f of wf.stateFields ?? []) {
+      if (f.name !== corr && f.name !== scope?.field && !required.includes(f))
+        parts.push(`${f.name}: null`);
+    }
+  }
   return `{ ${parts.join(", ")} }`;
 }
 
@@ -3490,9 +3511,11 @@ function emitHandlerFn(
         out.push(`  if (!__found && (${legacy})) {`);
         out.push(`    ${unresumed}`);
         out.push(`  }`);
-        out.push(`  const state = __found ?? ${allocateLiteral(wf, ctx)};`);
+        out.push(`  const state = __found ?? ${allocateLiteral(wf, ctx, { usingMikro })};`);
       } else {
-        out.push(`  const state = (await ${load}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`);
+        out.push(
+          `  const state = (await ${load}(db, __key)) ?? ${allocateLiteral(wf, ctx, { usingMikro })};`,
+        );
       }
     } else {
       // Route-to-existing, else drop + log: a continuation needs a started
@@ -3922,10 +3945,10 @@ function emitDispatcherFactory(
     out.push(`    await run();`);
     out.push(`  } catch (err) {`);
     out.push(
-      `    const event_id = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID();`,
+      `    const eventId = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID();`,
     );
     out.push(
-      `    ${renderHonoStoreLogCall("reactorFailed", "handler, event_type: event.type, event_id, error: err instanceof Error ? err.message : String(err)")}`,
+      `    ${renderHonoStoreLogCall("reactorFailed", "handler, event_type: event.type, event_id: eventId, error: err instanceof Error ? err.message : String(err)")}`,
     );
     out.push(`  }`);
     out.push(`}`);
@@ -4152,9 +4175,8 @@ export function honoWorkflowStmtTarget(
   // constructs for that repo (`collectReposForWorkflow` includes service ports),
   // so a service reading `Accounts` is passed the workflow's `accounts` repo.
   // PURE services resolve to `[]` → byte-identical.
-  const readRepoArgs = readRepoResolver(ctx, handleOf);
-  const renderArg = (e: ExprIR): string =>
-    renderExprWithParams(e, paramExprs, thisName, readRepoArgs);
+  const readScope = readScopeOf(ctx, handleOf);
+  const renderArg = (e: ExprIR): string => renderExprWithParams(e, paramExprs, thisName, readScope);
   // A gate refuses with 403: `this` is the aggregate the call changes, and a
   // parameter is the argument the call passes for it.  On a merge patch, a
   // mask write gate runs only when the request carries the masked key:
@@ -4226,7 +4248,7 @@ export function honoWorkflowStmtTarget(
       const field = patch?.[i]?.field;
       return field === undefined
         ? rendered
-        : `(${rendered} === undefined ? ${st.target}.${DOMAIN_NAMES.ts.field(field)} : ${rendered})`;
+        : `(${rendered} === undefined ? ${DOMAIN_NAMES.ts.binding(st.target)}.${DOMAIN_NAMES.ts.field(field)} : ${rendered})`;
     });
   };
   // A gate the plan runs next to a by-id load, bound as its call binds it.
@@ -4336,14 +4358,22 @@ export function honoWorkflowStmtTarget(
     },
     factoryLet: (st, indent) => {
       const rendered = new Map(st.fields.map((f) => [f.name, renderArg(f.value)] as const));
-      const fields = st.fields.map((f) => `${f.name}: ${rendered.get(f.name)}`).join(", ");
+      // `ignoring X`: the values X would have stamped ride beside the create
+      // input, under `_imported`.
+      const createAgg = ctx.aggregates.find((a) => a.name === st.aggName);
+      const imported = new Set(createAgg ? importedStampFields(createAgg, st) : []);
+      const pair = (f: { name: string }) => `${f.name}: ${rendered.get(f.name)}`;
+      const supplied = st.fields.filter((f) => imported.has(f.name)).map(pair);
+      const fields = [
+        ...st.fields.filter((f) => !imported.has(f.name)).map(pair),
+        ...(supplied.length > 0 ? [`_imported: { ${supplied.join(", ")} }`] : []),
+      ].join(", ");
       // At the request door the create runs the canonical create's gates
       // before the factory, as `POST /api/<aggs>` does: a gate parameter is the
       // create-input field of the same name this call passes.
       const repo = ownCopyRepos.get(st.aggName);
       // A create whose body reads `currentUser` takes the in-scope principal
       // as its trailing argument, as an operation call does.
-      const createAgg = ctx.aggregates.find((a) => a.name === st.aggName);
       const userArg = createAgg && createBodyUsesCurrentUser(createAgg) ? ", currentUser" : "";
       return [
         ...callGateLines(st, indent, "this", (name) => rendered.get(name)),
@@ -4357,7 +4387,7 @@ export function honoWorkflowStmtTarget(
       // over the same source does.
       if (st.op === "select-one" && st.retrievalName) {
         return [
-          `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = ${firstRowOf(handleOf(st.repoName), st.retrievalName, st.args.map(renderArg))};`,
+          `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = ${firstRowOf(ctx, handleOf(st.repoName), st.retrievalName, st.args.map(renderArg))};`,
         ];
       }
       const args = st.args.map(renderArg).join(", ");
@@ -4383,6 +4413,7 @@ export function honoWorkflowStmtTarget(
       ];
     },
     opCall: (st, indent) => {
+      const target = DOMAIN_NAMES.ts.binding(st.target);
       const renderedArgs = opCallArgs(st);
       const args = renderedArgs.join(", ");
       const op = lookupOp(ctx, st.aggName, st.op);
@@ -4403,7 +4434,7 @@ export function honoWorkflowStmtTarget(
       // ref resolves to the argument expression this very call passes.
       const gateLines = [
         ...tenantGuardLines(st, indent),
-        ...callGateLines(st, indent, st.target, (name) => {
+        ...callGateLines(st, indent, target, (name) => {
           const i = op ? op.params.findIndex((q) => q.name === name) : -1;
           return i >= 0 ? renderedArgs[i] : undefined;
         }),
@@ -4413,7 +4444,7 @@ export function honoWorkflowStmtTarget(
       // the request's own gates, as the derived operation route does.
       if (op?.when && readsRepository(op.when)) {
         const pred = renderTsExpr(op.when, {
-          thisName: st.target,
+          thisName: target,
           ...(existsHandle ? { existsHandle } : {}),
         });
         gateLines.push(
@@ -4422,7 +4453,7 @@ export function honoWorkflowStmtTarget(
       }
       // `let r = a.op(…)` binds the call's value; the bare statement discards it.
       const bind = st.result ? `const ${DOMAIN_NAMES.ts.binding(st.result.name)} = ` : "";
-      const callLine = `${indent}${bind}${st.target}.${DOMAIN_NAMES.ts.op(st.op)}(${callArgs});`;
+      const callLine = `${indent}${bind}${target}.${DOMAIN_NAMES.ts.op(st.op)}(${callArgs});`;
       return [...gateLines, callLine];
     },
     repoDelete: (st, indent) => {
@@ -4466,7 +4497,7 @@ export function honoWorkflowStmtTarget(
     ],
     repoRun: (st, indent) => {
       // `Repo.run(<Retrieval>(args), page?)` → the generated
-      // `run<Name>(args, page?)` repository method (retrieval.md / PR3-A).
+      // repository method, `(args, page?)` (retrieval.md).
       const args = st.retrievalArgs.map(renderArg);
       if (st.page) {
         const parts: string[] = [];
@@ -4475,7 +4506,7 @@ export function honoWorkflowStmtTarget(
         args.push(`{ ${parts.join(", ")} }`);
       }
       return [
-        `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = await ${handleOf(st.repoName)}.run${DOMAIN_NAMES.ts.type(st.retrievalName)}(${args.join(", ")});`,
+        `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = await ${handleOf(st.repoName)}.${queryMethodName(ctx, st.retrievalName)}(${args.join(", ")});`,
       ];
     },
     forEach: (st, indent, bodyLines) => {
@@ -4510,7 +4541,7 @@ export function honoWorkflowStmtTarget(
             ? `await ${repoVar}.${st.findMethod}(${args.join(", ")})`
             : st.op === "load-optional"
               ? `await ${repoVar}.findById(${args.join(", ")})`
-              : firstRowOf(handleOf(st.repoName), st.retrievalName, args);
+              : firstRowOf(ctx, handleOf(st.repoName), st.retrievalName, args);
       const thenSaves = blockSaves(inner, st.savesInThen);
       const elseSaves = blockSaves(inner, st.savesInElse);
       // A by-id source runs its read gates before the read (`gates`).
@@ -4661,7 +4692,7 @@ export function honoWorkflowStmtTarget(
     // counts a history read as a read of the row); an absent or out-of-scope
     // row answers the getById 404.  A history read stands only in a
     // `queryHandler` body (`loom.history-read-placement`), which runs inside
-    // the route closure over `httpCtx` on the request `db`.
+    // the route closure over `__c` on the request `db`.
     historyLet: (st, indent) => {
       const agg = ctx.aggregates.find((a) => a.name === st.aggName);
       if (!agg) throw new Error(`history read over unknown aggregate '${st.aggName}'`);
@@ -4672,7 +4703,7 @@ export function honoWorkflowStmtTarget(
       return [
         ...(masked
           ? [
-              `${indent}const ${user} = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
+              `${indent}const ${user} = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
             ]
           : []),
         `${indent}const ${name} = await ${reader}(${historyReaderArgs(ctx.payloads, agg, "db", handleOf(st.repoName), renderArg(st.id), user)});`,
@@ -4783,8 +4814,13 @@ const stemHandle: RepoHandle = (repoName) => DOMAIN_NAMES.ts.stem(repoName);
 
 /** The first row of a criterion retrieval run, or `null` — the single-result
  *  read behind `Repo.find(<Criterion>)` in a `let` and an `if let`. */
-function firstRowOf(repo: string, retrievalName: string, args: readonly string[]): string {
-  return `(await ${repo}.run${DOMAIN_NAMES.ts.type(retrievalName)}(${[...args, "{ limit: 1 }"].join(", ")}))[0] ?? null`;
+function firstRowOf(
+  ctx: BoundedContextIR,
+  repo: string,
+  retrievalName: string,
+  args: readonly string[],
+): string {
+  return `(await ${repo}.${queryMethodName(ctx, retrievalName)}(${[...args, "{ limit: 1 }"].join(", ")}))[0] ?? null`;
 }
 
 /** A keyed listener's routing key as TypeScript: the `by <expr>` value, or
@@ -4795,14 +4831,18 @@ function renderOrderKey(key: ListenerOrderKey, paramExprs: Map<string, string>):
     : `${key.param}.${key.field}`;
 }
 
+/** What a body that reads repositories tells the expression renderer. */
+type ReadScope = Pick<TsRenderContext, "readRepoArgs" | "queryMethod">;
+
 export function renderExprWithParams(
   e: ExprIR,
   paramExprs: Map<string, string>,
   thisName = "this",
   /** Resolver for the read-repo handle args a `reading`-tier domain-service
    *  call takes (domain-services.md rev. 4); threaded onto the TS render
-   *  context.  Undefined ⇒ no prepend (pure-service / non-workflow callers). */
-  readRepoArgs?: (service: string, op: string) => string[],
+   *  context, with the method a criterion read runs.  Empty ⇒ the expression
+   *  reads no repository. */
+  readScope: ReadScope = {},
 ): string {
   // Workflow params are local consts now; ExprIR `ref` nodes for them
   // already carry refKind="param" and the bare name.  renderTsExpr
@@ -4814,7 +4854,7 @@ export function renderExprWithParams(
   // dispatcher handler passes the loaded state-row local so
   // `this.<field>` renders as `state.field` (persisted correlation).
   void paramExprs;
-  return renderTsExpr(e, { thisName, readRepoArgs });
+  return renderTsExpr(e, { thisName, ...readScope });
 }
 
 /** Build the read-repo resolver for a workflow's `reading`-tier domain-service
@@ -4823,11 +4863,12 @@ export function renderExprWithParams(
  *  read-repos the service operation consumes (derived from its body), in order.
  *  A pure service op has no ports, so the resolver returns `[]` and the call
  *  renders byte-identically. */
-export function readRepoResolver(
-  ctx: BoundedContextIR,
-  handleOf: RepoHandle = stemHandle,
-): (service: string, op: string) => string[] {
-  return (service, op) => serviceOpReadRepos(ctx, service, op).map((p) => handleOf(p.repo));
+export function readScopeOf(ctx: BoundedContextIR, handleOf: RepoHandle = stemHandle): ReadScope {
+  return {
+    readRepoArgs: (service, op) =>
+      serviceOpReadRepos(ctx, service, op).map((p) => handleOf(p.repo)),
+    queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
+  };
 }
 
 /** Merge a workflow's directly-used repos with the read-repo repos its

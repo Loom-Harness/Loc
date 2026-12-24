@@ -64,12 +64,14 @@ describe("node checksVersion census — source", () => {
       read(rel)
         .split("\n")
         .map((line, i) => ({ rel, line: i + 1, text: line }))
-        .filter((l) => l.text.includes('c.req.header("if-match")')),
+        .filter((l) => l.text.includes('req.header("if-match")')),
     );
-    expect(sites.map((s) => s.rel)).toEqual(["src/platform/hono/shared/routes-builder.ts"]);
-    const routes = read("src/platform/hono/shared/routes-builder.ts");
-    const helper = routes.slice(routes.indexOf("function expectedVersionLines("));
-    expect(helper.indexOf('c.req.header("if-match")')).toBeLessThan(helper.indexOf("\n}\n"));
+    expect(sites.map((s) => s.rel)).toEqual([
+      "src/platform/hono/shared/explicit-handlers-builder.ts",
+    ]);
+    // Fact-driven: the read is taken only where the concurrency plan says the
+    // handler reads the header.
+    expect(sites[0]!.text).toContain("routeCc?.readsIfMatch");
   });
 });
 
@@ -116,11 +118,9 @@ describe("node checksVersion census — emitted routes and saves", () => {
       const block = blocks.get(opId);
       const fn = dispatchFn(opId);
       if (!block || !fn) return false;
-      expect(block.includes('httpCtx.req.header("if-match")'), `${label} reads If-Match`).toBe(
-        wants,
-      );
+      expect(block.includes('c.req.header("if-match")'), `${label} reads If-Match`).toBe(wants);
       expect(
-        /parseIfMatch\(__cc\.ifMatch, \w+\.rowVersion\)/.test(fn) &&
+        /parseIfMatch\(concurrency\.ifMatch, \w+\.rowVersion\)/.test(fn) &&
           /!== \w+\.rowVersion\) throw new ConcurrencyError\(/.test(fn),
         `${label} refuses a stale tag`,
       ).toBe(wants);

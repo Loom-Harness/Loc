@@ -1,5 +1,5 @@
   const create = useCreate{{aggregateName}}();
-{{#each idTargets}}  const {{this.hookVar}} = use{{this.namePlural}}Options();
+{{#each idTargets}}  const {{this.hookVar}} = use{{this.name}}Options();
 {{/each}}  const form = useForm<{{{formGenerics}}}>({
     resolver: zodResolver(Create{{aggregateName}}Request),
     defaultValues: {{{defaultValuesTs}}},

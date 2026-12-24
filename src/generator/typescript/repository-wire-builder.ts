@@ -34,15 +34,19 @@ export function toWireMethod(agg: EnrichedAggregateIR, _ctx: EnrichedBoundedCont
   const project = aggregateWireMasked(agg)
     ? aggregateSnapshotRef(agg.name)
     : aggregateWireRef(agg.name);
-  return lines(`  toWire(root: ${agg.name}): unknown {`, `    return ${project}(root);`, `  }`);
+  return lines(
+    `  toWire(aggregate: ${agg.name}): unknown {`,
+    `    return ${project}(aggregate);`,
+    `  }`,
+  );
 }
 
-/** `toWireMasked(root, currentUser)`: the response serializer of an aggregate
+/** `toWireMasked(aggregate, currentUser)`: the response serializer of an aggregate
  *  with `mask unless` fields.  A null `currentUser` reads every mask as refused. */
 export function toWireMaskedMethod(agg: AggregateIR, _payloads: readonly PayloadIR[]): string {
   return lines(
-    `  toWireMasked(root: ${agg.name}, currentUser: ${TT.User} | null): unknown {`,
-    `    return ${aggregateWireRef(agg.name)}(root, currentUser);`,
+    `  toWireMasked(aggregate: ${agg.name}, currentUser: ${TT.User} | null): unknown {`,
+    `    return ${aggregateWireRef(agg.name)}(aggregate, currentUser);`,
     `  }`,
   );
 }
@@ -65,7 +69,7 @@ export function redactWire(
     out.push(`${indent}if (!(currentUser !== null && (${pred}))) ${target}.${f.name} = null;`);
   }
   for (const c of plan.nested) {
-    const v = `__m${counter.n++}`;
+    const v = `__entry${counter.n++}`;
     const value = `${target}[${JSON.stringify(c.name)}]`;
     if (c.collection) {
       out.push(`${indent}for (const ${v} of (${value} ?? []) as Record<string, unknown>[]) {`);

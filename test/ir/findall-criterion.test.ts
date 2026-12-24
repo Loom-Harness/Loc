@@ -126,8 +126,8 @@ describe("Repo.findAll(<Criterion>) — Hono emission", () => {
     const repo = [...files].find(([k]) => /order\.repository\.ts$/.test(k))?.[1] ?? "";
     const wf = [...files].find(([k]) => /workflows\.ts$/.test(k))?.[1] ?? "";
     expect(repo).toContain("const inRegionCriterion = (rgn: string) =>");
-    expect(repo).toContain("async runFindAllByInRegion(rgn: string, page?:");
+    expect(repo).toContain("async findInRegion(rgn: string, page?:");
     expect(repo).toContain(".where(inRegionCriterion(rgn))");
-    expect(wf).toContain("const regional = await orders.runFindAllByInRegion(c.region);");
+    expect(wf).toContain("const regional = await orders.findInRegion(c.region);");
   });
 });

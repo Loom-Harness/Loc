@@ -287,6 +287,43 @@ export const LogEvents = {
     level: "warn",
     fields: ["tenant_context", "reason", "status"],
   },
+  /** A request, or a `with` block, named a tenant whose registry row is
+   *  soft-deleted (docs/tenancy.md → "Closing a tenant").  Answered 403 before
+   *  the body runs in it. */
+  orgClosedDenied: {
+    event: "org_closed_denied",
+    level: "warn",
+    fields: ["tenant_context", "status"],
+  },
+  /** Delivery dropped an event raised in a tenant that is closed: no listener,
+   *  fold, stream or channel gets it, and it is not retried. */
+  deliveryDropped: {
+    event: "delivery_dropped",
+    level: "warn",
+    fields: ["event_type", "tenant_context", "reason"],
+  },
+  /** The tenant purge job ran without `--confirm`: what it would delete from one
+   *  database.  Fields as on `tenantPurged`. */
+  tenantPurgePlanned: {
+    event: "tenant_purge_planned",
+    level: "info",
+    fields: ["tenant_context", "database", "rows", "files", "files_kept", "kept", "not_covered"],
+  },
+  /** The tenant purge job deleted a closed tenant's rows from one database and the
+   *  files they held.  `rows` counts them by table, `files_kept` the files a row
+   *  outside the purge holds too, `kept` the rows left that still name the tenant, and `not_covered` names what the job does not reach. */
+  tenantPurged: {
+    event: "tenant_purged",
+    level: "info",
+    fields: ["tenant_context", "database", "rows", "files", "files_kept", "kept", "not_covered"],
+  },
+  /** The audit purge job deleted one database's audit entries and access records
+   *  older than `cutoff`: `rows` counts them by table. */
+  auditPurged: {
+    event: "audit_purged",
+    level: "info",
+    fields: ["cutoff", "database", "rows"],
+  },
   /** A `when` canCommand gate rejected the operation — the aggregate's
    *  current state disallows it (criterion.md use site 2; HTTP 409). */
   disallowed: {

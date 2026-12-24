@@ -44,6 +44,6 @@ describe("hono event-sourced saga starter guard (S5b)", () => {
     const starter = fn(src, "tallyStartOrderPlaced");
     // The starter is read from the emitted module, so its absence check means something.
     expect(src).toContain("function tallyStartOrderPlaced");
-    expect(starter).not.toContain("if (__stream.length !== 0)");
+    expect(starter).not.toContain("if (history.length !== 0)");
   });
 });

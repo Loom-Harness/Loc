@@ -83,9 +83,9 @@ describe("realtime SSE wire — SvelteKit (`on <Context>.<Event>`)", () => {
     const out = await generateSystemFiles(src);
     const handlers = out.get("web_app/src/lib/components/RealtimeHandlers.svelte") ?? "";
     expect(handlers).toContain('import { useQueryClient } from "@tanstack/svelte-query";');
-    expect(handlers).toContain("const qc = useQueryClient();");
+    expect(handlers).toContain("const queryClient = useQueryClient();");
     expect(handlers).toContain('case "OrderPlaced":');
-    expect(handlers).toContain('qc.invalidateQueries({ queryKey: ["orders"] });');
+    expect(handlers).toContain('queryClient.invalidateQueries({ queryKey: ["orders"] });');
   });
 
   it("emits the client but no handlers component when the ui declares no `on` members", async () => {

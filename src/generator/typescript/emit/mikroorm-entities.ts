@@ -15,6 +15,7 @@ import {
   partTableName,
   projectionTableName,
 } from "../../../ir/enrich/storage-names.js";
+import { DELIVERY_COLUMNS } from "../../../ir/plan/delivery.js";
 import { eventLogTable, eventSourcedWorkflows, hasStateRow } from "../../../ir/plan/index.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
@@ -24,6 +25,7 @@ import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   EntityPartIR,
+  EventIR,
   FieldIR,
   ProjectionIR,
   TypeIR,
@@ -43,12 +45,18 @@ import {
 import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import { isValueCollectionType, valueCollectionsFor } from "../../../ir/util/value-collections.js";
+import {
+  type BuiltinField,
+  builtinDescriptor,
+  runtimeTableStore,
+} from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
-import { snake, upperFirst, workflowStateTableName } from "../../../util/naming.js";
+import { nestedKey, snake, upperFirst, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { type MikroScalar, mikroScalar } from "../codec-spelling.js";
 import { joinColumnName, joinTableConstName } from "../emit.js";
 import { authModule, NODE_MODULES } from "../layout.js";
+import { tsProvSibling } from "../prov-names.js";
 import { docFieldType } from "../repository-document-builder.js";
 import {
   HISTORY_ROWS_OF,
@@ -60,9 +68,12 @@ import {
 import {
   mikroSchemaFilterLines,
   mikroSchemaFilters,
+  ROWS_FILTER_NAME,
   tphConcreteAggregates,
 } from "./mikroorm-schema-filters.js";
 import { usesRawFragment } from "./mikroorm-shared.js";
+import { camelizeSnake } from "./schema.js";
+import { storedEventReader } from "./stored-event.js";
 
 /** Row-entity class name for an aggregate (the MikroORM persistence model). */
 
@@ -113,6 +124,13 @@ interface MikroColumn {
    *  body as a template over `cols` — a value-object collection read off its
    *  child table. */
   formula?: string;
+  /** A read-only column whose value is converted as it is read: the source of
+   *  a `(v) => …` over the driver's value.  `mikroType` is then the column
+   *  type. */
+  readAs?: string;
+  /** A `jsonb[]` column: each element is written as its json text (MikroORM's
+   *  own json type writes the whole list as one document). */
+  jsonArray?: boolean;
 }
 
 function unwrapOptional(t: TypeIR): { type: TypeIR; nullable: boolean } {
@@ -138,9 +156,9 @@ function primTypes(name: string): MikroScalar {
  *  per sub-field (`total_amount`, `total_currency`); everything else is a
  *  single column. Throws on a kind the validator should have gated.
  *
- *  Property names are the FIELD names (and `field_sub` for VO sub-fields), NOT
+ *  Property names are the FIELD names (and `fieldSub` for VO sub-fields), NOT
  *  snaked — they must match what the reused `hydrateRootExpr` / `projectionObject`
- *  reference (which use the field name / `${field}_${sub}`).  MikroORM's default
+ *  reference (which use the field name / `nestedKey(field, sub)`).  MikroORM's default
  *  underscore naming strategy still maps `customerId` → the `customer_id` column. */
 
 function fieldColumns(f: FieldIR, ctx: EnrichedBoundedContextIR): MikroColumn[] {
@@ -174,7 +192,7 @@ function columnsForType(
       if (!vo) return [{ prop, mikroType: "string", tsType: "string", nullable, primary: false }];
       return vo.fields.flatMap((sub) => {
         const { type: st, nullable: sn } = unwrapOptional(sub.type);
-        return columnsForType(`${prop}_${sub.name}`, st, nullable || sn, ctx, true);
+        return columnsForType(nestedKey(prop, sub.name), st, nullable || sn, ctx, true);
       });
     }
     case "array": {
@@ -238,7 +256,7 @@ function provColumnsOf(fields: readonly FieldIR[]): MikroColumn[] {
   return fields
     .filter((f) => f.provenanced)
     .map((f) => ({
-      prop: `${f.name}_provenance`,
+      prop: tsProvSibling(f.name),
       mikroType: "json",
       tsType: `import("${NODE_MODULES.provenance}").ProvLineage`,
       nullable: true,
@@ -277,7 +295,7 @@ function elementJsonSql(t: TypeIR, prefix: string, ctx: EnrichedBoundedContextIR
   const vo = t.kind === "valueobject" ? findValueObjectInScope(ctx, t.name) : undefined;
   if (!vo) return "NULL";
   const pairs = vo.fields.map((vf) => {
-    const name = prefix ? `${prefix}_${vf.name}` : vf.name;
+    const name = prefix ? nestedKey(prefix, vf.name) : vf.name;
     const inner = vf.type.kind === "optional" ? vf.type.inner : vf.type;
     if (inner.kind === "valueobject" && findValueObjectInScope(ctx, inner.name)) {
       const nested = elementJsonSql(inner, name, ctx);
@@ -330,7 +348,7 @@ function renderValueCollectionRowEntities(
       schemaName,
       block: lines(
         `export class ${cls} {`,
-        ...cols.map((c) => `  ${c.prop}!: ${c.tsType}${c.nullable ? " | null" : ""};`),
+        ...cols.map(classFieldLine),
         `}`,
         "",
         `export const ${schemaName} = new EntitySchema<${cls}>({`,
@@ -467,6 +485,12 @@ function renderJoinRowEntity(assoc: AssociationIR): { block: string; schemaName:
 
 export const partRowClassOf = (partName: string): string => `${partName}Row`;
 
+/** One field of a Row class.  A formula property is computed by the read, so
+ *  an insert does not give it: `RequiredEntityData` asks for every field that
+ *  is not optional. */
+const classFieldLine = (c: MikroColumn): string =>
+  `  ${c.prop}${c.formula === undefined ? "!" : "?"}: ${c.tsType}${c.nullable ? " | null" : ""};`;
+
 /** One MikroORM EntitySchema property descriptor line for a {@link MikroColumn}
  *  — the single point every Row-entity emitter below builds its `properties:`
  *  block from, so a column concern (e.g. `array: true`) is added once rather
@@ -474,6 +498,15 @@ export const partRowClassOf = (partName: string): string => `${partName}Row`;
 function mikroPropertyLine(c: MikroColumn): string {
   if (c.formula !== undefined) {
     return `    ${c.prop}: { type: "${c.mikroType}", formula: (cols) => \`${c.formula}\`${c.nullable ? ", nullable: true" : ""} },`;
+  }
+  if (c.jsonArray) {
+    const write = `override convertToDatabaseValue(v: ${c.tsType} | null, platform: Platform): string | null { return v === null ? null : platform.marshallArray(v.map((x) => JSON.stringify(x))); }`;
+    return `    ${c.prop}: { type: new (class extends Type<${c.tsType} | null, string | null> { override getColumnType(): string { return "jsonb[]"; } ${write} })()${c.nullable ? ", nullable: true" : ""} },`;
+  }
+  if (c.readAs !== undefined) {
+    const column = `override getColumnType(): string { return "${c.mikroType}"; }`;
+    const read = `override convertToJSValue: (v: unknown) => unknown = ${c.readAs};`;
+    return `    ${c.prop}: { type: new (class extends Type<unknown, unknown> { ${column} ${read} })(), fieldName: "${c.fieldName}"${c.nullable ? ", nullable: true" : ""} },`;
   }
   const parts = [
     c.array ? `type: new ArrayType(${mikroArrayToJs(c.mikroType)})` : `type: "${c.mikroType}"`,
@@ -564,7 +597,7 @@ function renderPartRowEntity(
         : fieldColumns(f, ctx),
     ),
   ];
-  const classFields = cols.map((c) => `  ${c.prop}!: ${c.tsType}${c.nullable ? " | null" : ""};`);
+  const classFields = cols.map(classFieldLine);
   const propLines = cols.map(mikroPropertyLine);
   return {
     schemaName,
@@ -621,7 +654,13 @@ function documentColumnsOf(): MikroColumn[] {
  *  `<Part>Doc`).  Mirrors the drizzle `emitEmbeddedTable`. */
 
 function embeddedColumnsOf(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): MikroColumn[] {
-  const cols = columnsOf(agg, ctx);
+  // A value-object collection has no child table under this shape: its elements
+  // are one `jsonb[]` column on the root.
+  const cols = columnsOf(agg, ctx).map((c): MikroColumn => {
+    if (c.formula === undefined) return c;
+    const optional = agg.fields.some((f) => f.name === c.prop && f.optional);
+    return { ...c, formula: undefined, jsonArray: true, nullable: optional };
+  });
   // `Id[]` reference collections fold onto the root as a jsonb id-string array
   // (the embedded analogue of the relational pivot table) — `columnsOf` skips
   // them, so add them here, keeping the field's declared nullability.
@@ -659,9 +698,11 @@ function renderRecordRowEntity(
   /** The Postgres schema, for a table that is not found through the
    *  connection's `search_path` alone (one per context schema). */
   pgSchema?: string,
+  /** The entity's `filters:` property, as source lines. */
+  filterLines: readonly string[] = [],
 ): { block: string; schemaName: string } {
   const schemaName = `${cls}Schema`;
-  const classFields = cols.map((c) => `  ${c.prop}!: ${c.tsType}${c.nullable ? " | null" : ""};`);
+  const classFields = cols.map(classFieldLine);
   const propLines = cols.map(mikroPropertyLine);
   return {
     schemaName,
@@ -677,6 +718,7 @@ function renderRecordRowEntity(
       `  properties: {`,
       ...propLines,
       `  },`,
+      ...filterLines,
       `});`,
       "",
     ),
@@ -792,8 +834,82 @@ function outboxRowEntity(tables: SystemTables): { block: string; schemaName: str
       TIMESTAMPTZ("dispatchedAt", { nullable: true }),
       INT("attempts"),
       TIMESTAMPTZ("deadAt", { nullable: true }),
+      TEXT("lastError", { nullable: true }),
     ],
     tables.schema,
+  );
+}
+
+/** The Row of a built-in aggregate over the outbox (`runtimeTableStore`): its
+ *  fields (and, under tenancy, its `tenantId`) over the columns of the runtime
+ *  table its rows live in, plus the columns its operations set that no field
+ *  reads.  `events` are the events of the context that declares the aggregate:
+ *  a default filter no `ignoring` names keeps the aggregate to the rows its
+ *  descriptor marks present, of one of those events — on writes as on reads. */
+
+function builtinRowEntity(
+  agg: EnrichedAggregateIR,
+  store: NonNullable<ReturnType<typeof runtimeTableStore>>,
+  events: readonly EventIR[],
+  aggs: readonly EnrichedAggregateIR[],
+  tables: SystemTables,
+): { block: string; schemaName: string } {
+  const descriptor = builtinDescriptor(agg.name);
+  const scalars: Record<Exclude<BuiltinField["type"], "enum">, CodecPrimitive> = {
+    string: "string",
+    int: "int",
+    datetime: "datetime",
+    json: "json",
+  };
+  const fields = descriptor.fields.map((f): MikroColumn => {
+    const scalar = mikroScalar(scalars[f.type as keyof typeof scalars]);
+    return {
+      prop: f.name,
+      mikroType: f.hiddenKeys ? "jsonb" : scalar.mikro,
+      tsType: scalar.ts,
+      nullable: f.optional,
+      primary: false,
+      fieldName: f.column,
+      ...(f.hiddenKeys ? { readAs: storedEventReader(f.hiddenKeys, events) } : {}),
+    };
+  });
+  const mapped = new Set(descriptor.fields.map((f) => f.column));
+  const effectColumns = descriptor.operations
+    .flatMap((op) => (op.effect.kind === "update" ? Object.keys(op.effect.set) : []))
+    .filter((column) => !mapped.has(column))
+    .map((column): MikroColumn => {
+      const { type } = DELIVERY_COLUMNS.find((c) => c.name === column)!;
+      const prop = camelizeSnake(column);
+      return type === "datetime"
+        ? TIMESTAMPTZ(prop, { nullable: true })
+        : TEXT(prop, { nullable: true });
+    });
+  return renderRecordRowEntity(
+    rowClassOf(agg.name),
+    tables.name[store.table],
+    [
+      TEXT("id", { primary: true }),
+      ...(agg.fields.some((f) => f.name === "tenantId")
+        ? [{ ...TEXT("tenantId"), fieldName: store.tenantColumn }]
+        : []),
+      ...fields,
+      ...effectColumns,
+    ],
+    tables.schema,
+    mikroSchemaFilterLines(
+      agg,
+      [
+        {
+          name: ROWS_FILTER_NAME,
+          base: [
+            `{ ${store.presentWhen}: { $ne: null }, ${store.eventField}: { $in: ${JSON.stringify(events.map((e) => e.name))} } }`,
+          ],
+          guarded: [],
+        },
+        ...mikroSchemaFilters(agg, aggs),
+      ],
+      rowClassOf,
+    ),
   );
 }
 
@@ -956,6 +1072,9 @@ export function renderMikroEntities(
      *  `<Ctx>EventRow` must still be named after its stream's owner — the name
      *  the event-sourced repository and workflow fold helpers import. */
     resolveStreamContext?: (streamName: string) => string | undefined;
+    /** The events of the context that declares an aggregate — `ctx` is a
+     *  merged context on a multi-context deployable.  Absent: `ctx`'s own. */
+    declaredEventsOf?: (aggregate: string) => readonly EventIR[] | undefined;
   },
 ): string {
   const blocks: string[] = [];
@@ -981,6 +1100,20 @@ export function renderMikroEntities(
   ];
   for (const agg of aggs) {
     if (agg.persistedAs === "eventLog") continue;
+    // A built-in over a runtime table owns none: its Row maps that table.
+    const runtimeStore = agg.builtin ? runtimeTableStore(agg.name) : undefined;
+    if (runtimeStore) {
+      const { block, schemaName } = builtinRowEntity(
+        agg,
+        runtimeStore,
+        opts.declaredEventsOf?.(agg.name) ?? ctx.events,
+        aggs,
+        opts.systemTables,
+      );
+      schemaNames.push(schemaName);
+      blocks.push(block);
+      continue;
+    }
     // TPH concretes (aggregate-inheritance.md, sharedTable) own no Row — their
     // columns live in the base's shared table, emitted once for the base below.
     // …but a TPH concrete's contained parts still need their own child tables:
@@ -1032,7 +1165,7 @@ export function renderMikroEntities(
     const cls = rowClassOf(agg.name);
     const schemaName = `${cls}Schema`;
     schemaNames.push(schemaName);
-    const classFields = cols.map((c) => `  ${c.prop}!: ${c.tsType}${c.nullable ? " | null" : ""};`);
+    const classFields = cols.map(classFieldLine);
     const propLines = cols.map(mikroPropertyLine);
     // The aggregate's read scope, declared once as named default filters.  A
     // `document` row is an opaque blob (no queryable columns) — its repository
@@ -1072,9 +1205,7 @@ export function renderMikroEntities(
           "",
           ...concreteCols.flatMap((c) => [
             `export class ${c.cls} extends ${cls} {`,
-            ...c.cols.map(
-              (col) => `  ${col.prop}!: ${col.tsType}${col.nullable ? " | null" : ""};`,
-            ),
+            ...c.cols.map(classFieldLine),
             `}`,
             "",
           ]),
@@ -1284,6 +1415,8 @@ export function renderMikroEntities(
       `import { ${[
         blocks.some((b) => b.includes("new ArrayType(")) && "ArrayType",
         "EntitySchema",
+        blocks.some((b) => b.includes("extends Type<")) && "Type",
+        blocks.some((b) => b.includes("platform: Platform")) && "type Platform",
         blocks.some(usesRawFragment) && "raw",
       ]
         .filter(Boolean)

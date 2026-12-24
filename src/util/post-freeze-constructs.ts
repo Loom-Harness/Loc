@@ -87,6 +87,10 @@ const SORTED = [
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
    *  one table per deployable. */
   "history:multiSchema@deployable",
+  /** A projection `join` whose key is on an earlier join's row (`join Region as
+   *  r on c.region`), which no backend rendered before
+   *  (`src/ir/util/join-read.ts`). */
+  "join:chained@projection",
   /** `unique (…) ignoring tenantOwned`: a key on tenant-owned data unique
    *  across every tenant (`uniqueKeyFields`, `src/ir/plan/unique-key.ts`). */
   "key:ignoringTenant@unique",
@@ -99,6 +103,10 @@ const SORTED = [
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
   "mask:projectionRow@projection",
+  /** An `internal` or `secret` field of an event, a folded projection or a
+   *  workflow's state (`isNeverRead`, `src/ir/util/wire-access.ts`): the reads
+   *  of the reference leave it out. */
+  "member:hiddenField@row",
   /** An `internal` / `secret` field on a value object: the live serializers
    *  leave it off every wire (`forApiRead` over the value object's fields). */
   "member:hiddenField@valueObject",
@@ -166,6 +174,10 @@ const SORTED = [
    *  stored as given — no admission probe, no foreign key — and following it
    *  yields `X?` (`src/ir/plan/ref-scope.ts`). */
   "ref:unchecked@aggregate",
+  /** A `softDeletable` tenant registry: its soft-deleted row is a closed tenant,
+   *  refused on every entry and dropped by delivery (`closableRegistry`,
+   *  `src/ir/plan/closed-tenant.ts`). */
+  "registry:closable@deployable",
   /** A route's `reply { … }` block (`{ content: raw body "text/csv", name:
    *  attachment }`): the route writes result-record fields to the raw body, the
    *  response headers and the attachment's file name. */
@@ -204,6 +216,10 @@ const SORTED = [
    *  `src/language/handler-return.ts`).  A `fail` that is the body's last
    *  answer renders everywhere. */
   "stmt:earlyFail@entry",
+  /** `Agg.create(…) ignoring X`: the named capability's stamp is skipped for
+   *  that row, and the call supplies the fields
+   *  (`src/ir/plan/imported-stamps.ts`). */
+  "stmt:ignoring@create",
   /** `settle`, `expect(settle).toPark()` and `fail send X` in a `test e2e`
    *  body: the delivery hooks the reference renders
    *  (`src/ir/plan/test-delivery.ts`). */
@@ -218,6 +234,9 @@ const SORTED = [
    *  (`databasesOf`, `src/ir/util/databases.ts`): one connection per
    *  database, each context's code on its own. */
   "storage:severalDatabases@deployable",
+  /** Two or more `tenancy using` blocks: each deployable is generated from its
+   *  own tenancy's view of the system (`src/ir/util/tenancy-view.ts`). */
+  "tenancy:several@system",
   /** A deployable whose `tenant:` source is a `header` or a `path`: the
    *  request names its tenant and passes the tenant-switch gate with no home tenant
    *  (`tenantSourceOf`, `src/ir/plan/tenant-source.ts`). */

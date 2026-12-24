@@ -49,6 +49,7 @@ import { runRealtimeGateChecks } from "./realtime-gate.mjs";
 import { runRealtimeOrgChecks } from "./realtime-org.mjs";
 import { runTenantGateChecks } from "./tenant-gate.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
+import { runClosedOrgChecks } from "./closed-org.mjs";
 import { runHandlerHistoryChecks } from "./handler-history.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runHistoryReadGateChecks } from "./history-read-gate.mjs";
@@ -63,6 +64,7 @@ import { runRedisPublishReadyChecks } from "./redis-publish-ready.mjs";
 import { runApiCallStepChecks } from "./api-call-steps.mjs";
 import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
+import { runTwoTenancyChecks } from "./two-tenancies.mjs";
 import { runMaskResultChecks } from "./mask-results.mjs";
 import { runFileAccessChecks } from "./file-access.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
@@ -761,6 +763,19 @@ if (runsCheck("history-actors")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// The closed-tenant checks (closed-tenant.mjs): the switch header, the live stream and
+// the log line, counter and outbox row of a dropped delivery, which no
+// `test e2e` block can reach.
+if (runsCheck("closed-org")) {
+  process.stdout.write("\n▶ closed-org\n");
+  const checks = await runClosedOrgChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The history-store checks (history-store.mjs): a rendered module no generated
 // app emits.
 if (runsCheck("history-store")) {
@@ -828,6 +843,18 @@ if (runsCheck("api-call-steps")) {
 if (runsCheck("cross-database-sends")) {
   process.stdout.write("\n▶ cross-database-sends\n");
   const checks = await runCrossDatabaseSendChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The two-tenancy checks (two-tenancies.mjs): three apps in one process, and a
+// token of one tenancy at the other's app, which no `test e2e` block can send.
+if (runsCheck("two-tenancies")) {
+  process.stdout.write("\n▶ two-tenancies\n");
+  const checks = await runTwoTenancyChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

@@ -53,6 +53,6 @@ describe("a route read of a folded projection on React", () => {
     expect(projections).not.toContain("useOrderBoard");
     const routes = files.get("web/src/api/routes.ts")!;
     expect(routes).toContain('import { OrderBoardResponse } from "./projections";');
-    expect(routes).toContain("z.array(OrderBoardResponse).parse(r)");
+    expect(routes).toContain("z.array(OrderBoardResponse).parse(response)");
   });
 });

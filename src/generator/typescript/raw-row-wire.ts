@@ -3,7 +3,7 @@
 // Most node read routes serialise through the owning repository's `toWire()`,
 // which puts every `datetime` through `canonicalIsoExpr` (RS-4 + RS-38: a whole
 // second carries NO fraction).  Three routes do not have a repository to go
-// through — they hand a raw persistence row straight to `httpCtx.json(...)`:
+// through — they hand a raw persistence row straight to `c.json(...)`:
 //
 //   * a folded projection's list / by-key routes (`http/projections.ts`),
 //   * an observable workflow's instance list / by-id routes (`http/workflows.ts`),
@@ -29,6 +29,7 @@ import { absenceProbe, isFlattenedValueObject } from "../../ir/plan/value-object
 import type { EnrichedBoundedContextIR, TypeIR, WireField } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { forApiRead } from "../../ir/util/wire-access.js";
+import { nestedKey } from "../../util/naming.js";
 import { ref } from "../_imports/symbol.js";
 import { tsLocal } from "../_imports/ts.js";
 import { canonicalIsoExpr, fileUrlExpr } from "./repository-wire-builder.js";
@@ -138,7 +139,7 @@ function voWireExpr(
   const vo = findValueObjectInScope(ctx, inner.name);
   if (!vo) return `${rowExpr}.${prop}`;
   const entries = forApiRead(vo.fields).map((f) => {
-    const childProp = `${prop}_${f.name}`;
+    const childProp = nestedKey(prop, f.name);
     const childType = f.optional && f.type.kind !== "optional" ? optionalOf(f.type) : f.type;
     return `${f.name}: ${rawWireValue(rowExpr, childProp, childType, ctx)}`;
   });
@@ -152,7 +153,7 @@ const optionalOf = (t: TypeIR): TypeIR => ({ kind: "optional", inner: t });
 
 /** Does this read model's wire shape carry a flattened value object?  Such a
  *  shape cannot go out as `{ ...row }`: the row holds the LEAVES, so a spread
- *  would ship `st_atTime` / `st_who` and no `st` at all.  It needs the explicit
+ *  would ship `stAtTime` / `stWho` and no `st` at all.  It needs the explicit
  *  per-field projection `rawRowWireObject` builds. */
 export function needsWireProjection(
   shape: readonly WireField[] | undefined,

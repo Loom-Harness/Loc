@@ -119,7 +119,7 @@ describe("api client — `history(id)` on the four JS-family frontends", () => {
     // The route is PATH-nested over a different table — not the `/<tag>/<find>
     // ?<param>=…` shape every `finds` arm builds.  That difference is the whole
     // reason `historyFind` sits beside `finds`.
-    expect(out).toMatch(/\/orders\/\$\{seg\(id\(?\)?\)\}\/history/);
+    expect(out).toMatch(/\/orders\/\$\{pathSegment\(id\(?\)?\)\}\/history/);
   });
 
   it("names the hook through the walker's own formula, so the call site links", async () => {
@@ -167,7 +167,7 @@ describe("scaffolded Detail page — the History section", () => {
     // the route param, so it neither needs nor should wait for the entity read.
     const out = allFiles(await generateSystemFiles(scaffoldSystem("react", true)));
     expect(out).toContain("const orderHistory = useHistoryOrder(id);");
-    expect(out).toMatch(/\(orderHistory\.data \?\? \[\]\)\.map\(\(__e\)/);
+    expect(out).toMatch(/\(orderHistory\.data \?\? \[\]\)\.map\(\(item\)/);
   });
 });
 

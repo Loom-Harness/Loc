@@ -44,7 +44,9 @@ export async function renderedStore(src, usingMikro = false) {
   const { shared } = createDddServices(NodeFileSystem).Ddd;
   const doc = await shared.workspace.LangiumDocuments.getOrCreateDocument(URI.file(src));
   await shared.workspace.DocumentBuilder.build([doc], { validation: false });
-  const sys = enrichLoomModel(lowerModel(doc.parseResult.value)).systems[0];
+  const { deployableView } = await out("ir/util/tenancy-view.js");
+  const declared = enrichLoomModel(lowerModel(doc.parseResult.value)).systems[0];
+  const sys = deployableView(declared, declared.deployables[0]);
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   const files = new TsOutputMap("history store", nodeModuleResolver(contexts));
   for (const ctx of contexts) {

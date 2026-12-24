@@ -892,10 +892,10 @@ As a query return it answers the success body at `200` and a `404` ProblemDetail
 == node
 ```ts
 // http/salesApi-routes.ts — 200 OrderResponse | 404, no discriminator
-const readOrders = (await orders.runFindAllByByRef(ref, { limit: 1 }))[0] ?? null;
-const __found = readOrders;
-if (__found == null) throw new AggregateNotFoundError("not_found");
-return httpCtx.json(orders.toWire(__found) as z.infer<typeof OrderResponse>, 200);
+const readOrders = (await orders.findByRef(ref, { limit: 1 }))[0] ?? null;
+const found = readOrders;
+if (found == null) throw new AggregateNotFoundError("not_found");
+return httpCtx.json(orders.toWire(found) as z.infer<typeof OrderResponse>, 200);
 ```
 == python
 ```python

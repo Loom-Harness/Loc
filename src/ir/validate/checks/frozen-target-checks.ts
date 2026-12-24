@@ -33,6 +33,7 @@ import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-host
 import { carriesFieldMask } from "../../enrich/mask-members.js";
 import { switchLeavesHomeOrg } from "../../plan/access-record.js";
 import { isChangeAudited } from "../../plan/change-audit.js";
+import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
 import {
   effectivePermissions,
@@ -49,9 +50,11 @@ import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan
 import { queuedAuditSubjects } from "../../plan/handler-audit.js";
 import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
+import { ignoresStamps } from "../../plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import { linkOnlyRoutes } from "../../plan/link-tenant.js";
 import { projectionRowMasks } from "../../plan/mask-points.js";
+import { contextsOf } from "../../plan/mask-stores.js";
 import { membershipRole } from "../../plan/membership-role.js";
 import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
 import { hasObservers } from "../../plan/observers.js";
@@ -65,6 +68,7 @@ import {
 import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
+import { servedRows } from "../../plan/served-rows.js";
 import { storedEventNames } from "../../plan/stored-events.js";
 import { structuralCrossings } from "../../plan/structural-crossings.js";
 import { movingTests } from "../../plan/test-clock.js";
@@ -73,6 +77,7 @@ import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
 import type {
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
   ExprIR,
   SystemIR,
@@ -85,13 +90,14 @@ import { realtimeEventTypes } from "../../util/channels.js";
 import { registryContextName } from "../../util/current-tenant.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
+import { chainsJoins } from "../../util/join-read.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
 import { hasParamTerm } from "../../util/param-term.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
-import { forApiRead } from "../../util/wire-access.js";
+import { forApiRead, isNeverRead } from "../../util/wire-access.js";
 import { commandCreateEntryResult } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignExists, guardedOpCalls } from "./exists-checks.js";
@@ -112,12 +118,14 @@ const hiddenValueObjectFields = (ctx: BoundedContextIR): ConstructUse[] =>
 const perArm = (r: EntryResult | undefined): boolean => r !== undefined && answersPerArm(r);
 
 /** How one post-freeze construct is found in a model.  A construct carries a
- *  backend detector, a ui detector, or both. */
+ *  backend detector, a ui detector, or both, or a detector over the declared
+ *  system (a fact no single tenancy's view shows). */
 export interface PostFreezeRow {
   /** The construct as the author wrote it, for the message (`` `undo` steps``). */
   readonly label: string;
   readonly backend?: (ctx: BoundedContextIR, sys: SystemIR, d: DeployableIR) => ConstructUse[];
   readonly ui?: (ui: UiIR, sys: SystemIR, d: DeployableIR) => ConstructUse[];
+  readonly system?: (sys: DeclaredSystemIR) => ConstructUse[];
 }
 
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
@@ -180,6 +188,23 @@ function keywordNamedMembers(ctx: BoundedContextIR): ConstructUse[] {
     }
   }
   return uses;
+}
+
+/** The rows of `servedRows` whose hidden fields only a live target leaves out. */
+const HIDING_ROWS = { event: "", projection: "projection/", workflow: "" } as const;
+
+/** Every `internal` or `secret` field of an event, a folded projection or a
+ *  workflow's state that `ctx` serves. */
+function hiddenRowFields(ctx: BoundedContextIR, sys: SystemIR): ConstructUse[] {
+  return servedRows(ctx, contextsOf(sys, ctx)).flatMap(({ kind, name, fields }) =>
+    kind === "event" || kind === "projection" || kind === "workflow"
+      ? fields.filter(isNeverRead).map((f) => ({
+          what: `${kind} field '${ctx.name}.${name}.${f.name}'`,
+          source: `${ctx.name}/${HIDING_ROWS[kind]}${name}.${f.name}`,
+          origin: f.origin,
+        }))
+      : [],
+  );
 }
 
 export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {
@@ -551,6 +576,15 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "join:chained@projection": {
+    label: "a `join` keyed on an earlier join's row",
+    backend: (ctx) =>
+      ctx.projections.filter(chainsJoins).map((p) => ({
+        what: `projection '${ctx.name}.${p.name}'`,
+        source: `${ctx.name}/projection/${p.name}`,
+        origin: p.origin,
+      })),
+  },
   "key:ignoringTenant@unique": {
     label: "`unique (…) ignoring tenantOwned`",
     backend: (ctx) =>
@@ -609,6 +643,10 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/projection/${p.name}`,
           origin: p.origin,
         })),
+  },
+  "member:hiddenField@row": {
+    label: "an `internal` or `secret` field of an event, a projection or a workflow's state",
+    backend: (ctx, sys) => hiddenRowFields(ctx, sys),
   },
   "member:hiddenField@valueObject": {
     label: "an `internal` or `secret` value object field",
@@ -849,6 +887,21 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           })),
       ),
   },
+  "registry:closable@deployable": {
+    label: "a `softDeletable` tenant registry (closing a tenant)",
+    backend: (ctx, sys, d) => {
+      const plan = closableRegistry(sys);
+      return plan && d.contextNames[0] === ctx.name && servesClosableTenancy(sys, d.contextNames)
+        ? [
+            {
+              what: `tenant registry '${plan.aggregate.name}' (\`is softDeletable\`)`,
+              source: `${plan.context.name}/${plan.aggregate.name}`,
+              origin: plan.aggregate.origin,
+            },
+          ]
+        : [];
+    },
+  },
   "reply:route@api": {
     label: "a route's `reply { … }` block",
     backend: (ctx, sys, d) => {
@@ -1002,6 +1055,22 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return [...uses.values()];
     },
   },
+  "stmt:ignoring@create": {
+    label: "`ignoring` on a create",
+    backend: (ctx) => {
+      const uses = new Map<string, ConstructUse>();
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "workflow") return;
+        for (const top of b.stmts) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind !== "factory-let" || !ignoresStamps(st)) return;
+            uses.set(b.source, { what: `'${entryName(b)}'`, source: b.source });
+          });
+        }
+      });
+      return [...uses.values()];
+    },
+  },
   "stmt:settle@e2e": {
     label: "`settle` / `fail send` in a test (the delivery hooks)",
     backend: (ctx, sys, d) =>
@@ -1069,6 +1138,18 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         ? []
         : [{ what: `context '${ctx.name}' (in database '${own.name}')`, source: ctx.name }];
     },
+  },
+  "tenancy:several@system": {
+    label: "several tenancies in one system",
+    system: (sys) =>
+      sys.tenancies.length < 2
+        ? []
+        : [
+            {
+              what: `system '${sys.name}' (${sys.tenancies.map((t) => `\`tenancy using ${t.registryName}\``).join(", ")})`,
+              source: sys.name,
+            },
+          ],
   },
   "tenant:namedSource@deployable": {
     label: "a `tenant: header` or `tenant: path` source",
@@ -1184,6 +1265,26 @@ function refuse(
     source: use.source,
     origin: use.origin,
   });
+}
+
+/** Refuse, on every frozen target `sys` declares, the constructs that are facts
+ *  of the whole system. */
+export function validateFrozenSystem(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+  const backends = new Set(backendPlatformNames());
+  for (const row of Object.values(POST_FREEZE_ROWS)) {
+    const uses = row.system?.(sys) ?? [];
+    if (uses.length === 0) continue;
+    for (const d of sys.deployables) {
+      const backend = backends.has(d.platform) && factsFor(d.platform)?.frozen === true;
+      const ui = mountedUis(sys, d)
+        .map(({ fw }) => frozenUiTarget(fw, d))
+        .find((t) => t !== undefined);
+      if (!backend && ui === undefined) continue;
+      for (const use of uses)
+        if (backend) refuse(diags, row, use, d, `platform ${d.platform}`, liveBackends());
+        else refuse(diags, row, use, d, ui!, liveUiTargets());
+    }
+  }
 }
 
 /** A frozen backend hosting a change-audited aggregate records less than the

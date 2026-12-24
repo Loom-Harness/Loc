@@ -21,11 +21,24 @@ system TenantWith {
 
   subdomain Core {
     tenancy using Org
-    context Billing has handlers {
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Invoice is tenantOwned, optimisticallyConcurrent has handlers {
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.role == admin }
+    }
+    context Pricing has handlers {
+      aggregate Plan is optimisticallyConcurrent, has crud {
+        code: string
+        operation reprice() {
+          emit PlanRepriced { plan: this.id }
+        }
+      }
+      published event PlanRepriced { plan: Plan id }
+    }
+    context Billing has handlers, multitenancy {
+      aggregate Invoice is optimisticallyConcurrent has handlers {
         number: string
         amountDue: int
         create(number: string, amountDue: int) {
@@ -40,20 +53,13 @@ system TenantWith {
         }
         destroy { }
       }
-      aggregate Reminder is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Reminder is optimisticallyConcurrent has crud {
         invoice: string
         note: string
       }
-      aggregate Plan is optimisticallyConcurrent, has crud {
-        code: string
-        operation reprice() {
-          emit PlanRepriced { plan: this.id }
-        }
-      }
-      event PlanRepriced { plan: Plan id }
 
-      event InvoiceOpened is tenantOwned { number: string }
-      event InvoiceQueued is tenantOwned { number: string }
+      event InvoiceOpened { number: string }
+      event InvoiceQueued { number: string }
       workflow noteOpened {
         on(e: InvoiceOpened) {
           send CreateReminderCommand { invoice: e.number, note: "opened" }
@@ -68,8 +74,8 @@ system TenantWith {
       criterion Owing of Invoice = this.amountDue > 0
 
       workflow remind {
-        plan: Plan id
-        create(e: PlanRepriced) by e.plan {
+        plan: Pricing.Plan id
+        create(e: Pricing.PlanRepriced) by e.plan {
           let owing = Invoice.all(Owing) ignoring tenantOwned
           for o in owing {
             with currentTenant = o.tenantId {
@@ -85,19 +91,19 @@ system TenantWith {
         }
         return 1
       }
-      // Who may found a tenant: the registry's create is the root-tenant create.
-      policy { write Org requires currentUser.role == admin }
     }
   }
   api CoreApi has routes(of: Core) {
     route POST "/remind-org" send Billing.RemindOrg
   }
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource pricingState { for: Pricing, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Billing]
-    dataSources: [billingState]
+    contexts: [Directory, Pricing, Billing]
+    dataSources: [directoryState, pricingState, billingState]
     serves: CoreApi
     port: 4000
     auth: required
