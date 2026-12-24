@@ -32,7 +32,6 @@ system TenantSourceRung {
 
       policy {
         allow on Org when currentUser.tenantId == "support"
-        read AccessRecord requires currentUser.tenantId == "support"
         write Org requires currentUser.tenantId == "root"
       }
     }

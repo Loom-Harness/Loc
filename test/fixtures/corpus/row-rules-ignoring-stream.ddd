@@ -1,0 +1,63 @@
+// `ignoring tenantOwned` over an event stream with level rules: it drops the
+// tenant floor and keeps the rules (`row-rules-ignoring`, on an event-sourced
+// aggregate).
+//
+// The deployable platform is substituted per leg.
+system RowRulesStream {
+  roles { buyer  admin }
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Shop {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+    }
+    context Journal has handlers, multitenancy {
+      event Posted { entry: Entry id  text: string }
+      aggregate Entry persistedAs: eventLog {
+        text: string
+        create(text: string) { emit Posted { entry: id, text: text } }
+        apply(e: Posted) { text := e.text }
+      }
+      criterion AnyEntry of Entry = this.text != ""
+      queryHandler EntriesAnywhere(): Entry[] {
+        let xs = Entry.all(AnyEntry()) ignoring tenantOwned
+        return xs
+      }
+      policy { allow local on Entry when currentUser.role == admin }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route GET "/entries/anywhere" -> Journal.EntriesAnywhere
+  }
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource journalLog { for: Journal, kind: eventLog, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Journal]
+    dataSources: [directoryState, journalLog]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a caller no rule admits reads no stream, in their tenant or beyond it" against d {
+    as { id: "ann", tenantId: "acme", role: "admin" }
+    let a = api.entries.create({ text: "acme" })
+    as { id: "bob", tenantId: "globex", role: "buyer" }
+    api.entries.create({ text: "globex" })
+    expect(api.entries.all().length).toBe(0)
+    expect(api.journal.entriesAnywhere().length).toBe(0)
+    expect(api.entries.getById(a)).toThrow(404)
+    as { id: "ann", tenantId: "acme", role: "admin" }
+    expect(api.entries.all().length).toBe(1)
+    expect(api.journal.entriesAnywhere().length).toBe(2)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Entry { plural: Entries }
+}
