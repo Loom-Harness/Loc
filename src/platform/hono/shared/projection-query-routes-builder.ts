@@ -1,4 +1,11 @@
-import { jsGlobal, tsImportSlot } from "../../../generator/_imports/ts.js";
+import { ref } from "../../../generator/_imports/symbol.js";
+import {
+  jsGlobal,
+  tsDeclSlot,
+  tsImportSlot,
+  tsLocal,
+  tsNamed,
+} from "../../../generator/_imports/ts.js";
 import { numericKindOf } from "../../../generator/_numeric/codec.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
@@ -11,7 +18,7 @@ import {
 } from "../../../generator/typescript/codec-spelling.js";
 import {
   mikroBypassedFilters,
-  whereToMikroFilter,
+  mikroFilterSymbols,
 } from "../../../generator/typescript/emit/mikroorm.js";
 import {
   hiddenKey,
@@ -28,18 +35,20 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
+import { synthProjectionFinds } from "../../../generator/typescript/projection-finds.js";
 import {
   isInstantWireType,
   RAW_INSTANT,
+  RAW_INSTANT_FN,
   renderRawInstantHelper,
 } from "../../../generator/typescript/raw-row-wire.js";
-import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import {
   DRIZZLE_INTRINSIC_SQL,
-  drizzleScopeCall,
-  drizzleScopeFnName,
+  drizzleOp,
+  drizzleScopeCallSymbol,
   type FilterBypass,
-  lowerToDrizzle,
+  lowerToDrizzleSymbols,
 } from "../../../generator/typescript/repository-find-predicate.js";
 import {
   canonicalIsoExpr,
@@ -56,8 +65,8 @@ import {
 } from "../../../ir/plan/gathered-read.js";
 import { projectionQueryParams } from "../../../ir/plan/index.js";
 import type { ReadMask } from "../../../ir/plan/mask-points.js";
-import { projectionReadTakesCurrentUser } from "../../../ir/plan/read-principal.js";
 import { queryProjectionRouteStatuses } from "../../../ir/plan/read-route-status.js";
+import { readCall } from "../../../ir/plan/read-signature.js";
 import { rowScopeDiscriminator } from "../../../ir/plan/row-scope.js";
 import type {
   EnrichedAggregateIR,
@@ -68,11 +77,12 @@ import type {
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import {
+  exprUsesCurrentUser,
   isQueryTimeProjection,
   queryProjectionUsesCurrentUser,
 } from "../../../ir/types/loom-ir.js";
 import { projectionSourceTable } from "../../../ir/util/inheritance.js";
-import { joinReadFieldNames } from "../../../ir/util/join-read.js";
+import { chainedJoinAlias, joinReadFieldNames } from "../../../ir/util/join-read.js";
 import {
   type AggregateSelect,
   aggregateCoercion,
@@ -89,11 +99,7 @@ import {
   flatColumnKey,
   sqlColumnName,
 } from "../../../ir/util/projection-column.js";
-import {
-  collectReachableTypes,
-  enumPool,
-  valueObjectPool,
-} from "../../../ir/util/reachable-types.js";
+import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { mapExprChildren, walkExprDeep } from "../../../ir/util/walk.js";
 import {
   reasonPhrase,
@@ -106,6 +112,7 @@ import { API_BASE_PATH } from "../../../util/api-base.js";
 import { plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { requiredParam, wireToDomainExpr, zodFor } from "./routes-builder.js";
+import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -142,7 +149,7 @@ const N = DOMAIN_NAMES.ts;
 //             the select alias, numerics as strings.
 //   mikroorm  db.createQueryBuilder(OrderRow, "o").select([raw("…")]).where(
 //             <FilterQuery>) — the aggregate/grouping expressions are SQL
-//             fragments, and the WHERE reuses `whereToMikroFilter` (the same
+//             fragments, and the WHERE reuses `mikroFilterSymbols` (the same
 //             lowering every mikro find uses) rather than growing a second
 //             predicate→SQL renderer.
 //
@@ -178,8 +185,13 @@ function unloweredWhere(projName: string): string {
   );
 }
 
-/** The import line the mikroorm-only imports are spliced after. */
-const DISPATCHER_IMPORT = `import { type DomainEventDispatcher } from "${barrel("events")}";`;
+/** The repository class of an aggregate. */
+const repositoryRef = (agg: string): string =>
+  ref(tsNamed(repositoryModule(agg), `${agg}Repository`));
+
+/** The database handle's type. */
+const dbTypeOf = (usingMikro: boolean): string =>
+  usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
 
 export function buildQueryProjectionsFile(
   ctx: EnrichedBoundedContextIR,
@@ -202,57 +214,29 @@ export function buildQueryProjectionsFile(
 
   const enumValues = new Map(enumPool(ctx).map((e) => [e.name, e.values] as const));
 
-  // Foreign aggregates touched: the query source (for its repo + Response) and
-  // every `join` follow target (for its repo).  A WORKFLOW source reads the
-  // saga-state table directly, and a PROJECTION source reads the folded
-  // `<Proj>Row` read-model table directly — both without a repository, so
-  // neither contributes here.
-  const sourceAggs = new Set<string>();
-  const followAggs = new Set<string>();
-
-  // A read through another context's port names nothing of that context here.
-  const ported = (p: ProjectionIR, role: GatheredSource["role"], aggregate: string): boolean =>
-    readsOf(p).some(
-      (s) => s.role === role && s.aggregate.name === aggregate && s.form === "readPort",
-    );
-  for (const p of projections) {
-    if (
-      p.query?.source &&
-      !isRawTableSource(p.query.sourceKind) &&
-      !ported(p, "from", p.query.source)
-    )
-      sourceAggs.add(p.query.source);
-    for (const aux of p.query?.auxiliaries ?? [])
-      if (!ported(p, "join", aux.aggName)) followAggs.add(aux.aggName);
-  }
   // Pre-compute each raw-table-sourced projection's read (table + Drizzle
   // `where`) — a WORKFLOW source reads its persisted saga-state table, a
   // PROJECTION source reads the SOURCE projection's folded `<Proj>Row` read-model
   // table (named `schema.<stem(plural(source))>`, exactly as the folded
-  // projection emitter in projection-builder.ts creates it).  Accumulate the
-  // Drizzle operators the filter needs so the import line below can list them.
-  // `lowerToDrizzle` takes the BARE table name and prepends `schema.` on the
-  // column refs itself.
-  const rawDrizzleOps = new Set<string>();
+  // projection emitter in projection-builder.ts creates it).
+  // `lowerToDrizzleSymbols` takes the BARE table name and prepends `schema.` on
+  // the column refs itself.
   const rawReads = new Map<string, { table: string; where?: string }>();
   for (const p of projections) {
     if (!isRawTableSource(p.query?.sourceKind) || !p.query?.source) continue;
     const tableBare = N.stem(plural(p.query.source));
     let where: string | undefined;
     if (p.query.filter) {
-      const lowered = lowerToDrizzle(p.query.filter, tableBare, ctx);
+      const lowered = lowerToDrizzleSymbols(p.query.filter, tableBare, ctx);
       if (!lowered) throw new Error(unloweredWhere(p.name));
       where = lowered.expr;
-      for (const op of lowered.ops) rawDrizzleOps.add(op);
     }
-    rawReads.set(p.name, { table: `schema.${tableBare}`, where });
+    rawReads.set(p.name, { table: `${TS.schema}.${tableBare}`, where });
   }
   // Aggregation reads — whole-table singletons AND grouped (`group by`)
   // projections: the table is queried DIRECTLY (not through the repository —
   // the point of the shape is to never materialise rows), so the projection's
-  // `where` lowers to SQL here exactly as a raw-table source's does.  Also
-  // collects the drizzle aggregate functions the routes will call, so the
-  // `drizzle-orm` import below lists them.
+  // `where` lowers to SQL here exactly as a raw-table source's does.
   //
   // Deliberately covers EVERY source kind, including the raw-table ones.  The
   // route emitter takes the aggregate branches before the raw-table branch, so
@@ -271,19 +255,10 @@ export function buildQueryProjectionsFile(
   // tenants' rows counted.  A read's `ignoring *` / `ignoring <Cap>` drops the
   // capability-origin predicates it names, exactly as on the repository arm.
   const aggWheres = new Map<string, string | undefined>();
-  // The scope helpers the direct-table arms call — imported from `db/read-scopes`.
-  const scopeFns = new Set<string>();
   for (const p of projections) {
     const grouped = groupedAggregates(p);
     const aggregates = grouped?.aggregates ?? wholeTableAggregates(p);
     if (!aggregates || !p.query?.source) continue;
-    // A query the producer's port runs imports nothing here.
-    const inPort = ported(p, "from", p.query.source);
-    const ops = inPort ? new Set<string>() : rawDrizzleOps;
-    for (const s of aggregates) ops.add(s.aggregate.op);
-    // A COMPUTED grouping key (`group by o.placedAt.startOfDay()`) renders
-    // through the Drizzle intrinsic snippets, which build a `sql` template.
-    if ((grouped?.groupBy ?? []).some((e) => groupKeyOf(e)?.transform)) ops.add("sql");
     const { table } = directSourceTable(p, ctx);
     const parts: string[] = [];
     // The source aggregate's read scope: a TPH (`sharedTable`) concrete shares its
@@ -293,32 +268,20 @@ export function buildQueryProjectionsFile(
     // as on the repository arm.  All of it is the source's generated scope
     // helper (`db/read-scopes.ts`), called with the read's `ignoring` clause.
     if (p.query.filter) {
-      const lowered = lowerToDrizzle(p.query.filter, table, ctx);
+      const lowered = lowerToDrizzleSymbols(p.query.filter, table, ctx);
       if (!lowered) throw new Error(unloweredWhere(p.name));
       parts.push(lowered.expr);
-      for (const op of lowered.ops) ops.add(op);
     }
     const scopeCall = scopeCallFor(p, ctx);
-    if (scopeCall) {
-      parts.push(scopeCall.call);
-      if (!inPort) scopeFns.add(scopeCall.fn);
-    }
+    if (scopeCall) parts.push(scopeCall);
     // The producer's read gate on another context's source: a refused caller
     // reads none of its rows.
     const sourceGate = sourceContract(readsOf(p))?.gate;
-    if (sourceGate) {
-      parts.push(`${renderTsExpr(sourceGate)} ? undefined : sql\`false\``);
-      ops.add("sql");
-    }
-    if (parts.length === 0) aggWheres.set(p.name, undefined);
-    else if (parts.length === 1) aggWheres.set(p.name, parts[0]);
-    else {
-      ops.add("and");
-      aggWheres.set(p.name, `and(${parts.join(", ")})`);
-    }
+    if (sourceGate) parts.push(`${renderModuleExpr(sourceGate)} ? undefined : ${TS.sql}\`false\``);
+    aggWheres.set(p.name, parts.length > 1 ? `${TS.and}(${parts.join(", ")})` : parts[0]);
   }
   // MikroORM WHERE lowering for the same direct-table shapes: a FilterQuery
-  // object built by the shared `whereToMikroFilter` (the lowering every mikro
+  // object built by the shared `mikroFilterSymbols` (the lowering every mikro
   // find already uses), keyed per projection.  Only the projection's OWN filter
   // is spelled here: the source aggregate's read scope (its capability filters,
   // tenancy and — for a TPH source — the discriminator and the subtypes' guarded
@@ -342,100 +305,52 @@ export function buildQueryProjectionsFile(
       });
     }
   }
-  const allAggs = new Set([...sourceAggs, ...followAggs]);
-  const usesEvents =
-    projections.some((p) => (p.query?.auxiliaries.length ?? 0) > 0) || sourceAggs.size > 0;
+  // The aggregates a projection may read through a repository: its source and
+  // each `join` follow.  A workflow or projection source is a table read
+  // directly.  Only such a read, on this context's own database, reaches the
+  // dispatcher.
+  const repositoryAggs = projections.flatMap((p) => [
+    ...(p.query?.source && !isRawTableSource(p.query.sourceKind) ? [p.query.source] : []),
+    ...(p.query?.auxiliaries ?? []).map((aux) => aux.aggName),
+  ]);
+  const usesEvents = projections.some(
+    (p) =>
+      (p.query?.auxiliaries.length ?? 0) > 0 ||
+      (!!p.query?.source && !isRawTableSource(p.query.sourceKind) && !fromPortOf(readsOf(p))),
+  );
+  const enums = enumPool(ctx);
+  const valueObjects = valueObjectPool(ctx);
 
-  const lines: string[] = [];
-  lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";`);
-  lines.push(
-    `import { frameworkProblemBody, newApp, problemParams } from "${NODE_MODULES.problemDetails}";`,
-  );
-  lines.push(`import { HTTPException } from "hono/http-exception";`);
-  lines.push(
-    `import { DomainError, AggregateNotFoundError, ForbiddenError, ExternHandlerError } from "${NODE_MODULES.errors}";`,
-  );
-  lines.push(DISPATCHER_IMPORT);
-  // Under mikroorm the direct-table shapes need the Row entity classes + `raw`;
-  // the repository-sourced shape needs neither.  Both are body-scan-gated in
-  // `buildQueryProjectionsFile`'s tail.
-  if (!usingMikro) {
-    lines.push(`import type { NodePgDatabase } from "drizzle-orm/node-postgres";`);
-  }
-  // `schema` is normally needed only for `NodePgDatabase<typeof schema>` — a
-  // TYPE position — but the two paths that query a table DIRECTLY (a raw-table
-  // source, and a whole-table aggregation) name `schema.<table>` as a VALUE.
-  // A type-only import makes that `TS1361: 'schema' cannot be used as a value`,
-  // which no test caught because no `.ddd` in the repo exercises either path.
-  // A value import satisfies the type position too, so this is a widening;
-  // projections that need neither keep the type-only import byte-for-byte.
-  const schemaAsValue =
-    rawReads.size > 0 ||
-    projections.some((p) => aggWheres.has(p.name) && !ported(p, "from", p.query!.source!));
-  if (!usingMikro) {
-    lines.push(
-      schemaAsValue
-        ? `import * as schema from "${barrel("schema")}";`
-        : `import type * as schema from "${barrel("schema")}";`,
-    );
-    if (rawDrizzleOps.size > 0) {
-      lines.push(`import { ${[...rawDrizzleOps].sort().join(", ")} } from "drizzle-orm";`);
-    }
-    if (scopeFns.size > 0) {
-      const scopeImport = `import { ${[...scopeFns].sort().join(", ")} } from "${barrel("read-scopes")}";`;
-      lines.push(scopeImport);
-    }
-  }
-  if (anyMoneyAggregate(projections)) lines.push(`import Decimal from "decimal.js";`);
-  lines.push(tsImportSlot(barrel("ids")));
-  for (const aggName of [...allAggs].sort()) {
-    lines.push(`import { ${aggName}Repository } from "${repositoryModule(aggName)}";`);
-  }
-  // Resolve through the POOLS, then keep only what these projections actually
-  // REACH — the second half is what was missing, and `loom-ir.ts` states it as
-  // the contract: emitters resolve a name through `ctx.valueObjects` ∪
-  // siblings, "then keep only what the aggregate's wire shape actually
-  // reaches".  This file imported the whole pool unfiltered, so on a
-  // multi-deployable system it named types that
-  // `domain/value-objects.ts` — which emits `ctx.valueObjects`
-  // (`typescript/emit/value-objects.ts:46`) — never exports:
-  // `TS2306: File 'domain/value-objects.ts' is not a module` on a deployable
-  // whose own context declares no value object at all.
-  //
-  // Filtering by REACHABILITY rather than narrowing to `ctx.valueObjects` is
-  // the distinction that matters: a cross-context type is a legal field type
-  // (#3033), so a projection that genuinely names a sibling VO must keep its
-  // import — narrowing would have traded TS2306 for TS2304.  Same shape as
-  // `routes-builder.ts`'s `collectUsedValueObjects` / `collectUsedEnums`, and
-  // the same intent as python's `.filter(refersTo)`; java / dotnet / elixir
-  // emit nothing foreign here.
-  const voPool = valueObjectPool(ctx);
-  const reachable = collectReachableTypes(
-    projections.flatMap((p) => p.stateFields.map((f) => f.type)),
-    voPool,
-  );
-  const vos = voPool.filter((v) => reachable.valueObjects.has(v.name)).map((v) => v.name);
-  const enums = enumPool(ctx)
-    .filter((e) => reachable.enums.has(e.name))
-    .map((e) => e.name);
-  if (vos.length + enums.length > 0) {
-    lines.push(`import { ${[...vos, ...enums].join(", ")} } from "${barrel("value-objects")}";`);
-  }
-  lines.push("");
-  if (anyIntegralAggregate(projections)) lines.push(...INT_WIRE_HELPER);
-  if (anyRawInstantSelect(projections)) lines.push(...renderRawInstantHelper(), "");
-
-  // An enum a parameter names is spelled `<Enum>Schema` by `zodFor`, so its
-  // `z.enum` is declared here, ahead of the `<Proj>Query` schemas that read it.
-  const paramReach = collectReachableTypes(
-    projections.flatMap((p) => projectionQueryParams(p, ctx).map((q) => q.type)),
-    voPool,
-  );
-  for (const e of enumPool(ctx).filter((e) => paramReach.enums.has(e.name))) {
-    const values = e.values.map((v) => `"${v}"`).join(", ");
-    lines.push(`const ${e.name}Schema = z.enum([${values}]).openapi("${e.name}");`);
-  }
+  const lines: string[] = [
+    "// Auto-generated.  Do not edit by hand.",
+    'import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";',
+    tsImportSlot(NODE_MODULES.problemDetails, { order: ["UuidString"] }),
+    'import { HTTPException } from "hono/http-exception";',
+    tsImportSlot(NODE_MODULES.errors, {
+      order: ["DomainError", "AggregateNotFoundError", "ForbiddenError", "ExternHandlerError"],
+    }),
+    tsImportSlot(barrel("events"), { inlineType: true }),
+    tsImportSlot(authModule("middleware")),
+    tsImportSlot("@mikro-orm/core"),
+    tsImportSlot(barrel("entities")),
+    tsImportSlot("drizzle-orm/node-postgres"),
+    tsImportSlot(barrel("schema")),
+    tsImportSlot("drizzle-orm"),
+    tsImportSlot(barrel("read-scopes")),
+    tsImportSlot("decimal.js"),
+    tsImportSlot(barrel("ids")),
+    ...[...new Set(repositoryAggs)].sort().map((agg) => tsImportSlot(repositoryModule(agg))),
+    tsImportSlot(barrel("value-objects"), {
+      order: [...valueObjects, ...enums].map((t) => t.name),
+    }),
+    "",
+    tsDeclSlot([{ name: INT_WIRE_FN, lines: INT_WIRE_HELPER }], [""]),
+    tsDeclSlot([{ name: RAW_INSTANT_FN, lines: renderRawInstantHelper() }], [""]),
+    // The schemas `zodFor` names for a parameter, ahead of the `<Proj>Query`
+    // schemas that read them.
+    tsDeclSlot(enumSchemaDecls(enums)),
+    tsDeclSlot(valueObjectSchemaDecls(valueObjects)),
+  ];
   // Per-projection row / response schema (the declared `<Proj>Row` shape).
   for (const p of projections) {
     const T = N.type(p.name);
@@ -495,10 +410,10 @@ export function buildQueryProjectionsFile(
     lines.push(...parts.reader, "");
   }
   lines.push(`export function queryProjectionsRoutes(`);
-  lines.push(`  db: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`},`);
+  lines.push(`  db: ${dbTypeOf(usingMikro)},`);
   lines.push(`  ${usesEvents ? "events" : "_events"}: ${TT.DomainEventDispatcher},`);
   lines.push(`): ${T.OpenAPIHono} {`);
-  lines.push(`  const app = newApp();`);
+  lines.push(`  const app = ${T.newApp}();`);
   lines.push("");
 
   for (const p of projections) {
@@ -535,7 +450,7 @@ export function buildQueryProjectionsFile(
     .sort((a, b) => a - b)
     .join(" | ");
   lines.push(
-    `    const problem = (status: ${projProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
+    `    const problem = (status: ${projProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...${T.problemParams}(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
   );
   lines.push(
     // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;
@@ -557,7 +472,7 @@ export function buildQueryProjectionsFile(
     // faults it detects itself (a malformed JSON body is the common one, at
     // 400).  Without this arm it falls past every domain check into the
     // generic 500 below, reporting a CLIENT fault as a server fault.
-    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return c.body(frameworkProblemBody(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": trace_id }); }`,
+    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return c.body(${T.frameworkProblemBody}(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": trace_id }); }`,
   );
   lines.push(`    console.error(err instanceof Error ? err.stack : String(err));`);
   lines.push(
@@ -567,48 +482,7 @@ export function buildQueryProjectionsFile(
   lines.push("");
   lines.push(`  return app;`);
   lines.push(`}`);
-  // A PRINCIPAL capability filter (tenancy) on a direct-table read renders
-  // `currentUser.<claim>` against the ambient accessor, exactly as the
-  // repository path does — so this file needs the import when (and only when)
-  // one is actually emitted.  Body-scanned, so a projection over an untenanted
-  // aggregate stays byte-identical.
-  const withPrincipal = (body: string): string =>
-    /\brequireCurrentUser\(/.test(body)
-      ? body.replace(
-          `import { type DomainEventDispatcher } from "${barrel("events")}";`,
-          `import { type DomainEventDispatcher } from "${barrel("events")}";\nimport { requireCurrentUser } from "${authModule("middleware")}";`,
-        )
-      : body;
-  // An `X id` / `guid` parameter's query schema is the shared `UuidString`
-  // (`zodFor(…, "query")`), the same one the aggregate routes import.
-  const withUuid = (body: string): string =>
-    /\bUuidString\b/.test(body)
-      ? body.replace(
-          `import { frameworkProblemBody, newApp, problemParams } from "${NODE_MODULES.problemDetails}";`,
-          `import { UuidString, frameworkProblemBody, newApp, problemParams } from "${NODE_MODULES.problemDetails}";`,
-        )
-      : body;
-  const file = withUuid(withPrincipal(lines.join("\n")));
-  if (!usingMikro) return `${file}\n`;
-  // Body-scan the emitted routes for the mikro-only names: `raw` (the SQL
-  // fragments) and each Row entity class a direct-table shape reads.  A
-  // repository-sourced-only file references neither, so it stays free of both
-  // imports — and of any dependency on the entity module.
-  const rowClasses = [
-    ...new Set(
-      projections
-        .filter((p) => p.query?.source)
-        .map((p) => mikroRowClassFor(p, p.query!.source!))
-        .filter((cls) => new RegExp(`\\b${cls}\\b`).test(file)),
-    ),
-  ].sort();
-  const extra: string[] = [];
-  if (/(?<!\.)\braw\(/.test(file)) extra.push(`import { raw } from "@mikro-orm/core";`);
-  if (rowClasses.length > 0)
-    extra.push(`import { ${rowClasses.join(", ")} } from "${barrel("entities")}";`);
-  if (extra.length === 0) return `${file}\n`;
-  // Splice after the dispatcher import, keeping the import block contiguous.
-  return `${file.replace(DISPATCHER_IMPORT, [DISPATCHER_IMPORT, ...extra].join("\n"))}\n`;
+  return `${lines.join("\n")}\n`;
 }
 
 /** One query-time projection route: `GET /<projName>` under `/projections`.
@@ -673,9 +547,8 @@ function emitQueryProjectionRoute(
   // coerce to — see the repo-read arm, which serialises through the
   // aggregate's own `wireProjectionValue`.
   const rowFieldType = new Map(p.stateFields.map((f) => [f.name, f.type] as const));
-  const fromSource = reads.find((s) => s.role === "from");
-  const fromPort = fromSource?.form === "readPort" ? fromSource : undefined;
   const fromGate = sourceContract(reads)?.gate;
+  const fromPort = fromPortOf(reads);
   // The joins read through another database's port: the port applies the
   // producer's contract, so none of it is rendered here.
   const joinPorts = new Map(
@@ -695,10 +568,24 @@ function emitQueryProjectionRoute(
   // The read itself — everything after the gate — is a module-scope reader the
   // route and a queryHandler body both call, so the two answer one value.
   const body: string[] = [];
-  /** The expression awaiting the `from` query: `query` after `setup`, or the
-   *  call of the producer's port when it runs there. */
+  /** The body names the principal: an expression it evaluates reads it. */
+  let readerUsesUser = false;
+  let readerUsesEvents = false;
+  /** The body reads this context's own database. */
+  let readerUsesDb = false;
+  /** An expression the reader evaluates. */
+  const evaluates = <E extends ExprIR | undefined>(e: E): E => {
+    readerUsesUser ||= exprUsesCurrentUser(e);
+    return e;
+  };
+  /** The expression awaiting a direct-table `from` query: `query` after
+   *  `setup`, or the call of the producer's port when it runs there. */
   const sourceQuery = (setup: readonly string[], query: string): string => {
     if (!fromPort) {
+      // MikroORM's `where` reads the ambient principal.
+      if (!mikro) evaluates(p.query!.filter);
+      evaluates(fromGate);
+      readerUsesDb = true;
       body.push(...setup);
       return query;
     }
@@ -707,10 +594,7 @@ function emitQueryProjectionRoute(
     return `${readPortRef(fromPort.context)}.${sourceMethod(p.name)}(${args})`;
   };
   const finish = (): { route: string[]; reader: string[] } => {
-    const bodyText = body.join("\n");
-    const readerUsesUser = /\bcurrentUser\b/.test(bodyText);
-    const readerUsesEvents = /\bevents\b/.test(bodyText);
-    const gateText = gate ? renderTsExpr(gate) : "";
+    const gateText = gate ? renderModuleExpr(gate) : "";
     // The principal's type comes from the auth module, which a system without
     // a `user` does not emit: a reader and route that never read the principal
     // spell it `unknown`, so they compile there too.
@@ -721,12 +605,11 @@ function emitQueryProjectionRoute(
       (fromGate !== undefined && !fromPort) ||
       [...joinContracts.values()].some((c) => c.gate !== undefined || c.masks.length > 0);
     const userType = routeUsesUser ? `import("${authModule("user-types")}").User` : "unknown";
-    const dbType = usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
+    const dbType = dbTypeOf(usingMikro);
     // The reader: the declared parameters arrive as one record, the principal
     // as the last argument.
     // A reader whose every read runs in another database's port uses no handle.
-    const usesDb = /\bdb\b/.test(bodyText);
-    const handleParam = !usesDb ? "_db" : database === undefined ? "db" : "__given";
+    const handleParam = !readerUsesDb ? "_db" : database === undefined ? "db" : "__given";
     const reader = [
       `export async function ${queryProjectionReaderName(p)}(`,
       `  ${handleParam}: ${dbType},`,
@@ -734,7 +617,7 @@ function emitQueryProjectionRoute(
       ...(params.length > 0 ? [`  args: z.infer<typeof ${T}Query>,`] : []),
       `  ${readerUsesUser ? "currentUser" : "_currentUser"}: ${userType},`,
       `): Promise<z.infer<typeof ${T}Response>> {`,
-      ...(database === undefined || !usesDb
+      ...(database === undefined || !readerUsesDb
         ? []
         : [`  const db = ${ownHandle(database, "__given")};`]),
       ...(params.length > 0 ? [`  const { ${params.map((q) => q.name).join(", ")} } = args;`] : []),
@@ -743,7 +626,7 @@ function emitQueryProjectionRoute(
       `}`,
     ];
     // The route binds the query string, checks the gate, then calls the reader.
-    const gateParams = params.filter((q) => new RegExp(`\\b${q.name}\\b`).test(gateText));
+    const gateParams = params.filter((q) => gate !== undefined && namesParam(gate, q.name));
     out.push(`  async (httpCtx) => {`);
     if (params.length > 0) out.push(`    const args = httpCtx.req.valid("query");`);
     if (gateParams.length > 0)
@@ -785,11 +668,11 @@ function emitQueryProjectionRoute(
     const selects = [
       ...grouped.keys.map(
         (k) =>
-          `raw(${JSON.stringify(`${mikroGroupKeySql(k.expr, alias)} as "${snake(k.field)}"`)})`,
+          `${TS.raw}(${JSON.stringify(`${mikroGroupKeySql(k.expr, alias)} as "${snake(k.field)}"`)})`,
       ),
       ...grouped.aggregates.map(
         (sel) =>
-          `raw(${JSON.stringify(`${mikroAggregateSql(sel.aggregate, alias, colOf)} as "${snake(sel.field)}"`)})`,
+          `${TS.raw}(${JSON.stringify(`${mikroAggregateSql(sel.aggregate, alias, colOf)} as "${snake(sel.field)}"`)})`,
       ),
     ];
     // GROUP BY / ORDER BY repeat the key expressions — each as its OWN `raw()`
@@ -800,12 +683,14 @@ function emitQueryProjectionRoute(
     setup.push(`    qb.select([${selects.join(", ")}]);`);
     if (mikro.where) setup.push(`    qb.where(${mikro.where});`);
     if (fromGate)
-      setup.push(`    if (!(${renderTsExpr(fromGate)})) qb.andWhere({ id: { $in: [] } });`);
+      setup.push(`    if (!(${renderModuleExpr(fromGate)})) qb.andWhere({ id: { $in: [] } });`);
     if (mikro.scoped)
       setup.push(`    await qb.applyFilters({${mikro.ignoring ? ` ${mikro.ignoring} ` : ""}});`);
-    setup.push(`    qb.groupBy([${groupSql.map((g) => `raw(${JSON.stringify(g)})`).join(", ")}]);`);
     setup.push(
-      `    qb.orderBy([${groupSql.map((g) => `{ [raw(${JSON.stringify(g)})]: "asc" }`).join(", ")}]);`,
+      `    qb.groupBy([${groupSql.map((g) => `${TS.raw}(${JSON.stringify(g)})`).join(", ")}]);`,
+    );
+    setup.push(
+      `    qb.orderBy([${groupSql.map((g) => `{ [${TS.raw}(${JSON.stringify(g)})]: "asc" }`).join(", ")}]);`,
     );
     const rowType = [
       ...grouped.keys.map((k) => `${snake(k.field)}: ${groupKeyTs(k.type)}`),
@@ -839,14 +724,14 @@ function emitQueryProjectionRoute(
     const alias = "src";
     const selects = aggregates.map(
       (sel) =>
-        `raw(${JSON.stringify(`${mikroAggregateSql(sel.aggregate, alias, colOf)} as "${snake(sel.field)}"`)})`,
+        `${TS.raw}(${JSON.stringify(`${mikroAggregateSql(sel.aggregate, alias, colOf)} as "${snake(sel.field)}"`)})`,
     );
     const setup: string[] = [];
     setup.push(`    const qb = db.createQueryBuilder(${rowClass}, ${JSON.stringify(alias)});`);
     setup.push(`    qb.select([${selects.join(", ")}]);`);
     if (mikro.where) setup.push(`    qb.where(${mikro.where});`);
     if (fromGate)
-      setup.push(`    if (!(${renderTsExpr(fromGate)})) qb.andWhere({ id: { $in: [] } });`);
+      setup.push(`    if (!(${renderModuleExpr(fromGate)})) qb.andWhere({ id: { $in: [] } });`);
     if (mikro.scoped)
       setup.push(`    await qb.applyFilters({${mikro.ignoring ? ` ${mikro.ignoring} ` : ""}});`);
     const rowType = aggregates.map((sel) => `${snake(sel.field)}: ${SQL_AGGREGATE_TS}`).join("; ");
@@ -861,7 +746,7 @@ function emitQueryProjectionRoute(
     return finish();
   }
   if (grouped) {
-    const sourceTable = `schema.${directSourceTable(p, ctx).table}`;
+    const sourceTable = `${TS.schema}.${directSourceTable(p, ctx).table}`;
     const groupCols = grouped.groupBy.map((e) => groupKeyExpr(e, sourceTable)).join(", ");
     const cols = [
       ...grouped.keys.map((k) => `${k.field}: ${groupKeyExpr(k.expr, sourceTable, true)}`),
@@ -893,7 +778,7 @@ function emitQueryProjectionRoute(
   // produce one integer, which is the scaling failure M-T2.6 removed from
   // `findAll`.  One row out, so the response is the row itself.
   if (aggregates) {
-    const sourceTable = `schema.${directSourceTable(p, ctx).table}`;
+    const sourceTable = `${TS.schema}.${directSourceTable(p, ctx).table}`;
     const cols = aggregates
       .map((s) => `${s.field}: ${drizzleAggregate(s.aggregate, sourceTable, colOf)}`)
       .join(", ");
@@ -928,6 +813,7 @@ function emitQueryProjectionRoute(
   // class M-T6.23 exists to kill.  No corpus fixture carries this shape, which
   // is why the runtime leg stayed green; `node-mikroorm-query-projections.test.ts`
   // now pins it.
+  if (rawRead) readerUsesDb = true;
   if (mikro && rawRead) {
     const rowClass = mikroRowClassFor(p, source);
     body.push(
@@ -938,7 +824,7 @@ function emitQueryProjectionRoute(
     // drizzle twin below.
     const projectedFields = (p.query!.selects ?? [])
       .map((sel) => {
-        const rendered = renderProjectionSelect(sel.expr, aliasMap);
+        const rendered = renderProjectionSelect(evaluates(sel.expr), aliasMap);
         const t = rowFieldType.get(sel.field);
         const value = t && isInstantWireType(t) ? `${RAW_INSTANT}(${rendered})` : rendered;
         return `      ${sel.field}: ${value}`;
@@ -948,6 +834,7 @@ function emitQueryProjectionRoute(
     return finish();
   }
   if (rawRead) {
+    evaluates(p.query!.filter);
     // RAW-TABLE source (WORKFLOW saga-state table or a folded PROJECTION's
     // `<Proj>Row` read-model table): read the table directly (no repository, no
     // `join` follows — validator-gated), applying the `where` in SQL.  The
@@ -973,7 +860,7 @@ function emitQueryProjectionRoute(
     // byte-identical.
     const projectedFields = (p.query!.selects ?? [])
       .map((s) => {
-        const rendered = renderProjectionSelect(s.expr, aliasMap);
+        const rendered = renderProjectionSelect(evaluates(s.expr), aliasMap);
         const t = rowFieldType.get(s.field);
         const value = t && isInstantWireType(t) ? `${RAW_INSTANT}(${rendered})` : rendered;
         return `      ${s.field}: ${value}`;
@@ -982,39 +869,54 @@ function emitQueryProjectionRoute(
     body.push(`    const projected = rows.map((r) => ({\n${projectedFields},\n    }));`);
     return finish();
   }
-  body.push(`    const repo = new ${source}Repository(db, events);`);
-  // Argument order matches the synthesised find's signature: the projection's
-  // declared params, then the trailing `currentUser` a principal-reading
-  // `where` adds — the same order `findQueryMethod` emits.
-  const projArgs = [
-    ...params.map((param) => wireToDomainExpr(param.name, param.type, ctx)),
-    ...(projectionReadTakesCurrentUser(p) ? ["currentUser"] : []),
-  ];
-  body.push(`    const rows = await repo.${N.stem(p.name)}(${projArgs.join(", ")});`);
+  readerUsesEvents = true;
+  readerUsesDb = true;
+  body.push(`    const repo = new ${repositoryRef(source)}(db, events);`);
+  const find = synthProjectionFinds(source, ctx).find((f) => f.name === N.stem(p.name));
+  if (!find) throw new Error(`internal: no read is synthesised for projection '${p.name}'`);
+  // The reader binds `currentUser` when the call takes it or a join gate or
+  // `select` names it.
+  const read = readCall(find, {
+    declared: (param) => wireToDomainExpr(param.name, param.type, ctx),
+    page: null,
+    principal: () => "currentUser",
+    evaluated: [
+      ...(p.query!.selects ?? []).map((sel) => sel.expr),
+      ...p.query!.joins.flatMap((j) => [j.idRef, joinContracts.get(j.alias)?.gate]),
+    ],
+  });
+  readerUsesUser = read.bindsPrincipal;
+  body.push(`    const rows = await repo.${find.name}(${read.args.join(", ")});`);
   // Bulk-load every `join` follow (dependency-ordered), then project.  Each
   // join binds an ALIAS (`c`) to the loaded-by-id map; a `select` reads through
   // that alias (`c.name`), rewritten to `<mapVar>.get(<idRowExpr> as string)!`.
-  const pathToMap = new Map<string, { mapVar: string; aggName: string }>();
+  // Two joins may read the same aggregate: they share its repository and each
+  // keep their own map.
+  const declared = new Set<string>();
   const joins = p.query!.joins;
   const auxes = p.query!.auxiliaries;
   for (let i = 0; i < auxes.length; i++) {
     const aux = auxes[i]!;
-    const join = joins[i];
+    const join = joins[i]!;
+    // Numbered, not named by the alias: an author's name stays out of the
+    // reader's own locals.
+    const nth = auxes.slice(0, i).filter((a) => a.mapVar === aux.mapVar).length;
+    const mapVar = nth === 0 ? aux.mapVar : `${aux.mapVar}${nth + 1}`;
     // An optional join reference (`join V as v on o.vault`, `vault: V id?`)
     // is absent on some rows; only present ids are loaded.
-    const optionalRef = join?.idRef.kind === "member" && join.idRef.memberType.kind === "optional";
+    const optionalRef = join.idRef.kind === "member" && join.idRef.memberType.kind === "optional";
     const refs = optionalRef
-      ? `${idsSourceForAux(aux, pathToMap)}.filter((x) => x != null)`
-      : idsSourceForAux(aux, pathToMap);
-    // A join on a plain string (a row's `tenantId`) names a row only when it
+      ? `${joinIdsSource(join.idRef, aliasMap)}.filter((x) => x != null)`
+      : joinIdsSource(join.idRef, aliasMap);
+    // A row's `tenantId` is a plain string: it names a registry row only when it
     // is a uuid; anything else matches none and must not reach the id column.
     const idsSource =
-      join?.idRef.kind === "member" && !isIdRef(join.idRef.memberType)
+      join.idRef.kind === "member" && !isIdRef(join.idRef.memberType)
         ? uuidRefs(refs, aux.aggName)
         : refs;
-    const port = join ? joinPorts.get(join.alias) : undefined;
-    if (join && port) {
-      const read = `${aux.mapVar}Read`;
+    const port = joinPorts.get(join.alias);
+    if (port) {
+      const read = `${mapVar}Read`;
       const bindVar = `__j${aliasMap.size}`;
       body.push(
         `    const ${read} = await ${readPortRef(port.context)}.${rowsMethod(aux.aggName)}(${idsSource});`,
@@ -1025,53 +927,55 @@ function emitQueryProjectionRoute(
         body.push(`    const ${v} = !${read}.hidden.has(${JSON.stringify(hiddenKey(m))});`);
         seen.set(hiddenKey(m), v);
       }
-      pathToMap.set(aux.path.join("."), { mapVar: `${read}.rows`, aggName: aux.aggName });
       aliasMap.set(join.alias, {
         mapVar: `${read}.rows`,
-        idRow: renderTsExpr(join.idRef, { thisName: "r" }),
+        idRow: renderProjectionSelect(join.idRef, aliasMap),
+        idAbsent: joinAbsentGuard(join.idRef, aliasMap),
         bindVar,
         seen,
       });
       continue;
     }
     const repoVar = `${N.stem(aux.aggName)}Repo`;
-    body.push(`    const ${repoVar} = new ${aux.aggName}Repository(db, events);`);
+    if (!declared.has(repoVar)) {
+      declared.add(repoVar);
+      body.push(`    const ${repoVar} = new ${repositoryRef(aux.aggName)}(db, events);`);
+    }
     const load = `(await ${repoVar}.findManyByIds(${idsSource})).map((a) => [a.id as string, a])`;
     // The joined producer's read gate: a refused caller loads none of its rows,
     // so every field read through the join is empty.
-    const contract = join ? joinContracts.get(join.alias) : undefined;
+    const contract = joinContracts.get(join.alias);
     body.push(
       contract?.gate
-        ? `    const ${aux.mapVar} = new ${jsGlobal("Map")}(${renderTsExpr(contract.gate)} ? ${load} : []);`
-        : `    const ${aux.mapVar} = new ${jsGlobal("Map")}(${load});`,
+        ? `    const ${mapVar} = new ${jsGlobal("Map")}(${renderModuleExpr(contract.gate)} ? ${load} : []);`
+        : `    const ${mapVar} = new ${jsGlobal("Map")}(${load});`,
     );
-    pathToMap.set(aux.path.join("."), { mapVar: aux.mapVar, aggName: aux.aggName });
-    if (join) {
-      const bindVar = `__j${aliasMap.size}`;
-      // The joined producer's masks: whether the caller sees each masked
-      // field, decided once per request (a mask predicate reads only the
-      // principal).
-      const seen = new Map<string, string>();
-      for (const m of contract?.masks ?? []) {
-        // A `function` is masked only where the projection calls it.
-        if (m.call && usedMasks([m], p, join.alias).length === 0) continue;
-        const v = `${bindVar}_${m.name}_seen`;
-        const pred = renderTsExpr(m.maskUnless, {
-          thisName: "this",
-          principalExpr: "currentUser",
-        });
-        body.push(`    const ${v} = currentUser !== null && (${pred});`);
-        seen.set(hiddenKey(m), v);
-      }
-      aliasMap.set(join.alias, {
-        mapVar: aux.mapVar,
-        idRow: renderTsExpr(join.idRef, { thisName: "r" }),
-        // One PER-ROW binding of the looked-up aggregate, so the presence test
-        // and the read share a single `Map.get` (the .NET twin's `out var __j0`).
-        bindVar,
-        seen,
+    const bindVar = `__j${aliasMap.size}`;
+    // The joined producer's masks: whether the caller sees each masked
+    // field, decided once per request (a mask predicate reads only the
+    // principal).
+    const seen = new Map<string, string>();
+    for (const m of contract?.masks ?? []) {
+      // A `function` is masked only where the projection calls it.
+      if (m.call && usedMasks([m], p, join.alias).length === 0) continue;
+      const v = `${bindVar}_${m.name}_seen`;
+      const pred = renderModuleExpr(m.maskUnless, {
+        thisName: "this",
+        principalExpr: "currentUser",
       });
+      body.push(`    const ${v} = currentUser !== null && (${pred});`);
+      readerUsesUser = true;
+      seen.set(hiddenKey(m), v);
     }
+    aliasMap.set(join.alias, {
+      mapVar,
+      idRow: renderProjectionSelect(join.idRef, aliasMap),
+      idAbsent: joinAbsentGuard(join.idRef, aliasMap),
+      // One PER-ROW binding of the looked-up aggregate, so the presence test
+      // and the read share a single `Map.get` (the .NET twin's `out var __j0`).
+      bindVar,
+      seen,
+    });
   }
   if ((p.query!.selects?.length ?? 0) === 0) {
     // SHORTHAND (no `select`): the row IS the source aggregate's wire shape, so
@@ -1086,7 +990,7 @@ function emitQueryProjectionRoute(
   } else {
     const projectedFields = (p.query!.selects ?? [])
       .map((s) => {
-        const rendered = renderProjectionSelect(s.expr, aliasMap);
+        const rendered = renderProjectionSelect(evaluates(s.expr), aliasMap);
         const t = rowFieldType.get(s.field);
         // DOMAIN values (a hydrated aggregate, or a joined one) — so this is
         // the aggregate's own `toWire` renderer, not the column table below.
@@ -1116,7 +1020,8 @@ function emitQueryProjectionRoute(
     // arrow) — one `Map.get` per alias per row, shared by every field that
     // reads through it.  No joins → the byte-identical expression body.
     const binds = [...aliasMap.values()].map(
-      (a) => `      const ${a.bindVar} = ${a.mapVar}.get(${a.idRow} as string);`,
+      (a) =>
+        `      const ${a.bindVar} = ${a.idAbsent ? `${a.idAbsent} ? undefined : ` : ""}${a.mapVar}.get(${a.idRow} as string);`,
     );
     if (binds.length === 0) {
       body.push(`    const projected = rows.map((r) => ({\n${projectedFields},\n    }));`);
@@ -1130,6 +1035,15 @@ function emitQueryProjectionRoute(
     }
   }
   return finish();
+}
+
+/** True when `e` reads the parameter `name`. */
+function namesParam(e: ExprIR, name: string): boolean {
+  let found = false;
+  walkExprDeep(e, (x) => {
+    found ||= x.kind === "ref" && x.refKind === "param" && x.name === name;
+  });
+  return found;
 }
 
 /** `readQuery<P>` — the module-scope reader of a query-time projection: the
@@ -1154,12 +1068,11 @@ interface MikroProjectionRead {
  *  emits, so the names cannot drift. */
 function mikroRowClassFor(p: ProjectionIR, source: string): string {
   const kind = p.query?.sourceKind;
-  if (kind === "workflow") return `${N.type(source)}Row`;
-  if (kind === "projection") return `${N.type(source)}Row`;
   // An aggregate source reads its own Row — a TPH concrete's subclass schema,
   // which the ORM scopes to its `kind`, or the TPH root's, which reads the whole
   // hierarchy through every subtype's guarded filters.
-  return `${source}Row`;
+  const name = kind === "workflow" || kind === "projection" ? N.type(source) : source;
+  return ref(tsNamed(barrel("entities"), `${name}Row`));
 }
 
 /** The drizzle table (bare `schema.<name>` member) a direct-table projection
@@ -1197,7 +1110,7 @@ function mikroFilterFor(filter: ExprIR, p: ProjectionIR, ctx: EnrichedBoundedCon
   // `this.<refColl>.contains(x)` membership can name its join table — the same
   // handle the repository finds pass.  A raw-table source (`from <Workflow>` /
   // `from <Projection>`) carries none, and cannot express the shape anyway.
-  return whereToMikroFilter(
+  return mikroFilterSymbols(
     filter,
     undefined,
     projectionSourceAggregate(p, ctx)?.associations ?? [],
@@ -1229,13 +1142,19 @@ function projectionSourceAggregate(
   return name ? ctx.aggregates.find((a) => a.name === name) : undefined;
 }
 
-/** The producer's read contract on the projection's `from` source. */
 /** The masks over the members projection `p` reads off its join `alias`. */
 function usedMasks(masks: readonly ReadMask[], p: ProjectionIR, alias: string): ReadMask[] {
   const members = joinedMembers(p, alias);
   return masks.filter((m) => members.some((r) => maskCovers(m, r)));
 }
 
+/** The projection's `from` source, when another database's port reads it. */
+function fromPortOf(reads: readonly GatheredSource[]): GatheredSource | undefined {
+  const from = reads.find((s) => s.role === "from");
+  return from?.form === "readPort" ? from : undefined;
+}
+
+/** The producer's read contract on the projection's `from` source. */
 function sourceContract(reads: readonly GatheredSource[]): ProducerReadContract | undefined {
   const from = reads.find((s) => s.role === "from");
   return from ? producerReadContract(from) : undefined;
@@ -1248,14 +1167,10 @@ function projectionBypass(p: ProjectionIR): FilterBypass {
 
 /** The call of the source aggregate's generated scope helper for one direct-table
  *  read of `p`, with the read's `ignoring` clause; null when nothing applies. */
-function scopeCallFor(
-  p: ProjectionIR,
-  ctx: EnrichedBoundedContextIR,
-): { call: string; fn: string } | null {
+function scopeCallFor(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string | null {
   const agg = projectionSourceAggregate(p, ctx);
   if (!agg) return null;
-  const call = drizzleScopeCall(agg, ctx, { ignoring: projectionBypass(p) });
-  return call ? { call, fn: drizzleScopeFnName(agg) } : null;
+  return drizzleScopeCallSymbol(agg, ctx, { ignoring: projectionBypass(p) });
 }
 
 /** What a numeric comes back as from a raw select: Postgres numbers it, or
@@ -1325,8 +1240,8 @@ const MIKRO_GROUP_KEY_TRANSFORM_SQL: Record<
  *  it renders as the plain `schema.<table>.<field>` ref every other predicate
  *  in this file uses. */
 function drizzleAggregate(agg: ProjectionAggregateIR, sourceTable: string, col: ColumnOf): string {
-  if (agg.op === "count" || !agg.arg) return "count()";
-  return `${agg.op}(${aggregateColumn(agg.arg, sourceTable, col)})`;
+  if (agg.op === "count" || !agg.arg) return `${drizzleOp("count")}()`;
+  return `${drizzleOp(agg.op)}(${aggregateColumn(agg.arg, sourceTable, col)})`;
 }
 
 /** The column an aggregation reads, as a Drizzle ref.  The argument arrives
@@ -1365,7 +1280,8 @@ function coerceAggregate(sel: AggregateSelect, expr: string): string {
   const kind = numericKindOf(sel.type);
   if (kind === "int" || kind === "long") {
     const { min, max } = tsIntegerRange(kind);
-    const checked = (e: string) => `__intWire(${e}, ${min}, ${max}, ${JSON.stringify(sel.field)})`;
+    const checked = (e: string) =>
+      `${INT_WIRE}(${e}, ${min}, ${max}, ${JSON.stringify(sel.field)})`;
     // `count` is never optional (`AggregateCoercion.optional` excludes it), so
     // the null arm below is the `sum`/`min`/`max`-over-an-empty-table one.
     return c.optional ? `${expr} == null ? null : ${checked(expr)}` : checked(`${expr} ?? 0`);
@@ -1384,47 +1300,17 @@ function coerceAggregate(sel: AggregateSelect, expr: string): string {
   return c.asString ? `String(${expr} ?? "0")` : `Number(${expr} ?? 0)`;
 }
 
-/** Whether any projection here has an INTEGRAL aggregate — the gate for the
- *  `__intWire` helper `coerceAggregate` emits calls into.  Same adjacency rule
- *  as the `decimal.js` import below: emitting the call without the definition
- *  is a `TS2304`. */
-function anyIntegralAggregate(projections: readonly ProjectionIR[]): boolean {
-  return projections.some((p) => {
-    const grouped = groupedAggregates(p);
-    const aggs = grouped?.aggregates ?? wholeTableAggregates(p) ?? [];
-    return aggs.some((a) => {
-      const kind = numericKindOf(a.type);
-      return kind === "int" || kind === "long";
-    });
-  });
-}
-
 /** A projection `source` that is another read MODEL (a workflow's saga-state row
  *  or a folded projection's `<Proj>Row`) rather than an aggregate — read straight
- *  off the table, with no repository in between.  Module-level so the route
- *  builder and `anyRawInstantSelect` cannot answer it differently. */
+ *  off the table, with no repository in between. */
 const isRawTableSource = (kind?: string): boolean => kind === "workflow" || kind === "projection";
-
-/** Whether any RAW-TABLE-sourced projection here `select`s a `datetime` — the
- *  gate for the canonical-instant helper the two raw-read arms call.  A
- *  `<Proj>Row` / saga-state row hands that column back as a JS `Date` under both
- *  adapters, and emitting the call without the declaration is a `TS2304`, so the
- *  flag and the call sites stay adjacent (`anyMoneyAggregate`'s discipline). */
-function anyRawInstantSelect(projections: readonly ProjectionIR[]): boolean {
-  return projections.some((p) => {
-    if (!isRawTableSource(p.query?.sourceKind)) return false;
-    const typeOf = new Map(p.stateFields.map((f) => [f.name, f.type] as const));
-    return (p.query?.selects ?? []).some((sel) => {
-      const t = typeOf.get(sel.field);
-      return !!t && isInstantWireType(t);
-    });
-  });
-}
 
 /** The emitted `__intWire` helper — the ONE place an integral aggregate's range
  *  is enforced in a generated node project.  A module-level function rather
  *  than an inline expression per select so the throw message (and the bound it
  *  names) is written once, the way the elixir emitter keeps `__money_wire/1`. */
+const INT_WIRE_FN = "__intWire";
+const INT_WIRE = ref(tsLocal(INT_WIRE_FN));
 const INT_WIRE_HELPER: readonly string[] = [
   "/** An integral aggregate's wire value, or a thrown error when it does not fit.",
   " *",
@@ -1444,31 +1330,7 @@ const INT_WIRE_HELPER: readonly string[] = [
   "  }",
   "  return n;",
   "}",
-  "",
 ];
-
-/** Whether any projection here aggregates a `money` column — the gate for the
- *  `decimal.js` import `coerceAggregate` emits calls into.  Emitting the call
- *  without the import is a `TS2304`, so the flag and the import stay adjacent
- *  (the same discipline the elixir emitter applies to `__money_round/1`). */
-function anyMoneyAggregate(projections: readonly ProjectionIR[]): boolean {
-  const isMoneyType = (t: TypeIR): boolean => {
-    const inner = t.kind === "optional" ? t.inner : t;
-    return inner.kind === "primitive" && inner.name === "money";
-  };
-  return projections.some((p) => {
-    const grouped = groupedAggregates(p);
-    const aggs = grouped?.aggregates ?? wholeTableAggregates(p) ?? [];
-    // A money grouping KEY calls the same `Decimal` formatter the aggregates do
-    // (`groupKeyWireExpr`), so it must gate the import too — a projection that
-    // groups BY money without aggregating any would otherwise emit the call
-    // with no import (`TS2304`).
-    return (
-      aggs.some((a) => aggregateCoercion(a).isMoney) ||
-      (grouped?.keys ?? []).some((k) => isMoneyType(k.type))
-    );
-  });
-}
 
 /** The validated grouping key an expression names.  The validator pins every
  *  `group by` entry (and every key select) to a source column, optionally
@@ -1596,6 +1458,9 @@ function groupKeyWireExpr(inner: TypeIR, expr: string): string {
 interface JoinAlias {
   mapVar: string;
   idRow: string;
+  /** When the key is read off an earlier join: the condition under which that
+   *  row, or the key on it, is not there for the caller. */
+  idAbsent: string | null;
   bindVar: string;
   /** Each masked member of the joined producer (`hiddenKey`) → the per-request
    *  flag saying whether the caller sees it. */
@@ -1613,11 +1478,14 @@ function renderProjectionSelect(expr: ExprIR, aliasMap: Map<string, JoinAlias>):
     const alias = aliasMap.get(expr.receiver.name);
     if (alias) return `${alias.bindVar}.${expr.member}`;
   }
-  if (aliasMap.size === 0) return renderTsExpr(expr, { thisName: "r" });
+  if (aliasMap.size === 0) return renderModuleExpr(expr, { thisName: "r" });
   // A join alias read deeper in the expression (`c.email.length`) renders
   // through the same per-row binding.
   const bindings = new Map([...aliasMap].map(([alias, a]) => [alias, a.bindVar] as const));
-  return renderTsExpr(bindJoinAliases(expr, aliasMap), { thisName: "r", matchBindings: bindings });
+  return renderModuleExpr(bindJoinAliases(expr, aliasMap), {
+    thisName: "r",
+    matchBindings: bindings,
+  });
 }
 
 /** `expr` with each reference to a join alias bound to its per-row binding. */
@@ -1659,32 +1527,16 @@ function uuidRefs(refs: string, aggName: string): string {
   return `${refs}.filter((x) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(x))).map((x) => ${T.Ids}.${aggName}Id(String(x)))`;
 }
 
-/** Pick the id-source expression for an auxiliary's bulk load.
- *  Length-1 paths source from the row var (`rows.map(r => r.<f>)`);
- *  length-2+ paths source from the prior map (the auxiliary whose
- *  path is the current path's prefix).
- *
- *  `fromRow` distinguishes the projection source: a `<Proj>Row` read-model
- *  column is nullable `string | null` (not the aggregate's non-nullable branded
- *  `<Agg>Id`), so a first-hop follow off a projection row drops NULLs and
- *  re-brands each value with `Ids.<Agg>Id(...)` before `findManyByIds`.  Later
- *  hops read hydrated aggregates and already hold proper id types. */
-export function idsSourceForAux(
-  aux: { path: string[]; aggName: string; mapVar: string },
-  pathToMap: Map<string, { mapVar: string; aggName: string }>,
-  fromRow = false,
-): string {
-  if (aux.path.length === 1) {
-    if (fromRow) {
-      return `rows.map((r) => r.${aux.path[0]!}).filter((x): x is string => x !== null).map((x) => ${T.Ids}.${aux.aggName}Id(x))`;
-    }
-    return `rows.map((r) => r.${aux.path[0]!})`;
-  }
-  const prevPath = aux.path.slice(0, -1).join(".");
-  const prev = pathToMap.get(prevPath);
-  if (!prev) return `[]`;
-  const finalField = aux.path[aux.path.length - 1]!;
-  return `[...${prev.mapVar}.values()].map((a) => a.${finalField})`;
+/** Every id a join's bulk load reads: its key off the source rows, or off the
+ *  loaded rows of the earlier join it chains from. */
+function joinIdsSource(idRef: ExprIR, aliasMap: Map<string, JoinAlias>): string {
+  const from = chainedJoinAlias(idRef, aliasMap);
+  if (from === undefined) return `rows.map((r) => ${renderModuleExpr(idRef, { thisName: "r" })})`;
+  const key = renderModuleExpr(bindJoinAliases(idRef, aliasMap), {
+    thisName: "r",
+    matchBindings: new Map([[from, "a"]]),
+  });
+  return `[...${aliasMap.get(from)!.mapVar}.values()].map((a) => ${key})`;
 }
 
 /** Zod schema for a projection-output field's TS type.  Decimals stay as

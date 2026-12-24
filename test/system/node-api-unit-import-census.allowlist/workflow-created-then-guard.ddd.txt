@@ -1,0 +1,5 @@
+workflow-created-then-guard.ddd d/stock-api/bin.routes.ts repository stock/bin.repository
+workflow-created-then-guard.ddd d/stock-api/receipt.routes.ts repository stock/receipt.repository
+workflow-created-then-guard.ddd d/stock-api/routes.ts host-schema host/schema
+workflow-created-then-guard.ddd d/stock-api/routes.ts repository stock/bin.repository
+workflow-created-then-guard.ddd d/stock-api/routes.ts repository stock/receipt.repository

@@ -5,8 +5,8 @@ import { claimEnumNames, claimsReferenceIds } from "../../../generator/_auth/cla
 import {
   DEV_AUTH_ENV,
   DEV_CLAIMS_HEADER,
-  devClaimFields,
   MALFORMED_DEV_CLAIMS_DETAIL,
+  nodeDevClaimFields,
 } from "../../../generator/_auth/dev-claims.js";
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
 import { jsGlobal } from "../../../generator/_imports/ts.js";
@@ -330,22 +330,52 @@ export function withOpenApiSecurity<D extends object>(document: D): D {
  *  identity filling every field the `user { … }` block declares, with an
  *  optional base64-JSON `x-dev-claims` override merged over it. */
 function renderDevStubVerifier(user: UserIR, oidc: boolean): string {
-  // A JSON null is the claim ABSENT (src/util/dev-claims.ts).  The spread
-  // below already makes an optional claim null; a REQUIRED one set to null
-  // leaves the header describing no principal, so the stub refuses it (401,
-  // as the OIDC verifier answers a token that lacks the claim) instead of
-  // handing a null to a non-null field.
-  const requiredClaims = devClaimFields(user.fields)
-    .filter((c) => !c.optional)
-    .map((c) => JSON.stringify(c.field.name));
-  const requiredNullCheck =
-    requiredClaims.length > 0
+  // The header is read through the shared classifier (src/util/dev-claims.ts):
+  // a key it does not carry (undeclared, or declared with another shape) is
+  // ignored, and a carried claim whose value does not have its declared shape
+  // leaves the header describing no principal, so the stub refuses it (401, as
+  // the OIDC verifier answers a token that lacks a required claim).  Keeping
+  // the built-in value instead would run the request as the admin-shaped
+  // identity.
+  const carried = nodeDevClaimFields(user.fields);
+  const carriedTable =
+    carried.length > 0
       ? `
-    const lacking = [${requiredClaims.join(", ")}].some(
-      (k) => k in decoded && (decoded as Record<string, unknown>)[k] === null,
-    );
-    if (lacking) return null;`
+/** The declared shape of a carried claim. */
+type ClaimKind = "string" | "stringList" | "bool";
+
+/** The claims the \`${RUNTIME_HEADERS.devClaims}\` header carries: the declared
+ *  \`string\`, \`string[]\` and \`bool\` ones.  Any other key in it is ignored. */
+const CARRIED_CLAIMS: readonly { name: string; kind: ClaimKind; optional: boolean }[] = [
+${carried
+  .map(
+    (c) =>
+      `  { name: ${JSON.stringify(c.field.name)}, kind: ${JSON.stringify(c.kind)}, optional: ${c.optional} },`,
+  )
+  .join("\n")}
+];
+
+/** Whether a claim value has its declared shape.  A JSON null is the claim
+ *  absent, which only an optional one may be. */
+function hasClaimShape(value: unknown, kind: ClaimKind, optional: boolean): boolean {
+  if (value === null) return optional;
+  if (kind === "stringList") return Array.isArray(value) && value.every((v) => typeof v === "string");
+  return typeof value === (kind === "bool" ? "boolean" : "string");
+}
+`
       : "";
+  const mergeClaims =
+    carried.length > 0
+      ? `
+    const claims = new Map<string, unknown>(Object.entries(decoded));
+    const sent = CARRIED_CLAIMS.filter((c) => claims.has(c.name));
+    // A wrong-shaped value describes no principal: refuse the request rather
+    // than run it as the built-in identity.
+    if (sent.some((c) => !hasClaimShape(claims.get(c.name), c.kind, c.optional))) return null;
+    return { ...base, ...Object.fromEntries(sent.map((c) => [c.name, claims.get(c.name)])) };`
+      : `
+    // No declared claim is carryable, but a malformed header still refuses.
+    return base;`;
   const usage = oidc
     ? ` *  PREVIEW-ONLY under this system's \`auth { oidc }\` block: \`bootApp\` registers
  *  the OIDC verifier and calls this only under \`verifier: "dev-stub"\`, which
@@ -364,7 +394,7 @@ function renderDevStubVerifier(user: UserIR, oidc: boolean): string {
   return `// Auto-generated.
 ${idsImport(user).join("\n")}import type { UserClaims } from "${authModule("user-types")}";
 import { registerUserVerifier } from "${authModule("verifier")}";
-
+${carriedTable}
 /** Register the DEV-STUB verifier.  \`enabled\` (\`bootApp\` passes it from
  *  ${DEV_AUTH_ENV}=1 or the host's \`verifier: "dev-stub"\`): accept every request
  *  as a built-in identity carrying one value per field the system's
@@ -391,8 +421,7 @@ export function registerDevStubVerifier(enabled: boolean): void {
     // run as this one instead.
     if (decoded === null || typeof decoded !== "object" || Array.isArray(decoded)) {
       throw new MalformedDevClaimsError();
-    }${requiredNullCheck}
-    return { ...base, ...decoded };
+    }${mergeClaims}
   });
 }
 
@@ -400,11 +429,9 @@ export function registerDevStubVerifier(enabled: boolean): void {
  *  Also the principal a context integration test runs as, with its
  *  \`as { … }\` claims spread over it.
  *
- *  ANNOTATED on purpose: the verifier spreads \`JSON.parse(...)\` over this, and
- *  that \`any\` would otherwise swallow the check of the literal entirely — a raw
- *  \`"0000…"\` string in a \`customerId: Ids.CustomerId\` slot passed
- *  \`tsc --noEmit\` that way.  The return type puts the declared claim shape back
- *  in the checker's way. */
+ *  ANNOTATED on purpose: the return type checks the literal against the
+ *  declared claim shape, so a raw \`"0000…"\` string in a
+ *  \`customerId: Ids.CustomerId\` slot fails \`tsc --noEmit\`. */
 export function devStubClaims(): UserClaims {
   return ${indentBy(renderStubUserLiteral(user), "  ")};
 }
@@ -1898,6 +1925,8 @@ interface Endpoints {
   token_endpoint: string;
 }
 
+// Only a SUCCESSFUL discovery is cached: a sign-in that raced the IdP's boot
+// must not fail every later one until this process restarts.
 let discoPromise: Promise<Endpoints> | null = null;
 async function disco(): Promise<Endpoints> {
   if (!discoPromise) {
@@ -1907,6 +1936,9 @@ async function disco(): Promise<Endpoints> {
       if (!res.ok) throw new Error(\`OIDC discovery failed: \${res.status}\`);
       return (await res.json()) as Endpoints;
     })();
+    discoPromise.catch(() => {
+      discoPromise = null;
+    });
   }
   return discoPromise;
 }

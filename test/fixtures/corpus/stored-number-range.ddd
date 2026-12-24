@@ -12,7 +12,7 @@
 system StoredNumberRange {
   subdomain Pay {
     context Payroll has handlers {
-      event Rated { employee: Employee id, by: decimal, amount: money }
+      event Rated { employee: Employee id, by: decimal, amount: money, bonus: decimal? }
       aggregate Employee is optimisticallyConcurrent {
         salary: money
         cost: money = money("0")
@@ -24,8 +24,8 @@ system StoredNumberRange {
         operation split(by: decimal) { rate := rate / by }
         operation reach(by: decimal) { peak := rate / by }
         operation keep(by: decimal) { rates += rate / by }
-        operation report(by: decimal, amount: money) {
-          emit Rated { employee: this.id, by: by, amount: amount }
+        operation report(by: decimal, amount: money, bonus: decimal?) {
+          emit Rated { employee: this.id, by: by, amount: amount, bonus: bonus }
         }
       }
       aggregate Sheet {
@@ -60,9 +60,11 @@ system StoredNumberRange {
         employee: Employee id
         rate: decimal
         paid: money
+        bonus: decimal?
         on(r: Rated) {
           rate := 12.0 / r.by
           paid += r.amount
+          bonus := r.bonus
         }
       }
     }
@@ -141,9 +143,12 @@ system StoredNumberRange {
 
   test e2e "a folded projection keeps its last good row" against d {
     let e = api.employees.create({ salary: money("1"), rate: 1 })
-    api.employees.report(e, { by: 3, amount: money("5") })
+    api.employees.report(e, { by: 3, amount: money("5"), bonus: 1.5 })
+    expect(api.totals.byKey(e).bonus).toBe(1.5)
     api.employees.report(e, { by: 6, amount: money("2") })
     expect(api.totals.byKey(e).rate).toBe(2)
+    // An absent value clears the column.
+    expect(api.totals.byKey(e).bonus).toBeNull()
     // The refused delivery is dead-lettered: one read, since each waits for it.
     api.employees.report(e, { by: 0, amount: money("1") })
     let kept = api.totals.list().first()

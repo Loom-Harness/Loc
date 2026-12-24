@@ -1,0 +1,6 @@
+{
+  "kind": "flow-through",
+  "why": "The shared query-projections client declares the value-object and list-enum schemas its rows name; vue and svelte pass wire.valueObjects. Output changes only for a module that did not compile (an undeclared <Name>Schema). These two files also carry the removed-layout refusal declared above.",
+  "reviewUntil": "2027-01-22",
+  "hash": "7610c75673e4caf93620f71c1b5607f91c848b99eafa212949e4e5fe3ae8559a"
+}

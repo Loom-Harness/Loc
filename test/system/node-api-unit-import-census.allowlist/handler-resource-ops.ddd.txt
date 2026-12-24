@@ -1,0 +1,3 @@
+handler-resource-ops.ddd d/a/order.routes.ts repository sales/order.repository
+handler-resource-ops.ddd d/a/routes.ts host-schema host/schema
+handler-resource-ops.ddd d/a/routes.ts repository sales/order.repository

@@ -1,4 +1,5 @@
-import { tsDeclSlot, tsImportSlot } from "../../../generator/_imports/ts.js";
+import { ref } from "../../../generator/_imports/symbol.js";
+import { tsDeclSlot, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall, renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import {
@@ -61,6 +62,7 @@ import {
 } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { snake } from "../../../util/naming.js";
+import { noticeType } from "../../../util/read-model-notice.js";
 import {
   foldIntoProjectionStore,
   openProjectionStore,
@@ -118,6 +120,9 @@ export function buildProjectionsFile(
   /** The deployable emits the operating-scope switch gate
    *  (`tenantContextPlan(...).gate`). */
   operatingScope = false,
+  /** Projections whose completion notice a ui listens to (`readModelNotices`):
+   *  their folds answer the row they wrote and the tee announces it. */
+  noticed: ReadonlySet<string> = new Set(),
 ): string {
   // FOLDED (materialized) projections only — the event-folded read model with a
   // physical row table + by-key routes.  Query-time projections
@@ -156,10 +161,10 @@ export function buildProjectionsFile(
     if (hs.length === 0) continue;
     for (const h of hs) {
       const key = dedupe ? foldConsumerKey(sys, ctx, p.name, h.event) : undefined;
-      body.push(...emitFoldHandler(p, h, ctx, key), "");
+      body.push(...emitFoldHandler(p, h, ctx, key, noticed.has(p.name)), "");
     }
   }
-  body.push(...emitProjectionTee(folded, foldHandlers, delivery, consumed), "");
+  body.push(...emitProjectionTee(folded, foldHandlers, delivery, consumed, noticed), "");
   body.push(...emitProjectionRoutes(folded, ctx, operatingScope));
   const enums = enumPool(ctx);
   const valueObjects = valueObjectPool(ctx);
@@ -167,6 +172,7 @@ export function buildProjectionsFile(
     [
       "// Auto-generated.",
       'import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";',
+      tsImportSlot(NODE_MODULES.realtime),
       tsImportSlot(barrel("events"), {
         order: ["DomainEventDispatcher"],
         exclusive: true,
@@ -214,6 +220,8 @@ function emitFoldHandler(
   /** The fold's consumer-inbox key (`foldConsumerKey`) when it claims durably
    *  delivered events; absent, it claims nothing. */
   consumerKey?: string,
+  /** The fold answers the row it wrote, for the completion notice. */
+  announced = false,
 ): string[] {
   const T = N.type(p.name);
   // Key: the `by <expr>` extractor, else the event field name-matching the key.
@@ -252,17 +260,24 @@ function emitFoldHandler(
     `export async function fold${h.event}Into${T}(`,
     `  db: ${TT.Db},`,
     `  ${N.binding(h.param)}: ${TT.Events}.${h.event},`,
-    `): Promise<void> {`,
+    announced ? `): Promise<{ key: string; tenant?: string } | undefined> {` : `): Promise<void> {`,
     ...(scoped
       ? [
           `  const __tenant = ${TS.currentEventOrigin}()?.tenant;`,
-          `  if (__tenant == null) return;`,
+          `  if (__tenant == null) return${announced ? " undefined" : ""};`,
         ]
       : []),
     ...seeds.flatMap((sd) => sd.pre),
-    `  await ${foldIntoProjectionStore(p, "db", "__tenant", why)}${keyExpr}, ${event}{${seed === "" ? "" : ` ${seed} `}}, (state) => {`,
+    ...(announced ? [`  const __key = ${keyExpr};`] : []),
+    `  ${announced ? "const __saved = " : ""}await ${foldIntoProjectionStore(p, "db", "__tenant", why)}${announced ? "__key" : keyExpr}, ${event}{${seed === "" ? "" : ` ${seed} `}}, (state) => {`,
     ...foldSteps(p, h).map((step) => `  ${renderFoldStep(step, foldContext(p), ctxDecls)}`),
     `  });`,
+    // A redelivered event saves nothing, so it announces nothing.
+    ...(announced
+      ? [
+          `  return __saved ? { key: String(__key)${scoped ? ", tenant: __tenant" : ""} } : undefined;`,
+        ]
+      : []),
     `}`,
   ];
 }
@@ -335,6 +350,17 @@ function renderFoldStep(
           ),
         ].join("\n");
       }
+      const stored = toColumn(step.type, "__value");
+      // An absent value of an optional field is stored as `null`; only a
+      // present one has a column text.
+      if (step.type?.kind === "optional" && stored !== "__value") {
+        return [
+          "  {",
+          `    const __value = ${rendered};`,
+          `    state.${field} = __value == null ? null : ${stored};`,
+          "  }",
+        ].join("\n");
+      }
       return `  state.${field} = ${toColumn(step.type, rendered)};`;
     }
     case "let":
@@ -370,10 +396,17 @@ function voLeafValues(
     // reads with a plain `.`.
     const read = `${tmp}${l.path.map((seg) => (l.viaOptional ? `?.${seg}` : `.${seg}`)).join("")}`;
     const stored = toColumn(l.type, read);
-    // The null guard is only needed when the column conversion would run on
-    // an absent value — `toColumn`'s money arm is `(v).toString()`, which
-    // throws.  A leaf stored as-is needs no guard.
-    const value = l.nullable && stored !== read ? `${read} == null ? null : ${stored}` : stored;
+    // An absent value is stored as `null`, never `undefined`: both ORMs leave an
+    // `undefined` column out of the upsert, so the row would keep the old one.
+    // The conversion runs on a present value only (`(v).toString()` throws).
+    const value =
+      stored !== read
+        ? l.nullable
+          ? `${read} == null ? null : ${stored}`
+          : stored
+        : l.viaOptional
+          ? `${read} ?? null`
+          : stored;
     return { prop: l.prop, value };
   });
 }
@@ -435,6 +468,7 @@ function emitProjectionTee(
   foldHandlers: (p: ProjectionIR) => ProjectionOnIR[],
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
   consumed = false,
+  noticed: ReadonlySet<string> = new Set(),
 ): string[] {
   const relayed = delivery.size > 0;
   // event type → the fold calls it triggers.  One case per declared handler:
@@ -467,7 +501,15 @@ function emitProjectionTee(
           ? `if (__destination === undefined) {\n            ${isolated.replace(/\n/g, "\n  ")}\n          }`
           : `if (__destination === ${JSON.stringify(dest)}) {\n            await ${fn}(db, event as ${TT.Events}.${h.event});\n          } else if (__destination === undefined) {\n            ${isolated.replace(/\n/g, "\n  ")}\n          }`;
       const calls = byEvent.get(h.event) ?? [];
-      calls.push(call);
+      // The notice goes out after the fold's row is committed.
+      calls.push(
+        noticed.has(p.name)
+          ? call.replaceAll(
+              `await ${fn}(db, event as ${TT.Events}.${h.event});`,
+              `${ref(tsNamed(NODE_MODULES.realtime, "publishNotice"))}("${noticeType(p.name)}", await ${fn}(db, event as ${TT.Events}.${h.event}));`,
+            )
+          : call,
+      );
       byEvent.set(h.event, calls);
     }
   }

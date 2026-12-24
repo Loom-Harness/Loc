@@ -43,7 +43,7 @@
         "detail": "Org {id} not found",
         "instance": "/api/orgs/{id}",
         "params": {
-          "type": "Sales.Org"
+          "type": "Directory.Org"
         },
         "status": 404,
         "title": "Not Found",

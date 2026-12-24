@@ -1,0 +1,3 @@
+send-routes.ddd d/sales-api/order.routes.ts repository ordering/order.repository
+send-routes.ddd d/sales-api/routes.ts host-schema host/schema
+send-routes.ddd d/sales-api/routes.ts repository ordering/order.repository
