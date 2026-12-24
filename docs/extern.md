@@ -461,6 +461,8 @@ its fixed scale, an instant in its canonical spelling, a value object without it
 
 In a variant, a record's or value object's fields stand beside `type`; anything
 else goes under `value`. A result that does not fit is a `tsc` error in the impl.
+`<Name>Result` spells an aggregate `ReadOnlyOrder`, the row without its
+operations; an `Order` fits it, and so does a row a repository loaded.
 
 An `extern` handler may declare an expected failure, `T or E`, like a bodied
 one. The impl returns one variant, tagged by its `type`; an `error` variant

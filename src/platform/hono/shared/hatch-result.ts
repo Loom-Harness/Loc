@@ -2,15 +2,16 @@
 // domain values, the ones a bodied handler's `return` holds.  The route serializes
 // them and applies the masks, so the body never does.
 //
-//   Order              the class, `Order`
-//   Order[], Order?    `Order[]`, `Order | null`
+//   Order              `ReadOnlyOrder`: the class, or a row a gated function returned
+//   Order[], Order?    `ReadOnlyOrder[]`, `ReadOnlyOrder | null`
 //   Summary            the record, its fields in domain form
 //   Order or OutOfStock
-//                      `{ type: "Order"; value: Order } | { type: "OutOfStock"; sku: string }`
+//                      `{ type: "Order"; value: ReadOnlyOrder } | { type: "OutOfStock"; sku: string }`
 //
 // The types are `answerWire`'s arguments, and `answerWire` is what refuses one that
 // is not.  A model type's name is written bare: `spellModelTypes` imports it.
 
+import { readOnlyRow } from "../../../generator/typescript/gates-builder.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { genericShape } from "../../../ir/stdlib/generics.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
@@ -37,9 +38,13 @@ export function hatchResultTs(t: TypeIR, ctx: BoundedContextIR): string {
         .join("; ")} }`;
     case "union":
       return t.variants.map((v) => armTs(v, ctx)).join(" | ");
-    case "entity":
+    case "entity": {
       // `OrderResponse` is what an `Order` is answered as.
-      return renderTsType(normalizeHandlerReturn(t, ctx) ?? t);
+      const own = normalizeHandlerReturn(t, ctx) ?? t;
+      const agg =
+        own.kind === "entity" ? ctx.aggregates.find((a) => a.name === own.name) : undefined;
+      return agg ? readOnlyRow(agg, ctx) : renderTsType(own);
+    }
     case "primitive":
     case "id":
     case "enum":

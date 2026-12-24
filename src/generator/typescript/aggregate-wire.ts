@@ -19,6 +19,7 @@ import { lowerFirst } from "../../util/naming.js";
 import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { aggregateSnapshotName, aggregateWireName } from "./aggregate-wire-names.js";
+import { readOnlyRow } from "./gates-builder.js";
 import { aggregateModule, NODE_MODULES } from "./layout.js";
 import { wireProjectionEntity } from "./repository-wire-builder.js";
 import { TT } from "./ts-symbols.js";
@@ -42,7 +43,7 @@ export function buildAggregateWireFile(
   const plan = masked ? responseMaskPlan(ctx.payloads, agg, agg.parts) : null;
   // Written by hand, not through `ref`: an aggregate can be called `User`, and the
   // finalizer aliases a derived import (the principal's type) around a hand one.
-  const classes = new Set([agg.name]);
+  const classes = new Set<string>();
   const domain = (name: string): string => {
     classes.add(name);
     return name;
@@ -70,7 +71,8 @@ export function buildAggregateWireFile(
         "}",
       ];
     });
-  const root = `${instance}: ${domain(agg.name)}`;
+  // Whatever a body holds: a loaded row, one a gated function returned, or the class.
+  const root = `${instance}: ${readOnlyRow(agg, ctx)}`;
   const body = lines(
     `export function ${aggregateWireName(agg.name)}(${root}${masked ? principal : ""}) {`,
     `  return ${kit("wire")}(${project(true)});`,
@@ -89,7 +91,8 @@ export function buildAggregateWireFile(
   );
   return lines(
     "// Auto-generated.  Do not edit by hand.",
-    `import type { ${[...classes].join(", ")} } from "${aggregateModule(agg.name)}";`,
+    classes.size > 0 &&
+      `import type { ${[...classes].join(", ")} } from "${aggregateModule(agg.name)}";`,
     "",
     body,
   );
