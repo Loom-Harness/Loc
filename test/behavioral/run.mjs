@@ -53,6 +53,7 @@ import { runHandlerHistoryChecks } from "./handler-history.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runHistoryReadGateChecks } from "./history-read-gate.mjs";
 import { runHistoryStoreChecks } from "./history-store.mjs";
+import { runNestedSensitiveChecks } from "./nested-sensitive.mjs";
 import { runConsumedFoldChecks } from "./consumed-fold.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
@@ -775,6 +776,18 @@ if (runsCheck("history-store")) {
 if (runsCheck("history-read-gate")) {
   process.stdout.write("\n▶ history-read-gate\n");
   const checks = await runHistoryReadGateChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The nested-sensitive checks (nested-sensitive.mjs): what a read and a
+// browser push show of a tagged value inside a value object or a part.
+if (runsCheck("nested-sensitive")) {
+  process.stdout.write("\n▶ nested-sensitive\n");
+  const checks = await runNestedSensitiveChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
