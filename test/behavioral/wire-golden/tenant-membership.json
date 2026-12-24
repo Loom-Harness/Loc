@@ -1081,6 +1081,8 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": "acme",
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Member"
           }
