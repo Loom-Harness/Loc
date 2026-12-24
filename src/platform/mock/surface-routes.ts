@@ -88,7 +88,12 @@ import {
   pathParamZod,
   routedProblemResponseLines,
 } from "../hono/shared/explicit-handlers-builder.js";
-import { emitWireSchema, zodFor, zodForResponse } from "../hono/shared/routes-builder.js";
+import {
+  emitWireSchema,
+  SORT_DIR_ZOD,
+  zodFor,
+  zodForResponse,
+} from "../hono/shared/routes-builder.js";
 import { PROVENANCE_LINEAGE_DECL, voSchemaFields } from "../hono/shared/wire-schema-decls.js";
 import {
   emitInstanceResponseSchemas,
@@ -379,7 +384,7 @@ function pagedRunRoute(
         ? []
         : [
             `sort: ${sortSchema}.default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
-            `dir: z.string().default("asc")`,
+            `dir: ${SORT_DIR_ZOD}`,
           ]),
     ].join(", ")} })`,
   );

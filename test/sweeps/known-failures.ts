@@ -29,12 +29,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7864",
-    what: "an enum a relayed event carries is revived by a name nothing imports",
-    error: /host\/workflows\.ts:\d+ TS2304 Cannot find name 'Colour'/,
-    cells: ["type/foldedProjection.enum.{opt,list}", "type/foldedProjection.voNest.opt"],
-  },
-  {
-    issue: "#7864",
     what: "a `money[]` or `decimal[]` state column takes strings and is given numbers",
     error: /TS2322 Type '(?:Decimal|number)\[\]' is not assignable to type 'string\[\]'/,
     cells: ["type/foldedProjection.{money,decimal}.list"],
@@ -73,6 +67,13 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error:
       /(?:query-projections|host\/services|a\/routes)\.ts:\d+ TS(?:2300|2308|2323|2352|2393|2451) /,
     cells: ["contexts/projection.*"],
+  },
+  {
+    issue: "#7927",
+    what: "the same: one `sameWire` and one `readQuerySame` serve both contexts' rows",
+    error:
+      /host\/query-projections\.ts:\d+ TS2345 .*(?:type 'Left' is not assignable to parameter of type 'Right'|Handler<Env, "\/same")/s,
+    cells: ["contexts/projection.{same,different}"],
   },
 
   // ── Node: `currentUser` ─────────────────────────────────────────────────
@@ -115,6 +116,12 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: [
       "lowered/{aggregate,base,document,embedded,foldedProjection,part,plural,workflow}.CSchema",
     ],
+  },
+  {
+    issue: "#8294",
+    what: "the same, in the workflow store",
+    error: /host\/workflows\.store\.ts:\d+ TS(?:2339|2345) .*PgSchema<"c">/s,
+    cells: ["lowered/workflow.CSchema"],
   },
   {
     issue: "#8294",

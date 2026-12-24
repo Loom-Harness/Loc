@@ -48,7 +48,8 @@ const KNOWN: Partial<Record<Backend, { issue: string; features: readonly string[
   // A value-object list on an embedded aggregate is a column of the root row;
   // these map a child table.
   dotnet: { issue: "#8099", features: ["embedded-values"] },
-  // An abstract aggregate that extends another still has an Ecto schema (#8214).
+  // The same, and an abstract aggregate that extends another still has an Ecto
+  // schema (#8214).
   vanilla: { issue: "#8099", features: ["embedded-values", "inheritance-base-members"] },
 };
 

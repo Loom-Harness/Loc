@@ -246,6 +246,7 @@ import {
   emitWireSchema,
   QUERY_BOOL,
   requiredParam,
+  SORT_DIR_ZOD,
   serverDefaultCoalesce,
   tsMoneyEntry,
   tsNeedsEncode,
@@ -668,7 +669,7 @@ function emitPagedRunHandler(
     ...(run
       ? [
           `sort: ${sortZod(pagedRunSortColumns(h, ctx))}.default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
-          `dir: z.string().default("asc")`,
+          `dir: ${SORT_DIR_ZOD}`,
         ]
       : []),
   ];
