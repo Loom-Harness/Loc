@@ -2126,7 +2126,7 @@ the conforming backends, and the fix that established it.
 ### RS-47 · The generated `update` body is a JSON Merge Patch: an absent key keeps the stored value, `null` clears a `T?` field
 - **Guarantee.** The body of an aggregate's `update` operation that only assigns
   each parameter to the same-named field (`has crud` writes one) is a
-  [RFC 7396](https://www.rfc-editor.tenant/rfc/rfc7396) merge patch on every
+  [RFC 7396](https://www.rfc-editor.org/rfc/rfc7396) merge patch on every
   backend:
   - a key the body leaves out keeps the stored value;
   - `null` clears an optional (`T?`) field;

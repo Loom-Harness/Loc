@@ -23,11 +23,11 @@ import { findVerb } from "../../util/resource-verbs.js";
 import type {
   AdapterIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
   ExprIR,
   PortIR,
   PortRefIR,
-  SystemIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
@@ -111,7 +111,7 @@ export interface PortBinding {
 
 /** Every port of every context `d` hosts, with the adapters `d` binds to it
  *  (`adapters:`), in context then declaration order. */
-export function portBinding(sys: SystemIR, d: DeployableIR): PortBinding[] {
+export function portBinding(sys: DeclaredSystemIR, d: DeployableIR): PortBinding[] {
   const listed = (d.adapterNames ?? [])
     .map((n) => (sys.adapters ?? []).find((a) => a.name === n))
     .filter((a): a is AdapterIR => a !== undefined);
@@ -155,7 +155,7 @@ export function adapterSettings(a: AdapterIR): AdapterSetting[] {
  *  `<STORAGE>_URL` when set, else its declared `baseUrl`. */
 export function adapterBaseUrl(
   a: AdapterIR,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
 ): { env: string; fallback: string } | undefined {
   if (!a.use) return undefined;
   const storage = sys.storages.find((s) => s.name === a.use);

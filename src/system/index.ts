@@ -34,8 +34,10 @@ import {
 import { adapterSettings, portBinding } from "../ir/plan/ports.js";
 import type {
   ApiIR,
+  DeclaredSystemIR,
   DeployableIR,
   EnrichedBoundedContextIR,
+  EnrichedDeclaredSystemIR,
   EnrichedLoomModel,
   EnrichedSubdomainIR,
   EnrichedSystemIR,
@@ -62,6 +64,7 @@ import {
 } from "../ir/util/demo-tenant.js";
 import { gatewaysOf } from "../ir/util/gateway.js";
 import { catalogueRoleNames } from "../ir/util/role-names.js";
+import { deployableView, tenancyViews } from "../ir/util/tenancy-view.js";
 import { assertLoomModelVerifies } from "../ir/verify/verify-ir.js";
 import type { Model } from "../language/generated/ast.js";
 import { descriptorFor, factsFor } from "../platform/metadata.js";
@@ -381,7 +384,7 @@ export function generateSystemsFromLoom(
 }
 
 function emitSystem(
-  sys: EnrichedSystemIR,
+  sys: EnrichedDeclaredSystemIR,
   loom: EnrichedLoomModel,
   out: EmissionSink,
   options: {
@@ -417,7 +420,14 @@ function emitSystem(
       throw err;
     }
   }
-  const frontendContract = sys.uis.length > 0 ? buildFrontendContract(loom, sys) : undefined;
+  // One contract per tenancy view that declares a ui, built when first asked for.
+  const contracts = new Map<EnrichedSystemIR, FrontendContract>();
+  const frontendContractOf = (view: EnrichedSystemIR): FrontendContract | undefined => {
+    if (view.uis.length === 0) return undefined;
+    const contract = contracts.get(view) ?? buildFrontendContract(loom, view);
+    contracts.set(view, contract);
+    return contract;
+  };
 
   // The reference wire contract of every backend deployable (`openapi.ts`).
   const documents = renderSystemOpenApi(sys);
@@ -425,10 +435,13 @@ function emitSystem(
   // One brief per unit of work, beside the generated-system docs (`briefs.ts`).
   for (const [path, text] of renderSystemBriefs(sys, documents)) out.set(path, text);
   for (const d of sys.deployables) {
-    const dSys = systemForEmission(sys, d);
+    // The project is rendered from the system as `d`'s tenancy sees it.
+    const view = deployableView(sys, d);
+    const dSys = systemForEmission(view, d);
+    const hosted = collectContextsFor(d, view.subdomains, view.apis);
     const contexts = descriptorFor(d.platform).isFrontend
-      ? collectContextsFor(d, modulesByName, sys.apis)
-      : mountedSurfaceView(d, dSys, collectContextsFor(d, modulesByName, sys.apis));
+      ? hosted
+      : mountedSurfaceView(d, dSys, hosted);
     const ownedMigrations = migrationsForDeployable(d, migrations, sys);
     options.collectDeployableMigrations?.set(d.name, ownedMigrations);
     emitDeployable(dSys, d, contexts, out, {
@@ -438,8 +451,8 @@ function emitSystem(
       // A client resolves the contract's entries by name, so one bound to a ui
       // gets the contract as the contexts it reads see it.
       frontendContract: d.uiName
-        ? buildFrontendContract(loom, sys, new Set(d.contextNames))
-        : frontendContract,
+        ? buildFrontendContract(loom, view, new Set(d.contextNames))
+        : frontendContractOf(view),
       sourcemap: options.sourcemap,
       sourceTexts: options.sourceTexts,
       translations: options.translations,
@@ -485,7 +498,7 @@ function emitSystem(
         platformFor(d.platform).debugLaunch?.({
           deployable: d,
           slug: serviceSlug(d.name),
-          contexts: collectContextsFor(d, modulesByName, sys.apis),
+          contexts: collectContextsFor(d, sys.subdomains, sys.apis),
         }),
       )
       .filter((c): c is Record<string, unknown> => c !== undefined);
@@ -665,7 +678,7 @@ const E2E_TSCONFIG_JSON =
 
 function collectContextsFor(
   d: DeployableIR,
-  modulesByName: Map<string, EnrichedSubdomainIR>,
+  subdomains: readonly EnrichedSubdomainIR[],
   apis: readonly ApiIR[],
 ): EnrichedBoundedContextIR[] {
   const want = new Set(d.contextNames);
@@ -700,7 +713,7 @@ function collectContextsFor(
     !!a.isAbstract && a.inheritanceUsing === "ownTable";
   const dropped = (a: { isAbstract?: boolean; inheritanceUsing?: string }) =>
     !!a.isAbstract && !keepsTable(a) && !keepsForBaseReader(a);
-  for (const mod of modulesByName.values()) {
+  for (const mod of subdomains) {
     for (const c of mod.contexts) {
       if (!want.has(c.name)) continue;
       const view = contextForEmission(c, d, apis);
@@ -780,7 +793,7 @@ export { pendingMigrations };
  *  every chain, after checking the model has not moved past their heads.
  *  Without one: each chain's initial migration, derived from the model. */
 function systemMigrations(
-  sys: EnrichedSystemIR,
+  sys: EnrichedDeclaredSystemIR,
   loom: EnrichedLoomModel,
   options: {
     migrationChain?: MigrationChain;
@@ -823,7 +836,7 @@ function systemMigrations(
 function migrationsForDeployable(
   d: DeployableIR,
   all: MigrationsIR[],
-  sys: EnrichedSystemIR,
+  sys: EnrichedDeclaredSystemIR,
 ): MigrationsIR[] {
   const live = migrationChains(sys);
   const hosted = new Set(
@@ -841,7 +854,7 @@ function migrationsForDeployable(
  * conservative `[a-z0-9_]` set. */
 /** The browser origins the system's frontend deployables are served from
  *  (compose host ports) — the CORS allowlist for every backend service. */
-function frontendOrigins(sys: SystemIR): string[] {
+function frontendOrigins(sys: DeclaredSystemIR): string[] {
   return sys.deployables
     .filter((f) => platformFor(f.platform).isFrontend)
     .map((f) => `http://localhost:${f.port}`);
@@ -852,7 +865,7 @@ function frontendOrigins(sys: SystemIR): string[] {
  *  CORS allow-list (every frontend in the system), and kept apart from it: a
  *  redirect target is an open-redirect surface, so it never inherits a widened
  *  CORS list. */
-function returnOrigins(sys: SystemIR, backend: DeployableIR): string[] {
+function returnOrigins(sys: DeclaredSystemIR, backend: DeployableIR): string[] {
   const parts = sys.deployables.filter(
     (f) => f.targetName === backend.name && platformFor(f.platform).isFrontend,
   );
@@ -880,7 +893,7 @@ export const POSTGRES_IMAGE = "postgres:18-alpine";
  *  the deployable's compose service name + the port it listens on inside
  *  the compose network. */
 function metricsScrapeTargets(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
 ): Array<{ slug: string; port: number; token: boolean }> {
   const targets: Array<{ slug: string; port: number; token: boolean }> = [];
   for (const d of sys.deployables) {
@@ -893,7 +906,11 @@ function metricsScrapeTargets(
     )
       continue;
     const slug = serviceSlug(d.name);
-    const port = platform.composeService({ deployable: d, sys, slug }).internalPort;
+    const port = platform.composeService({
+      deployable: d,
+      sys: deployableView(sys, d),
+      slug,
+    }).internalPort;
     targets.push({ slug, port, token: answersScrapeToken(d) });
   }
   return targets;
@@ -914,7 +931,7 @@ function answersScrapeToken(d: DeployableIR): boolean {
 /** `monitoring/prometheus.yml` — the collector's scrape config, one job per
  *  backend deployable, hitting its `/metrics` on the compose network.  Wired
  *  into the `prometheus` service by `renderDockerCompose`. */
-function renderPrometheusConfig(sys: SystemIR): string {
+function renderPrometheusConfig(sys: DeclaredSystemIR): string {
   const lines: string[] = [
     "# Auto-generated.",
     "#",
@@ -964,7 +981,7 @@ const OBS_OVERLAY_FILE = "docker-compose.obs.yml";
  *  into each backend service — setting the endpoint is what turns span
  *  EXPORT on.  No `depends_on` on either collector: both tolerate their
  *  targets being down and retry. */
-function renderObsOverlayCompose(sys: SystemIR): string {
+function renderObsOverlayCompose(sys: DeclaredSystemIR): string {
   const lines: string[] = [];
   lines.push("# Auto-generated.  Observability overlay (opt-in):");
   lines.push(`#   docker compose -f docker-compose.yml -f ${OBS_OVERLAY_FILE} up`);
@@ -1001,7 +1018,7 @@ function renderObsOverlayCompose(sys: SystemIR): string {
   return lines.join("\n") + "\n";
 }
 
-function renderDockerCompose(sys: SystemIR): string {
+function renderDockerCompose(sys: DeclaredSystemIR): string {
   const lines: string[] = [];
   lines.push("# Auto-generated.");
   // The base stack is exactly the app: every deployable, its database, and the
@@ -1090,14 +1107,14 @@ function renderDockerCompose(sys: SystemIR): string {
  *  backend would otherwise map both services to host 8081 and `docker compose
  *  up` fails to bind ("port is already allocated").  Scanning the deployable
  *  ports keeps Keycloak on the first free port regardless of backend mix. */
-function keycloakHostPort(sys: SystemIR): number {
+function keycloakHostPort(sys: DeclaredSystemIR): number {
   const used = new Set(sys.deployables.map((d) => d.port));
   let port = 8081;
   while (used.has(port)) port++;
   return port;
 }
 
-function bundlesKeycloak(sys: SystemIR): boolean {
+function bundlesKeycloak(sys: DeclaredSystemIR): boolean {
   return bundlesDevKeycloak(sys);
 }
 
@@ -1110,7 +1127,7 @@ function bundlesKeycloak(sys: SystemIR): boolean {
  *  an alias of the keycloak service.  A frozen backend keeps
  *  `host.docker.internal` (some runtimes send `*.localhost` to loopback), which
  *  a Linux browser does not resolve. */
-function keycloakHost(sys: SystemIR): "keycloak.localhost" | "host.docker.internal" {
+function keycloakHost(sys: DeclaredSystemIR): "keycloak.localhost" | "host.docker.internal" {
   const frozenBackend = sys.deployables.some((d) => {
     const platform = platformFor(d.platform);
     return !platform.isFrontend && platform.facts.frozen;
@@ -1120,7 +1137,7 @@ function keycloakHost(sys: SystemIR): "keycloak.localhost" | "host.docker.intern
 
 /** Realm + client identifiers + the issuer URL the bundled Keycloak serves
  *  (see {@link keycloakHost}). */
-function keycloakConfig(sys: SystemIR): {
+function keycloakConfig(sys: DeclaredSystemIR): {
   realm: string;
   clientId: string;
   issuer: string;
@@ -1144,7 +1161,7 @@ function keycloakConfig(sys: SystemIR): {
  *  `localhost`, not the issuer's name: the suite runs on the host.  The
  *  token's `iss` is still the `KC_HOSTNAME` URL the backends verify against,
  *  because Keycloak stamps its configured hostname, not the request's. */
-function devIdpTokenSource(sys: SystemIR): DevIdpTokenSource | undefined {
+function devIdpTokenSource(sys: DeclaredSystemIR): DevIdpTokenSource | undefined {
   if (!bundlesKeycloak(sys)) return undefined;
   if (!sys.deployables.some((d) => d.auth?.required)) return undefined;
   const { realm, clientId, hostPort } = keycloakConfig(sys);
@@ -1159,7 +1176,7 @@ function devIdpTokenSource(sys: SystemIR): DevIdpTokenSource | undefined {
 
 /** The bundled realm's password users and the claims their tokens carry, read
  *  off the realm document itself. */
-function devRealmUsers(sys: SystemIR): DevIdpUser[] {
+function devRealmUsers(sys: DeclaredSystemIR): DevIdpUser[] {
   const { users } = JSON.parse(renderKeycloakRealm(sys)) as {
     users: {
       username: string;
@@ -1175,7 +1192,7 @@ function devRealmUsers(sys: SystemIR): DevIdpUser[] {
   }));
 }
 
-function renderKeycloakService(sys: SystemIR): string[] {
+function renderKeycloakService(sys: DeclaredSystemIR): string[] {
   const hostPort = keycloakHostPort(sys);
   const host = keycloakHost(sys);
   // As a `*.localhost` name the same address has to work inside the network,
@@ -1215,7 +1232,7 @@ function renderKeycloakService(sys: SystemIR): string[] {
  *  URIs for dev) + a seeded `demo`/`demo` user with a `user` realm role.
  *  Mounted read-only into the container's import dir; `--import-realm` loads
  *  it on first boot. */
-function renderKeycloakRealm(sys: SystemIR): string {
+function renderKeycloakRealm(sys: DeclaredSystemIR): string {
   const { realm, clientId } = keycloakConfig(sys);
   // When the auth block declares a literal `audience:`, the generated
   // verifiers VALIDATE it (jose `jwtVerify({ audience })`, .NET
@@ -1351,6 +1368,7 @@ function renderKeycloakRealm(sys: SystemIR): string {
   // holds rather than inventing `admin`.  To exercise an allow-path, grant the
   // permission in the admin console or seed a second user — both of which are
   // the operator's call, not a default the generator makes for them.
+  const tenancyClaims = new Set(tenancyViews(sys).map((v) => demoTenantClaim(v)));
   const AUTHORITY_CLAIMS = new Set(["role", "permissions"]);
   const demoAttributes: Record<string, string[]> = {};
   for (const f of claimFields) {
@@ -1375,7 +1393,7 @@ function renderKeycloakRealm(sys: SystemIR): string {
     demoAttributes[f.name] =
       f.name === "role"
         ? ["admin"]
-        : f.name === demoTenantClaim(sys)
+        : tenancyClaims.has(f.name)
           ? [DEMO_TENANT_ID]
           : [demoClaimValue(f, sys)];
   }
@@ -1455,7 +1473,10 @@ function renderKeycloakRealm(sys: SystemIR): string {
         }
       : {};
 
-  const secondTenantClaim = hasOnlyLiveBackends(sys) ? demoTenantClaim(sys) : undefined;
+  // The second demo tenant's user is in it in every tenancy, as `demo` is in the first.
+  const secondTenantClaims = hasOnlyLiveBackends(sys)
+    ? [...tenancyClaims].filter((c): c is string => !!c)
+    : [];
   const clientMappers = [...audienceMappers, ...claimMappers];
   const doc = {
     realm,
@@ -1554,7 +1575,7 @@ function renderKeycloakRealm(sys: SystemIR): string {
       ...roleUsers,
       // The second demo tenant's user (`src/ir/util/demo-tenant.ts`), holding
       // no permission.
-      ...(secondTenantClaim
+      ...(secondTenantClaims.length > 0
         ? [
             {
               username: DEMO_OTHER_USER,
@@ -1565,7 +1586,10 @@ function renderKeycloakRealm(sys: SystemIR): string {
               emailVerified: true,
               credentials: [{ type: "password", value: DEMO_OTHER_USER, temporary: false }],
               realmRoles: ["user", "offline_access"],
-              attributes: { ...demoAttributes, [secondTenantClaim]: [DEMO_OTHER_TENANT_ID] },
+              attributes: {
+                ...demoAttributes,
+                ...Object.fromEntries(secondTenantClaims.map((c) => [c, [DEMO_OTHER_TENANT_ID]])),
+              },
             },
           ]
         : []),
@@ -1581,7 +1605,7 @@ function renderKeycloakRealm(sys: SystemIR): string {
  *  so no guest URL is injected for it — that pairing is not a dev default. */
 function sidecarResourceBindings(
   d: DeployableIR,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
 ): { envVar: string; url: string; slug: string }[] {
   const transportStorages = channelTransportStorageNames(sys);
   const out: { envVar: string; url: string; slug: string }[] = [];
@@ -1610,7 +1634,7 @@ function sidecarResourceBindings(
  *  env var, the sidecar URL and the sidecar service. */
 function s3SidecarBindings(
   d: DeployableIR,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
 ): { envVar: string; url: string; slug: string }[] {
   const out: { envVar: string; url: string; slug: string }[] = [];
   for (const name of d.dataSourceNames) {
@@ -1643,7 +1667,7 @@ function s3Bucket(storage: StorageIR): string | undefined {
 /** Dev-compose sidecar services derived from `sys.storages`.  One per
  *  object-store / queue storage, named by its slug; returns the service
  *  blocks (each a string[] of lines) and any named volumes they need. */
-function renderStorageSidecars(sys: SystemIR): { services: string[][]; volumes: string[] } {
+function renderStorageSidecars(sys: DeclaredSystemIR): { services: string[][]; volumes: string[] } {
   const services: string[][] = [];
   const volumes: string[] = [];
   // Broker transports (channels.md; M-T4.4): a redis-type storage
@@ -1812,7 +1836,7 @@ function renderStorageSidecars(sys: SystemIR): { services: string[][]; volumes: 
 
 /** The databases the compose stack provisions — every database of every
  *  backend deployable (`systemDatabases`). */
-function dbInitDatabases(sys: SystemIR): string[] {
+function dbInitDatabases(sys: DeclaredSystemIR): string[] {
   return systemDatabases(sys);
 }
 
@@ -1827,7 +1851,7 @@ function dbInitDatabases(sys: SystemIR): string[] {
  *  is safe to run on every `up` — which the compose `db-bootstrap` one-shot
  *  does ({@link renderDbBootstrapService}) — and still runs unchanged on a
  *  fresh volume (the entrypoint feeds it to `psql`, which executes `\gexec`). */
-function renderDbInit(sys: SystemIR): string {
+function renderDbInit(sys: DeclaredSystemIR): string {
   const lines: string[] = [
     "-- Auto-generated.",
     "-- Idempotent: runs on a fresh volume (docker-entrypoint-initdb.d) AND on",
@@ -1849,7 +1873,11 @@ function renderDbInit(sys: SystemIR): string {
     const dbs = databasesOf(sys, d);
     if (dbs.length === 0 || !d.platform) continue;
     const role = platformFor(d.platform)
-      .composeService({ deployable: d, sys, slug: serviceSlug(d.name) })
+      .composeService({
+        deployable: d,
+        sys: deployableView(sys, d),
+        slug: serviceSlug(d.name),
+      })
       .env.find(([k]) => k === "RUNTIME_DB_ROLE")?.[1];
     if (role === undefined) continue;
     lines.push(
@@ -1865,7 +1893,7 @@ function renderDbInit(sys: SystemIR): string {
 const DB_BOOTSTRAP_SERVICE = "db-bootstrap";
 
 /** True when the stack has any database to provision. */
-function hasDbBootstrap(sys: SystemIR): boolean {
+function hasDbBootstrap(sys: DeclaredSystemIR): boolean {
   return dbInitDatabases(sys).length > 0;
 }
 
@@ -1907,10 +1935,10 @@ function dependsOnStrictness(c: DependsOnCondition): number {
   return c === "service_started" ? 0 : 1;
 }
 
-function renderDeployableService(d: DeployableIR, sys: SystemIR): string[] {
+function renderDeployableService(d: DeployableIR, sys: DeclaredSystemIR): string[] {
   const slug = serviceSlug(d.name);
   const platform = platformFor(d.platform);
-  const shape = platform.composeService({ deployable: d, sys, slug });
+  const shape = platform.composeService({ deployable: d, sys: deployableView(sys, d), slug });
   // Point an `auth: required` backend at the bundled dev Keycloak
   // (D-AUTH-OIDC §4.2).  These env vars satisfy the OIDC verifier's
   // `env(...)`-bound issuer/client; production overrides them.
@@ -1928,7 +1956,7 @@ function renderDeployableService(d: DeployableIR, sys: SystemIR): string[] {
     const targetSlug = serviceSlug(b.server.name);
     const targetPort = platformFor(b.server.platform).composeService({
       deployable: b.server,
-      sys,
+      sys: deployableView(sys, b.server),
       slug: targetSlug,
     }).internalPort;
     return {
@@ -2093,7 +2121,7 @@ function renderDeployableService(d: DeployableIR, sys: SystemIR): string[] {
       const targetSlug = serviceSlug(target.name);
       const targetPort = platformFor(target.platform).composeService({
         deployable: target,
-        sys,
+        sys: deployableView(sys, target),
         slug: targetSlug,
       }).internalPort;
       lines.push(
@@ -2215,7 +2243,7 @@ function renderDeployableService(d: DeployableIR, sys: SystemIR): string[] {
  *  an enum's first member, and a list claim seeded with ONE valid element of
  *  its element type (it rides a `multivalued` mapper).  Only a `string` (or
  *  an unmodelled shape) keeps the obviously-synthetic `demo-<kebab-name>`. */
-function demoClaimValue(f: FieldIR, sys: SystemIR): string {
+function demoClaimValue(f: FieldIR, sys: DeclaredSystemIR): string {
   const synthetic = `demo-${f.name.replace(/([A-Z])/g, (c: string) => `-${c.toLowerCase()}`)}`;
   const seed = (t: TypeIR): string => {
     switch (t.kind) {
@@ -2255,7 +2283,7 @@ function demoClaimValue(f: FieldIR, sys: SystemIR): string {
 const DEMO_CLAIM_INSTANT = "2026-01-01T00:00:00Z";
 
 /** The first declared member of the enum `name`, searched across the system. */
-function enumFirstMember(sys: SystemIR, name: string): string | undefined {
+function enumFirstMember(sys: DeclaredSystemIR, name: string): string | undefined {
   for (const sd of sys.subdomains) {
     for (const ctx of sd.contexts) {
       const e = ctx.enums.find((x) => x.name === name);

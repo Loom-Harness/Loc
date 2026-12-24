@@ -9,12 +9,12 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { entryLimits } from "../../plan/rate-limit.js";
 import { resolveRoute } from "../../plan/route-handler.js";
-import type { SystemIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR } from "../../types/loom-ir.js";
 import { emitsCommandRoute } from "../../util/workflow-command-route.js";
 import { facadeCreate } from "../../util/workflow-own-state.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-export function validateRateLimitReach(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateRateLimitReach(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   const counted = new Set<string>();
   for (const route of sys.apis.flatMap((a) => a.routes)) {

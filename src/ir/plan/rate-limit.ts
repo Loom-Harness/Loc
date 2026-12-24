@@ -12,10 +12,10 @@
 
 import {
   type BoundedContextIR,
+  type DeclaredSystemIR,
   type DeployableIR,
   exprUsesCurrentUser,
   type RateLimitIR,
-  type SystemIR,
   type WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
@@ -80,7 +80,7 @@ export function gatesTakenAhead(plan: BodyGatePlan): BodyGatePlan {
 
 /** Whether `deployable` hosts a counted handler or create, and so keeps the
  *  counter table. */
-export function keepsRateLimits(deployable: DeployableIR, sys: SystemIR): boolean {
+export function keepsRateLimits(deployable: DeployableIR, sys: DeclaredSystemIR): boolean {
   return sys.subdomains.some((sd) =>
     sd.contexts.some((c) => deployable.contextNames.includes(c.name) && rateLimitsOf(c).length > 0),
   );

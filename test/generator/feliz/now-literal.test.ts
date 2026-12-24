@@ -17,6 +17,7 @@ import { FS_LEAVES, FS_NOW, renderFsExpr } from "../../../src/generator/feliz/fs
 import { generateFelizForContexts } from "../../../src/generator/feliz/index.js";
 import { buildFrontendContract } from "../../../src/ir/contract/frontend-contract.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const sys = (pages: string) => `
 system P {
@@ -37,7 +38,7 @@ system P {
 /** Generate `src/App.fs` for a feliz-hosted ui with these pages. */
 async function app(pages: string): Promise<string> {
   const model = await buildLoomModel(sys(pages));
-  const s = model.systems[0]!;
+  const s = theSystem(model);
   const web = s.deployables.find((d) => d.name === "web")!;
   return generateFelizForContexts(s.subdomains[0]!.contexts, s, web, {
     frontendContract: buildFrontendContract(model, s),

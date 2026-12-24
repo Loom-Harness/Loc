@@ -2197,7 +2197,10 @@ export function sendStmt(
   const origin = currentOrigin();
   const inits = emitFields(fields, origin);
   const target: SendTarget = tag(mkAst<SendTarget>({ $type: "SendTarget", record }), origin);
-  const rhs: SendRhs = tag(mkAst<SendRhs>({ $type: "SendRhs", target, fields: inits }), origin);
+  const rhs: SendRhs = tag(
+    mkAst<SendRhs>({ $type: "SendRhs", target, fields: inits, bypassAll: false, bypass: [] }),
+    origin,
+  );
   setContainer(target, rhs, "target");
   inits.forEach((f, i) => {
     setContainer(f, rhs, "fields", i);

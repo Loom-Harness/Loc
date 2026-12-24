@@ -18,7 +18,7 @@ import {
   SHIPPED_COMBOS,
 } from "../../util/channels.js";
 import { systemNamespace } from "../../util/system-namespace.js";
-import type { DeployableIR, SystemIR } from "../types/loom-ir.js";
+import type { DeclaredSystemIR, DeployableIR } from "../types/loom-ir.js";
 
 /** The transports a shipped broker driver provisions. */
 export type BrokerTransport = "redis" | "rabbitmq" | "kafka";
@@ -67,7 +67,10 @@ export interface BrokerBinding {
  *  delivery combos are skipped silently here: the validators
  *  (`loom.channelsource-*`) already surface them as diagnostics, and
  *  generation must not throw on a model that only carries warnings. */
-export function brokerChannelBindings(deployable: DeployableIR, sys: SystemIR): BrokerBinding[] {
+export function brokerChannelBindings(
+  deployable: DeployableIR,
+  sys: DeclaredSystemIR,
+): BrokerBinding[] {
   const storageType = new Map(sys.storages.map((s) => [s.name, s.type] as const));
   const topology = brokerTopology(systemNamespace(sys.name));
   const out: BrokerBinding[] = [];
@@ -129,7 +132,7 @@ export function uniqueBindings(bindings: readonly BrokerBinding[]): BrokerBindin
  *  sidecar for (design §6a: `valkey/valkey` for redis, the official
  *  `rabbitmq:` image (MPL 2.0) for rabbitmq; never the relicensed `redis:`
  *  images). */
-export function channelTransportStorageNames(sys: SystemIR): Set<string> {
+export function channelTransportStorageNames(sys: DeclaredSystemIR): Set<string> {
   const out = new Set<string>();
   for (const d of sys.deployables) {
     for (const b of brokerChannelBindings(d, sys)) out.add(b.storageName);
@@ -141,7 +144,7 @@ export function channelTransportStorageNames(sys: SystemIR): Set<string> {
  *  `delivery: broadcast` channel that some deployable binds to a broker
  *  through a listed `channelSource`.  Any other event a ui listens to reaches
  *  only the browsers connected to the replica that raised it. */
-export function browserBackplaneEvents(sys: SystemIR): ReadonlySet<string> {
+export function browserBackplaneEvents(sys: DeclaredSystemIR): ReadonlySet<string> {
   const out = new Set<string>();
   for (const d of sys.deployables)
     for (const b of brokerChannelBindings(d, sys))

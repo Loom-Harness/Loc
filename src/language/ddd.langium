@@ -2911,7 +2911,10 @@ SendStmt:
 SendRhs:
     'send' target=SendTarget '{'
         (fields+=EmitField (',' fields+=EmitField)* ','?)?
-    '}';
+    '}'
+    // A `send` never takes `ignoring`: the clause parses only so the refusal
+    // can name the way out (`validators/bypass-placement.ts`).
+    IgnoringClause?;
 
 SendTarget:
     (context=[BoundedContext:ID] '.')? record=ID;
