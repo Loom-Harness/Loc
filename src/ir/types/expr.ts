@@ -121,10 +121,9 @@ export type ExprIR =
          *  rather than re-recognising names. */
         isIntrinsicMatcher?: boolean;
         /** `toThrow(precondition)` / `toThrow(invariant)` — the failure RUNG the
-         *  matcher pins, carried from the grammar's `ThrowKind` slot.  It is not
-         *  an `args[0]`: both words are hard keywords and never lower to an
-         *  expression.  `expectStmtIR` reads it off here and moves it onto the
-         *  `expect-throws` node, so no other consumer sees it on a method-call. */
+         *  matcher pins, from the grammar's `ThrowKind` slot (both words are hard
+         *  keywords, so it is no `args[0]`).  `expectStmtIR` moves it onto the
+         *  `expect-throws` node; no other consumer sees it on a method-call. */
         throwKind?: ThrowKindName;
       } & CallShape &
         /** A context integration test's widened by-id read
