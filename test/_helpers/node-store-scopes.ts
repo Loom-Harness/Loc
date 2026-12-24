@@ -127,6 +127,33 @@ const readsUnownedInstances = (chain: ts.Node): boolean =>
     );
   });
 
+/** Whether a query keeps to a row its method was handed: it reads by that row's id,
+ *  or writes what the row says.  The parameter is of an aggregate's class, and only
+ *  a repository read or a create answers one, so the row was admitted already. */
+function keepsToHeldRow(q: Query, calls: NodeCalls): boolean {
+  let method: ts.Node | undefined = q.at.parent;
+  while (method && !ts.isFunctionLike(method)) method = method.parent;
+  if (!method) return false;
+  const held = new Set<ts.Node>(
+    method.parameters.filter(
+      (p) =>
+        p.type !== undefined &&
+        ts.isTypeReferenceNode(p.type) &&
+        calls.declarationsOf(p.type.typeName).some(ts.isClassDeclaration),
+    ),
+  );
+  if (held.size === 0) return false;
+  const chain = chainOf(q.at);
+  if (calledName(q.at)?.getText() === "insert") return uses(chain, held, calls);
+  const isId = (n: ts.Node): boolean =>
+    (ts.isPropertyAccessExpression(n) && n.name.text === "id" && uses(n.expression, held, calls)) ||
+    (ts.forEachChild(n, (c) => isId(c) || undefined) ?? false);
+  return conditionedBy(
+    chain,
+    (e) => e.expression.getText() === "eq" && e.arguments[1] !== undefined && isId(e.arguments[1]),
+  );
+}
+
 /** Whether an argument is a value with its type cast away. */
 function castAway(node: ts.Node): boolean {
   if (ts.isAsExpression(node) && /^(?:any|never|unknown)$/.test(node.type.getText())) return true;
@@ -153,8 +180,11 @@ export function storeScopes(calls: NodeCalls): StoreScopes {
     const index = body.node.parameters.findIndex(isScope);
     if (index < 0) {
       const says = body.node.parameters.some((p) => typeName(p) === "SystemScope");
-      // A query behind the table's read scope is narrowed as a repository's is.
-      const open = queries.filter((q) => !behindReadScope(chainOf(q.at), calls));
+      // A query behind the table's read scope is narrowed as a repository's is, and
+      // one about a row the caller holds as that row was.
+      const open = queries.filter(
+        (q) => !behindReadScope(chainOf(q.at), calls) && !keepsToHeldRow(q, calls),
+      );
       if (open.length > 0 && !says && opensHandle(body.node))
         findings.add(`${at}: queries tenant rows and takes no scope`);
       continue;
