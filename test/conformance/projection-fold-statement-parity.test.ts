@@ -92,7 +92,7 @@ const ARMS: Record<string, Record<string, RegExp>> = {
     "add (money)": /state\.charged = \(state\.charged or 0\) \+ e\.fee/,
     "remove (int)": /state\.entries = \(state\.entries or 0\) - e\.amount/,
     "remove (collection)":
-      /state\.tags = \[__e for __e in \(state\.tags or \[\]\) if __e != \(e\.tag\)\]/,
+      /state\.tags = \[item for item in \(state\.tags or \[\]\) if item != \(e\.tag\)\]/,
   },
   vanilla: {
     // The `let` is a real local between the rebindings of `state`.

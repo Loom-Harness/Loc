@@ -38,8 +38,8 @@ const CASES: [string, string[]][] = [
   [
     "python",
     [
-      "__c_hits = await customers.run_find_all_by_by_email(e, limit=1)",
-      "c = __c_hits[0] if __c_hits else None",
+      "c_matches = await customers.find_by_email(e, limit=1)",
+      "c = c_matches[0] if c_matches else None",
       "o = await orders.find_by_id(oid)",
       "o = x",
     ],

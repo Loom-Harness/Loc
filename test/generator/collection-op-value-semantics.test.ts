@@ -108,7 +108,7 @@ describe("B4 — Python money sum carries an explicit Decimal(0) start", () => {
   it("seeds a money projection and pulls in the Decimal import", () => {
     const e = projection("sum", "amount", MONEY);
     expect(renderPyExpr(e)).toBe(
-      "sum(((lambda e: e.amount)(__x) for __x in self._entries), Decimal(0))",
+      "sum(((lambda e: e.amount)(__item) for __item in self._entries), Decimal(0))",
     );
     expect(pyDerivedImports(PyR.renderPyExpr(e))).toContain("decimal.Decimal");
   });
@@ -127,13 +127,13 @@ describe("B4 — Python money sum carries an explicit Decimal(0) start", () => {
 
   it("leaves an int sum on the bare form; folds a decimal sum exactly (RS-37)", () => {
     expect(renderPyExpr(projection("sum", "n", INT))).toBe(
-      "sum((lambda e: e.n)(__x) for __x in self._entries)",
+      "sum((lambda e: e.n)(__item) for __item in self._entries)",
     );
     // Loom `decimal` is a Python `float`, and a float fold is binary
     // (`[0.1, 0.2]` → 0.30000000000000004): each element is lifted through
     // `Decimal(str(…))`, folded from `Decimal(0)`, and narrowed once.
     expect(renderPyExpr(projection("sum", "rate", DECIMAL))).toBe(
-      "float(sum((Decimal(str((lambda e: e.rate)(__x))) for __x in self._entries), Decimal(0)))",
+      "float(sum((Decimal(str((lambda e: e.rate)(__item))) for __item in self._entries), Decimal(0)))",
     );
   });
 });

@@ -93,7 +93,7 @@ describe("python — scaffolded handlers consume record params (M-T5.10)", () =>
     // The record builds from the flat fields in declared order; the VO field
     // coerces to the domain class.
     expect(ctrl).toContain(
-      "result = await dispatch_create_order_command(session, CreateOrderCommand(code=body.code, status=body.status, total=Cost(body.total.amount, body.total.currency)))",
+      "result = await handle_create_order_command(session, CreateOrderCommand(code=body.code, status=body.status, total=Cost(body.total.amount, body.total.currency)))",
     );
   });
 });

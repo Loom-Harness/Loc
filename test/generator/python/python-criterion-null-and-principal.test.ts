@@ -8,7 +8,7 @@
 // `NameError` on the first request.
 //
 // `criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id`
-//   emitted, inside `run_my_work_orders(self, offset, limit)`:
+//   emitted, inside `find_my_work_orders(self, offset, limit)`:
 //
 //     query = select(WorkOrderRow).where((WorkOrderRow.technician_user_id == current_user.id))
 //                                                                            ^^^^^^^^^^^^ unbound
@@ -85,10 +85,10 @@ describe("python retrieval reads the principal through require_current_user() (F
     // declares no `current_user` parameter, so it must not mention the bare
     // name at all.  (`require_current_user()` is excluded by the leading
     // `[^_.]`, which the `_` in `require_current_user` fails.)
-    const run = src.slice(src.indexOf("    async def run_my_work_orders"));
+    const run = src.slice(src.indexOf("    async def find_my_work_orders"));
     const next = run.indexOf("\n    async def", 1);
     const body = next === -1 ? run : run.slice(0, next);
-    expect(body, "run_my_work_orders must exist for this assertion to mean anything").toContain(
+    expect(body, "find_my_work_orders must exist for this assertion to mean anything").toContain(
       "select(WorkOrderRow)",
     );
     expect(body).not.toMatch(/[^_.]\bcurrent_user\b/);

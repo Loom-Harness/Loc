@@ -99,7 +99,7 @@ const WAIVERS: { file: string; line: string; reason: string }[] = [
   },
   {
     file: "src/generator/python/api-client.ts",
-    line: "res.status_code == 404",
+    line: "__response.status_code == 404",
     reason:
       "the generated client READING a remote api's 404 as an absent value; it answers no request",
   },

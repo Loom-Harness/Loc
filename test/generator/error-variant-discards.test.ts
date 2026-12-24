@@ -88,8 +88,8 @@ describe("an error variant discards the operation's writes", () => {
 
   it("python answers the error before repo.save", async () => {
     const src = await fileOf("python", EARLY, "api/app/http/account_routes.py");
-    const route = slice(src, "result = found.withdraw(", "\n\n");
-    expectBefore(route, 'result["type"] == "InsufficientCredit"', "await repo.save(found");
+    const route = slice(src, "result = account.withdraw(", "\n\n");
+    expectBefore(route, 'result["type"] == "InsufficientCredit"', "await repo.save(account");
   });
 
   it("dotnet's handler returns the error before SaveAsync", async () => {

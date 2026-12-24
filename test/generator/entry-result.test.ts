@@ -75,7 +75,7 @@ describe("expected-failure entry result — Python", () => {
     const pay = section(r, "async def pay_workflow(", "async def ");
     const answer = pay.indexOf("status_code=409");
     expect(answer).toBeGreaterThan(0);
-    expect(pay.indexOf("await dispatcher.dispatch(ev)")).toBeGreaterThan(answer);
+    expect(pay.indexOf("await dispatcher.dispatch(event)")).toBeGreaterThan(answer);
   });
 });
 

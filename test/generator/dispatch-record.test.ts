@@ -79,22 +79,22 @@ describe("node dispatch<Record> (wiring)", () => {
   });
 });
 
-describe("python dispatch_<record> (wiring)", () => {
-  it("exports the record class and dispatch_<record>, which the route calls", async () => {
+describe("python handle_<record> (wiring)", () => {
+  it("exports the record class and handle_<record>, which the route calls", async () => {
     const files = await generateSystemFiles(SOURCE.replace("platform: node", "platform: python"));
     const get = (suffix: string) => [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
     const handler = get("app/application/ship_order_handler.py");
     expect(handler, "no ship_order_handler.py emitted").toBeDefined();
     expect(handler).toContain("class ShipOrder:");
     expect(handler).toContain(
-      "async def dispatch_ship_order(session: AsyncSession, record: ShipOrder, expected_version: int | None = None) -> None:",
+      "async def handle_ship_order(session: AsyncSession, command: ShipOrder, expected_version: int | None = None) -> None:",
     );
     expect(handler).toContain(
-      "    await ship_order_handler(session, record.id, record.carrier, expected_version=expected_version)",
+      "    await ship_order_handler(session, command.id, command.carrier, expected_version=expected_version)",
     );
     const routes = get("app/http/sales_api_routes.py");
     expect(routes).toContain(
-      "await dispatch_ship_order(session, ShipOrder(id=OrderId(id), carrier=body.carrier), expected_version=_expected)",
+      "await handle_ship_order(session, ShipOrder(id=OrderId(id), carrier=body.carrier), expected_version=expected)",
     );
   });
 });

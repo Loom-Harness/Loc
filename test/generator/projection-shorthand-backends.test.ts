@@ -35,7 +35,7 @@ async function allFiles(platform: string): Promise<string> {
 // own wire serialization, populated field-by-field from the domain object.
 const CASES: { platform: string; read: RegExp }[] = [
   { platform: "node", read: /const projected = rows\.map\(\(r\) => repo\.toWire\(r\)\);/ },
-  { platform: "python", read: /return \[repo\.to_wire\(r\) for r in rows\]/ },
+  { platform: "python", read: /return \[repo\.to_wire\(order\) for order in rows\]/ },
   {
     platform: "java",
     read: /\.map\(a -> new ActiveOrdersRow\(a\.id\(\)\.value\(\), a\.total\(\), a\.status\(\), a\.rowVersion\(\)\)\)/,

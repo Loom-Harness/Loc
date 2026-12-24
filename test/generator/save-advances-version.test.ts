@@ -85,8 +85,8 @@ describe("python: save() advances the instance's version", () => {
     it(label, async () => {
       const repo = await fileOf("python", shape, "app/db/repositories/req_repository.py");
       expect(repo).toContain(".returning(ReqRow.row_version)");
-      expect(repo).toContain("_saved_version = _guarded.scalar_one_or_none()");
-      expect(repo).toContain("aggregate._row_version = _saved_version");
+      expect(repo).toContain("saved_version = guarded.scalar_one_or_none()");
+      expect(repo).toContain("req._row_version = saved_version");
     });
   }
 });

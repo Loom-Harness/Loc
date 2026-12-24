@@ -181,8 +181,8 @@ describe("merge-patch update — python", () => {
       'missing.append(InitErrorDetails(type="missing", loc=("title",), input=None))',
     );
     expect(model).toContain("if self.minPages is not None and self.pages is not None and not");
-    expect(routes).toContain("(body.title if body.title is not None else found.title)");
-    expect(routes).toContain('(body.note if "note" in body.model_fields_set else found.note)');
+    expect(routes).toContain("(body.title if body.title is not None else memo.title)");
+    expect(routes).toContain('(body.note if "note" in body.model_fields_set else memo.note)');
   });
 });
 

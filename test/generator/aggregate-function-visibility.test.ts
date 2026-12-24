@@ -140,8 +140,8 @@ describe("an aggregate `function` is callable from the code that calls it", () =
       expect(domain).not.toContain("def _is_open(");
 
       const routes = await emitted(WHEN_GATE("python"), "app/http/doc_routes.py");
-      expect(routes).toContain("found.is_open()");
-      expect(routes).not.toContain("found._is_open()");
+      expect(routes).toContain("doc.is_open()");
+      expect(routes).not.toContain("doc._is_open()");
     });
 
     it("elixir: a struct-guarded context function, called bare", async () => {

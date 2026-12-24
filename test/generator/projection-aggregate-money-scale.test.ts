@@ -164,7 +164,7 @@ describe("money aggregate — the fixed wire scale, all five backends (#2549)", 
     expect(node).not.toContain("total: String(r.total)");
 
     const py = file(await build("python"), "query_projection_routes.py");
-    expect(py).toContain('"total": money_str(r[0])');
+    expect(py).toContain('"total": money_str(row[0])');
     expect(py).not.toContain('"total": str(r[0])');
 
     const ex = file(await build("elixir"), "by_total.ex");

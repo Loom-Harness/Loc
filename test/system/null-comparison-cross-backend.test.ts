@@ -86,7 +86,7 @@ describe("`x != null` / `x == null` reaches IS [NOT] NULL on every backend", () 
   }, 60_000);
 
   it("python (SQLAlchemy) — .is_not(None) / .is_(None)", async () => {
-    const src = await emitted("python", /run_(?:un)?assigned_orders/);
+    const src = await emitted("python", /find_(?:un)?assigned_orders/);
     expect(src).toContain("WorkOrderRow.technician_id.is_not(None)");
     expect(src).toContain("WorkOrderRow.technician_id.is_(None)");
     // `col != None` is valid SQLAlchemy (and the emitted pyproject waives the

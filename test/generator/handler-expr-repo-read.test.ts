@@ -89,8 +89,8 @@ const CASES: { backend: string; path: string; expect: string[]; never: string[] 
   {
     backend: "python",
     path: "apy/app/application/count_big.py",
-    expect: ["read_items = await items.run_find_all_by_big(n)", "return len(read_items)"],
-    never: ["for __x in Items"],
+    expect: ["read_items = await items.find_big(n)", "return len(read_items)"],
+    never: [" in Items"],
   },
   {
     backend: "python",
