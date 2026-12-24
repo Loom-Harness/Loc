@@ -106,7 +106,7 @@ const pages = {
       area Main {
         page Home { route: "/x/:id"
           action pay() {
-            match await Sales.Invoice.pay() {
+            match await SalesApi.payInvoice(id: id) {
               int n => { }
               Declined d => { }
             }
