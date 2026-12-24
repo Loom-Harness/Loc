@@ -13,8 +13,8 @@
 //   purge      a result is dropped with what it answers: 24 hours for a request's,
 //              the outbox's window for a message's        → `SEND_RESULT_RETENTION`
 //
-// A request key is forgotten by ageing its row: the key store then takes the next
-// request that carries it for a new one, and its own expiry has checks elsewhere.
+// A request key is forgotten by deleting its row, as the key store does once it has
+// expired: it then takes the next request that carries the key for a new one.
 //
 //   node effect-key-owners.mjs              drizzle, on PGlite
 //   node effect-key-owners.mjs --mikroorm   MikroORM, on the Postgres at DATABASE_URL,
