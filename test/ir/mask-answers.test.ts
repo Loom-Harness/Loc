@@ -87,6 +87,10 @@ describe("a result computed from a masked field is refused", () => {
       query("int?", "let c = Card { pay: e.pay, name: e.name }  return c.pay"),
     ],
     [
+      "a record that one branch builds from it",
+      query("Card?", "return e.rate > 1 ? Card { pay: e.pay, name: e.name } : null"),
+    ],
+    [
       "a value chosen by it",
       query("string", `return match { e.pay > 100 => "high" else => "low" }`),
     ],

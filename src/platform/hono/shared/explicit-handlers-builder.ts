@@ -1616,7 +1616,9 @@ function emitRouteHandlerBody(
     // The answer as the operand a serializer is applied to: `c ? a : b` is
     // grouped, or the step after it would take its last branch alone.
     const rows = groupOperand(retExpr, h.returnValue!, { parent: "postfix" });
-    // Every row through `wire`; an absent list stays absent.
+    // Every row through `wire`; an absent list stays absent.  A list never takes
+    // the 404 arm below (`routedAbsenceAnswers404` asks for one row), so its
+    // answer is evaluated here alone.
     const mapped = (wire: string): string =>
       h.returnType?.kind === "optional"
         ? `((rows) => (rows == null ? null : rows.map(${wire})))(${retExpr})`
