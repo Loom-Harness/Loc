@@ -164,6 +164,7 @@ import {
   findValueObjectByName,
   inAggregate,
   inheritedFunction,
+  isOkArm,
   lowerAtom,
   lowerCandidate,
   lowerType,
@@ -1971,7 +1972,8 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
         ...(absenceSubject ? { subjectShape: "absence" as const } : {}),
         arms: [],
         variantArms: expr.varArms.map((arm) => {
-          const varType = lowerAtom(arm.varType, env);
+          const ok = isOkArm(arm.varType);
+          const varType: TypeIR = ok ? { kind: "none" } : lowerAtom(arm.varType, env);
           // Absence subject: the binding is an alias of the subject itself,
           // narrowed to the matched variant — lower references to it as a
           // subject ref typed at `varType` (Env.refAliases), so backends see
@@ -1996,7 +1998,8 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
             // representation (variant-match.md).  An error payload in the
             // enclosing context tags as `{:error, …}`; everything else is the
             // `{:ok, …}` success carrier.  Other backends ignore this.
-            isError: isErrorVariantTag(variantTag(varType), env),
+            isError: !ok && isErrorVariantTag(variantTag(varType), env),
+            ...(ok ? { ok: true as const } : {}),
           };
         }),
         otherwise: expr.elseExpr ? lowerExpr(expr.elseExpr, env) : undefined,

@@ -109,6 +109,9 @@ const SORTED = [
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
   "mask:projectionRow@projection",
+  /** An `Ok => …` match arm in a page: the success arm of an operation that
+   *  answers nothing (`awaitsNothing`, `src/ir/plan/awaited-result.ts`). */
+  "match:okArm@ui",
   /** An `internal` or `secret` field of an event, a folded projection or a
    *  workflow's state (`isNeverRead`, `src/ir/util/wire-access.ts`): the reads
    *  of the reference leave it out. */

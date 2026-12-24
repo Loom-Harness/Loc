@@ -519,7 +519,7 @@ function emitFormOfOperationByName(
 function renderFormResult(
   ctx: WalkContext,
   onResult: ExprIR | undefined,
-): { onResultSuccessJs?: string; onResultCatchJs?: string } {
+): { onResultSuccessJs?: string; onResultCatchJs?: string; onResultReadsResponse?: boolean } {
   const plan = onResult ? formResultPlanOf(onResult) : undefined;
   if (!plan) return {};
   const run = (arm: (typeof plan.arms)[number]): string => {
@@ -544,6 +544,8 @@ function renderFormResult(
   return {
     ...(success
       ? {
+          // The `Ok` arm reads no response: there is none.
+          ...(success.ok ? {} : { onResultReadsResponse: true }),
           onResultSuccessJs: `${success.binding ? `const ${success.binding} = result; ` : ""}${run(success)}\n                setOpen(false);`,
         }
       : {}),

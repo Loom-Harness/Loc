@@ -259,6 +259,14 @@ export const messages = {
     }. A variant match discriminates an 'or'-union value by variant.`,
   "loom.match-unknown-variant": (p: { varType: unknown; variants: unknown }) =>
     `variant 'match' arm names '${p.varType}', which is not a variant of the subject union {${p.variants}}.`,
+  "loom.match-unknown-variant#no-result": (p: { varType: unknown }) =>
+    `Variant 'match' arm names '${p.varType}', but the operation returns nothing, so no value of ` +
+    `any type is answered.  Write its success arm \`Ok => …\`.`,
+  "loom.match-unknown-variant#ok-binding": (p: { binding: unknown }) =>
+    `The \`Ok\` arm binds '${p.binding}', but the operation returns nothing.  Write \`Ok => …\`.`,
+  "loom.match-unknown-variant#ok-on-value": () =>
+    "`Ok => …` is the success arm of an operation that returns nothing.  This 'match' is on a " +
+    "value: name each arm by its type.",
   "loom.match-duplicate-variant": (p: { varType: unknown }) =>
     `variant 'match' matches '${p.varType}' more than once — each variant may appear in at most one arm.`,
   "loom.match-non-exhaustive": (p: { missingTags: unknown }) =>

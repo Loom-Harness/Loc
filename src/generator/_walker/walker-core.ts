@@ -1006,6 +1006,8 @@ export interface OperationFormState extends FormStateBase {
    *  variant's problem body (`onResultCatchJs`, with the error in `e`).  Absent ⇒ the default
    *  toast and close. */
   onResultSuccessJs?: string;
+  /** The success statements read the response (`result`). */
+  onResultReadsResponse?: boolean;
   onResultCatchJs?: string;
   /** The accessible name of the dialog's close icon, as a target-native VALUE
    *  expression (a `t(…)` call or a quoted literal) for an attribute/prop slot
@@ -2657,7 +2659,7 @@ function emitVariantMatch(
             )
             .join(", ")} }`;
     mutateArgs = perCall ? `{ id: ${routeId}, input: ${requestArgs} }` : requestArgs;
-    if (agg && op) {
+    if (agg && op && !stmt.arms.some((a) => a.ok)) {
       // The op's `or`-union response type — the discriminated union the
       // api-module emits.  The action's `result` narrows on it, and the
       // page-shell imports it alongside the binding.
@@ -2704,6 +2706,9 @@ function emitVariantMatch(
     .map((a) => ({ tag: a.tag, uri: errorTypeUri(a.tag) }));
   if (errorVariants.length > 0) noteAccessErrorType(ctx, addPageImport);
   const elseBody = stmt.elseBody?.map((s) => emitStmt(s, ctx));
+  const okArm = arms.find((_, i) => stmt.arms[i]!.ok);
+  // A refusal reaches the `else` as an `ApiError`.
+  if (okArm && elseBody) noteAccessErrorType(ctx, addPageImport);
 
   return ctx.target.renderVariantMatch({
     mutationVar,
@@ -2712,6 +2717,7 @@ function emitVariantMatch(
     arms: arms.map(({ tag, binding, body }) => ({ tag, binding, body })),
     errorVariants,
     elseBody,
+    ...(okArm ? { okBody: okArm.body } : {}),
   });
 }
 
