@@ -1,6 +1,8 @@
-// Events of one order that arrive at once, folded into one row
-// (`fold-concurrency.mjs`).  `Kept` travels a durable queue, so its fold claims
-// its event in the inbox; the others are delivered at most once and claim nothing.
+// Events of one order that arrive at once (`fold-concurrency.mjs`), folded into
+// one projection row and handled by one instance of each workflow: a state row
+// and an event stream.  `Kept` travels a durable queue, so its listeners claim
+// their event in the inbox; the others are delivered at most once and claim
+// nothing.
 system FoldConcurrency {
   subdomain Core {
     context Shop has handlers {
@@ -31,6 +33,26 @@ system FoldConcurrency {
         on(e: Paid) { paid := paid + 1 }
         on(e: Sent) { sent := sent + 1 }
       }
+      workflow Tally {
+        order: Order id
+        kept: int
+        packed: int
+        paid: int
+        sent: int
+        create(e: Kept) by e.order { kept := kept + 1 }
+        create byPacked(e: Packed) by e.order { packed := packed + 1 }
+        on(e: Paid) by e.order { paid := paid + 1 }
+        on(e: Sent) by e.order { sent := sent + 1 }
+      }
+      event Counted { order: Order id }
+      workflow Ledger persistedAs: eventLog {
+        order: Order id
+        total: int
+        create(e: Kept) by e.order { emit Counted { order: e.order } }
+        create byPacked(e: Packed) by e.order { emit Counted { order: e.order } }
+        on(e: Paid) by e.order { emit Counted { order: e.order } }
+        apply(c: Counted) { total := total + 1 }
+      }
     }
   }
   api ShopApi has routes(of: Core)
@@ -48,4 +70,6 @@ system FoldConcurrency {
 language Domain {
   term Order { plural: Orders }
   term Board { plural: Boards }
+  term Tally { plural: Tallies }
+  term Ledger { plural: Ledgers }
 }

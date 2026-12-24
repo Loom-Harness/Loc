@@ -13,6 +13,14 @@
 // state or row a caller holds has it, so a body cannot write another tenant's
 // instance.  Without a tenancy neither opener takes a scope.
 //
+// A run's `load` holds the instance until the body's transaction ends, so two
+// reactions of one instance take turns: a body computes from what it loaded, and
+// without the turn the later save drops the earlier reaction's, or the later
+// append meets a version already taken.  The turn is an advisory lock, because an
+// instance not started yet has no row or event to lock.
+// A request start that is not `transactional` loads before its transaction opens
+// (`workflowWritePoint`), so its load holds nothing.
+//
 // `all` and `get` answer what is STORED for a state row, and the folded state for
 // a stream; the instance's serializer (`instance-wire.ts`) takes exactly these.
 
@@ -88,6 +96,8 @@ export function buildWorkflowStoreFile(
   const streams = kept.some((wf) => wf.eventSourced);
   const body = [
     ...(kept.some((wf) => workflowInstanceRowScope(wf)) ? [...tenantLines(), ""] : []),
+    ...holdLines(args.usingMikro),
+    "",
     ...(streams ? [...emitWorkflowStreamSerializers(ctx), ""] : []),
     ...kept.flatMap((wf) => [
       ...(wf.eventSourced ? streamStore(wf, ctx, args) : rowStore(wf, args)),
@@ -158,6 +168,23 @@ function tenantLines(): string[] {
     "}",
   ];
 }
+
+/** `holdInstance(conn, …)`: wait for the instance and keep it to the end of the
+ *  transaction. */
+function holdLines(usingMikro: boolean): string[] {
+  return [
+    "/** Wait until no other transaction works on the instance these name, and hold it",
+    " *  until this one ends. */",
+    `async function holdInstance(conn: ${realHandle(usingMikro)}, ...name: string[]): Promise<void> {`,
+    usingMikro
+      ? `  await conn.execute("select pg_advisory_xact_lock(hashtextextended(?, 0))", [JSON.stringify(name)]);`
+      : `  await conn.execute(${T.sql}\`select pg_advisory_xact_lock(hashtextextended(\${JSON.stringify(name)}, 0))\`);`,
+    "}",
+  ];
+}
+
+const holdLine = (wf: WorkflowIR, scoped: boolean): string =>
+  `      await holdInstance(conn, ${JSON.stringify(wf.name)}, ${scoped ? "tenant, " : ""}key);`;
 
 const realHandle = (usingMikro: boolean): string =>
   usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
@@ -263,6 +290,7 @@ function streamStore(
     ...runHead(wf, scope, args),
     "    /** The state `key`'s stream folds to; `started` is false for an empty one. */",
     `    async load(key: string): Promise<{ state: ${state}; started: boolean }> {`,
+    holdLine(wf, scope !== undefined),
     `      const stream = await ${h.load}(conn, key${scope ? ", tenant" : ""});`,
     `      return { state: ${h.fold}(key, stream), started: stream.length > 0 };`,
     "    },",
@@ -404,6 +432,7 @@ function rowStore(wf: WorkflowIR, args: WorkflowStoreArgs): string[] {
     ...instances,
     ...runHead(wf, scope, args),
     `    async load(key: string): Promise<${state} | undefined> {`,
+    holdLine(wf, scope !== undefined),
     ...read(...at("tenant")).map((l) => `      ${l}`),
     "      if (!row) return undefined;",
     ...own.map((l) => `      ${l}`),
