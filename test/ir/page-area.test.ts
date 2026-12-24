@@ -56,10 +56,10 @@ describe("page areas — containment grouping", () => {
     expect(list.area).toEqual(["sales", "orders"]);
     expect(list.emitPath).toBe("src/pages/sales/orders/list.tsx");
 
-    // singly-nested: pages/sales/customers-index.tsx
+    // singly-nested: pages/sales/customers_index.tsx
     const customers = pageNamed(loom, "CustomersIndex");
     expect(customers.area).toEqual(["sales"]);
-    expect(customers.emitPath).toBe("src/pages/sales/customers-index.tsx");
+    expect(customers.emitPath).toBe("src/pages/sales/customers_index.tsx");
   });
 
   it("all area-nested pages are collected onto the ui (not dropped)", async () => {

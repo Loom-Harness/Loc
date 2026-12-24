@@ -74,4 +74,11 @@ describe("respell-generated-names", () => {
     );
     expect(respellAt('f("total");', 1, names)).toBeUndefined();
   });
+
+  it("keeps the test's own variable, which `expect` takes", () => {
+    const names = new Map([["r", "row"]]);
+    expect(respellAt('expect(r).toContain("map((r) => r.id)");', 1, names)).toBe(
+      'expect(r).toContain("map((row) => row.id)");',
+    );
+  });
 });

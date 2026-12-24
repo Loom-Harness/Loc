@@ -1681,10 +1681,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "Every node emit site tags a `HonoArtifactCategory`; only a threaded style adapter returning another category reaches this, and it names the artifact rather than writing to an undefined path. (src/generator/typescript/layout.ts HonoArtifactCategory)",
   },
-  "src/ir/plan/query-method.ts#queryMethodName": {
-    invariant:
-      "every caller passes the retrieval name lowering stamped on a read, and lowering synthesizes or resolves that retrieval into the same context's `retrievals`",
-  },
   "src/generator/typescript/record-wire.ts#collect": {
     invariant:
       "The answered types come from the context's own handlers, and lowering resolves a payload-family type to a record of that ctx's `payloads`; no .ddd input reaches the throw.",

@@ -100,13 +100,19 @@ export function receivedOf(actual) {
 
 const rename = (text, names) => text.replace(WORD, (w) => names.get(w) ?? w);
 
+/** `expect(r)`: `r` is a variable of the test, not a name it quotes. */
+const SUBJECT = /^\s*(?:await\s+)?expect\([\w$.!?]+/;
+
 /** Rewrites the assertion at `line` of `source`; undefined when the names are
  *  not spelled there. */
 export function respellAt(source, line, names) {
   const lines = source.split("\n");
   let to = line - 1;
   while (to < lines.length - 1 && to < line + 12 && !/;\s*(\/\/.*)?$/.test(lines[to])) to++;
-  for (let i = line - 1; i <= to; i++) lines[i] = rename(lines[i], names);
+  for (let i = line - 1; i <= to; i++) {
+    const subject = SUBJECT.exec(lines[i])?.[0] ?? "";
+    lines[i] = subject + rename(lines[i].slice(subject.length), names);
+  }
   const out = lines.join("\n");
   return out === source ? undefined : out;
 }
