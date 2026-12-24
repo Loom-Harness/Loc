@@ -412,6 +412,10 @@ unset or empty, the client dials the real provider.
 | `rabbitmq` | `<RESOURCE>_URL` | the storage's broker sidecar |
 | `localDisk` | `<RESOURCE>_DIR` (a directory, not a host) | `data/<resource>` |
 
+A call's path is appended to the base URL, keeping any path the base carries:
+`baseUrl: "https://pay.example.com/v1"` and `payments.get("/x")` request
+`https://pay.example.com/v1/x`.
+
 Credentials stay on each provider's standard variables (`AWS_ACCESS_KEY_ID` /
 `AWS_SECRET_ACCESS_KEY` / `AWS_REGION`, `SENDGRID_API_KEY`) or in the
 connection URL's userinfo. `test/system/resource-endpoint-env-census.test.ts`

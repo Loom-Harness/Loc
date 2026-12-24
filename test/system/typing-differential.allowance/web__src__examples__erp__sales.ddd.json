@@ -1,4 +1,5 @@
 {
-  "web/src/examples/erp/sales.ddd :: nobody-knows": {"n": 28, "why": "`Priority` is declared in a sibling file, so read alone the example's enum, the aggregate field and the `CreateSalesOrder` command field typed by it stay unresolved"},
-  "web/src/examples/erp/sales.ddd :: unknown{unresolved-type}": {"n": 14, "why": "`Priority` is declared in a sibling file, so read alone the example's enum, the aggregate field and the `CreateSalesOrder` command field typed by it stay unresolved"}
+  "web/src/examples/erp/sales.ddd :: nobody-knows": {"n": 37, "why": "the records and handlers `has handlers` / `routes(of:)` splice are not fully typed by the pass", "issue": "#8074"},
+  "web/src/examples/erp/sales.ddd :: unknown{unresolved-name}": {"n": 8, "why": "the records and handlers `has handlers` / `routes(of:)` splice are not fully typed by the pass", "issue": "#8074"},
+  "web/src/examples/erp/sales.ddd :: unknown{unresolved-type}": {"n": 23, "why": "the records and handlers `has handlers` / `routes(of:)` splice are not fully typed by the pass; `cmd.shipTo` is an `Address` declared in a sibling file the check does not load", "issue": "#8074"}
 }
