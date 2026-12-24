@@ -172,6 +172,12 @@ function baseListFind(aggregate: AggregateIR | undefined): FindIR | undefined {
   };
 }
 
+/** The id a one-row action's handler loads its row by (`cmd.id` in
+ *  `let o = Order.get(cmd.id)`), or undefined when it loads none. */
+export function loadedById(handler: CommandHandlerIR | QueryHandlerIR): ExprIR | undefined {
+  return handler.statements.find(isByIdLoad)?.args[0];
+}
+
 /** The operation whose command `handler` runs in: the one operation its body
  *  runs on a loaded row when it does nothing else but answer the result,
  *  including an expected-failure result returned arm by arm

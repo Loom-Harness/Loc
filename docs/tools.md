@@ -239,7 +239,7 @@ decides.  The set lives in `src/diagnostics/advisory.ts`:
 | `loom.index-suggestion` | a query-filtered column with no covering leading-column index |
 | `loom.crud-hard-delete` | a `softDeletable` aggregate whose `crud` destroy is a hard `DELETE` |
 | `loom.aggregate-not-constructible` | an aggregate no code path can construct |
-| `loom.loop-gate-not-implied` | a loop over a list read calling a `when`-gated operation whose gate the read's predicate does not carry |
+| `loom.loop-gate-not-implied` | a loop over a list read calling a `when`-gated operation, or sending the command that runs one, whose gate the read's predicate does not carry |
 
 Every command that validates — `parse`, `generate system`, `verify`,
 `snapshot` — prints these through one printer, under `Suggestions (N):` with
@@ -414,7 +414,11 @@ looked like before.
   into its own root) are never counted or pruned.  Dot-entries (`.env`,
   `.git`, `.venv`), a build tool's directories (`node_modules`, `bin`, `obj`,
   `_build`, `deps`, `target`, `build`, `dist`, `out`, `__pycache__`) and
-  `.loomignore`d paths are skipped too.  A hand-written file you keep inside
+  `.loomignore`d paths are skipped too, as are
+  two kinds of file that are yours wherever they sit: the `*.crt` files in a
+  deployable's `certs/` ([Proxy CAs](#proxy-cas-sandboxed-builds)) and package
+  managers' lock files (`package-lock.json`, `mix.lock`, `uv.lock`, …).  A
+  hand-written file you keep inside
   a generated folder belongs in `.loomignore`: otherwise it is counted with
   the unproduced files and `--prune` deletes it.
 - **Hatch files** — the `extern` implementations, [`extern.md`](extern.md) —
@@ -1292,6 +1296,18 @@ erased it).  Use it only against a throwaway stack:
 export TEST_RESET_TOKEN=$(openssl rand -hex 16)
 TEST_RESET=1 <start each backend>     # backend: switch + token
 cd e2e && npm test                         # suite: same token
+```
+
+Under the generated compose stack, which passes neither variable to a backend,
+add them in a `docker-compose.override.yml` beside it (one entry per backend
+service), with `TEST_RESET_TOKEN` exported in the same shell:
+
+```yaml
+services:
+  api:
+    environment:
+      TEST_RESET: "1"
+      TEST_RESET_TOKEN: ${TEST_RESET_TOKEN:-}
 ```
 
 `E2E_RESET` chooses when it fires:

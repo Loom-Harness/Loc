@@ -68,7 +68,11 @@ import {
   isValueObject,
   type TemplateStr,
 } from "../../language/generated/ast.js";
-import { type ModelTextIndex, resolveModelText } from "../../language/model-text.js";
+import {
+  contextsReadBy,
+  type ModelTextIndex,
+  resolveModelText,
+} from "../../language/model-text.js";
 import { moneyLiteralText } from "../../language/money-literal.js";
 import { requiresGateExprs } from "../../language/op-gate-params.js";
 import {
@@ -96,7 +100,11 @@ import {
   COMMAND_NAME,
   type CommandMember,
   isCommandMember,
+  isServedMember,
   PRINCIPAL_COPY_MEMBER,
+  SERVED_MEMBERS,
+  SERVED_NAME,
+  type ServedMember,
 } from "../../util/observe-ambient.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
 import { CURRENT_TENANT_ACCESSOR, PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
@@ -155,10 +163,12 @@ import {
   findPortByName,
   findValueObjectByName,
   inAggregate,
+  inheritedFunction,
   lowerAtom,
   lowerCandidate,
   lowerType,
   markUnchecked,
+  SERVED_TYPE,
   USER_SHAPE_NAME,
   withLocal,
 } from "./lower-types.js";
@@ -212,10 +222,13 @@ export function setAmbientEnumIndex(index: ReadonlyMap<string, readonly string[]
 // `ambientEnumIndex`).  The validator resolves through the SAME
 // `src/language/model-text.ts`, so a path it accepted lowers to the key it
 // checked.
-let modelTextIndex: ModelTextIndex = new Map();
+let modelTextIndex: { index: ModelTextIndex; roots: readonly AstNode[] } = {
+  index: new Map(),
+  roots: [],
+};
 
-export function setModelTextIndex(index: ModelTextIndex): void {
-  modelTextIndex = index;
+export function setModelTextIndex(index: ModelTextIndex, roots: readonly AstNode[]): void {
+  modelTextIndex = { index, roots };
 }
 
 // Project-global index of TOP-LEVEL (ambient) helper `function`s, name →
@@ -642,7 +655,7 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     }
     return recv;
   }
-  // Probe: `command.<member>` and `currentUser.copy` in an `observe` body,
+  // Probe: `served.<member>`, `command.<member>` and `currentUser.copy` in an `observe` body,
   // where `command` is bound (`src/util/observe-ambient.ts`).  `command.<m>`
   // is a typed member of the invocation; `currentUser.copy` is its own ref,
   // not a principal member: it is null with no principal bound, so it
@@ -654,11 +667,23 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     isNameRef(chain.head) &&
     env.locals.get(COMMAND_NAME)?.kind === "command" &&
     ((chain.head.name === COMMAND_NAME && isCommandMember(first.member)) ||
+      (chain.head.name === SERVED_NAME &&
+        env.locals.get(SERVED_NAME)?.kind === "served" &&
+        isServedMember(first.member)) ||
       (chain.head.name === "currentUser" && first.member === PRINCIPAL_COPY_MEMBER))
   ) {
     let recv: ExprIR;
     let recvType: TypeIR;
-    if (chain.head.name === COMMAND_NAME) {
+    if (chain.head.name === SERVED_NAME) {
+      recvType = { kind: "primitive", name: SERVED_MEMBERS[first.member as ServedMember] };
+      recv = {
+        kind: "member",
+        receiver: { kind: "ref", name: SERVED_NAME, refKind: "served", type: SERVED_TYPE },
+        member: first.member,
+        receiverType: SERVED_TYPE,
+        memberType: recvType,
+      };
+    } else if (chain.head.name === COMMAND_NAME) {
       recvType = { kind: "primitive", name: COMMAND_MEMBERS[first.member as CommandMember] };
       recv = {
         kind: "member",
@@ -1044,10 +1069,11 @@ function applySuffixToRecv(
   }
   // `<Api>.<handler>` without parentheses, in a page or component: a named
   // route as a value (`OrgSwitch { mine: DeskApi.myMemberships }`), supplied
-  // its arguments by whoever reads it.
+  // its arguments by whoever reads it.  A workflow's start route is a form's
+  // operand, lowered below.
   if (!ms.call && env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
     const route = findApiRouteOperation(recv.name, ms.member);
-    if (route) {
+    if (route && !route.startsWorkflow) {
       return {
         recv: routeOpCall(recv.name, route, [], []),
         recvType: route.responseType ?? { kind: "primitive", name: "string" },
@@ -1561,6 +1587,32 @@ function applySuffixToRecv(
         recvType: opDef.responseType ?? { kind: "primitive", name: "string" },
       };
     }
+    // `<Api>.start<W>` named, as the operand of a `WorkflowForm`.
+    const start = findApiRouteOperation(recv.name, ms.member);
+    if (start?.startsWorkflow) {
+      return {
+        recv: {
+          kind: "call",
+          callKind: "page-api-op",
+          name: ms.member,
+          args: [],
+          pageApiOp: {
+            apiName: recv.name,
+            operationId: start.id,
+            method: start.method,
+            path: start.path,
+            params: [],
+            errorStatuses: [],
+            kind: "route",
+            aggregate: "",
+            verb: start.id,
+            startsWorkflow: start.startsWorkflow,
+            bare: true,
+          },
+        },
+        recvType: { kind: "primitive", name: "string" },
+      };
+    }
   }
   // Following an `unchecked` id reads a row that may not exist: `X?`.
   const recvIr =
@@ -1781,7 +1833,9 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
   if (isNullLit(expr)) return lit("null", "null");
   if (isNowExpr(expr)) return lit("now", "now");
   if (isModelText(expr)) {
-    const r = resolveModelText(expr.kind ?? "label", expr.path, modelTextIndex);
+    const r = resolveModelText(expr.kind ?? "label", expr.path, modelTextIndex.index, () =>
+      contextsReadBy(expr, modelTextIndex.roots),
+    );
     // An unresolved path is already a `loom.model-text-*` error; lower to its
     // spelling so the rest of the pipeline stays total.
     if (!r.ok) return lit("string", expr.path.join("."));
@@ -3160,9 +3214,12 @@ function dataMemberRef(m: AstNode, name: string, isVo: boolean): ExprIR | undefi
   }
   if (isContainment(m) && m.name === name) {
     const partName = m.partType?.ref?.name ?? "Unknown";
+    const part: TypeIR = { kind: "entity", name: partName, declKind: "part" };
     const t: TypeIR = m.collection
-      ? { kind: "array", element: { kind: "entity", name: partName, declKind: "part" } }
-      : { kind: "entity", name: partName, declKind: "part" };
+      ? { kind: "array", element: part }
+      : m.optional
+        ? { kind: "optional", inner: part }
+        : part;
     return { kind: "ref", name, refKind: "this-prop", type: t };
   }
   if (isDerivedProp(m) && m.name === name) {
@@ -3466,6 +3523,7 @@ function resolveCallKind(
       }
     }
   }
+  if (inheritedFunction(env.aggregate, name)) return "function";
   // Value-object constructor (only when a context is in scope).
   if (env.ctx) {
     for (const m of env.ctx.members) {

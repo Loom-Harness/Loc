@@ -78,6 +78,7 @@ import {
   isMigration,
   isNameRef,
   isObjectLit,
+  isObserveDecl,
   isOperation,
   isPayloadDecl,
   isPortDecl,
@@ -207,6 +208,7 @@ import {
   collectContextLevelCapabilities,
   collectFilters,
   collectObservers,
+  collectReadObservers,
   collectSavePreconditions,
   collectStamps,
   EMPTY_CONTEXT_CAPABILITIES,
@@ -333,7 +335,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   }
   setAmbientEnumIndex(ambientEnumIndex);
   setComposedRoles(models);
-  setModelTextIndex(buildModelTextIndex(models));
+  setModelTextIndex(buildModelTextIndex(models), models);
   // Project-global index of TOP-LEVEL (ambient) helper `function`s —
   // declared at file root or inside a `system { }`, visible
   // workspace-wide.  Expression-form functions INLINE at every call site
@@ -1678,6 +1680,7 @@ function lowerContext(
   }
   // A handler's `n.patch(cmd)` is an operation of the aggregate it patches.
   addPatchOperations(aggregates, commandHandlers, payloads);
+  const readObservers = collectReadObservers(ctxCaps.readObserveDecls, env);
   // `policy {}` rules — a pure structural projection (`lower-policy.ts`);
   // composition is enrichment, validation phase ⑦.
   const {
@@ -1721,6 +1724,7 @@ function lowerContext(
     projections,
     retrievals,
     seeds,
+    ...(readObservers.length > 0 ? { readObservers } : {}),
     tests: contextTests,
     origin: originFor(ctx),
     policyReadLevels,
@@ -2030,6 +2034,7 @@ function lowerAggregate(
   const stamps = collectStamps(agg, inner, contextLevelCaps);
   const savePreconditions = collectSavePreconditions(agg, inner, contextLevelCaps);
   const observers = collectObservers(agg, inner, contextLevelCaps);
+  const readObservers = collectReadObservers(agg.members.filter(isObserveDecl), env);
   const capabilities = collectCapabilities(agg);
   return {
     name: agg.name,
@@ -2050,6 +2055,7 @@ function lowerAggregate(
     contextStamps: stamps,
     savePreconditions,
     ...(observers.length > 0 ? { observers } : {}),
+    ...(readObservers.length > 0 ? { readObservers } : {}),
     capabilities,
     persistedAs: menuValue(agg, "persistedAs") as "state" | "eventLog" | undefined,
     savingShape: layout.shape as import("../types/loom-ir.js").SavingShape | undefined,

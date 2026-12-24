@@ -73,6 +73,48 @@ QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, o
 `node scripts/codemod-scaffold-api.mjs <file>…` adds `api:` to existing headers: the api the ui binds
 (`api D: DeskApi`), else the first api of the system.
 
+### The scaffolded frame
+
+On the React/shadcn ui, `scaffold(…)` and `pages(of: …)` also write the ui's `frame:`, so `unfold` ejects
+it with the pages. The menu lists each aggregate's list, the workflows, then every page you wrote that
+has a route and no parameters. The banner holds the system's name, `OrgSwitch` when the ui's apis route
+the two reads of one tenancy that binds a `membership`, `LocaleSwitcher`, and under `auth: ui` a
+`SessionMenu` component that signs out.
+
+```ddd
+ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  page About { route: "/about" title: "About us" body: Text { "…" } }
+}
+```
+
+```ddd
+component SessionMenu() {
+  action leave() { signOut() }
+  body: Button { "Sign out", onClick: leave, variant: "secondary", testid: "sign-out" }
+}
+frame: Frame {
+  banner: { start: Anchor { "Pet Shop", to: Home() }, end: Group { LocaleSwitcher {}, SessionMenu {} } },
+  nav: Nav {
+    NavSection { "Aggregates", NavLink { Orders.List(), label: plural(Order), testid: "nav-orders" } },
+    NavSection { "Pages", NavLink { About(), testid: "nav-about" } },
+    testid: "nav-sidebar"
+  }
+}
+```
+
+```tsx
+// src/App.tsx
+<Frame hasBanner={ true } bannerEnd={<><LocaleSwitcher /><SessionMenu /></>} nav={<><nav data-testid="nav-sidebar" …>
+  <NavSection label={<>Aggregates</>}><NavLink to="/orders" data-testid="nav-orders">{ "Orders" }</NavLink></NavSection>
+  …
+```
+
+A `frame:` or a `component SessionMenu` you write yourself stands, and the macro writes none. A link to a
+page that declares `requires` is shown to a caller who passes it, as every `NavLink` is. `OrgSwitch` is
+left out when the backend reads the tenant from the path. A page whose name a primitive or component
+already has is linked by its route; when it is gated it gets no link and `loom.page-unlinked` names it.
+Another target keeps its generated shell.
+
 ### `pages(of: [Api])` — pages built from the apis a ui calls
 
 On the React/shadcn ui, `pages(of: [...])` takes apis. Every aggregate an api routes (the contexts of the
@@ -214,7 +256,9 @@ projection OrderTotals {
 
 A `ui` carrying `scaffold(...)` over the same context then grows its `Home`
 page a row of `Stat` tiles bound to that projection — a money tile through
-`Money`, since a `money` is a decimal.js `Decimal` client-side.
+`Money`, since a `money` is a decimal.js `Decimal` client-side.  A built-in
+`Money` field gets no sum of its own, because its rows may hold different
+currencies; a hand-written `<Agg>Totals` projection's money fields are tiles too.
 
 **Why a projection rather than a count in the page.** `.all` is paged by
 default, so counting rows in the browser counts *one page*; and the aggregation

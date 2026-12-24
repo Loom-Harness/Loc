@@ -88,7 +88,7 @@ describe("in-process event dispatch emission", () => {
     const start = wf.slice(wf.indexOf("orderFulfillmentStartOrderPlaced"));
     expect(start).toMatch(/const key = p\.order;/);
     expect(start).toMatch(
-      /const state = \(await loadOrderFulfillment\(db, key\)\) \?\? \{ orderId: key, attempts: 0 \};/,
+      /const state: OrderFulfillmentState = \(await loadOrderFulfillment\(db, key\)\) \?\? \{ orderId: key, attempts: 0 \};/,
     );
     expect(start).toContain("await saveOrderFulfillment(db, state);");
 

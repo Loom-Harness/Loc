@@ -1,0 +1,324 @@
+{
+  "case": "optional-bool-create",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/replies",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/replies/{id}",
+      "status": 200,
+      "body": {
+        "agreed": null,
+        "code": "a",
+        "id": "<volatile:key>",
+        "seen": false
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/replies/{id}",
+      "status": 200,
+      "body": {
+        "agreed": null,
+        "code": "a",
+        "id": "<volatile:key>",
+        "seen": false
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/replies",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/replies/{id}",
+      "status": 200,
+      "body": {
+        "agreed": null,
+        "code": "b",
+        "id": "<volatile:key>",
+        "seen": false
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/replies",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/replies/{id}",
+      "status": 200,
+      "body": {
+        "agreed": false,
+        "code": "c",
+        "id": "<volatile:key>",
+        "seen": false
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/replies/{id}/answer",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/replies/{id}",
+      "status": 200,
+      "body": {
+        "agreed": true,
+        "code": "c",
+        "id": "<volatile:key>",
+        "seen": false
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/replies/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/replies/{id}",
+      "status": 200,
+      "body": {
+        "agreed": null,
+        "code": "c",
+        "id": "<volatile:key>",
+        "seen": true
+      }
+    },
+    {
+      "seq": 11,
+      "method": "DELETE",
+      "path": "/api/replies/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/replies",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "agreed": null,
+            "code": "a",
+            "id": "<volatile:key>",
+            "seen": false
+          },
+          {
+            "agreed": null,
+            "code": "c",
+            "id": "<volatile:key>",
+            "seen": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/replies?dir=&sort=",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "agreed": null,
+            "code": "a",
+            "id": "<volatile:key>",
+            "seen": false
+          },
+          {
+            "agreed": null,
+            "code": "c",
+            "id": "<volatile:key>",
+            "seen": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/replies/{id}",
+      "status": 200,
+      "body": {
+        "agreed": null,
+        "code": "d",
+        "id": "<volatile:key>",
+        "seen": false
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/replies",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/one/x",
+      "status": 200,
+      "body": {
+        "agreed": null,
+        "code": "x",
+        "id": "<volatile:key>",
+        "seen": false
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/one/zz",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "not_found",
+        "instance": "/api/one/zz",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/replies",
+      "status": 409,
+      "body": {
+        "code": "problem.unique-conflict",
+        "detail": "A resource with these values already exists.",
+        "instance": "/api/replies",
+        "params": {
+          "type": "Consent.Reply"
+        },
+        "status": 409,
+        "title": "Conflict",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 409,
+      "body": {
+        "code": "problem.unique-conflict",
+        "detail": "A resource with these values already exists.",
+        "instance": "/api/notes",
+        "status": 409,
+        "title": "Conflict",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "PATCH",
+      "path": "/api/replies",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/replies",
+        "instance": "/api/replies",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/replies",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/replies",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/replies/{id}/answer",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Reply {id} not found",
+        "instance": "/api/replies/{id}/answer",
+        "params": {
+          "type": "Consent.Reply"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

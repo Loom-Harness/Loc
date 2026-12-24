@@ -40,6 +40,7 @@ export type RefKind =
   | "row" // the quantified row of an `exists <Agg> as <row> where …` (typed `entity{<Agg>}`)
   | "persisted" // `persisted` in a save-time precondition: the row as stored (typed `entity{<Agg>}`)
   | "command" // `command` in an `observe` body: the invocation the write runs in (`src/util/observe-ambient.ts`)
+  | "served" // `served` in a read observer's body: the row an answer serves (`src/util/observe-ambient.ts`)
   | "principal-copy" // `currentUser.copy` in an `observe` body: the copy of the caller, json or null
   | "unknown";
 
@@ -204,9 +205,7 @@ export type ExprIR = (
   | {
       kind: "object";
       fields: { name: string; value: ExprIR }[];
-      /** The optional fields a constructed `command` leaves out, which stay
-       *  absent (a partial update keeps their stored value) rather than become
-       *  `null`.  A backend that types the record declares them. */
+      /** Optional fields a constructed `command` leaves out: absent, not `null`. */
       absent?: { name: string; type: TypeIR }[];
     }
   | {
@@ -715,9 +714,10 @@ export type CallTarget =
         kind: "create" | "getById" | "destroy" | "operation" | "gateProbe" | "find" | "route";
         /** The aggregate the operation belongs to; empty for an explicit `route`. */
         aggregate: string;
-        /** What the operation is called on its aggregate: `create`, `byId`, `delete`, the
-         *  operation's own name, or the find's name (`all` for the list). */
+        /** Its name on the aggregate: `create`, `byId`, `delete`, its own, or the find's (`all`: the list). */
         verb: string;
+        /** The workflow a `route` operand starts (`WorkflowForm { SalesApi.startShip }`). */
+        startsWorkflow?: string;
         /** What an explicit `route` answers: its handler's return type.  Absent on every other kind. */
         responseType?: TypeIR;
         /** The operation is NAMED, not called (`OperationForm { SalesApi.shipOrder }`): the form

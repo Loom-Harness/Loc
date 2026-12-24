@@ -61,6 +61,7 @@ import { workflowRouteErrorStatuses } from "../ir/plan/workflow-route-status.js"
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
+  PAGED_DIRECTIONS,
   PAGED_MAX_PAGE,
   PAGED_MAX_PAGE_SIZE,
   pagedReturn,
@@ -82,7 +83,6 @@ import type {
   WorkflowIR,
 } from "../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../ir/types/projection.js";
-import { workflowEmitsCommandRoute } from "../ir/types/queries.js";
 import { peelCollection, peelNullable, wireTypeInfo } from "../ir/types/wire-types.js";
 import {
   type ApiOperationIR,
@@ -99,6 +99,7 @@ import {
   foreignValueTypes,
   withForeignValueTypes,
 } from "../ir/util/foreign-event-types.js";
+import { routedAbsenceAnswers404 } from "../ir/util/handler-contracts.js";
 import { joinReadFieldNames } from "../ir/util/join-read.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
@@ -123,6 +124,7 @@ import { reasonPhrase, successPhrase } from "../ir/util/wire-policy.js";
 import {
   commandCreateEntryResult,
   commandCreateResult,
+  commandStarts,
   workflowRunPath,
 } from "../ir/util/workflow-command-route.js";
 import { descriptorFor, factsFor } from "../platform/metadata.js";
@@ -217,6 +219,15 @@ function nullable(s: Schema): Schema {
   return { anyOf: [s, { type: "null" }] };
 }
 
+/** `s` or null, where a caller may be answered null.  A frozen backend's
+ *  reference leaves a component reference as it is. */
+function nullableAnswer(s: Schema, live: boolean): Schema {
+  if (live && typeof s.$ref === "string") return { anyOf: [s, { type: "null" }] };
+  // A value set admits null only by listing it.
+  if (live && Array.isArray(s.enum)) return { ...nullable(s), enum: [...s.enum, null] };
+  return nullable(s);
+}
+
 /** The JSON Schema of a wire type, in one direction. */
 function schemaFor(t: TypeIR, dir: Direction, used: Used): Schema {
   if (t.kind === "union") return unionSchema(unionMembers(t.variants, used.ctx), used);
@@ -228,7 +239,7 @@ function schemaFor(t: TypeIR, dir: Direction, used: Used): Schema {
   const info = wireTypeInfo(t, dir === "response" ? "response" : "request");
   if (info.isNullable) {
     const s = schemaFor(peelNullable(t), dir, used);
-    return used.live && typeof s.$ref === "string" ? { anyOf: [s, { type: "null" }] } : nullable(s);
+    return nullableAnswer(s, used.live);
   }
   if (info.isCollection) return { type: "array", items: schemaFor(peelCollection(t), dir, used) };
   switch (info.refKind) {
@@ -345,7 +356,7 @@ function unionSchema(members: readonly UnionMember[], used: Used): Schema {
       } else if (m.shape === "record") {
         for (const f of m.fields) {
           const s: Schema = f.isId ? answeredId(used) : schemaFor(f.type, "response", used);
-          properties[f.name] = f.masked ? nullable(s) : s;
+          properties[f.name] = f.masked ? nullableAnswer(s, used.live) : s;
           if (!f.optional && !f.masked && f.type.kind !== "optional") required.push(f.name);
         }
       }
@@ -438,7 +449,7 @@ function pagedSchema(paged: { arg: TypeIR; name: string }, doc: Document): void 
 }
 
 /** The paging controls a paged read parses beside its own parameters. */
-function pagingParameters(sort: Schema): Schema[] {
+function pagingParameters(sort: Schema, live: boolean): Schema[] {
   return [
     {
       name: "page",
@@ -458,7 +469,17 @@ function pagingParameters(sort: Schema): Schema[] {
       },
     },
     { name: "sort", in: "query", required: false, schema: sort },
-    { name: "dir", in: "query", required: false, schema: { type: "string", default: "asc" } },
+    {
+      name: "dir",
+      in: "query",
+      required: false,
+      // A frozen backend takes any text and reads all but `desc` as `asc`.
+      schema: {
+        type: "string",
+        ...(live ? { enum: [...PAGED_DIRECTIONS] } : {}),
+        default: "asc",
+      },
+    },
   ];
 }
 
@@ -551,11 +572,14 @@ function findParameters(op: ApiOperationIR, agg: AggregateIR, doc: Document): Sc
   }));
   if (pagedReturn(find.returnType)) {
     out.push(
-      ...pagingParameters({
-        type: "string",
-        enum: [...sortableFields(agg), ""],
-        default: pagedSortDefault(find),
-      }),
+      ...pagingParameters(
+        {
+          type: "string",
+          enum: [...sortableFields(agg), ""],
+          default: pagedSortDefault(find),
+        },
+        doc.used.live,
+      ),
     );
   }
   return out;
@@ -662,7 +686,7 @@ function polymorphicRead(
   if (op.kind === "find") {
     // The base read pages over every concrete's rows in one global order, so
     // it takes the paging controls and no sort.
-    operation.parameters = pagingParameters({ type: "string" }).filter(
+    operation.parameters = pagingParameters({ type: "string" }, doc.used.live).filter(
       (p) => p.name === "page" || p.name === "pageSize",
     );
     const paged = {
@@ -758,11 +782,14 @@ function explicitRoutes(
         const stream = eventStreamReadStmt(h) !== undefined;
         const sortColumns = pagedRunSortColumns(h, ctx);
         parameters.push(
-          ...pagingParameters({
-            type: "string",
-            ...(sortColumns ? { enum: [...sortColumns] } : {}),
-            default: pagedRunSortDefault(h, ctx),
-          }).filter((p) => !stream || (p.name !== "sort" && p.name !== "dir")),
+          ...pagingParameters(
+            {
+              type: "string",
+              ...(sortColumns ? { enum: [...sortColumns] } : {}),
+              default: pagedRunSortDefault(h, ctx),
+            },
+            doc.used.live,
+          ).filter((p) => !stream || (p.name !== "sort" && p.name !== "dir")),
         );
       }
       const operation: Schema = { tags: [api.name], operationId: camelId(opHandler(h.name)) };
@@ -846,7 +873,11 @@ function explicitRoutes(
           content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } },
         };
       }
-      const responses = returnResponse(h.returnType, doc);
+      // A miss of a single-row `T?` answers the declared 404, so its 200 is the row.
+      const responses = returnResponse(
+        routedAbsenceAnswers404(h, ctx) ? peelNullable(h.returnType as TypeIR) : h.returnType,
+        doc,
+      );
       // A result of type `X id` is sent as `{"id": …}` at the status the api
       // declares for the route (`routeSuccess`), as the served route answers it.
       const success = routeSuccess(api, route, h);
@@ -921,11 +952,10 @@ function workflowRoutes(
   doc: Document,
 ): void {
   const base = `${API_BASE_PATH}/workflows`;
-  for (const wf of ctx.workflows) {
-    const wfPath = `${base}/${snake(wf.name)}`;
+  for (const { wf, beside } of ctx.workflows.flatMap(commandStarts)) {
     const runPath = `${API_BASE_PATH}${workflowRunPath(wf)}`;
-    if (workflowEmitsCommandRoute(wf) && servesDerivedRoute(ctx, "post", runPath)) {
-      const name = reqName({ kind: "workflow", workflow: wf.name });
+    if (servesDerivedRoute(ctx, "post", runPath)) {
+      const name = reqName({ kind: "workflow", workflow: wf.name, create: beside });
       const request = workflowRequestParams(wf, ctx);
       publish(
         doc,
@@ -954,7 +984,7 @@ function workflowRoutes(
       for (const st of workflowRouteErrorStatuses(wf, ctx, contexts)) responses[st] ??= problem(st);
       addOperation(doc, runPath, "post", {
         tags: ["workflows"],
-        operationId: camelId(opWorkflow(wf.name)),
+        operationId: camelId(opWorkflow(wf.name, beside)),
         requestBody: {
           content: json(ref(name)),
           required: !commandBodyOptional(request),
@@ -962,6 +992,9 @@ function workflowRoutes(
         responses,
       });
     }
+  }
+  for (const wf of ctx.workflows) {
+    const wfPath = `${base}/${snake(wf.name)}`;
     if (wf.instanceWireShape) {
       instanceSchemas(wf, doc);
       const statuses = workflowInstanceRouteStatuses(wf, ctx);
@@ -1131,9 +1164,10 @@ function queryRowSchema(p: ProjectionIR, doc: Document): Schema {
           ? { type: "string", enum: [...e.values] }
           : schemaFor(f.type, "response", doc.used);
     const absent = joined.has(f.name);
-    properties[f.name] = absent ? nullable(s) : s;
-    if (!absent && (f.source === "id" || (!f.optional && f.type.kind !== "optional")))
-      required.push(f.name);
+    const optional = f.optional || f.type.kind === "optional";
+    properties[f.name] =
+      absent || (doc.used.live && optional) ? nullableAnswer(s, doc.used.live) : s;
+    if (!absent && (f.source === "id" || !optional)) required.push(f.name);
   }
   return { type: "object", properties, required };
 }
@@ -1177,7 +1211,7 @@ function entityResponses(ctx: EnrichedBoundedContextIR, doc: Document): void {
       // An optional contained part is a row the record marks optional rather
       // than an optional type: the server answers `null` for an unset one.
       const unset = r.optional && doc.used.live && typeof s.$ref === "string";
-      properties[r.name] = unset ? { anyOf: [s, { type: "null" }] } : masked ? nullable(s) : s;
+      properties[r.name] = unset || masked ? nullableAnswer(s, doc.used.live) : s;
       if (!r.optional && !masked && r.type.kind !== "optional") required.push(r.name);
     }
     publish(doc, SCHEMA_NAMES.response(name), { type: "object", properties, required });

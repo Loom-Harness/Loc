@@ -2,6 +2,7 @@ import { jsGlobal } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
 import { eventRowClassOf } from "../../../generator/typescript/emit/mikroorm.js";
+import { storedValueObject } from "../../../generator/typescript/emit/value-objects.js";
 import { renderTsExpr, renderTsType } from "../../../generator/typescript/render-expr.js";
 import {
   eventToDataFn,
@@ -22,6 +23,7 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
+import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 
 // ---------------------------------------------------------------------------
 // Event-sourced workflows on Hono (workflow-and-applier.md A2-S5b) — the saga
@@ -80,6 +82,14 @@ function initialValueFor(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
       return "[]";
     case "id":
       return `"" as ${renderTsType(z.type)}`;
+    case "valueobject": {
+      // Built as a stored one is: a zero need not satisfy its invariants.
+      const vo = findValueObjectInScope(ctx, z.name);
+      const args = (vo?.fields ?? []).map((f) =>
+        f.optional || f.type.kind === "optional" ? "null" : initialValueFor(f.type, ctx),
+      );
+      return storedValueObject(vo, z.name, args.join(", "));
+    }
     default:
       return `""`;
   }

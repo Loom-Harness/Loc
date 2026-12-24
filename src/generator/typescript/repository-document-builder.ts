@@ -1,6 +1,6 @@
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
-import { rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
+import { type ReadRestriction, rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   AggregateIR,
@@ -14,6 +14,7 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
+import { directParentName } from "../../ir/util/containment-parent.js";
 import { findValueObjectInScope, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.js";
 import { lines } from "../../util/code-builder.js";
@@ -290,7 +291,10 @@ export function buildDocumentRepositoryFile(
     ...agg.parts.flatMap((p) => [entityToDocFn(p, ctx), ""]),
     entityFromDocFn(agg, true, agg.name, ctx),
     "",
-    ...agg.parts.flatMap((p) => [entityFromDocFn(p, false, agg.name, ctx), ""]),
+    ...agg.parts.flatMap((p) => [
+      entityFromDocFn(p, false, directParentName(agg, p.name, agg.name), ctx),
+      "",
+    ]),
   );
 
   // Import narrowing — mirror buildRepositoryFile so the file header
@@ -406,8 +410,10 @@ export function documentCapabilityBody(
   ctx: EnrichedBoundedContextIR,
   varName: string,
   bypass?: FilterBypass,
+  /** The restrictions to render; absent, every one. */
+  applies?: (r: ReadRestriction) => boolean,
 ): string | null {
-  const preds = allContextFilterEntries(agg, ctx, bypass).map(
+  const preds = allContextFilterEntries(agg, ctx, bypass, applies).map(
     (e) =>
       `(${renderTsExpr(desugarAuthzFilterInApp(e.predicate, agg.name), { thisName: varName })})`,
   );
@@ -425,7 +431,7 @@ export function documentCapabilityBody(
  *  `false` literal, which callers should special-case into an unconditional
  *  not-found rather than emitting `if (!(false))`. */
 export function documentWriteScopeBody(agg: EnrichedAggregateIR, varName: string): string | null {
-  const guard = rowScopeWriteGuard(agg);
+  const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
   return renderTsExpr(desugarAuthzFilterInApp(guard.predicate, agg.name), {
     thisName: varName,
@@ -436,7 +442,7 @@ export function documentWriteScopeBody(agg: EnrichedAggregateIR, varName: string
  *  on X }`) — the in-app form is the constant `false`, so a command load can
  *  answer not-found without loading anything. */
 export function writeScopeDeniesAll(agg: EnrichedAggregateIR): boolean {
-  return rowScopeWriteGuard(agg)?.deniesAll === true;
+  return rowScopeWriteGuard(agg, { split: true })?.deniesAll === true;
 }
 
 /** The `getById` body lines for a BLOB shape (`shape: document`, event-sourced
@@ -461,7 +467,7 @@ export function blobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): reado
   }
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
-    pred && rowScopeWriteGuard(agg)?.usesPrincipal
+    pred && rowScopeWriteGuard(agg, { split: true })?.usesPrincipal
       ? [`    const currentUser = requireCurrentUser();`]
       : [];
   return [
@@ -705,7 +711,8 @@ export function entityToDocFn(
 export function entityFromDocFn(
   entity: AggregateIR | EntityPartIR,
   isRoot: boolean,
-  rootName: string,
+  /** The entity whose id a part's `parentId` is: the part that contains it, else the root. */
+  parentName: string,
   ctx: EnrichedBoundedContextIR,
 ): string {
   const fnName = `${N.stem(entity.name)}FromDoc`;
@@ -717,7 +724,7 @@ export function entityFromDocFn(
   // next update.  Parity with the python document repo (`_x_from_doc(raw, version)`).
   const versionedRoot = isRoot && rowVersionGuarded(entity as EnrichedAggregateIR);
   const entries: string[] = [`id: ${T.Ids}.${entity.name}Id(d.id)`];
-  if (!isRoot) entries.push(`parentId: ${T.Ids}.${rootName}Id(d.parentId)`);
+  if (!isRoot) entries.push(`parentId: ${T.Ids}.${parentName}Id(d.parentId)`);
   for (const f of entity.fields) {
     if (versionedRoot && f.name === ROW_VERSION_FIELD) {
       entries.push(`${ROW_VERSION_FIELD}: rowVersion`);

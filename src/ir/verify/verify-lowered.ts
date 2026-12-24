@@ -39,6 +39,7 @@ import type {
   PageIR,
   ParamIR,
   ProjectionIR,
+  ReadObserverIR,
   StmtIR,
   StoreIR,
   TestIR,
@@ -51,6 +52,7 @@ import type {
 import { aggregateArg, allContexts } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
 import type { DeclaredSystemIR } from "../types/system.js";
+import { uiContextsByPrecedence } from "../util/ui-contexts.js";
 import {
   walkExprChildren,
   walkExprDeep,
@@ -91,6 +93,9 @@ interface ContextIndex {
    *  two contexts maps to `undefined`: no claim is made about it. */
   modelWide: {
     aggregates: ReadonlyMap<string, AggregateIR | undefined>;
+    /** The base each aggregate `extends`, looked up in its own context: a ui
+     *  over several contexts has no context of its own to look in. */
+    bases: ReadonlyMap<AggregateIR, AggregateIR>;
     parts: ReadonlyMap<string, EntityPartIR | undefined>;
     valueObjects: ReadonlyMap<string, ValueObjectIR | undefined>;
     /** Every context's enums (a sibling context's are folded in only at
@@ -118,8 +123,16 @@ function mergedEnums(enums: readonly EnumIR[]): Map<string, Set<string>> {
 function indexModel(model: LoomModel): ContextIndex["modelWide"] {
   const ctxs = allContexts(model);
   const aggregates = ctxs.flatMap((c) => c.aggregates);
+  const bases = new Map<AggregateIR, AggregateIR>();
+  for (const c of ctxs) {
+    for (const a of c.aggregates) {
+      const base = c.aggregates.find((b) => b.name === a.extendsAggregate);
+      if (base) bases.set(a, base);
+    }
+  }
   return {
     aggregates: uniqueByName(aggregates),
+    bases,
     parts: uniqueByName(aggregates.flatMap((a) => a.parts)),
     valueObjects: uniqueByName([...model.rootValueObjects, ...ctxs.flatMap((c) => c.valueObjects)]),
     enums: mergedEnums([...model.rootEnums, ...ctxs.flatMap((c) => c.enums)]),
@@ -158,7 +171,7 @@ function aggregateChain(agg: AggregateIR, index: ContextIndex): AggregateIR[] {
   for (let a: AggregateIR | undefined = agg; a && !seen.has(a.name); ) {
     seen.add(a.name);
     chain.push(a);
-    a = a.extendsAggregate ? index.aggregates.get(a.extendsAggregate) : undefined;
+    a = index.modelWide.bases.get(a);
   }
   return chain;
 }
@@ -227,6 +240,8 @@ interface BodyScope {
   /** Set for an `observe` body, the one body `command` and
    *  `currentUser.copy` name. */
   observer?: boolean;
+  /** Set for a read observer's body, the one body `served` names. */
+  served?: boolean;
 }
 
 /** What a ui (or test) body may name beyond its own bindings.  The page walker
@@ -422,6 +437,9 @@ function verifyRef(
       return;
     case "persisted":
       if (!scope.persisted) miss("stored row (outside a save-time precondition)");
+      return;
+    case "served":
+      if (!scope.served) miss("served row (outside an `observe onRead | onDisclose` body)");
       return;
     case "command":
     case "principal-copy":
@@ -622,6 +640,7 @@ export function verifyLoweredModel(model: LoomModel): LoweringViolation[] {
   for (const ctx of allContexts(model)) {
     const index = indexContext(model, ctx, modelWide);
     for (const agg of ctx.aggregates) verifyAggregate(agg, index, out);
+    verifyReadObservers(ctx.readObservers, ctx.name, index, out);
     for (const vo of ctx.valueObjects) verifyValueObject(vo, index, `${ctx.name}.${vo.name}`, out);
     for (const wf of ctx.workflows) verifyWorkflow(wf, index, out);
     for (const repo of ctx.repositories) {
@@ -760,7 +779,34 @@ function verifyAggregate(agg: AggregateIR, index: ContextIndex, out: LoweringVio
       [o.guard],
       out,
     );
+  verifyReadObservers(agg.readObservers, `${index.ctx.name}.${agg.name}`, index, out);
   for (const part of agg.parts) verifyPart(part, index, out);
+}
+
+/** A read observer has no host row: it names `served`, `command` and the
+ *  caller, and no member of anything. */
+function verifyReadObservers(
+  observers: readonly ReadObserverIR[] | undefined,
+  where: string,
+  index: ContextIndex,
+  out: LoweringViolation[],
+): void {
+  for (const o of observers ?? [])
+    verifyBody(
+      {
+        where: `${where}.observe on ${o.events.join(",")}`,
+        index,
+        params: new Set(),
+        functions: new Set(),
+        operations: new Set(),
+        ...(o.origin ? { origin: o.origin } : {}),
+        observer: true,
+        served: true,
+      },
+      o.body,
+      [o.guard],
+      out,
+    );
 }
 
 function verifyPart(part: EntityPartIR, index: ContextIndex, out: LoweringViolation[]): void {
@@ -1088,9 +1134,15 @@ function verifyUiBodies(
   if (ctxs.length === 0 || sys.uis.length === 0) return;
   // A ui spans every context of its system; the model-wide maps resolve its
   // receivers' types.
-  const index = indexContext(model, ctxs[0]!, modelWide);
+  const base = indexContext(model, ctxs[0]!, modelWide);
   const ui = uiFacet(model, sys);
   for (const u of sys.uis) {
+    const aggregates = uiContextsByPrecedence(sys, u.name).flatMap((c) => c.aggregates);
+    const index: ContextIndex = {
+      ...base,
+      aggregates: new Map(aggregates.map((a) => [a.name, a])),
+      parts: new Map(aggregates.flatMap((a) => a.parts.map((p) => [p.name, p] as const))),
+    };
     const functions = names(u.functions);
     const hosts: (PageIR | ComponentIR | StoreIR)[] = [...u.pages, ...u.components, ...u.stores];
     for (const h of hosts) {

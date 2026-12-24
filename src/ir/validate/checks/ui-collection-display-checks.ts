@@ -33,6 +33,7 @@ import {
   rowSetLambdaParam,
 } from "../../util/collection-op-site.js";
 import { richTextMessage } from "../../util/icu-message.js";
+import { routedProjectionName } from "../../util/projection-read.js";
 import { typeLabel } from "../../util/type-label.js";
 import {
   walkExprChildren,
@@ -405,6 +406,39 @@ export function checkControlledModalOpForm(
         }),
         source: where,
         origin: host.origin,
+      });
+    });
+  }
+}
+
+/** `OperationForm` reads one of three shapes: `of: <Agg>, op: <operation>`,
+ *  `<record>.<operation>` or `<Api>.<operation>`.  Any other (`of:
+ *  Order.update`) renders no form on any frontend, so it is refused. */
+export function checkOperationFormShape(
+  host: PageIR | ComponentIR,
+  where: string,
+  diags: LoomDiagnostic[],
+): void {
+  for (const root of walkerRenderedExprs(host)) {
+    walkRenderedPrimitives(root, (e) => {
+      if (e.name !== "OperationForm") return;
+      const named = (name: string): ExprIR | undefined => e.args[(e.argNames ?? []).indexOf(name)];
+      const target = positionalArgsOf(e)[0];
+      const byName = named("of")?.kind === "ref" && named("op")?.kind === "ref";
+      const byRecord = target?.kind === "member" && target.receiver.kind === "ref";
+      const byApi =
+        target?.kind === "call" && target.callKind === "page-api-op" && !!target.pageApiOp.bare;
+      if (byName || byRecord || byApi) return;
+      diags.push({
+        severity: "error",
+        code: "loom.page-primitive-arg-invalid",
+        message: diagMessage("loom.page-primitive-arg-invalid", {
+          name: e.name,
+          expected:
+            "`of: <Aggregate>, op: <operation>`, `<record>.<operation>` or `<Api>.<operation>`",
+        }),
+        source: where,
+        origin: e.origin ?? host.origin,
       });
     });
   }
@@ -879,15 +913,15 @@ export function checkChartArgs(
         source: where,
       });
     }
-    // `of:` must be `<ApiHandle>.<Projection>` naming a readable GROUPED
-    // projection — the LIST-shaped read the chart plots one point/bar per row
+    // `of:` must name a readable GROUPED projection, as `<ApiHandle>.<Projection>`
+    // or as the api's read of it (`SalesApi.list<Projection>()`) — the LIST-shaped read the chart plots one point/bar per row
     // of.  A singleton returns ONE object (nothing to plot); a keyed/folded
     // projection has no frontend client at all (F3 above).
     const of = namedArg(e, "of");
     const projName =
       of?.kind === "member" && of.receiver.kind === "ref" && handles.has(of.receiver.name)
         ? of.member
-        : undefined;
+        : routedProjectionName(of);
     const proj = projName !== undefined ? projections.get(projName) : undefined;
     const grouped = projName !== undefined && groupedReadable.has(projName);
     if (!grouped) {

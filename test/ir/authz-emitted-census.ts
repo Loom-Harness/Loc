@@ -52,6 +52,7 @@ import {
   type WorkflowStmtIR,
 } from "../../src/ir/types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-lifecycle.js";
+import { requestRecordFor } from "../../src/ir/util/handler-contracts.js";
 import { tableOwnerName } from "../../src/ir/util/inheritance.js";
 import { lifecycleGates } from "../../src/ir/util/op-gates.js";
 import { principalTerm } from "../../src/ir/util/principal-term.js";
@@ -1658,7 +1659,11 @@ export function gateFacts(model: LoomModel): GateFact[] {
             out.push({
               key: `handler ${h.name}`,
               details: [`Forbidden: ${src}`],
-              anchors: [h.name],
+              // A handler a `send` reaches is emitted under its record's name.
+              anchors: [
+                h.name,
+                ...h.params.map((p) => requestRecordFor(p.type, ctx)?.name ?? h.name),
+              ],
             });
           }
         }
