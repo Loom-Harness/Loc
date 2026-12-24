@@ -74,9 +74,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // carries `can` only where a permission query `can o.op()` lowered to it, and
   // `exposed` only where the author wrote `exposed(…)`; a
   // page's api call carries `paged` only on a list read that answers one page and
-  // `responseType` only on an explicit route, and `tenantLink` only on a link to a
-  // link-only route in a ui with a tenant switcher.
-  "expr.ts": 42,
+  // `responseType` only on an explicit route, `answersId` only on a `create` call,
+  // and `tenantLink` only on a link to a link-only route in a ui with a tenant
+  // switcher.
+  "expr.ts": 43,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
@@ -123,7 +124,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
 
   // `TypeIR.primitive.max`: present only on a `bytes(max: N)`.
   // Kept: `unchecked` on the `id` arm is absent on a checked reference.
-  "types.ts": 4,
+  "types.ts": 5, // `entity.createAnswer`: set only on what a `create` over an api answers
 
   // `RouteIR.sends`: present only on a `send <Ctx>.<Record>` route;
   // `UiIR.frames`: absent when the ui declares no `frame:`; `FrameIR.markup`:
@@ -131,7 +132,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // extern frame; `FrameIR.externPath`: present only on
   // `frame: extern from "<path>"`; `UiIR.subframes`: absent when the ui declares
   // no `subframe:`; `RouteIR.origin`: present only on a route a macro wrote.
-  "ui.ts": 18,
+  // `UiIR.readModelListeners`: absent when the ui listens to no read model.
+  "ui.ts": 19,
 
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote;
   // `CommandHandlerIR.isolation`: present only on `isolation(<level>)`;

@@ -198,6 +198,17 @@ The plan also decides:
   once, on one replica or on two at the same time.  A deployable whose
   consumers claim carries the inbox table and starts its purge at boot
   (`deployableNeedsInbox`).
+- **One application however many replicas.** Rabbitmq and kafka hand a message
+  to one replica of a deployable (its consumer group). Redis pub/sub has no
+  group and hands every replica a copy, so on node the listeners of an event a
+  redis broadcast binding carries claim its envelope id in the consumer inbox,
+  and one replica applies it. The browser stream still writes on every replica.
+
+```ts
+// the fold, on each replica
+const claimed = await tx.execute(sql`insert into __inbox (consumer, event_id, received_at) values (…) on conflict do nothing`);
+if (claimed.rows.length === 0) return;
+```
 
 `test/system/channel-plan-census.test.ts` ratchets the emitter code that still
 derives these answers itself; the count only goes down.
@@ -357,7 +368,9 @@ operations.  Both are refused (403) until a `policy` line opens them: `read
 DeadLetter requires …` for the reads, `write DeadLetter requires …` for
 `retry()` and `discard()`.  `retry()` gives the row a
 fresh attempt budget and the relay delivers it as its original origin;
-`discard()` drops it, releasing the later rows it held back.
+`discard()` drops it, releasing the later rows it held back.  How many rows are parked is scraped from
+`/metrics` as `outbox_parked_deliveries{listener="<destination>"}`, read from
+the outbox at each scrape and summed over every tenant.
 
 A deployable hosts the durable channels of at most one context: a second one
 brings a second `DeadLetter`, which the generated project cannot hold
@@ -436,6 +449,67 @@ true), auth-provisioned the same way as compose. `CHANNEL_*_URL` rides
 the shared chart Secret with an in-cluster default and a per-deployable
 `.Values.<deployable>.channels.<ENV>` override for managed brokers. See
 [`kubernetes.md`](kubernetes.md) § Broker channels.
+
+## Browser listeners on reconnect
+
+The stream replays nothing. When it reopens (a dropped connection, or the
+server closing it after its lifetime), a React ui with a live design pack
+refetches every query on screen once.
+
+```ts
+// src/components/RealtimeHandlers.tsx
+return subscribeRealtime(onEvent, () => {
+  void qc.invalidateQueries();
+});
+```
+
+## Completion notices
+
+A ui listens to a folded projection, or to a workflow with state, with `on <Name>.updated(k)`. After the fold saves a row, or a workflow's command or reaction commits an instance, the producing process tells the browser stream its key and nothing else; the browser reads the row through the authorised read. A handler supports `toast(<expr>)` and `refetch(…)`, with `k` bound to the key as text.
+
+```ddd
+projection OrderBoard keyed by order {
+  order: Order id
+  placed: int
+  on(e: OrderPlaced) { placed := placed + 1 }
+}
+ui Web { on OrderBoard.updated(k) { toast("board " + k)  refetch(OrderBoard) } … }
+```
+
+```ts
+// host/projections.ts
+publishNotice("OrderBoard.updated", await foldOrderPlacedIntoOrderBoard(db, event));
+
+// web/src/components/RealtimeHandlers.tsx
+case "OrderBoard.updated":
+  sonnerToast("board " + String(event.key ?? ""));
+  qc.invalidateQueries({ queryKey: ["projections","order_board"] });
+  qc.invalidateQueries({ queryKey: ["route"] });
+  break;
+```
+
+```ddd
+workflow Shipment requires currentUser.role == agent { orderId: Order id  steps: int … }
+ui Web { on Shipment.updated(k) { refetch(Shipment) } … }
+```
+
+```ts
+// http/workflows.ts — buffered until the writing transaction commits
+await events.dispatch(workflowNotice("Shipment.updated", String(__key)));
+
+// web/src/components/RealtimeHandlers.tsx
+case "Shipment.updated":
+  qc.invalidateQueries({ queryKey: ["workflow_instances","shipment"] });
+```
+
+A notice is under the gates of the read: the projection's `requires` and the read gates of the events it folds, or the workflow's `requires`. A caller those refuse receives nothing. A tenant's row or instance reaches only that tenant's browsers. A notice reaches every replica's browsers when the deployable lists a redis broadcast `channelSource`: the replicas pass notices to each other on a subject of the deployable's own (`noticeBackplane`), whatever that channel carries.
+
+```ts
+// host/boot.ts
+await connectNoticeBackplane(channelTransports.get("liveBus")!, "shop.orders.live.notices.d");
+```
+
+Without one a notice reaches only the browsers connected to the replica that did the work, and the validator warns (`loom.ui-event-single-replica`).
 
 ## Browser listeners across replicas
 

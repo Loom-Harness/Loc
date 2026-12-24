@@ -15,6 +15,7 @@ import {
   idColumnVsOperatingTenant,
   idColumnVsTenantColumn,
 } from "../../../ir/util/current-tenant.js";
+import { isParamTerm } from "../../../ir/util/param-term.js";
 import { principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
@@ -28,7 +29,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isReservedIdent } from "../../sql-reserved.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
-import { GUID_CLAIM_RE_LITERAL } from "../repository-find-predicate.js";
+import { GUID_CLAIM_RE_LITERAL, renderParamTerm } from "../repository-find-predicate.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -521,6 +522,8 @@ function predicateEntry(
   // has no FilterQuery key: it is decided in JS against the principal and
   // enters the query as a constant raw condition, built inside the object
   // literal like every other raw fragment here.
+  // A leaf the parameters alone decide is a constant raw condition too.
+  if (isParamTerm(inner)) return `[raw(${renderParamTerm(inner)} ? "1 = 1" : "1 = 0")]: []`;
   const pt = principalTerm(inner);
   if (pt) {
     const test = renderPrincipalTest(pt, {

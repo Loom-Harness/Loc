@@ -1,0 +1,3 @@
+event-sourcing.ddd d/ledger-api/account.routes.ts repository accounts/account.repository
+event-sourcing.ddd d/ledger-api/routes.ts host-schema host/schema
+event-sourcing.ddd d/ledger-api/routes.ts repository accounts/account.repository

@@ -1,0 +1,3 @@
+extern-501-scaffolded.ddd d/post-api/parcel.routes.ts repository post/parcel.repository
+extern-501-scaffolded.ddd d/post-api/routes.ts host-schema host/schema
+extern-501-scaffolded.ddd d/post-api/routes.ts repository post/parcel.repository

@@ -37,6 +37,7 @@ import {
   migrationChains,
 } from "../ir/plan/migration-chains.js";
 import { resolveProjectionFill } from "../ir/plan/projection-fill.js";
+import { type FoldRowSeed, foldRowSeeds } from "../ir/plan/projection-fold.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
 import {
   eventCompatibility,
@@ -112,7 +113,7 @@ import {
   resolveDataSourceConfig,
   resolveDataSourceForAggregate,
 } from "../ir/util/resolve-datasource.js";
-import { sqlLiteralColumnDefault } from "../ir/util/sql-renderable-expr.js";
+import { sqlLiteralColumnDefault, sqlRenderableExpr } from "../ir/util/sql-renderable-expr.js";
 import { resolveTableStepTarget } from "../ir/util/table-step-target.js";
 import {
   isValueCollectionType,
@@ -2025,6 +2026,129 @@ function projectionFillSteps(
   return out;
 }
 
+/** The columns this generation adds to folded projections that already hold
+ *  rows.  An old row gets what the model says it can: the value a `P := from …`
+ *  step computes from the stored row under its key, else what a new row starts
+ *  with (`foldRowSeeds`).  A start value is not the history the row never
+ *  folded, so each column filled that way is reported. */
+function projectionColumnSteps(
+  module: EnrichedSubdomainIR,
+  steps: readonly MigrationStep[],
+  options: BuildMigrationsOptions,
+  contexts: readonly EnrichedBoundedContextIR[],
+  schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
+): MigrationStep[] {
+  const table = (schema: string | undefined, name: string) =>
+    schema ? `${qIdent(schema)}.${qIdent(name)}` : qIdent(name);
+  const sql = (e: ExprIR) => renderSqlScalarExpr(e, { columnFor: (n) => snake(n) });
+  const voLookup: VoLookup = new Map(
+    module.contexts.flatMap((c) => valueObjectPool(c).map((v) => [v.name, v.fields] as const)),
+  );
+  const out: MigrationStep[] = [];
+  for (const ctx of module.contexts) {
+    for (const proj of ctx.projections.filter(isMaterializedProjection)) {
+      const added = new Map(
+        steps.flatMap((s) =>
+          s.op === "addColumn" && s.table === projectionTableName(proj)
+            ? [[s.column.name, s] as const]
+            : [],
+        ),
+      );
+      if (added.size === 0) continue;
+      const first = [...added.values()][0]!;
+      const target = table(first.schema, first.table);
+      const res = options.projectionFillIntents?.find((i) => i.projection === proj.name);
+      const resolved = res && resolveProjectionFill(contexts, res);
+      const fill = resolved?.ok ? resolved.plan.fill : undefined;
+      const key = fill?.columns.find((c) => c.field === proj.correlationField);
+      const seeds = new Map(foldRowSeeds(proj).map((s) => [s.field.name, s]));
+      const fromStart: string[] = [];
+      for (const field of proj.stateFields) {
+        if (field.name === proj.correlationField) continue;
+        const columns = isReferenceCollection(field.type)
+          ? [snake(field.name)]
+          : columnsForField({ ...field, optional: true }, voLookup, proj.name).map(
+              (m) => m.column.name,
+            );
+        const news = columns.filter((c) => added.has(c));
+        if (news.length === 0) continue;
+        const computed = key && fill?.columns.find((c) => c.field === field.name);
+        if (computed && fill) {
+          const sourceCtx = fill.sourceCtx;
+          const source = sourceCtx.aggregates.find((a) => a.name === fill.source)!;
+          const from = table(
+            schemaOf(source, sourceCtx),
+            aggregateTableName(source, sourceCtx.aggregates),
+          );
+          const match = [
+            `(${sql(key.value)}) = ${target}.${qIdent(snake(key.field))}`,
+            ...(fill.filter ? [`(${sql(fill.filter)})`] : []),
+            ...fill.tenantColumns.map((c) => `"__src".${qIdent(c)} = ${target}.${qIdent(c)}`),
+          ].join(" AND ");
+          const row = `FROM ${from} AS "__src" WHERE ${match}`;
+          out.push({
+            op: "sqlExec",
+            sql:
+              `UPDATE ${target} SET ${qIdent(news[0]!)} = (SELECT ${sql(computed.value)} ${row} LIMIT 1) ` +
+              `WHERE EXISTS (SELECT 1 ${row})`,
+          });
+        }
+        const seed = seeds.get(field.name);
+        // An optional field with no default starts null on a new row too.
+        if (!seed) continue;
+        // The add already carries a column default: Postgres filled the rows.
+        const bare = news.filter((c) => added.get(c)!.column.default === undefined);
+        if (bare.length > 0) {
+          const values = startValues(
+            seed,
+            bare.map((c) => added.get(c)!.column),
+          );
+          if (!values) throw new MigrationProjectionFillError(proj.name);
+          for (const [i, column] of bare.entries()) {
+            out.push({
+              op: "sqlExec",
+              sql: `UPDATE ${target} SET ${qIdent(column)} = ${values[i]} WHERE ${qIdent(column)} IS NULL`,
+            });
+          }
+        }
+        if (!computed) fromStart.push(field.name);
+      }
+      if (fromStart.length > 0) {
+        const message = diagMessage("loom.migration-projection-column-start", {
+          name: proj.name,
+          fields: fromStart.join("', '"),
+        });
+        out.push({ op: "sqlComment", comment: message });
+        options.warnings?.push({
+          code: "loom.migration-projection-column-start",
+          module: module.name,
+          message,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** The SQL a new row's start of one field is, per column; `undefined` when
+ *  the default has no SQL form. */
+function startValues(seed: FoldRowSeed, columns: readonly ColumnShape[]): string[] | undefined {
+  const sql = (e: ExprIR) => renderSqlScalarExpr(e, { columnFor: (n) => snake(n) });
+  if (seed.kind === "zero") {
+    const zero = { int: "0", decimal: "0", money: "0", bool: "false", string: "''" } as const;
+    return columns.map((c) =>
+      seed.zero === "list" ? (emptyCollectionDefault(c) ?? "'[]'") : zero[seed.zero],
+    );
+  }
+  const expr = seed.expr;
+  if (columns.length === 1 && sqlRenderableExpr(expr) === true) return [sql(expr)];
+  // A value object's default is a constructor: one column per argument.
+  if (expr.kind === "call" && expr.args.length === columns.length) {
+    if (expr.args.every((a) => sqlRenderableExpr(a) === true)) return expr.args.map(sql);
+  }
+  return undefined;
+}
+
 /** Raised when a generation changes a stored event so that payloads already in
  *  the log no longer read (`eventCompatibility`).  Breaking-for-data: a
  *  {@link MigrationDestructiveError}, so `ddd diff` classifies it and
@@ -3653,7 +3777,10 @@ export function buildMigrations(
         // A projection new to a recorded chain is filled from current rows.
         ...(baseline === null || unit.kind !== "context"
           ? []
-          : projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf)),
+          : [
+              ...projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
+              ...projectionColumnSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
+            ]),
         ...reshapeComments,
         ...memberChanges.map(enumMemberComment),
         ...[...(leaving?.values() ?? [])].map(
