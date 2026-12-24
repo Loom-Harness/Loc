@@ -182,7 +182,10 @@ available. The one axis is **`persistence:`**:
   a shape: a `tablePrefix:` on the deployable's dataSource binding
   (`loom.dapper-unsupported` / `loom.mikroorm-unsupported`), because their
   SQL names tables unprefixed; a `schema:` is honoured through the
-  connection's `search_path`.
+  connection's `search_path`. For the same reason two contexts of one
+  deployable may not own the same table name there
+  (`loom.persisted-table-collision`): one would read and write the other's
+  rows. The default adapters name the schema and accept it.
 
   Use `persistence: efcore` / `drizzle` on a deployable that needs one of the
   refused placements.

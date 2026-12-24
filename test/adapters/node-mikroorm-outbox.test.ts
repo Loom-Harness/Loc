@@ -125,7 +125,7 @@ describe("MikroORM transactional outbox", () => {
     );
     // Failure path: bump the attempt counter, dead-letter once at the ceiling.
     expect(wf).toContain(
-      "await tx.nativeUpdate(LoomOutboxRow, { id: row.id }, { attempts, deadAt: dead ? new Date() : null });",
+      "await tx.nativeUpdate(LoomOutboxRow, { id: row.id }, { attempts, deadAt: dead ? new Date() : null, lastError: error });",
     );
     expect(wf).toContain('event: "event_dead_lettered"');
     // A poll failure is logged and retried next tick, never an unhandled
