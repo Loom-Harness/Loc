@@ -4,7 +4,8 @@
 // answer.  So a route that answers an observed row without recording it does
 // not compile, and one whose record fails does not answer.
 
-/** A value served in clear, with whose data it is. */
+/** A tagged field whose mask let the caller read it, with whose data it is.
+ *  An empty one counts: that there is nothing is a fact about the person. */
 export interface Disclosed {
   readonly field: string;
   readonly tags: readonly string[];
@@ -16,7 +17,8 @@ export interface Disclosed {
 export interface ServedRow {
   readonly shape: string;
   readonly id: string;
-  /** The names of the fields served; a masked one is not. */
+  /** The names of the fields served.  One its mask hid from the caller is not;
+   *  an empty one is. */
   readonly fields: readonly string[];
   readonly disclosed: readonly Disclosed[];
   /** The tenant the row belongs to, for a row of one. */
@@ -95,18 +97,7 @@ export function bySubject(
   return [...groups.values()];
 }
 
-/** The members of a serialized row that hold a value: a masked one is null, as
- *  an absent one is. */
-export function servedFields(body: object): string[] {
-  return Object.entries(body).flatMap(([name, value]) => (value == null ? [] : [name]));
-}
-
-/** `value` as a disclosure, or nothing where the row serves none. */
-export function disclosing(
-  value: unknown,
-  field: string,
-  tags: readonly string[],
-  of: Disclosed["of"],
-): Disclosed[] {
-  return value == null ? [] : [{ field, tags, of }];
+/** A tagged field the caller could read, and the row it is about. */
+export function disclosed(field: string, tags: readonly string[], of: Disclosed["of"]): Disclosed {
+  return { field, tags, of };
 }

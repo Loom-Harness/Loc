@@ -73,6 +73,13 @@ describe("read audit on node", () => {
     expect(calls).toBe(4);
   });
 
+  it("the mask decides what was disclosed, never the value", () => {
+    const wire = files.get("d/wards/visit.wire.ts")!;
+    const record = wire.slice(wire.indexOf("__served.add("), wire.indexOf("return body;"));
+    expect(record).toContain('currentUser.role === "medic") ? [disclosed("notes"');
+    expect(record).not.toMatch(/\bbody\b|\.notes\b/);
+  });
+
   it("the trail's own rows are served as they were", () => {
     expect(files.get("d/wards/auditEntry.wire.ts")).not.toContain("__served");
   });

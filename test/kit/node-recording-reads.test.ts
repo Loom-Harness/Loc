@@ -5,13 +5,11 @@ import { describe, expect, it } from "vitest";
 import {
   bySubject,
   type Disclosed,
-  disclosing,
   type ReadsAt,
   type Recorder,
   recordingReads,
   type ServedRow,
   type ServedRows,
-  servedFields,
 } from "~/platform/recording-reads";
 
 const row = (id: string, more: Partial<ServedRow> = {}): ServedRow => ({
@@ -112,12 +110,5 @@ describe("the values disclosed", () => {
   it("are picked by tag", () => {
     expect(bySubject(both, ["pii"]).map((g) => g.fields)).toEqual([["remark"]]);
     expect(bySubject(both, ["none"])).toEqual([]);
-  });
-
-  it("are those the serialized row holds: a masked one is null", () => {
-    const body = { id: "1", notes: null, fee: 0, open: false };
-    expect(servedFields(body)).toEqual(["id", "fee", "open"]);
-    expect(disclosing(body.notes, "notes", ["phi"], ["Patient", "p"])).toEqual([]);
-    expect(disclosing(body.fee, "fee", ["phi"], ["Patient", "p"])).toEqual([phi("fee", "p")]);
   });
 });

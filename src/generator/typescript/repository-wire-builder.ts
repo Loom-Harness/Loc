@@ -5,6 +5,7 @@ import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   EntityPartIR,
+  ExprIR,
   PayloadIR,
   TypeIR,
 } from "../../ir/types/loom-ir.js";
@@ -99,8 +100,12 @@ export interface ProjectionOptions {
 function maskedValue(name: string, value: string, plan: WireMaskPlan | undefined): string {
   const field = plan?.fields.find((f) => f.name === name);
   if (!field) return value;
-  const pred = renderTsExpr(field.pred, { thisName: "this", principalExpr: "currentUser" });
-  return `currentUser !== null && (${pred}) ? ${value} : null`;
+  return `${maskPasses(field.pred)} ? ${value} : null`;
+}
+
+/** Whether the caller satisfies the mask `pred`, as a serializer asks it. */
+export function maskPasses(pred: ExprIR): string {
+  return `currentUser !== null && (${renderTsExpr(pred, { thisName: "this", principalExpr: "currentUser" })})`;
 }
 
 export function wireProjectionEntity(

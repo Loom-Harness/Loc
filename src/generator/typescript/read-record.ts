@@ -15,8 +15,9 @@
 // write is one function per context, `<context>/read-recorder.ts`.
 //
 // What an answer can disclose, and whose data it is, is the plan's
-// (`src/ir/plan/disclosures.ts`).  Whether a value passed its mask is read off
-// the serialized row, so the record cannot disagree with the answer.
+// (`src/ir/plan/disclosures.ts`).  Whether a field was disclosed is its mask's
+// answer, asked as the serializer asks it (`maskPasses`), never the value's: an
+// empty field that passed its mask tells the reader there is nothing.
 
 import { auditRowTenant } from "../../ir/plan/audit-snapshot.js";
 import { type DisclosedField, recordedRow } from "../../ir/plan/disclosures.js";
@@ -34,6 +35,11 @@ import type {
   ReadObserverIR,
 } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../ir/types/loom-ir.js";
+import {
+  responseMaskPlan,
+  responseWireFor,
+  type WireMaskPlan,
+} from "../../ir/util/response-wire.js";
 import { walkStmtsDeep } from "../../ir/util/walk.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { lines } from "../../util/code-builder.js";
@@ -51,6 +57,7 @@ import {
 } from "./layout.js";
 import { domainTypeRef, renderModuleExpr } from "./render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "./render-stmt.js";
+import { maskPasses } from "./repository-wire-builder.js";
 import { T, TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -78,13 +85,17 @@ export function servedRowLines(agg: AggregateIR, ctx: BoundedContextIR): string[
   const row = recordedRow(agg, ctx);
   if (!row) return [];
   const tenant = auditRowTenant(agg);
-  const disclosed = row.fields.flatMap((f) => f.members.map((m) => disclosure(f, m, agg)));
+  const plan = responseMaskPlan(ctx.payloads, agg, agg.parts);
+  const disclosed = row.fields.flatMap((f) => f.members.map((m) => disclosure(f, m, agg, plan)));
+  const fields = responseWireFor(ctx.payloads, agg).map(({ name }) =>
+    unlessHidden(name, plan, JSON.stringify(name)),
+  );
   return [
     `  ${SERVED}.add(${ref(tsNamed(contextModules(ctx.name).readRecorder, recorderName(ctx.name)))}, {`,
     `    shape: ${JSON.stringify(agg.name)},`,
     `    id: root.id as string,`,
-    `    fields: ${kit("servedFields")}(body),`,
-    `    disclosed: [${disclosed.length > 0 ? `\n${disclosed.map((d) => `      ...${d},\n`).join("")}    ` : ""}],`,
+    `    fields: [${fields.join(", ")}],`,
+    `    disclosed: [${disclosed.length > 0 ? `\n${disclosed.map((d) => `      ${d},\n`).join("")}    ` : ""}],`,
     ...(tenant === undefined
       ? []
       : [
@@ -94,40 +105,49 @@ export function servedRowLines(agg: AggregateIR, ctx: BoundedContextIR): string[
   ];
 }
 
-/** What the served member `member` of `root` discloses of `f`: read off the
- *  serialized body, one step per contained part on the way. */
-function disclosure(f: DisclosedField, member: string, agg: AggregateIR): string {
+/** The list element `item`, present where the mask on `name` lets the caller
+ *  read it. */
+function unlessHidden(name: string, plan: WireMaskPlan | undefined, item: string): string {
+  const mask = plan?.fields.find((f) => f.name === name);
+  return mask ? `...(${maskPasses(mask.pred)} ? [${item}] : [])` : item;
+}
+
+/** What the served member `member` of `root` discloses of `f`, as elements of a
+ *  list: one per row of a contained part on the way. */
+function disclosure(
+  f: DisclosedField,
+  member: string,
+  agg: AggregateIR,
+  plan: WireMaskPlan | undefined,
+): string {
   const steps = member.split(".");
   const leaf = steps.pop()!;
   const spell = (
-    body: string,
     row: string,
     holder: AggregateIR | EntityPartIR,
+    masks: WireMaskPlan | undefined,
     rest: readonly string[],
   ): string => {
     const [step, ...more] = rest;
     if (step === undefined) {
-      const tags = JSON.stringify(f.tags);
-      return `${kit("disclosing")}(${body}.${leaf}, ${JSON.stringify(f.field)}, ${tags}, ${subject(f, row, holder, agg)})`;
+      const of = subject(f, row, holder, agg);
+      const item = `${kit("disclosed")}(${JSON.stringify(f.field)}, ${JSON.stringify(f.tags)}, ${of})`;
+      return unlessHidden(leaf, masks, item);
     }
     const c = holder.contains.find((x) => x.name === step);
     const part = agg.parts.find((p) => p.name === c?.partName);
     if (!c || !part) throw new Error(`internal: '${agg.name}' serves no part at '${member}'`);
     const at = `${row}.${N.prop(step)}`;
-    if (!c.collection) {
-      const inner = spell(`${body}.${step}`, `${at}!`, part, more);
-      return `(${body}.${step} == null ? [] : ${inner})`;
-    }
-    // One index per level: a nested list reads the row of the level above.
-    const n = steps.length - rest.length;
-    const inner = spell(`p${n}`, `${at}[i${n}]!`, part, more);
-    return `${body}.${step}.flatMap((p${n}, i${n}) => ${inner})`;
+    const below = masks?.nested.find((n) => n.name === step)?.plan;
+    if (!c.collection) return `...(${at} == null ? [] : [${spell(at, part, below, more)}])`;
+    const each = `p${steps.length - rest.length}`;
+    return `...${at}.flatMap((${each}) => [${spell(each, part, below, more)}])`;
   };
-  return spell("body", "root", agg, steps);
+  return spell("root", agg, plan, steps);
 }
 
-/** `["Patient", id]`: the row the value is about.  A reference that names
- *  nobody leaves the row that holds the value. */
+/** `["Patient", id]`: the row the value is about.  A reference that names nobody
+ *  leaves the row that holds the value. */
 function subject(
   f: DisclosedField,
   row: string,
