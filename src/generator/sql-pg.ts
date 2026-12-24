@@ -79,10 +79,7 @@ export function renderPgStep(step: MigrationStep): string {
     case "addForeignKey":
       return renderAddForeignKey(step.table, step.schema, step.fk);
     case "dropForeignKey":
-      return (
-        `ALTER TABLE ${qualified(step.schema, step.table)} ` +
-        `DROP CONSTRAINT IF EXISTS ${ident(fkConstraintName(step.table, step.column))};`
-      );
+      return renderDropForeignKey(step.table, step.schema, step.column);
     case "renameIndex":
       return `${renderRenameIndexSql(step)};`;
     case "sqlComment":
@@ -350,6 +347,21 @@ function renderAddForeignKey(table: string, schema: string | undefined, fk: FKSh
   );
 }
 
+/** Drops the foreign key of `column` whatever it is called: its name depends on
+ *  how it was created, and keeps the table's and column's old names after a
+ *  rename.  One line, so a statement splitter keeps the block whole. */
+function renderDropForeignKey(table: string, schema: string | undefined, column: string): string {
+  const literal = (text: string): string => `'${text.replaceAll("'", "''")}'`;
+  const t = literal(qualified(schema, table));
+  return (
+    `DO $$ DECLARE fk name; BEGIN ` +
+    `FOR fk IN SELECT c.conname FROM pg_constraint c JOIN pg_attribute a ` +
+    `ON a.attrelid = c.conrelid AND c.conkey = ARRAY[a.attnum] ` +
+    `WHERE c.contype = 'f' AND c.conrelid = ${t}::regclass AND a.attname = ${literal(column)} ` +
+    `LOOP EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', ${t}, fk); END LOOP; END $$;`
+  );
+}
+
 function renderFkConstraint(fk: FKShape, schema?: string): string {
   return (
     `FOREIGN KEY (${ident(fk.column)}) REFERENCES ${qualified(fk.refSchema ?? schema, fk.refTable)} ` +
@@ -390,7 +402,7 @@ function renderAddIndex(idx: IndexShape, schema?: string, concurrently = false):
   );
 }
 
-function renderPgType(t: ColumnType): string {
+export function renderPgType(t: ColumnType): string {
   switch (t.kind) {
     case "uuid":
       return "UUID";

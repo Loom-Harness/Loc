@@ -1,5 +1,5 @@
 import { diagMessage } from "../diagnostics/messages.js";
-import { qIdent } from "../generator/sql-pg.js";
+import { qIdent, renderPgType } from "../generator/sql-pg.js";
 import { renderSqlScalarExpr } from "../generator/sql-pg-expr.js";
 import { idColumn, scalarCodec } from "../ir/enrich/codec.js";
 import { foldTenancyFor } from "../ir/enrich/fold-tenancy.js";
@@ -1297,9 +1297,15 @@ export function diffSchema(
       prev = {
         ...prev,
         tables: prev.tables.map((t) => {
+          // A key into a renamed table follows it: Postgres keeps it valid.
+          const foreignKeys = t.foreignKeys.map((fk) => {
+            const target = applied.get(qkey(fk.refSchema ?? t.schema, fk.refTable));
+            return target ? { ...fk, refTable: target.to } : fk;
+          });
           const tr = applied.get(qkey(t.schema, t.name));
-          if (!tr) return t;
-          const { schema: _old, ...rest } = t;
+          if (!tr) return { ...t, foreignKeys };
+          const { schema: _old, ...others } = t;
+          const rest = { ...others, foreignKeys };
           return tr.schema === undefined
             ? { ...rest, name: tr.to }
             : { ...rest, name: tr.to, schema: tr.schema };
@@ -1653,24 +1659,28 @@ function diffTable(
     buckets.addIndex.push({ op: "addIndex", index: ni, schema });
   }
 
-  // Cross-context FK diff — matched by column.  Only a constraint into another
-  // context (`refSchema`) on either side is diffed here; a column added with
-  // its FK carries it on the `addColumn`, and a same-context FK never changes
-  // under an existing column.  A baseline recorded before the plan gave
-  // cross-context references a constraint reads as none, so the first regen
-  // after it ADDS them.
+  // FK diff — matched by column.  A column added with its FK carries it on the
+  // `addColumn`; under an existing column the key changes when the reference
+  // becomes checked or `unchecked`, or names another aggregate.  A baseline
+  // recorded before the plan gave cross-context references a constraint reads
+  // as none, so the first regen after it ADDS them.
   const sameFk = (a: FKShape, b: FKShape): boolean =>
     a.refTable === b.refTable && a.refSchema === b.refSchema && a.onDelete === b.onDelete;
   for (const pf of prev.foreignKeys) {
     const column = colRenameMap.get(pf.column) ?? pf.column;
     const nf = next.foreignKeys.find((f) => f.column === column);
     if (!nextCols.has(column)) continue; // dropped with its column
-    if ((pf.refSchema !== undefined || nf?.refSchema !== undefined) && !(nf && sameFk(pf, nf))) {
-      buckets.dropForeignKey.push({ op: "dropForeignKey", table: next.name, schema, column });
-    }
+    // The drop runs ahead of the column renames, so it names the old column.
+    if (!(nf && sameFk(pf, nf)))
+      buckets.dropForeignKey.push({
+        op: "dropForeignKey",
+        table: next.name,
+        schema,
+        column: pf.column,
+      });
   }
   for (const nf of next.foreignKeys) {
-    if (nf.refSchema === undefined || !prevCols.has(nf.column)) continue; // added with its column
+    if (!prevCols.has(nf.column) && !renamedNext.has(nf.column)) continue; // added with its column
     const pf = prev.foreignKeys.find((f) => (colRenameMap.get(f.column) ?? f.column) === nf.column);
     if (!(pf && sameFk(pf, nf))) {
       buckets.addForeignKey.push({ op: "addForeignKey", table: next.name, schema, fk: nf });
@@ -1816,6 +1826,26 @@ export function uniqueOnExistingTableWarnings(
         i.columns.every((c) => cols.has(renamed.get(c) ?? c)),
     );
     if (rebuild) continue;
+    // A `sql before` step, and the author's query, meet the names the database
+    // holds before this generation's renames.
+    const stored = steps.find(
+      (r): r is Extract<MigrationStep, { op: "renameTable" }> =>
+        r.op === "renameTable" && key(r.schema, r.to) === tableKey,
+    );
+    const [storedSchema, storedName] = stored
+      ? [renamedFromSchema(stored), stored.from]
+      : [s.schema, s.index.table];
+    const oldName = new Map([...renamed].map(([from, to]) => [to, from]));
+    const holds = (c: string): boolean => before.columns.some((b) => b.name === c);
+    // A column this generation adds is not there to query yet.
+    const columns = s.index.columns.map((c) => oldName.get(c) ?? c).filter(holds);
+    const list = columns.map(quoteIdent).join(", ");
+    const table = qualifiedSql(storedSchema, storedName);
+    const predicate = s.index.predicate;
+    const where =
+      predicate && before.columns.some((c) => predicate.includes(c.name))
+        ? ` WHERE ${predicate}`
+        : "";
     out.push({
       code: "loom.migration-unique-on-existing-table",
       module,
@@ -1825,6 +1855,12 @@ export function uniqueOnExistingTableWarnings(
         columns: s.index.columns.join(", "),
         index: s.index.name,
         partial: s.index.predicate ? ` (partial: WHERE ${s.index.predicate})` : "",
+        query:
+          columns.length > 0
+            ? `SELECT ${list}, count(*) FROM ${table}${where} GROUP BY ${list} HAVING count(*) > 1;`
+            : `SELECT count(*) FROM ${table}${where};`,
+        storedTable: key(storedSchema, storedName),
+        storedColumn: columns.at(-1) ?? s.index.columns.at(-1)!,
       }),
     });
   }
@@ -2034,9 +2070,11 @@ export class MigrationDestructiveError extends Error {
           ? `\n${diagMessage("loom.migration-destructive#table-dropped")}`
           : "") +
         pluralChangeHints(offending, created) +
-        `\nA migration-block backfill step makes a NOT NULL add or flip non-destructive ` +
-        `with no flag needed:  migration "…" { <Agg>.<field> := <value> }\n` +
-        `Otherwise record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`. ` +
+        (offending.some((s) => s.op === "addColumn" || s.op === "alterColumnNullable")
+          ? `\nA migration-block backfill step makes a NOT NULL add or flip non-destructive ` +
+            `with no flag needed:  migration "…" { <Agg>.<field> := <value> }`
+          : "") +
+        `\nOtherwise record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`. ` +
         `Column/table drops are irreversible; a NOT NULL column add without a default fails ` +
         `on a populated table, and an optional column made required fails on a row holding NULL, ` +
         `so each needs the backfill even with the flag.`,
@@ -2395,8 +2433,31 @@ function describeDestructive(s: MigrationStep): string {
             why,
           });
     }
-    case "addForeignKey":
-      return `ADD FOREIGN KEY ${qualifiedName(s.schema, s.table)}.${s.fk.column} -> ${qualifiedName(s.fk.refSchema, s.fk.refTable)} (fails on a row naming one that does not exist)`;
+    case "addForeignKey": {
+      const column = quoteIdent(s.fk.column);
+      const targetSchema = s.fk.refSchema ?? s.schema;
+      return diagMessage("loom.migration-destructive#foreign-key", {
+        table: qualifiedName(s.schema, s.table),
+        column: s.fk.column,
+        target: qualifiedName(targetSchema, s.fk.refTable),
+        query:
+          `SELECT * FROM ${qualifiedSql(s.schema, s.table)} ` +
+          `WHERE ${column} NOT IN (SELECT "id" FROM ${qualifiedSql(targetSchema, s.fk.refTable)});`,
+      });
+    }
+    case "alterColumnType": {
+      const column = quoteIdent(s.name);
+      const to = renderPgType(s.to);
+      return diagMessage("loom.migration-destructive#type-change", {
+        table: qualifiedName(s.schema, s.table),
+        column: s.name,
+        from: renderPgType(s.from),
+        to,
+        query:
+          `SELECT * FROM ${qualifiedSql(s.schema, s.table)} ` +
+          `WHERE NOT pg_input_is_valid(${column}::text, '${to}');`,
+      });
+    }
     case "alterColumnNullable":
       return `SET NOT NULL on ${qualifiedName(s.schema, s.table)}.${s.name} (fails on rows holding NULL)`;
     default:
@@ -3082,8 +3143,9 @@ function reshapeFkRepoints(
   baseline: SchemaSnapshot | null,
   next: SchemaSnapshot,
   reshapes: readonly ReshapeEvent[],
-): MigrationStep[] {
-  if (!baseline) return [];
+): { steps: MigrationStep[]; repointed: Set<string> } {
+  const repointed = new Set<string>();
+  if (!baseline) return { steps: [], repointed };
   const backedUp = new Set(reshapes.flatMap((r) => r.backups.map((b) => qkey(b.schema, b.name))));
   const out: MigrationStep[] = [];
   for (const t of baseline.tables) {
@@ -3094,6 +3156,7 @@ function reshapeFkRepoints(
       if (!backedUp.has(qkey(t.schema, fk.refTable))) continue;
       const nextFk = after.foreignKeys.find((f) => f.column === fk.column);
       if (!nextFk) continue;
+      repointed.add(repointKey(t.schema, t.name, fk.column));
       const table = qualifiedSql(t.schema, t.name);
       const constraint = quoteIdent(`${t.name}_${fk.column}_fkey`);
       out.push(
@@ -3108,8 +3171,26 @@ function reshapeFkRepoints(
       );
     }
   }
-  return out;
+  return { steps: out, repointed };
 }
+
+/** The ordinary diff's steps without its own key changes on the columns
+ *  `reshapeFkRepoints` re-points: it would add the key validated, which the
+ *  stored rows fail until the data move has run. */
+function withoutRepointedKeys(
+  steps: MigrationStep[],
+  repointed: ReadonlySet<string>,
+): MigrationStep[] {
+  if (repointed.size === 0) return steps;
+  return steps.filter((s) => {
+    if (s.op !== "dropForeignKey" && s.op !== "addForeignKey") return true;
+    const column = s.op === "addForeignKey" ? s.fk.column : s.column;
+    return !repointed.has(repointKey(s.schema, s.table, column));
+  });
+}
+
+const repointKey = (schema: string | undefined, table: string, column: string): string =>
+  `${qkey(schema, table)}#${column}`;
 
 const quoteIdent = (name: string): string => `"${name.replaceAll('"', '""')}"`;
 const qualifiedSql = (schema: string | undefined, name: string): string =>
@@ -3630,6 +3711,7 @@ export function buildMigrations(
     const reshapes = detectReshapes(diffBaseline, next);
     const reshapeTableRenames: ResolvedTableRename[] = [];
     const reshapeComments: MigrationStep[] = [];
+    let repointedKeys: ReadonlySet<string> = new Set();
     // Per-module, because a `destructiveRefusals` sink records a refusal and
     // derives just that module as if the flag were on.
     let moduleAllowDestructive = allowDestructive;
@@ -3688,7 +3770,9 @@ export function buildMigrations(
       // re-add it `NOT VALID` — the stored rows still reference ids the data
       // move has not copied yet, while every new write is checked against the
       // new table.  Runs after the new shape is created.
-      reshapeComments.push(...reshapeFkRepoints(diffBaseline, next, reshapes));
+      const repoints = reshapeFkRepoints(diffBaseline, next, reshapes);
+      reshapeComments.push(...repoints.steps);
+      repointedKeys = repoints.repointed;
       next = {
         ...next,
         tables: [...next.tables, ...injected].sort((a, b) => a.name.localeCompare(b.name)),
@@ -3708,12 +3792,15 @@ export function buildMigrations(
     // Backfills (M-T2.3): woven into the policy pass so a NOT-NULL add /
     // flip with a declared backfill is the safe sequence, not a gate trip.
     const backfills = resolveBackfills(m, options.backfillIntents ?? [], schemaOf);
-    const rawSteps = diffSchema(diffBaseline, next, allRenames, [
-      ...tableRenamePlan.tableRenames,
-      ...reshapeTableRenames,
-      ...namingFixTableRenames(m, next),
-      ...respelledTableRenames(diffBaseline, next),
-    ]);
+    const rawSteps = withoutRepointedKeys(
+      diffSchema(diffBaseline, next, allRenames, [
+        ...tableRenamePlan.tableRenames,
+        ...reshapeTableRenames,
+        ...namingFixTableRenames(m, next),
+        ...respelledTableRenames(diffBaseline, next),
+      ]),
+      repointedKeys,
+    );
     const fieldOf = (schema: string | undefined, table: string, column: string) => {
       for (const ctx of m.contexts) {
         for (const agg of ctx.aggregates) {

@@ -321,6 +321,9 @@ column's: it says nothing about rows that already hold NULL.
   `NUMERIC(19,4)` — rounds >4-dp rows and stays behind `--allow-destructive`
   as a deliberate, reviewed step. Note `(19,4) → (19,8)` is a *narrowing in
   disguise*: scale grows but integer digits shrink 15 → 11, so it is gated too.
+  The refusal names the column and both types, and prints a query that lists the
+  stored values that do not read as the new type, plus the `sql before` line
+  that rewrites them.
 - **Required-column adds.** A NOT-NULL `addColumn` with no default on a
   previously-existing table fails on any populated table → blocked unless a
   **backfill step** covers it (see § Data migrations — add-with-DEFAULT for a
@@ -806,8 +809,10 @@ not come up, and every later generation queues behind it. So `generate system`
 warns, at derivation time, beside the other phase-⑨ advisories:
 
 ```text
-loom.migration-unique-on-existing-table warning: migration for module "Retail": adds unique index accounts_number_uq on existing table banking.accounts (number). Rows already stored may violate it — … dedupe them AHEAD of the index in this same generation (declaring one silences this warning):
-    migration "dedupe-…" { sql before "UPDATE <schema>.<table> SET … WHERE …" }
+loom.migration-unique-on-existing-table warning: migration for module "Retail": adds unique index accounts_number_uq on existing table banking.accounts (number). Rows already stored may violate it — … List the duplicates:
+    SELECT "number", count(*) FROM "banking"."accounts" GROUP BY "number" HAVING count(*) > 1;
+If there are any, dedupe them AHEAD of the index in this same generation (declaring one silences this warning):
+    migration "dedupe-…" { sql before "UPDATE banking.accounts SET number = … WHERE …" }
 1 warning(s) in derived migrations.
 ```
 
@@ -1508,8 +1513,9 @@ the target's primary key, with no tenant column: ids are globally unique and
 admission confines a tenant-scoped reference to the caller's tenant. The chain
 orders a referenced table before its referrers; a reference that carries no key
 (different database, `unchecked`, a frozen target) is an id-only column.
-Toggling a field between checked and `unchecked`, or moving a context to another
-database, is recorded as `addForeignKey` / `dropForeignKey`:
+Toggling a field between checked and `unchecked`, naming another aggregate, or
+moving a context to another database is recorded as `addForeignKey` /
+`dropForeignKey`. A reference within one context is recorded the same way:
 
 ```sql
 ALTER TABLE "sales"."orders" ADD CONSTRAINT "orders_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "catalog"."products" ON DELETE RESTRICT NOT VALID;
@@ -1518,7 +1524,10 @@ ALTER TABLE "sales"."orders" VALIDATE CONSTRAINT "orders_product_id_fkey";
 
 `addForeignKey` renders `NOT VALID` then `VALIDATE` (no long ACCESS EXCLUSIVE
 scan) and is destructive: rows that dangle fail the validate, so it needs
-`--allow-destructive`. `dropForeignKey` is compatible for data. Ecto refuses both ops.
+`--allow-destructive`; the refusal prints a query that lists them and the
+`sql before` line that repairs them. `dropForeignKey` is compatible for data; it finds the key
+by its column, because a constraint keeps its old name when the table or column
+is renamed. Ecto refuses both ops.
 
 **Value objects → flattened columns.** A `price: Money` field destructures into
 `price_amount`, `price_currency` (recursively for nested VOs), each tagged with a

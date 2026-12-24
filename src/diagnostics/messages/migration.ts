@@ -241,6 +241,30 @@ export const messages = {
     `migration for module "${p.module}" makes column(s) NOT NULL that rows already in the table may have no value for, so the migration would fail at boot (--allow-destructive accepts data loss; it cannot make this run):\n${p.columns}\n` +
     `Say what those rows hold, at the TOP LEVEL of the .ddd file (outside \`system { … }\`):\n${p.blocks || '  migration "<name>" { <Aggregate>.<field> := <value> }'}\n` +
     `Or make the field optional (\`?\`); a default also covers a column that is added.`,
+  /** One line of `loom.migration-destructive` for a column type change. */
+  "loom.migration-destructive#type-change": (p: {
+    table: string;
+    column: string;
+    from: string;
+    to: string;
+    query: string;
+  }) =>
+    `ALTER COLUMN ${p.table}.${p.column} TYPE ${p.to} (was ${p.from}) — fails on a stored value that is no ${p.to}, and may round one that is. List the values that do not read as ${p.to}:\n` +
+    `      ${p.query}\n` +
+    `    Rewrite them ahead of the change, in this same entry (it still needs the flag):\n` +
+    `      migration "fix-…" { sql before "UPDATE ${p.table} SET ${p.column} = … WHERE …" }`,
+  /** One line of `loom.migration-destructive` for a foreign key added to a
+   *  column that already holds rows. */
+  "loom.migration-destructive#foreign-key": (p: {
+    table: string;
+    column: string;
+    target: string;
+    query: string;
+  }) =>
+    `ADD FOREIGN KEY ${p.table}.${p.column} -> ${p.target} — fails on a row naming one that does not exist. List those rows:\n` +
+    `      ${p.query}\n` +
+    `    Repair or delete them ahead of the key, in this same entry (it still needs the flag):\n` +
+    `      migration "fix-…" { sql before "UPDATE ${p.table} SET ${p.column} = … WHERE ${p.column} NOT IN (SELECT id FROM ${p.target})" }`,
   "loom.migration-destructive#table-dropped":
     'A dropped table whose aggregate, workflow or projection was renamed or moved to another context keeps its rows with a migration-block table step: migration "…" { <Old> -> <New> } for a rename, migration "…" { <OldContext>.<Old> -> <NewContext>.<New> } for a move.',
   /** A dropped table and a created one that differ only in plural. */
@@ -267,9 +291,14 @@ export const messages = {
     columns: unknown;
     index: unknown;
     partial: unknown;
+    query: string;
+    storedTable: string;
+    storedColumn: string;
   }) =>
-    `migration for module "${p.module}": adds unique index ${p.index} on existing table ${p.table} (${p.columns})${p.partial}. Rows already stored may violate it — a duplicate fails CREATE UNIQUE INDEX at boot, the migration rolls back, and later generations queue behind it. If the table can hold duplicates, dedupe them AHEAD of the index in this same generation (declaring one silences this warning):\n` +
-    `    migration "dedupe-…" { sql before "UPDATE <schema>.<table> SET … WHERE …" }`,
+    `migration for module "${p.module}": adds unique index ${p.index} on existing table ${p.table} (${p.columns})${p.partial}. Rows already stored may violate it — a duplicate fails CREATE UNIQUE INDEX at boot, the migration rolls back, and later generations queue behind it. List the duplicates:\n` +
+    `    ${p.query}\n` +
+    `If there are any, dedupe them AHEAD of the index in this same generation (declaring one silences this warning):\n` +
+    `    migration "dedupe-…" { sql before "UPDATE ${p.storedTable} SET ${p.storedColumn} = … WHERE …" }`,
   /** An enum CHECK on an existing table lost a member (deleted or renamed in
    *  the `enum`) and no migration step accounts for it.  The constraint lands
    *  NOT VALID, so the deploy would succeed, but rows still holding a removed
