@@ -14,6 +14,7 @@
 // module stays the single import surface the sibling repository builders
 // already reference.
 
+import { claimsReadRows } from "../../ir/plan/delivery.js";
 import { hasIgnoring } from "../../ir/plan/row-scope.js";
 import { codePointSortFields } from "../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
@@ -31,7 +32,6 @@ import { exprUsesCurrentUser, findUsesCurrentUser } from "../../ir/types/loom-ir
 import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.js";
 import { valueCollectionsFor } from "../../ir/util/value-collections.js";
 import { FIND_ABSENT_DETAIL } from "../../ir/util/wire-policy.js";
-import { runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { indent, lines } from "../../util/code-builder.js";
 import { plural } from "../../util/naming.js";
 import { refuseOutOfVocabulary } from "../_expr/target.js";
@@ -772,11 +772,7 @@ export function runMethod(
   // and the author's half rode along.  This fixture deliberately declares no
   // tenancy capability, so nothing masks it.
   const bindsPrincipal = exprUsesCurrentUser(retrieval.where);
-  // A run over a runtime table's rows (dead letters) is read to act on them:
-  // inside a command's transaction each caller takes the rows it locks, so two
-  // concurrent bulk retries never count one row twice.
-  const claim =
-    agg.builtin && runtimeTableStore(agg.name) ? `.for("update", { skipLocked: true })` : "";
+  const claim = claimsReadRows(agg) ? `.for("update", { skipLocked: true })` : "";
   return lines(
     `  async ${methodName}(${params}): Promise<${agg.name}[]> {`,
     bindsPrincipal && `    const ${L.currentUser} = requireCurrentUser();`,
