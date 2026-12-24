@@ -19,7 +19,7 @@ import type { BoundedContextIR, SystemIR, WorkflowStmtIR } from "../types/loom-i
 import { eachContextBody } from "../util/bodies.js";
 import { walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 
-export type TenantLoop = Extract<WorkflowStmtIR, { kind: "for-each" }> & { over: "tenants" };
+export type TenantLoop = Extract<WorkflowStmtIR, { kind: "for-each"; over: "tenants" }>;
 
 /** How many tenants one page holds. */
 export const TENANT_LOOP_PAGE = 200;
