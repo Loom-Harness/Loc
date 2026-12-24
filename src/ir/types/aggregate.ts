@@ -26,6 +26,12 @@ export interface AggregateIR extends Sourced {
    * index (partial under `softDeletable`) from each entry; backends derive
    * the constraint-name → field map for the 23505 → 409 conflict mapping. */
   uniqueKeys: UniqueKeyIR[];
+  /** A uniqueness that holds over the rows `where` selects only, as a partial
+   *  unique index (`fields` are the aggregate's, `where` the Postgres predicate
+   *  over its columns).  Enrichment sets it on the system's membership table: a
+   *  tenant holds one ACTIVE membership of a person.  It follows from the
+   *  tenancy binding, which an emitter holding one aggregate cannot read. */
+  activeUniqueKey?: { fields: readonly string[]; where: string };
   functions: FunctionIR[];
   /** Mutate-kind actions only (the legacy `operation` keyword).
    * `create` / `destroy` actions are intentionally NOT here — they live
