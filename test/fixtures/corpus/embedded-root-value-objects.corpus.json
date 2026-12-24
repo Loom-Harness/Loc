@@ -1,0 +1,5 @@
+{
+  "title": "single value objects on a `shape: embedded` root are its leaf columns",
+  "doc": "language",
+  "backends": "ALL"
+}

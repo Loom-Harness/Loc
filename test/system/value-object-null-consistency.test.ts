@@ -259,3 +259,19 @@ describe("flattened value object — the CHECK through the diff", () => {
     );
   });
 });
+
+describe("a `shape: embedded` root stores its value objects as a relational root does", () => {
+  it("same leaf columns, same null-consistency checks", async () => {
+    const orders = async (shape: "relational" | "embedded"): Promise<TableShape> => {
+      const loom = await buildLoomModel(FIXTURE);
+      const module = loom.systems[0]!.subdomains[0]!;
+      return schemaFromModule(module, () => shape).tables.find((t) => t.name === "orders")!;
+    };
+    const relational = await orders("relational");
+    const embedded = await orders("embedded");
+    expect(embedded.savingShape).toBe("embedded");
+    expect(embedded.columns).toEqual(relational.columns);
+    expect(embedded.checks).toEqual(relational.checks);
+    expect(relational.checks!.length).toBeGreaterThan(0);
+  });
+});

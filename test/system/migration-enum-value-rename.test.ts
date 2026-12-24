@@ -254,6 +254,22 @@ language Domain { term Note { plural: Notes } term Order { plural: Orders } }
     expect(unmigrated[0]!.message).toContain("c.notes.data (the document of Note)");
   });
 
+  it("on an embedded root updates a value object's column and names the lists and parts", async () => {
+    const embedded = (e: string) =>
+      SYS(e)
+        .replace("use: p }", "use: p, shape: { Order: embedded } }")
+        .replace("spot: Spot?", "spot: Spot?  spots: Spot[]");
+    const { second, warnings } = await evolve(embedded(V1), `${embedded(V2)}\n${RENAME}`);
+    expect(execs(second)).toContain(
+      `UPDATE "c"."orders" SET "spot_status" = 'Pending' WHERE "spot_status" = 'Draft'`,
+    );
+    const unmigrated = warnings.filter((w) => w.code === "loom.migration-enum-value-unmigrated");
+    expect(unmigrated).toHaveLength(1);
+    expect(unmigrated[0]!.message).toContain("c.orders.spots (value objects Spot)");
+    expect(unmigrated[0]!.message).toContain("c.orders.lines (embedded Line)");
+    expect(unmigrated[0]!.message).not.toContain("c.orders.spot ");
+  });
+
   it("a purely relational module raises no unmigrated warning", async () => {
     const { warnings } = await evolve(SYS(V1), `${SYS(V2)}\n${RENAME}`);
     expect(warnings.filter((w) => w.code === "loom.migration-enum-value-unmigrated")).toEqual([]);

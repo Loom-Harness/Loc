@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "one word, tenant (#7204): the header, log fields, OpenAPI text and comments a frozen backend spells follow the shared names; nothing else in the emitted code changes",
-  "reviewUntil": "2027-01-22",
-  "hash": "93822c6fe217f511040a3e8c002961937b3bc8c705b037c938e4b9d63b726b9f"
+  "why": "Dapper stored a single value object on an embedded root as one JSON column, copying the shared migration; the migration now creates its leaf columns, so Dapper maps it through its existing leaf-column path (#6133)",
+  "reviewUntil": "2027-01-23",
+  "hash": "c5068e1edd6b91fff2e9e21224c69802a1ee3450bf2337519b64917d4111e2e2"
 }
