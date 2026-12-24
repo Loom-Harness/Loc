@@ -90,8 +90,8 @@ const JS_TARGETS: ReadonlyArray<{
 }> = [
   {
     target: "react",
-    helper: "loomValueEquals",
-    scope: /function loomValueEquals\(a: unknown, b: unknown\): boolean \{/,
+    helper: "valueEquals",
+    scope: /function valueEquals\(a: unknown, b: unknown\): boolean \{/,
   },
   // Inside the `<script setup>` block, which the template reads.
   {

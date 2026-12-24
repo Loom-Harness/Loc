@@ -177,9 +177,9 @@ const EXPECTED: ReadonlyArray<readonly [string, Record<Framework, string>]> = [
   [
     "names.sortBy(s => s).count",
     {
-      react: "[...(names)].sort((a, b) => { const ka = ((s) => s)(a)",
-      vue: "[...(names)].sort((a, b) => { const ka = ((s) => s)(a)",
-      svelte: "[...(names)].sort((a, b) => { const ka = ((s) => s)(a)",
+      react: "[...(names)].sort((a, b) => { const keyA = ((s) => s)(a)",
+      vue: "[...(names)].sort((a, b) => { const keyA = ((s) => s)(a)",
+      svelte: "[...(names)].sort((a, b) => { const keyA = ((s) => s)(a)",
       // SINGLE-EXPRESSION comparator — Angular's template parser rejects the
       // block-bodied one above.  See the header.
       angular:

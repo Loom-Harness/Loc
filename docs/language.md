@@ -565,7 +565,7 @@ constructor map, a collection-element struct; decimals by value, not scale).
 
 The same holds in a `ui` page expression.  A page-side value object on the JS
 frontends is the plain JSON the wire delivered, so `===` would compare
-references; the comparison renders through a `loomValueEquals` helper emitted
+references; the comparison renders through a `valueEquals` helper emitted
 into the file that uses it (Flutter: `lib/value_equals.dart`):
 
 ```ddd
@@ -573,7 +573,7 @@ Column { "Ship", o => Text { o.shipTo == o.billTo ? "same" : "split" } }
 ```
 
 ```tsx
-<Text>{(loomValueEquals(row.shipTo, row.billTo) ? "same" : "split")}</Text>
+<Text>{(valueEquals(row.shipTo, row.billTo) ? "same" : "split")}</Text>
 ```
 
 Feliz renders F#'s structural record `=` (an optional/plain pair compares as

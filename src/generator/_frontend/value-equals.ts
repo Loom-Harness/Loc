@@ -86,7 +86,7 @@ export function renderValueEqualsCall(left: string, right: string, op: string): 
  *  through it, so `1.5` and `1.50` are the same amount. */
 export function jsValueEqualsHelper(indent = ""): string {
   return [
-    "/** Loom value equality — value objects compare by their fields, not by reference. */",
+    "/** Value equality — value objects compare by their fields, not by reference. */",
     `function ${VALUE_EQUALS_FN}(a: unknown, b: unknown): boolean {`,
     "  const absent = (v: unknown): boolean => v === null || v === undefined;",
     "  if (a === b || (absent(a) && absent(b))) return true;",
@@ -155,13 +155,13 @@ function withAngularMember(source: string): string {
  *  by scanning the FINISHED files, so a call from any producer (page, user
  *  component, hoisted grid child, store action) cannot miss its definition,
  *  and a project with no value-object comparison is untouched byte for byte.
- *  `name` is what the helper is called in the finished files, when the
- *  frontend settles its reserved names afterwards (`spellFileLocals`). */
-export function emitJsValueEqualsHelpers(out: Map<string, string>, name?: string): void {
+ *  `name` is the reserved name the helper takes in the finished files; the
+ *  frontend's spelling pass settles it (`spellFileLocals`, `spellLocals`). */
+export function emitJsValueEqualsHelpers(out: Map<string, string>, name: string): void {
   for (const [path, content] of [...out]) {
     if (!usesValueEquals(content)) continue;
     if (definesValueEquals(content)) {
-      if (name) rewrite(out, path, content.replaceAll(VALUE_EQUALS_FN, name));
+      rewrite(out, path, content.replaceAll(VALUE_EQUALS_FN, name));
       continue;
     }
     let next = content;
@@ -173,10 +173,7 @@ export function emitJsValueEqualsHelpers(out: Map<string, string>, name?: string
       next = withJsValueEqualsAppended(content);
       if (content.includes("@Component(")) next = withAngularMember(next);
     }
-    if (name)
-      next = next
-        .replaceAll(VALUE_EQUALS_FN, name)
-        .replace("/** Loom value equality", "/** Value equality");
+    next = next.replaceAll(VALUE_EQUALS_FN, name);
     if (next !== content) rewrite(out, path, next);
   }
 }
