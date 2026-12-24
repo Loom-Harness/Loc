@@ -41,6 +41,7 @@ The reference backend (node) appends one built-in `AuditEntry` per written row,
 | `targetType` / `targetId` | The aggregate and row that changed |
 | `action` / `commandId` | The command that caused the write; a handler that writes two rows records two entries with one `commandId` |
 | `before` / `after` | Snapshots of the row (`null` on a create / a delete respectively) |
+| `subjectType` / `subjectId` | Whose data was disclosed; `null` on every entry but a `disclosure` |
 | `actor` | A copy of the caller (`currentUser.copy`) |
 | `operatingTenant` / `correlationId` | The tenant the command ran in and the request's correlation id, filled from the request frame |
 | `at` | When |

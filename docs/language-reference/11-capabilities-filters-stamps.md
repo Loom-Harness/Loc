@@ -386,7 +386,8 @@ observe onRead {
 }
 observe onDisclose {
   AuditEntry.create(kind: disclosure, targetType: served.shape, targetId: served.id, action: command.name,
-    commandId: command.id, fields: served.fields, actor: currentUser.copy, at: now())
+    commandId: command.id, fields: served.fields, subjectType: served.subjectType,
+    subjectId: served.subjectId, actor: currentUser.copy, at: now())
 }
 ```
 
