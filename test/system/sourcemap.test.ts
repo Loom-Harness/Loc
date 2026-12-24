@@ -952,7 +952,7 @@ describe("debug/sourcemap.json", () => {
     },
     {
       platform: "java",
-      file: "/OrdersDispatcher.java",
+      file: "/OrdersEventListener.java",
       construct: "Orders.notifyPlaced",
       wholeFile: false,
     },
@@ -1117,7 +1117,7 @@ describe("debug/sourcemap.json", () => {
       // context — no single honest whole-file origin (same milestone-1
       // reasoning as the other pooled dispatch files).
       platform: "java",
-      file: "/OrdersDispatcher.java",
+      file: "/OrdersEventListener.java",
       construct: "Orders.fulfillOrder",
       token: "emit PaymentTaken",
       wholeFile: false,
