@@ -10,8 +10,8 @@
 // unique index is: 409, with nothing written.
 
 import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
-import { lowerFirst, plural } from "../../util/naming.js";
 import { PG_UNIQUE_VIOLATION } from "../_persistence/pg-sqlstate.js";
+import { tsTableConst } from "../_symbols/plan.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
 import { rowRef } from "./emit/mikroorm-shared.js";
 import { T } from "./ts-symbols.js";
@@ -34,7 +34,7 @@ const pending = (plan: MembershipRolePlan): string =>
 /** The drizzle lines, at the head of the save transaction (6-space indent,
  *  `tx` in scope). */
 export function inviteGuardLines(plan: MembershipRolePlan): string[] {
-  const t = `${T.schema}.${lowerFirst(plural(plan.aggregate.name))}`;
+  const t = `${T.schema}.${tsTableConst(plan.aggregate.name)}`;
   const { bind: b, statusField: status, tenantField: tenant } = plan;
   return [
     `      if (${pending(plan)}) {`,
