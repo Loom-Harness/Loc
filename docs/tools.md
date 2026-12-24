@@ -37,7 +37,7 @@ ddd render <file.ddd> --hatches [-o <outdir>] [--json]  # every hatch file with 
 ddd migrate add <name> <file.ddd>                 # record schema changes in migrations/ (see Migrations workflow)
 ddd migrate status <file.ddd> [--json]            # each module's recorded head and its unrecorded changes
 ddd migrate remove <file.ddd>                     # delete the newest recorded migration
-ddd migrate rebase <file.ddd>                     # after a merge leaves two heads, re-record one on top of the other
+ddd migrate rebase <file.ddd> [--allow-destructive]  # after a merge leaves two heads, re-record one on top of the other
 ddd diff <file.ddd> [--baseline <old.ddd> | --git <ref>] [--json]  # classify changes as compatible / breaking-for-clients / breaking-for-data; exit 1 on breaking
 ddd verify <file.ddd> --results <results.json>    # join test results onto the requirements graph
 ddd verify <file.ddd> --from-vitest <report.json> # …the same, straight from `vitest run --reporter=json`

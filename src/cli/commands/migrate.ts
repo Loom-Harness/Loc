@@ -55,12 +55,18 @@ export function isMigrationRefusal(err: unknown): err is Error {
 }
 
 /** Run `body`, reporting a migration refusal as a clean failure. */
-async function migrationCommand(file: string, body: () => Promise<boolean>): Promise<boolean> {
+async function migrationCommand(
+  file: string,
+  body: () => Promise<boolean>,
+  /** Said after a refusal whose own text names another command. */
+  onRefusal?: string,
+): Promise<boolean> {
   try {
     return await body();
   } catch (err) {
     if (isMigrationRefusal(err)) {
       console.error(`${file}: ${refusalText(err)}`);
+      if (onRefusal && err instanceof MigrationDestructiveError) console.error(onRefusal);
       return false;
     }
     throw err;
@@ -214,11 +220,14 @@ async function runMigrateRemove(file: string): Promise<boolean> {
  *  record the model's changes again on top of the other. */
 async function runMigrateRebase(
   file: string,
-  options: { move?: string; name?: string; allWarnings?: boolean },
+  options: { move?: string; name?: string; allowDestructive?: boolean; allWarnings?: boolean },
 ): Promise<boolean> {
   const loom = await loadValidProject(file, options.allWarnings);
   if (!loom) return false;
-  return migrationCommand(file, async () => {
+  const hint =
+    `While the chain has two heads, \`migrate add\` cannot record it: ` +
+    `the flag goes on \`ddd migrate rebase ${file} --allow-destructive\`.`;
+  const rebase = async (): Promise<boolean> => {
     const files = readChainFiles(file) ?? [];
     const forked = parseForkedChain(files);
     if (!forked) {
@@ -242,7 +251,8 @@ async function runMigrateRebase(
       pick = side === 0 ? 0 : 1;
     }
     const { kept, moved } = dropForkTails(forked, pick);
-    const allowDestructive = moved.some((e) => e.allowDestructive);
+    const allowDestructive =
+      options.allowDestructive === true || moved.some((e) => e.allowDestructive);
     const name =
       options.name ?? kebabName(moved.find((e) => e.name !== "Initial")?.name ?? "Initial");
     const warnings: MigrationWarning[] = [];
@@ -269,7 +279,8 @@ async function runMigrateRebase(
       );
     }
     return true;
-  });
+  };
+  return migrationCommand(file, rebase, hint);
 }
 
 /** Registers `ddd migrate` on the CLI program. */
@@ -330,9 +341,21 @@ export function registerMigrateCommand(program: Command): void {
       "--name <name>",
       "kebab-case name for the re-recorded migration (default: the moved one's)",
     )
+    .option(
+      "--allow-destructive",
+      "permit destructive steps in the re-recorded migration, when the merged model drops what the other branch recorded",
+    )
     .option(ALL_WARNINGS_FLAG, ALL_WARNINGS_HELP)
     .action(
-      async (file: string, options: { move?: string; name?: string; allWarnings?: boolean }) => {
+      async (
+        file: string,
+        options: {
+          move?: string;
+          name?: string;
+          allowDestructive?: boolean;
+          allWarnings?: boolean;
+        },
+      ) => {
         process.exit((await runMigrateRebase(file, options)) ? 0 : 1);
       },
     );

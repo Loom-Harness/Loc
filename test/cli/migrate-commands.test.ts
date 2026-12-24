@@ -411,3 +411,27 @@ language Domain { term Cart { plural: Carts }  term Order { plural: Orders } }
     expect(held(dir)).toEqual(["sales.carts__pre_reshape"]);
   }, 60_000);
 });
+
+describe("a merge that drops what the other branch recorded", () => {
+  it("is refused with the command that accepts it, and recorded by that command", () => {
+    const main = project("label: string");
+    expect(runCli(["migrate", "add", "initial", "app.ddd"], main).status).toBe(0);
+    const other = fs.mkdtempSync(path.join(os.tmpdir(), "loom-migrate-"));
+    tmpDirs.push(other);
+    fs.cpSync(main, other, { recursive: true });
+    fs.writeFileSync(path.join(main, "app.ddd"), model("label: string  a: string?"));
+    runCli(["migrate", "add", "from-a", "app.ddd"], main);
+    fs.writeFileSync(path.join(other, "app.ddd"), model("label: string  b: int?"));
+    runCli(["migrate", "add", "from-b", "app.ddd"], other);
+    fs.cpSync(path.join(other, "migrations"), path.join(main, "migrations"), { recursive: true });
+    fs.writeFileSync(path.join(main, "app.ddd"), model("label: string"));
+    const refused = runCli(["migrate", "rebase", "app.ddd"], main);
+    expect(refused.status).toBe(1);
+    expect(refused.out).toContain("ddd migrate rebase app.ddd --allow-destructive");
+    const accepted = runCli(["migrate", "rebase", "app.ddd", "--allow-destructive"], main);
+    expect(accepted.status, accepted.out).toBe(0);
+    expect(runCli(["migrate", "status", "app.ddd"], main).out).toMatch(
+      /context Sales\s+up to date/,
+    );
+  }, 120_000);
+});

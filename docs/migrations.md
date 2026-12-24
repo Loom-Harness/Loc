@@ -1325,7 +1325,7 @@ ddd migrate add initial app.ddd             # first recorded generation: each ch
 ddd migrate add rename-order-qty app.ddd    # every later schema change, kebab-case name, in each chain it touches
 ddd migrate status app.ddd [--json]         # each chain's head, what is not recorded yet, and whether recording it is destructive
 ddd migrate remove app.ddd                  # delete the newest entry of any chain (one no database has applied)
-ddd migrate rebase app.ddd                  # after a merge leaves a chain with two heads, re-record one on top of the other
+ddd migrate rebase app.ddd                  # after a merge leaves a chain with two heads, re-record one on top of the other (--allow-destructive when the merge drops something)
 ddd generate system app.ddd -o out          # renders the chains; never records anything
 ```
 
@@ -1404,7 +1404,8 @@ once merged. `generate system` and `migrate status` then refuse the chains
 later-recorded branch's entries in every forked chain (`--move <version>` picks
 the other side) and records the merged model's changes again on top of the
 remaining heads, under the moved migration's name (`--name` to change it) and
-with its `--allow-destructive` decision. The same error covers a missing
+with its `--allow-destructive` decision, or the command's own: a merged model that
+drops what the other branch recorded needs the flag here. The same error covers a missing
 predecessor, an entry numbered at or below the one it follows, a file whose
 path does not match its contents, two entries of one chain sharing a name, and
 unparseable JSON (an unresolved merge conflict).
@@ -2011,7 +2012,6 @@ Postgres:
 
 The v1→v2 delta ([`test/e2e/fixtures/migration-evolution/{base,evolved}.ddd`](../test/e2e/fixtures/migration-evolution))
 is deliberately gate-clean (explicit rename intent + a backfill make it
-non-destructive, so no `--allow-destructive`), exercising the three
 An entry **replaced** after a database applied it (`migrate remove`, `migrate
 rebase`) sits at a position that database has already passed, so it would be
 skipped. The journal and the ledger therefore also hold each entry's identity, a
@@ -2019,6 +2019,7 @@ hash of its recorded steps (`entry`), and the runner refuses to start when the t
 disagree at an applied position. A ledger row written before the column existed is
 not judged.
 
+non-destructive, so no `--allow-destructive`), exercising the three
 data-preserving move classes together: a value-preserving `renameColumn`, a
 NOT-NULL add backfilled with a constant (add-WITH-DEFAULT → `DROP DEFAULT`), and
 a plain nullable add.  The unique-index leg (`unique-evo-base.ddd`) rebuilds an
