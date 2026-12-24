@@ -11,7 +11,7 @@ import {
 } from "../../../util/target-capabilities.js";
 import type { AggregateIR, BoundedContextIR, ExprIR, TypeIR } from "../../types/loom-ir.js";
 import { isParamTerm } from "../../util/param-term.js";
-import { principalTerm } from "../../util/principal-term.js";
+import { principalMembership, principalTerm } from "../../util/principal-term.js";
 import { durationCtorOperand, isDatetimeTypedIR } from "../../util/temporal.js";
 import { walkExprDeep } from "../../util/walk.js";
 
@@ -349,6 +349,10 @@ export type PredicateGateOptions = {
    *  `find` / criterion `where` keeps refusing it — a per-read principal test
    *  is what `requires` is for. */
   readonly admitPrincipalTerms?: boolean;
+  /** Set for the tenant registry's filter where the registry rung is declared:
+   *  the rung's `when` may ask the caller's permissions
+   *  (`principalMembership`), and only a backend that renders the rung sees it. */
+  readonly admitPrincipalMembership?: boolean;
 };
 
 const PREDICATE_COMPARE_OPS: ReadonlySet<string> = new Set(["==", "!=", "<", "<=", ">", ">="]);
@@ -421,6 +425,7 @@ export function firstNonQueryablePredicate(
     return `unary '${inner.op}' in predicate position`;
   }
   if (inner.kind === "authz-filter") return null;
+  if (opts.admitPrincipalMembership && principalMembership(inner)) return null;
   // `exists <Agg> as s where p` is a whole predicate; its body is one too.
   if (inner.kind === "exists") return firstNonQueryablePredicate(inner.where, opts);
   if (isColumnRootedBool(inner)) return null;

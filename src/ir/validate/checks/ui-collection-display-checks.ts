@@ -33,6 +33,7 @@ import {
   rowSetLambdaParam,
 } from "../../util/collection-op-site.js";
 import { richTextMessage } from "../../util/icu-message.js";
+import { routedProjectionName } from "../../util/projection-read.js";
 import { typeLabel } from "../../util/type-label.js";
 import {
   walkExprChildren,
@@ -912,15 +913,15 @@ export function checkChartArgs(
         source: where,
       });
     }
-    // `of:` must be `<ApiHandle>.<Projection>` naming a readable GROUPED
-    // projection — the LIST-shaped read the chart plots one point/bar per row
+    // `of:` must name a readable GROUPED projection, as `<ApiHandle>.<Projection>`
+    // or as the api's read of it (`SalesApi.list<Projection>()`) — the LIST-shaped read the chart plots one point/bar per row
     // of.  A singleton returns ONE object (nothing to plot); a keyed/folded
     // projection has no frontend client at all (F3 above).
     const of = namedArg(e, "of");
     const projName =
       of?.kind === "member" && of.receiver.kind === "ref" && handles.has(of.receiver.name)
         ? of.member
-        : undefined;
+        : routedProjectionName(of);
     const proj = projName !== undefined ? projections.get(projName) : undefined;
     const grouped = projName !== undefined && groupedReadable.has(projName);
     if (!grouped) {
