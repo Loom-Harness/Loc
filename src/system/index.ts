@@ -1470,6 +1470,9 @@ function renderKeycloakRealm(sys: DeclaredSystemIR): string {
     ...(roleUsers.length > 0 ? { registrationAllowed: true } : {}),
     ...registered,
     sslRequired: "none",
+    // A refresh token redeems once, so a stolen copy is refused after the next
+    // renewal.  Only the node handshake answers two tabs that renew at once.
+    ...(hasOnlyLiveBackends(sys) ? { revokeRefreshToken: true, refreshTokenMaxReuse: 0 } : {}),
     // `offline_access` is declared and granted because the generated handshake
     // ASKS FOR IT, unconditionally, on every backend (`auth-emit.ts`: "add it
     // (idempotently)" — the scope that makes the IdP mint a refresh token so

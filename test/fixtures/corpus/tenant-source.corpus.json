@@ -37,6 +37,14 @@
     }
   },
   "authzGate": {
+    "getById GET /api/member_erasures/{id}": "closedErasureRead",
+    "find GET /api/member_erasures": "closedErasureRead",
+    "explicitHandler GET /api/member_erasures": "closedErasureRead",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/me/memberships": "signedInGate",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
@@ -81,6 +89,16 @@
       "n": 4,
       "why": "the 4 seed rows: the pass has no rule for a seed row",
       "issue": "#6425"
+    }
+  },
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
     }
   }
 }
