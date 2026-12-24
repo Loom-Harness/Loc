@@ -1,9 +1,9 @@
 // ---------------------------------------------------------------------------
 // Java backend — single (non-collection) containments.  JPA has no
 // unidirectional one-to-one with the FK on the part table, so the part
-// carries a hidden owning `_parent` @OneToOne (writing the parent-FK
+// carries a hidden owning `parent` @OneToOne (writing the parent-FK
 // column) and the root maps the inverse via mappedBy + orphanRemoval.
-// The part's `_create` factory takes the parent *entity* (the relation
+// The part's `of` factory takes the parent *entity* (the relation
 // needs the instance); collection parts keep the parent-id form.
 // Boot-verified end-to-end against Postgres via
 // test/e2e/fixtures/java-build/single-containment.ddd (null read,
@@ -47,13 +47,13 @@ describe("java generator — single containment (root-declared)", () => {
     const label = [...files.entries()].find(([k]) => k.endsWith("/Label.java"))?.[1];
     expect(label).toBeDefined();
     // Owning side + read-only mirror reference the DIRECT parent (Shipment), not
-    // the root (Order) — and the `_create` factory takes the Shipment instance.
+    // the root (Order) — and the `of` factory takes the Shipment instance.
     expect(label!).toMatch(/@JoinColumn\(name = "shipment_id", nullable = false\)/);
-    expect(label!).toMatch(/Shipment _parent;/);
-    expect(label!).toMatch(/ShipmentId parentId;/);
-    expect(label!).toMatch(/public ShipmentId parentId\(\)/);
-    expect(label!).toMatch(/public static Label _create\(Shipment parent,/);
-    expect(label!).not.toMatch(/OrderId parentId/);
+    expect(label!).toMatch(/Shipment parent;/);
+    expect(label!).toMatch(/ShipmentId shipmentId;/);
+    expect(label!).toMatch(/public ShipmentId shipmentId\(\)/);
+    expect(label!).toMatch(/public static Label of\(Shipment parent,/);
+    expect(label!).not.toMatch(/OrderId (?:parentId|orderId)/);
 
     // The migration FKs the labels table to shipments, not orders.
     const ddl = [...files.entries()]

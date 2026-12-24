@@ -69,7 +69,7 @@ describe("java — the correlation key is never re-set through a setter the stat
   it("workflow-create-state: `escalatedOrder := order` renders no `setEscalatedOrder`", async () => {
     const files = await generateCorpusCase("workflow-create-state", "java");
     const svc = bySuffix(files, "/FulfilWorkflows.java");
-    expect(svc).toContain("var __key = order;");
+    expect(svc).toContain("var key = order;");
     expect(svc).not.toContain("setEscalatedOrder(");
     // The non-key own-state write still goes through its setter.
     expect(svc).toContain("state.setLevel(1);");

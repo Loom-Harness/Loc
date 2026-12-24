@@ -312,7 +312,7 @@ hook you own.  One file is generated per aggregate that declares an extern op:
 
 - **`<Agg>Extern`** (`.../<context>/domain/<Agg>Extern.java`) — a **hatch**
   class co-located with the aggregate (SAME package → it reaches the entity's
-  package-private fields + `_raiseEvent` natively; Java never had the .NET/Hono
+  package-private fields + `raiseEvent` natively; Java never had the .NET/Hono
   S10 setter leak, so no widening is needed).  One `static` method per extern op,
   taking the loaded aggregate.  Scaffolded once with a loud-throwing stub, then
   **yours** — a `generate system` re-run never overwrites it.
@@ -326,7 +326,7 @@ flow as the other backends):
 public void confirm() {
     if (!(this.isMutable())) throw new DomainException("Business rule violated");
     OrderExtern.confirm(this);   // ← delegate to the co-located hook
-    this._assertInvariants();    // ← invariants re-run, always
+    this.assertInvariants();    // ← invariants re-run, always
 }
 ```
 
@@ -344,9 +344,9 @@ final class OrderExtern {
 
     static void confirm(Order order) {
         // Reaches Order's package-private fields directly; raise events via
-        // order._raiseEvent(...).  The framework re-asserts invariants + saves.
+        // order.raiseEvent(...).  The framework re-asserts invariants + saves.
         order.status = OrderStatus.Confirmed;
-        order._raiseEvent(new OrderConfirmed(order.id(), java.time.Instant.now()));
+        order.raiseEvent(new OrderConfirmed(order.id(), java.time.Instant.now()));
         // throw new UnsupportedOperationException("extern operation `confirm` …");
     }
 }

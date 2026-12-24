@@ -116,7 +116,7 @@ function renderDevStubFiles(
       ``,
       `import jakarta.servlet.http.HttpServletRequest;`,
       ``,
-      `import ${configPkg(basePkg)}.CatalogLog;`,
+      `import ${configPkg(basePkg)}.StructuredLog;`,
       ``,
       `/** Dev-stub verifier — with ${DEV_AUTH_ENV}=1, accepts every request as a built-in`,
       ` *  user; without it, refuses every request (401).`,
@@ -139,9 +139,9 @@ function renderDevStubFiles(
       `    /** One startup line says whether the dev-stub login is on. */`,
       `    public DevStubUserVerifier() {`,
       `        if (ENABLED) {`,
-      `            CatalogLog.event(${javaLogEvent("authDevStubRegistered")});`,
+      `            StructuredLog.event(${javaLogEvent("authDevStubRegistered")});`,
       `        } else {`,
-      `            CatalogLog.event(${javaLogEvent("authDevStubDisabled")}, "reason", ${JSON.stringify(DEV_AUTH_DISABLED_LOG)});`,
+      `            StructuredLog.event(${javaLogEvent("authDevStubDisabled")}, "reason", ${JSON.stringify(DEV_AUTH_DISABLED_LOG)});`,
       `        }`,
       `    }`,
       ``,
@@ -271,7 +271,7 @@ export function renderAuthFiles(
   const tenancyField = tenancyClaim ? fields.find((f) => f.name === tenancyClaim) : undefined;
   const tenantContext = !!tenancyField && plan.gate;
   // The operating tenant is a record component set ONCE, by UserFilter's
-  // fail-closed `x-tenant-context` gate, via `inOrg(…)`.  Every other
+  // fail-closed `x-tenant-context` gate, via `inTenant(…)`.  Every other
   // construction — a verifier's claims-only `new User(…)`, the system
   // principal — operates in the home tenant.
   const operatingComponents = tenantContext ? ", String operatingTenant" : "";
@@ -280,14 +280,14 @@ export function renderAuthFiles(
     tenancyField && tenantContext
       ? [
           ``,
-          `    /** This principal operating in \`org\` (\`currentTenant\`) —`,
+          `    /** This principal operating in \`tenant\` (\`currentTenant\`) —`,
           `     *  UserFilter's fail-closed \`${CURRENT_TENANT_HEADER}\` gate is the one caller. */`,
-          `    public User inOrg(String org) {`,
+          `    public User inTenant(String tenant) {`,
           `        return new User(${[
             ...fields.map((f) => `${f.name}()`),
             "isSystem()",
             "causedBy()",
-            "org",
+            "tenant",
           ].join(", ")});`,
           `    }`,
         ]
@@ -447,7 +447,7 @@ export function renderAuthFiles(
       ``,
       `import java.io.IOException;`,
       ``,
-      tenantContext ? `import ${configPkg(basePkg)}.CatalogLog;` : null,
+      tenantContext ? `import ${configPkg(basePkg)}.StructuredLog;` : null,
       `import ${configPkg(basePkg)}.RequestContext;`,
       ``,
       `import org.springframework.stereotype.Component;`,
@@ -489,14 +489,14 @@ export function renderAuthFiles(
       ``,
       `    private final UserVerifier verifier;`,
       `    private final CurrentUserAccessor accessor;`,
-      ...(tenantContext && registry ? [`    private final OrgRegistry orgRegistry;`] : []),
+      ...(tenantContext && registry ? [`    private final TenantAccess tenantAccess;`] : []),
       ``,
       tenantContext && registry
-        ? `    public UserFilter(UserVerifier verifier, CurrentUserAccessor accessor, OrgRegistry orgRegistry) {`
+        ? `    public UserFilter(UserVerifier verifier, CurrentUserAccessor accessor, TenantAccess tenantAccess) {`
         : `    public UserFilter(UserVerifier verifier, CurrentUserAccessor accessor) {`,
       `        this.verifier = verifier;`,
       `        this.accessor = accessor;`,
-      ...(tenantContext && registry ? [`        this.orgRegistry = orgRegistry;`] : []),
+      ...(tenantContext && registry ? [`        this.tenantAccess = tenantAccess;`] : []),
       `    }`,
       ``,
       `    @Override`,
@@ -576,16 +576,16 @@ export function renderAuthFiles(
             `            String operatingTenant = homeOrg;`,
             `            if (requestedTenantContext != null && !requestedTenantContext.isEmpty() && !requestedTenantContext.equals(homeOrg)) {`,
             registry
-              ? `                if (homeOrg.isEmpty() || !orgRegistry.canRead(requestedTenantContext)) {`
+              ? `                if (homeOrg.isEmpty() || !tenantAccess.canRead(requestedTenantContext)) {`
               : `                {`,
-            `                    CatalogLog.event(${javaLogEvent("tenantContextDenied")}, "tenant_context", requestedTenantContext,`,
+            `                    StructuredLog.event(${javaLogEvent("tenantContextDenied")}, "tenant_context", requestedTenantContext,`,
             `                        "reason", homeOrg.isEmpty() ? "no_principal_scope" : "outside_scope", "status", 403);`,
             `                    tenantContextForbidden(request, response);`,
             `                    return;`,
             `                }`,
             ...(registry ? [`                operatingTenant = requestedTenantContext;`] : []),
             `            }`,
-            `            accessor.set(user.inOrg(operatingTenant));`,
+            `            accessor.set(user.inTenant(operatingTenant));`,
           ]
         : []),
       `            chain.doFilter(request, response);`,
@@ -674,7 +674,7 @@ export function renderAuthFiles(
   if (tenantContext && registry) {
     const idType = javaIdRef(registry.name);
     out.set(
-      "OrgRegistry.java",
+      "TenantAccess.java",
       lines(
         `package ${pkg};`,
         ``,
@@ -688,23 +688,23 @@ export function renderAuthFiles(
         ` *  loads the requested row through the registry's read scope under the`,
         ` *  ambient (home) principal.  A value that is not a uuid names no row. */`,
         `@Component`,
-        `public class OrgRegistry {`,
+        `public class TenantAccess {`,
         `    private final ${registry.name}Repository repository;`,
         `    private final JdbcTemplate jdbc;`,
         ``,
-        `    public OrgRegistry(${registry.name}Repository repository, JdbcTemplate jdbc) {`,
+        `    public TenantAccess(${registry.name}Repository repository, JdbcTemplate jdbc) {`,
         `        this.repository = repository;`,
         `        this.jdbc = jdbc;`,
         `    }`,
         ``,
-        `    public boolean canRead(String org) {`,
-        `        UUID id = parse(org);`,
+        `    public boolean canRead(String tenant) {`,
+        `        UUID id = parse(tenant);`,
         `        return id != null && repository.findById(new ${idType}(id)).isPresent();`,
         `    }`,
         ``,
-        `    private static UUID parse(String org) {`,
+        `    private static UUID parse(String tenant) {`,
         `        try {`,
-        `            return org == null ? null : UUID.fromString(org);`,
+        `            return tenant == null ? null : UUID.fromString(tenant);`,
         `        } catch (IllegalArgumentException e) {`,
         `            return null;`,
         `        }`,
@@ -821,7 +821,7 @@ function javaClaimRead(f: FieldIR, auth: AuthIR): JavaClaimRead {
       pre: [
         `${boxed} ${local} = ${read};`,
         `if (${local} == null) {`,
-        `    CatalogLog.event(${javaLogEvent("authTokenRejected")}, "reason", ${reason});`,
+        `    StructuredLog.event(${javaLogEvent("authTokenRejected")}, "reason", ${reason});`,
         `    return null;`,
         `}`,
       ],
@@ -1007,7 +1007,7 @@ function renderOidcVerifier(fields: FieldIR[], auth: AuthIR, basePkg: string): s
     `import jakarta.servlet.http.Cookie;`,
     `import jakarta.servlet.http.HttpServletRequest;`,
     ``,
-    `import ${configPkg(basePkg)}.CatalogLog;`,
+    `import ${configPkg(basePkg)}.StructuredLog;`,
     ``,
     `/** Generated OIDC verifier.  Validates the bearer token's`,
     ` *  signature against the issuer's JWKS (discovered + cached via Nimbus),`,
@@ -1034,7 +1034,7 @@ function renderOidcVerifier(fields: FieldIR[], auth: AuthIR, basePkg: string): s
           `        // The model declares an audience: one that resolves EMPTY fails`,
           `        // closed (every token rejected), it never turns the aud check off.`,
           `        if (AUDIENCE == null || AUDIENCE.isEmpty()) {`,
-          `            CatalogLog.event(${javaLogEvent("authTokenRejected")}, "reason", ${JSON.stringify(audienceUnsetReason(auth))});`,
+          `            StructuredLog.event(${javaLogEvent("authTokenRejected")}, "reason", ${JSON.stringify(audienceUnsetReason(auth))});`,
           `            return null;`,
           `        }`,
         ]
@@ -1051,7 +1051,7 @@ function renderOidcVerifier(fields: FieldIR[], auth: AuthIR, basePkg: string): s
     `            // token / discovery error) rejects with 401, never 500 — and`,
     `            // says why at debug, so a misconfigured issuer / audience is`,
     `            // diagnosable from the log stream.`,
-    `            CatalogLog.event(${javaLogEvent("authTokenRejected")}, "reason", String.valueOf(e.getMessage()));`,
+    `            StructuredLog.event(${javaLogEvent("authTokenRejected")}, "reason", String.valueOf(e.getMessage()));`,
     `            return null;`,
     `        }`,
     `    }`,

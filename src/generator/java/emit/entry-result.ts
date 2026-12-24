@@ -183,20 +183,20 @@ export function entryControllerJava(
     const fields =
       m?.shape === "record" ? m.fields.filter((f) => !RFC7807_MEMBERS.has(f.name)) : [];
     out.push(
-      `${indent}if (${v} instanceof ${entryUnionJava(t)}_${tag} __e) {`,
+      `${indent}if (${v} instanceof ${entryUnionJava(t)}_${tag} __error) {`,
       `${indent}    var problem = ${refs.problemDetail}.forStatus(${r.status});`,
       `${indent}    problem.setTitle(${JSON.stringify(d.title)});`,
       `${indent}    problem.setType(${refs.uri}.create(${JSON.stringify(d.type)}));`,
       `${indent}    problem.setDetail(${JSON.stringify(d.detail)});`,
       ...fields.map(
         (f) =>
-          `${indent}    problem.setProperty(${JSON.stringify(f.name)}, __e.${DOMAIN_NAMES.java.prop(f.name)}());`,
+          `${indent}    problem.setProperty(${JSON.stringify(f.name)}, __error.${DOMAIN_NAMES.java.prop(f.name)}());`,
       ),
       ...javaErrorVariantExt(
         ctx,
         tag,
         `${indent}    `,
-        (name) => `__e.${DOMAIN_NAMES.java.prop(name)}()`,
+        (name) => `__error.${DOMAIN_NAMES.java.prop(name)}()`,
       ),
       `${indent}    return ${refs.responseEntity}.status(${r.status}).contentType(${refs.mediaType}.APPLICATION_PROBLEM_JSON).body(problem);`,
       `${indent}}`,

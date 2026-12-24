@@ -11,6 +11,7 @@ import {
   workflowPostBody,
   workflowRunsInTransaction,
 } from "../../../ir/plan/index.js";
+import { queryMethodName } from "../../../ir/plan/query-method.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import { sendsIn } from "../../../ir/plan/workflow-sends.js";
 import {
@@ -49,7 +50,7 @@ import {
 } from "../../../ir/util/workflow-command-route.js";
 import { type WriteScopeContext, writeScopeContext } from "../../../ir/util/write-scope-guards.js";
 import { lines } from "../../../util/code-builder.js";
-import { plural, snake, workflowFnCamel } from "../../../util/naming.js";
+import { snake, workflowFnCamel } from "../../../util/naming.js";
 import { workflowPreconditionThrowArgs } from "../../_i18n/domain-floor.js";
 import { javaProjectRef, javaRef } from "../../_imports/java.js";
 import { javaLogEvent } from "../../_obs/render-java.js";
@@ -284,7 +285,7 @@ export function reposUsed(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): string
  *  reactor and every `create` starter (the event-triggered ones the dispatcher
  *  renders included), with their saves.
  *
- *  `<Ctx>Dispatcher` renders those bodies, and it used to size its injected
+ *  `<Ctx>EventListener` renders those bodies, and it used to size its injected
  *  repository set with `reposUsed` — i.e. from `wf.statements`, the PRIMARY
  *  CREATE facade.  A reactor-only workflow has an empty facade, so a body
  *  reading `Follows` and saving a `Note` compiled to
@@ -449,7 +450,7 @@ export function javaWorkflowStmtTarget(
       if (s.op === "select-one" && s.retrievalName) {
         const rendered = s.args.map((a) => renderJavaExpr(a, renderCtx));
         return [
-          `${indent}var ${bound(s.name)} = ${firstRowOf(repoField(s.aggName), s.retrievalName, rendered)};`,
+          `${indent}var ${bound(s.name)} = ${firstRowOf(repoField(s.aggName), queryMethodName(ctx, s.retrievalName), rendered)};`,
         ];
       }
       if (s.op === "load-optional" && !s.bypassRead) {
@@ -594,7 +595,7 @@ export function javaWorkflowStmtTarget(
       return emitSink
         ? [`${indent}${emitSink}.add(new ${javaEventRef(s.eventName)}(${args}));`]
         : [
-            `${indent}{ var __ev = new ${javaEventRef(s.eventName)}(${args}); CatalogLog.event(${javaLogEvent("eventDispatched")}, "event_type", __ev.getClass().getSimpleName()); }`,
+            `${indent}{ var __event = new ${javaEventRef(s.eventName)}(${args}); StructuredLog.event(${javaLogEvent("eventDispatched")}, "event_type", __event.getClass().getSimpleName()); }`,
           ];
     },
     repoRun: (s, indent) => {
@@ -608,7 +609,7 @@ export function javaWorkflowStmtTarget(
         );
       }
       return [
-        `${indent}var ${bound(s.name)} = ${repoField(s.aggName)}.run${DOMAIN_NAMES.java.type(s.retrievalName)}(${args.join(", ")});`,
+        `${indent}var ${bound(s.name)} = ${repoField(s.aggName)}.${queryMethodName(ctx, s.retrievalName)}(${args.join(", ")});`,
       ];
     },
     saveBefore: (entries, indent) => entries.flatMap((sv) => saveLines(indent, sv)),
@@ -641,7 +642,7 @@ export function javaWorkflowStmtTarget(
             ? `${repoField(s.aggName)}.${s.findMethod}(${args.join(", ")})`
             : s.op === "load-optional"
               ? `${repoField(s.aggName)}.findById(${args.join(", ")}).orElse(null)`
-              : firstRowOf(repoField(s.aggName), s.retrievalName, args);
+              : firstRowOf(repoField(s.aggName), queryMethodName(ctx, s.retrievalName), args);
       const inner = `${indent}    `;
       const thenSaves = s.savesInThen.flatMap((sv) => saveLines(inner, sv));
       const elseSaves = s.savesInElse.flatMap((sv) => saveLines(inner, sv));
@@ -788,20 +789,20 @@ export function javaWorkflowStmtTarget(
 /** The first row of a criterion retrieval run, or `null` — the single-result
  *  read behind `Repo.find(<Criterion>)` in a `let` and an `if let`: the
  *  `(…, offset, limit)` overload capped at 1. */
-function firstRowOf(field: string, retrievalName: string, args: readonly string[]): string {
-  return `${field}.run${DOMAIN_NAMES.java.type(retrievalName)}(${[...args, "null", "1"].join(", ")}).stream().findFirst().orElse(null)`;
+function firstRowOf(field: string, method: string, args: readonly string[]): string {
+  return `${field}.${method}(${[...args, "null", "1"].join(", ")}).stream().findFirst().orElse(null)`;
 }
 
 /** Publish what a just-saved aggregate drained (`pullEvents()`) on Spring's
  *  in-process bus.  In a workflow that runs in a transaction this is inside
  *  its `@Transactional` method, so the reactors' `@TransactionalEventListener
- *  (AFTER_COMMIT)` entry (`ReactorListener`, dispatch.ts) delivers each event
+ *  (AFTER_COMMIT)` entry (`AfterCommitListener`, dispatch.ts) delivers each event
  *  only once the workflow commits and never on a rollback (outside one, the
  *  save has already committed and `fallbackExecution` delivers at once), while the durable
  *  outbox's plain `@EventListener` still records its row inside the
  *  transaction (D-WRITE-TX). */
 function publishDrainedLine(binding: string, publisher: string): string {
-  return `for (var __e : ${binding}.pullEvents()) ${publisher}.publishEvent(__e);`;
+  return `for (var __event : ${binding}.pullEvents()) ${publisher}.publishEvent(__event);`;
 }
 
 /** Publish what a just-saved aggregate drained, in the right event origin.  A
@@ -819,11 +820,11 @@ export function javaPublishDrained(
 ): string {
   if (!agg || !authPkg || !publishesInRowTenant(agg)) return publishDrainedLine(binding, publisher);
   return (
-    `{ var __s = ${binding}; var __o = ${authPkg}.User.currentEventOrigin(); ` +
-    `var __t = java.util.Objects.toString(__s.tenantId(), null); ` +
-    `Runnable __pub = () -> { for (var __e : __s.pullEvents()) ${publisher}.publishEvent(__e); }; ` +
-    `if (java.util.Objects.equals(__o == null ? null : __o.tenant(), __t)) __pub.run(); ` +
-    `else ${authPkg}.CurrentUserAccessor.runAsEventOrigin(new ${authPkg}.EventOrigin(__t, __o == null ? null : __o.causedBy()), __pub); }`
+    `{ var __saved = ${binding}; var __origin = ${authPkg}.User.currentEventOrigin(); ` +
+    `var __tenant = java.util.Objects.toString(__saved.tenantId(), null); ` +
+    `Runnable __publish = () -> { for (var __event : __saved.pullEvents()) ${publisher}.publishEvent(__event); }; ` +
+    `if (java.util.Objects.equals(__origin == null ? null : __origin.tenant(), __tenant)) __publish.run(); ` +
+    `else ${authPkg}.CurrentUserAccessor.runAsEventOrigin(new ${authPkg}.EventOrigin(__tenant, __origin == null ? null : __origin.causedBy()), __publish); }`
   );
 }
 
@@ -855,14 +856,14 @@ function anyWorkflowStmt(wf: WorkflowIR, pred: (s: WorkflowStmtIR) => boolean): 
  *  itself regardless of its shape: the per-dispatch child frame, the emit and
  *  catch temporaries, and the class names a body dereferences by SIMPLE name
  *  (a local of the same name would win JLS §6.5.2 name classification and turn
- *  `CatalogLog.event(…)` into a member access on the local). */
+ *  `StructuredLog.event(…)` into a member access on the local). */
 export const WORKFLOW_BODY_FIXED_NAMES: readonly string[] = [
   "__frame",
   "__e",
-  "__ev",
+  "__event",
   "__events",
   "eventPublisher",
-  "CatalogLog",
+  "StructuredLog",
   "RequestContext",
   "DomainException",
   "ForbiddenException",
@@ -923,7 +924,7 @@ export function boundLocal(renderCtx: JavaRenderContext, name: string): string {
 }
 
 export function repoField(aggName: string): string {
-  return `${DOMAIN_NAMES.java.stem(plural(aggName))}Repository`;
+  return `${DOMAIN_NAMES.java.stem(aggName)}Repository`;
 }
 
 /** Normalise the optional flag into the type (mirrors `dto.ts` / `service.ts`'s
@@ -961,13 +962,13 @@ function workflowVoMappers(
           `request.${DOMAIN_NAMES.java.prop(f.name)}()`,
           `/${f.name}`,
           undefined,
-          "at",
+          "pointer",
         ),
       )
       .join(", ");
     for (const f of fields) collectWireToDomainImports(f.type, imports, basePkg);
     return [
-      `    private static ${javaProjectRef(vo, "valueobject")} to${vo}(${vo}Request request, String at) {`,
+      `    private static ${javaProjectRef(vo, "valueobject")} to${vo}(${vo}Request request, String pointer) {`,
       `        return new ${javaProjectRef(vo, "valueobject")}(${args});`,
       `    }`,
       ``,
@@ -994,13 +995,13 @@ function workflowPayloadMappers(
           `request.${f.name}()`,
           `/${f.name}`,
           undefined,
-          "at",
+          "pointer",
         ),
       )
       .join(", ");
     for (const f of pl.fields) collectWireToDomainImports(f.type, imports, basePkg);
     return [
-      `    private static ${pl.name} to${pl.name}(${pl.name}Response request, String at) {`,
+      `    private static ${pl.name} to${pl.name}(${pl.name}Response request, String pointer) {`,
       `        return new ${pl.name}(${args});`,
       `    }`,
       ``,
@@ -1015,9 +1016,10 @@ function renderCtxFor(ctx: EnrichedBoundedContextIR, wctx: WorkflowCtx): JavaRen
   // stays a static call, byte-identical.
   const serviceReading = (service: string, op: string): boolean =>
     serviceOpReadRepos(ctx, service, op).length > 0;
+  const queryMethod = (retrieval: string): string => queryMethodName(ctx, retrieval);
   return wctx.resourceClasses?.size
-    ? { ...baseRenderCtx, serviceReading, resourceClasses: wctx.resourceClasses }
-    : { ...baseRenderCtx, serviceReading };
+    ? { ...baseRenderCtx, serviceReading, queryMethod, resourceClasses: wctx.resourceClasses }
+    : { ...baseRenderCtx, serviceReading, queryMethod };
 }
 
 /** The reading-tier domain services a workflow calls in its body — each is a
@@ -1313,9 +1315,9 @@ export function renderJavaWorkflows(
       : [];
     const eventsPublish = wfEmits
       ? [
-          `            for (var __ev : __events) {`,
-          `                CatalogLog.event(${javaLogEvent("eventDispatched")}, "event_type", __ev.getClass().getSimpleName());`,
-          `                ${WORKFLOW_PUBLISHER}.publishEvent(__ev);`,
+          `            for (var __event : __events) {`,
+          `                StructuredLog.event(${javaLogEvent("eventDispatched")}, "event_type", __event.getClass().getSimpleName());`,
+          `                ${WORKFLOW_PUBLISHER}.publishEvent(__event);`,
           `            }`,
         ]
       : [];
@@ -1413,7 +1415,7 @@ export function renderJavaWorkflows(
       ...(usesUser && authed ? [`            var currentUser = currentUserAccessor.user();`] : []),
       // Workflow narrative — `workflow_started` at method entry; shared catalog
       // identity (field `workflow`) across every backend.
-      `            CatalogLog.event(${javaLogEvent("workflowStarted")}, "workflow", ${JSON.stringify(wf.name)});`,
+      `            StructuredLog.event(${javaLogEvent("workflowStarted")}, "workflow", ${JSON.stringify(wf.name)});`,
       ...paramLets,
       ...stateLoad,
       ...eventsDecl,
@@ -1455,7 +1457,7 @@ export function renderJavaWorkflows(
       }),
       // `workflow_completed` on the success tail — a thrown guard / domain
       // exception short-circuits before reaching here.
-      `            CatalogLog.event(${javaLogEvent("workflowCompleted")}, "workflow", ${JSON.stringify(wf.name)});`,
+      `            StructuredLog.event(${javaLogEvent("workflowCompleted")}, "workflow", ${JSON.stringify(wf.name)});`,
       ...(result ? [`            return workflowResult;`] : []),
       // The TERMINAL event of a FAILED run.  Without it a workflow that threw
       // logged `workflow_started` and then nothing at all, so "started but
@@ -1466,7 +1468,7 @@ export function renderJavaWorkflows(
       // the exception is re-thrown unchanged, leaving the @ControllerAdvice
       // status mapping exactly as it was.
       `        } catch (RuntimeException __e) {`,
-      `            CatalogLog.event(${javaLogEvent("workflowFailed")}, "workflow", ${JSON.stringify(wf.name)}, "error", String.valueOf(__e.getMessage()));`,
+      `            StructuredLog.event(${javaLogEvent("workflowFailed")}, "workflow", ${JSON.stringify(wf.name)}, "error", String.valueOf(__e.getMessage()));`,
       `            throw __e;`,
       `        }`,
       `    }`,
@@ -1678,9 +1680,9 @@ export function renderJavaWorkflows(
       ...(wctx.domainServicePkg && wctx.domainServicePkg !== wctx.pkg
         ? [...staticSvcs].sort().map((s) => `import ${wctx.domainServicePkg}.${s};`)
         : []),
-      // CatalogLog is always referenced now (workflow_started/completed on every
+      // StructuredLog is always referenced now (workflow_started/completed on every
       // command-workflow method), not only when the body emits a domain event.
-      `import ${configPkg(wctx.basePkg)}.CatalogLog;`,
+      `import ${configPkg(wctx.basePkg)}.StructuredLog;`,
       // RequestContext.openChild() opens the per-dispatch child frame on every
       // command-workflow method.
       `import ${configPkg(wctx.basePkg)}.RequestContext;`,

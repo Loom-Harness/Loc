@@ -88,7 +88,7 @@ describe("java generator — repository triple (S4)", () => {
     // VO sub-column navigates the embedded path.
     expect(jpa).toContain('@Query("select e from Order e where e.shipTo.city = :city")');
     expect(jpa).toContain(
-      'Page<Order> findAllByOrdersByCode(@Param("code") String code, Pageable pageable);',
+      'Page<Order> pageOrdersByCode(@Param("code") String code, Pageable pageable);',
     );
   });
 });

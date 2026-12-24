@@ -252,8 +252,8 @@ describe("M-T6.39 — an absent /files object answers the service's one 404 enve
       port: 3150,
       producerFile: "ApiExceptionAdvice.java",
       resolved: [
-        'CatalogLog.event("not_found", "warn", "status", 410);',
-        'return respond(typed(problem(410, "Gone", e.getMessage(), "problem.not-found", request), request), 410);',
+        'StructuredLog.event("not_found", "warn", "status", 410);',
+        'return respond(withAggregateType(problem(410, "Gone", e.getMessage(), "problem.not-found", request), request), 410);',
       ],
       routeFile: "FilesController.java",
     },

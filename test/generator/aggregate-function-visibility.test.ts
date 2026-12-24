@@ -131,7 +131,7 @@ describe("an aggregate `function` is callable from the code that calls it", () =
       expect(domain).not.toContain("private boolean isOpen(");
 
       const service = await emitted(WHEN_GATE("java"), "/DocService.java");
-      expect(service).toContain("aggregate.isOpen()");
+      expect(service).toContain("doc.isOpen()");
     });
 
     it("python: one spelling on the `def` and on the route", async () => {

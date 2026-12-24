@@ -72,11 +72,11 @@ describe("java generator — versioned optimistic-concurrency", () => {
     expect(entity).toContain("int rowVersion;");
     // …and the persist site needs a way to write the counter back onto the live
     // instance (the response DTO is projected off it), from any package.
-    expect(entity).toContain("public void _applyVersion(int next) {");
+    expect(entity).toContain("public void applyVersion(int next) {");
     expect(entity).toContain("this.rowVersion = next;");
     // The create factory seeds the counter; a create matches no row, so this is
     // the value the insert carries.
-    expect(entity).toContain("e.rowVersion = 1;");
+    expect(entity).toContain("customer.rowVersion = 1;");
   });
 
   it("Spring Data repository declares the GUARDED version bump", async () => {
@@ -118,21 +118,19 @@ describe("java generator — versioned optimistic-concurrency", () => {
     // A @Modifying query needs an active transaction of its own when the caller
     // (seed / bootstrap) has none.
     expect(impl).toContain("@Transactional");
-    expect(impl).toContain("var __expectedVersion = aggregate.rowVersion();");
-    expect(impl).toContain(
-      "if (jpa.bumpVersion(aggregate.id().value(), __expectedVersion) == 1) {",
-    );
-    expect(impl).toContain("aggregate._applyVersion(__expectedVersion + 1);");
+    expect(impl).toContain("var expectedVersion = customer.rowVersion();");
+    expect(impl).toContain("if (jpa.bumpVersion(customer.id().value(), expectedVersion) == 1) {");
+    expect(impl).toContain("customer.applyVersion(expectedVersion + 1);");
     // Zero rows + the row EXISTS = another writer moved it inside our load→save
     // window.  Zero rows + no row = a create (the factory already seeded 1).
-    expect(impl).toContain("} else if (jpa.countRowsById(aggregate.id().value()) > 0) {");
+    expect(impl).toContain("} else if (jpa.countRowsById(customer.id().value()) > 0) {");
     expect(impl).not.toContain("existsById");
     expect(impl).toContain(
-      "throw new ObjectOptimisticLockingFailureException(Customer.class, aggregate.id().value());",
+      "throw new ObjectOptimisticLockingFailureException(Customer.class, customer.id().value());",
     );
     // …and the bump precedes the actual persist.
     expect(impl.indexOf("jpa.bumpVersion")).toBeLessThan(impl.indexOf("var saved = "));
-    expect(impl).toContain(": jpa.save(aggregate);");
+    expect(impl).toContain(": jpa.save(customer);");
   });
 
   it("a NON-versioned aggregate keeps a bump-free save", async () => {
@@ -169,7 +167,7 @@ language Domain { term Ledger { plural: Ledgers } }
     const entity = javaFile(files, `${ROOT}/features/ledgers/Ledger.java`)!;
     expect(entity, "Ledger.java missing").toBeTruthy();
     expect(entity).not.toContain("@Version");
-    expect(entity).not.toContain("_applyVersion");
+    expect(entity).not.toContain("applyVersion");
   });
 
   it("service compares the If-Match version and throws OptimisticLockingFailure", async () => {
@@ -181,10 +179,10 @@ language Domain { term Ledger { plural: Ledgers } }
       "import org.springframework.orm.ObjectOptimisticLockingFailureException;",
     );
     expect(service).toContain(
-      "public void update(CustomerId id, UpdateCustomerRequest request, Integer ifMatch) {",
+      "public void update(CustomerId id, UpdateCustomerRequest request, Integer expectedVersion) {",
     );
     expect(service).toContain(
-      "if (ifMatch != null && aggregate.rowVersion() != ifMatch) throw new ObjectOptimisticLockingFailureException(Customer.class, id.value());",
+      "if (expectedVersion != null && customer.rowVersion() != expectedVersion) throw new ObjectOptimisticLockingFailureException(Customer.class, id.value());",
     );
   });
 
@@ -215,8 +213,10 @@ language Domain { term Ledger { plural: Ledgers } }
     expect(advice).toContain(
       "public ResponseEntity<ProblemDetail> onConcurrencyConflict(ObjectOptimisticLockingFailureException e, WebRequest request) {",
     );
-    expect(advice).toContain('CatalogLog.event("conflict", "warn",');
-    expect(advice).toMatch(/return respond\(typed\(problem\(409, "Conflict",[\s\S]*?, 409\);/);
+    expect(advice).toContain('StructuredLog.event("conflict", "warn",');
+    expect(advice).toMatch(
+      /return respond\(withAggregateType\(problem\(409, "Conflict",[\s\S]*?, 409\);/,
+    );
   });
 
   // ── INHERITED aggregates ────────────────────────────────────────────────
@@ -226,7 +226,7 @@ language Domain { term Ledger { plural: Ledgers } }
   // has to land on the BASE or it lands nowhere.  Historically this was where
   // `@Version` was forgotten entirely (`version` froze at the factory's 1 across
   // the whole hierarchy, found by the `payments`/`tph` update callers); the same
-  // structural trap applies to `_applyVersion`, so both strategies are pinned.
+  // structural trap applies to `applyVersion`, so both strategies are pinned.
   //
   // Both are asserted because they map differently — TPH's base is a real
   // `@Entity` (SINGLE_TABLE), TPC's is a `@MappedSuperclass` — and the negatives
@@ -276,14 +276,14 @@ language Domain { term Vehicle { plural: Vehicles } term Car { plural: Cars } }
       expect(base).toMatch(
         /@Column\(name = "row_version", updatable = false\)\s*\n\s*protected int rowVersion;/,
       );
-      expect(base).toContain("public void _applyVersion(int next) {");
+      expect(base).toContain("public void applyVersion(int next) {");
       expect(base).toContain("this.rowVersion = next;");
       // The concrete redeclares neither the field nor the mutator.
       const concrete = javaFile(files, `${ROOT}/features/cars/Car.java`)!;
       expect(concrete, "Car.java missing").toBeTruthy();
       expect(concrete).not.toContain("int rowVersion;");
       expect(concrete).not.toContain("@Version");
-      expect(concrete).not.toContain("_applyVersion");
+      expect(concrete).not.toContain("applyVersion");
       // …and the concrete's repository drives the bump through the shared id.
       const jpa = javaFile(files, `${ROOT}/features/cars/CarJpaRepository.java`)!;
       // TPH: the shared root table, guarded by the concrete's discriminator

@@ -654,9 +654,9 @@ the conforming backends, and the fix that established it.
   int bumpVersion(@Param("id") OrderId id, @Param("expected") int expected);
   ```
   ```java
-  var __expectedVersion = aggregate.version();
-  if (jpa.bumpVersion(aggregate.id(), __expectedVersion) == 1) {
-      aggregate._applyVersion(__expectedVersion + 1);   // reflect it onto the live instance
+  var expectedVersion = aggregate.version();
+  if (jpa.bumpVersion(aggregate.id(), expectedVersion) == 1) {
+      aggregate.applyVersion(expectedVersion + 1);   // reflect it onto the live instance
   } else if (jpa.existsById(aggregate.id())) {
       throw new ObjectOptimisticLockingFailureException(Order.class, aggregate.id().value());
   }

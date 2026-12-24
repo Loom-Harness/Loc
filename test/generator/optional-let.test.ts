@@ -66,12 +66,12 @@ const CASES: [string, string[]][] = [
   [
     "java",
     [
-      "var c = customersRepository.runFindAllByByEmail(e, null, 1).stream().findFirst().orElse(null);",
+      "var c = customerRepository.findByEmail(e, null, 1).stream().findFirst().orElse(null);",
       // `findById` answers `Optional<Order>` — in a workflow `let`, an
       // `if let` source and a domain-service read alike.
-      "var again = ordersRepository.findById(c.oid()).orElse(null);",
-      "var o = ordersRepository.findById(c.oid()).orElse(null);",
-      "var o = ordersRepository.findById(oid).orElse(null);",
+      "var again = orderRepository.findById(c.oid()).orElse(null);",
+      "var o = orderRepository.findById(c.oid()).orElse(null);",
+      "var o = orderRepository.findById(oid).orElse(null);",
       "var o = x;",
     ],
   ],

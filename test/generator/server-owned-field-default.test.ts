@@ -102,9 +102,9 @@ const MATRIX: Record<Backend, { nm: RegExp; im: RegExp; mm: RegExp }> = {
     mm: /\ba\.Mm = 2\.50m;/,
   },
   java: {
-    nm: /\be\.nm = 7;/,
-    im: /\be\.im = "hidden";/,
-    mm: /\be\.mm = new BigDecimal\("2\.50"\);/,
+    nm: /\ba\.nm = 7;/,
+    im: /\ba\.im = "hidden";/,
+    mm: /\ba\.mm = new BigDecimal\("2\.50"\);/,
   },
   elixir: {
     nm: /field :nm, :integer, default: 7/,
@@ -123,7 +123,7 @@ const REGRESSIONS: Record<Backend, { nm: RegExp; im: RegExp; mm: RegExp }> = {
   // dotnet/java dropped the assignment entirely; the positive assertion is what
   // catches that, so the negative half pins the zero-value shape instead.
   dotnet: { nm: /\ba\.Nm = 0;/, im: /\ba\.Im = "";/, mm: /\ba\.Mm = 0m;/ },
-  java: { nm: /\be\.nm = 0;/, im: /\be\.im = "";/, mm: /\be\.mm = BigDecimal\.ZERO;/ },
+  java: { nm: /\ba\.nm = 0;/, im: /\ba\.im = "";/, mm: /\ba\.mm = BigDecimal\.ZERO;/ },
   elixir: { nm: /field :nm, :integer, default: 0/, im: /default: ""/, mm: /default: nil/ },
 };
 
@@ -181,8 +181,8 @@ describe("a server-owned field's declared default survives to construction (D2)"
     ["dotnet", /\ba\.N = n \?\? 5;/, /\ba\.M = m \?\? 1\.50m;/],
     [
       "java",
-      /\be\.n = n != null \? n : 5;/,
-      /\be\.m = m != null \? m : new BigDecimal\("1\.50"\);/,
+      /\ba\.n = n != null \? n : 5;/,
+      /\ba\.m = m != null \? m : new BigDecimal\("1\.50"\);/,
     ],
   ] as const)("%s: a create-input default is still applied from the input", async (b, int, money) => {
     const site = await siteFor(b as Backend);

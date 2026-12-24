@@ -637,7 +637,7 @@ const FEATURES: readonly Feature[] = [
     marker: {
       node: 'targetType: "Order"',
       dotnet: '"audit_recorded", "destroy", "Order"',
-      java: 'CatalogLog.event("audit_recorded", "debug", "action", "destroy", "target", "Order"',
+      java: 'StructuredLog.event("audit_recorded", "debug", "action", "destroy", "target", "Order"',
       python: 'operation_id="destroyOrder",',
       elixir: 'operation_id: "destroyOrder",',
     },
@@ -652,7 +652,7 @@ const FEATURES: readonly Feature[] = [
     marker: {
       node: "async function appendFulfilEvents(",
       dotnet: "private void ApplyPaid(Paid pa)",
-      java: "private void _applyPaid(Paid pa) {",
+      java: "private void applyPaid(Paid pa) {",
       python: "_load_fulfil_events",
       elixir: "defmodule D.C.Workflows.FulfilFold do",
     },
@@ -805,7 +805,7 @@ const FEATURES: readonly Feature[] = [
         '_db.Products.IgnoreQueryFilters(["IsDeletedFilter"]).Where(new NamedCriterion().ToExpression())',
       // ^ the SINGLETON list is load-bearing: it also pins that the model under
       // test carries exactly one capability filter (see the fixture note above).
-      java: '__session.disableFilter("softDeletable");',
+      java: 'session.disableFilter("softDeletable");',
       python: 'select(ProductRow).where((ProductRow.name != ""))',
       // Ecto: the filter is the schema's `prepare_query` clause, so the
       // bypass is the read's `skip_filters:` option (`normal()` passes none).

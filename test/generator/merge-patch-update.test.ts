@@ -226,7 +226,7 @@ describe("merge-patch update — java", () => {
     );
     expect(validator).toContain('if (request.has("minPages") && request.has("pages")) {');
     const service = fileEndingWith(files, "MemoService.java");
-    expect(service).toContain('request.has("note") ? note : aggregate.note()');
+    expect(service).toContain('request.has("note") ? note : memo.note()');
     // A patch body requires nothing: the class publishes no required set.
     expect(req).not.toContain("requiredProperties");
   });

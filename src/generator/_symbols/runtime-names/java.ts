@@ -1,6 +1,6 @@
 /** The names the generated java runtime declares for itself. */
 export const JAVA_RUNTIME = {
-  /** The SLF4J logger the catalog events log on (`CatalogLog`, `logback.xml`). */
+  /** The SLF4J logger the catalog events log on (`StructuredLog`, `logback.xml`). */
   catalogLogger: "eventCatalog",
   /** The `@Bean` method that makes Jackson refuse number/bool → String coercion. */
   strictNumbersBean: "strictNumbers",

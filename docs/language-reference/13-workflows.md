@@ -178,14 +178,14 @@ async def place_order_workflow(body: PlaceOrderRequest, session: SessionDep) -> 
 ```java
 // <context>/application/SalesWorkflows.java — @Service, class-level @Transactional
 public void placeOrder(PlaceOrderRequest request) {
-    try (var __frame = RequestContext.openChild()) {
-        CatalogLog.event("workflow_started", "info", "workflow", "placeOrder");
+    try (var frame = RequestContext.openChild()) {
+        StructuredLog.event("workflow_started", "info", "workflow", "placeOrder");
         var customerId = new CustomerId(request.customerId());
         var placedAt = Instant.parse(request.placedAt());
-        var customer = customersRepository.getById(customerId);
+        var customer = customerRepository.getById(customerId);
         OrderId order = salesBus.send(new CreateOrderCommand(customerId, OrderStatus.Draft, placedAt));
         eventPublisher.publishEvent(new OrderPlaced(order, placedAt));
-        CatalogLog.event("workflow_completed", "info", "workflow", "placeOrder");
+        StructuredLog.event("workflow_completed", "info", "workflow", "placeOrder");
     }
 }
 ```
@@ -430,10 +430,10 @@ if (workflowResult instanceof ReceiptOrPaymentDeclinedResponse_PaymentDeclined) 
     return workflowResult;           // the AFTER_COMMIT reactors never see its events
 }
 // api/LedgerWorkflowsController.java
-if (result instanceof ReceiptOrPaymentDeclinedResponse_PaymentDeclined __e) {
+if (result instanceof ReceiptOrPaymentDeclinedResponse_PaymentDeclined e) {
     var problem = ProblemDetail.forStatus(409);
     …
-    problem.setProperty("available", __e.available());
+    problem.setProperty("available", e.available());
     return ResponseEntity.status(409).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);
 }
 return ResponseEntity.ok(result);
@@ -732,11 +732,11 @@ switch (r.type) {
 switch (r) {
     case intOrInsufficient_int leftCarrier -> {
         var left = leftCarrier.value();
-        accountsRepository.save(a);
-        for (var __e : a.pullEvents()) eventPublisher.publishEvent(__e);
+        accountRepository.save(a);
+        for (var e : a.pullEvents()) eventPublisher.publishEvent(e);
     }
     case intOrInsufficient_Insufficient e -> {
-        accountsRepository.discard(a);
+        accountRepository.discard(a);
         throw new AggregateNotFoundException("Resource not found");
     }
 }
@@ -1002,9 +1002,9 @@ async def _timer_sweep(timestamp: int) -> None:
 public void execute() {
     try {
         events.publishEvent(new SweepTick(SweepId.newId(), Instant.now()));
-        CatalogLog.event("timer_fired", "info", "timer", "sweep");
+        StructuredLog.event("timer_fired", "info", "timer", "sweep");
     } catch (RuntimeException err) {
-        CatalogLog.event("timer_emit_failed", "error", "timer", "sweep", "error", String.valueOf(err.getMessage()));
+        StructuredLog.event("timer_emit_failed", "error", "timer", "sweep", "error", String.valueOf(err.getMessage()));
         throw err; // let JobRunr's automatic retry engage
     }
 }

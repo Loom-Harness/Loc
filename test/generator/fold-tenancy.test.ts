@@ -167,14 +167,14 @@ describe("python: tenant-scoped fold", async () => {
 
 describe("java: tenant-scoped fold", async () => {
   const files = await generateSystemFiles(on("java"));
-  const dispatcher = file(files, "/MainDispatcher.java");
+  const dispatcher = file(files, "/MainEventListener.java");
   const reads = file(files, "/MainProjectionReads.java");
 
   it("the fold reads the event origin, keys and stamps the row", () => {
     const fold = between(dispatcher, "public void onTotalsOnPaid", "\n    }\n");
-    expect(fold).toContain("var __origin = com.loom.api.platform.auth.User.currentEventOrigin();");
+    expect(fold).toContain("var origin = com.loom.api.platform.auth.User.currentEventOrigin();");
     expect(fold).toContain(
-      "totalsRowRepository.findByTenantAndKey(__tenant, __key).orElseGet(() -> TotalsRow._allocate(__tenant, __key));",
+      "totalsRowRepository.findByTenantAndKey(tenant, key).orElseGet(() -> TotalsRow.allocate(tenant, key));",
     );
   });
 

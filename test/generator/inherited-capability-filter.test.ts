@@ -140,7 +140,7 @@ describe.each<Layout>(["sharedTable", "ownTable"])("inherited softDeletable — 
     expect(host).toContain('@Filter(name = "softDeletable", condition = "not (is_deleted)")');
     if (tph) expect(file(files, "/Truck.java")).not.toContain("@Filter");
     const impl = file(files, "/TruckRepositoryImpl.java");
-    expect(impl).toContain('__session.disableFilter("softDeletable");');
+    expect(impl).toContain('session.disableFilter("softDeletable");');
     // Car never bypasses it: under TPC an unconditional restriction on its own
     // table; under TPH the root's one filter already covers Car's rows.
     if (!tph) expect(file(files, "/Car.java")).toContain(`@SQLRestriction("not (is_deleted)")`);

@@ -38,9 +38,9 @@ describe("RS-33 — a refusal inside a workflow command payload points through i
     const java = all(await generateSystemFiles(source("java")), ".java");
     expect(java).toContain('var c = toFileClaim(request.c(), "/c");');
     expect(java).toContain(
-      "private static FileClaim toFileClaim(FileClaimResponse request, String at) {",
+      "private static FileClaim toFileClaim(FileClaimResponse request, String pointer) {",
     );
-    expect(java).toContain('WireFormatException.money(request.amount(), at + "/amount")');
+    expect(java).toContain('WireFormatException.money(request.amount(), pointer + "/amount")');
   });
 
   it("java: the payload wire record validates its required members (a missing amount is not a parse failure)", async () => {

@@ -83,13 +83,13 @@ describe("capability filter principal terms render on every backend", () => {
 
   it("java: a Java-decided Boolean @ParamDef in the entity @Filter", async () => {
     const entity = await emitted("java", /\/Ticket\.java$/);
-    expect(entity).toMatch(/:__pt[0-9a-f]{8} = true/);
-    expect(entity).toMatch(/@ParamDef\(name = "__pt[0-9a-f]{8}", type = Boolean\.class/);
+    expect(entity).toMatch(/:principalTerm_[0-9a-f]{8} = true/);
+    expect(entity).toMatch(/@ParamDef\(name = "principalTerm_[0-9a-f]{8}", type = Boolean\.class/);
     expect(entity).toContain(
-      'return (__cu != null && java.util.Objects.equals(__cu.role(), "agent"));',
+      'return (caller != null && java.util.Objects.equals(caller.role(), "agent"));',
     );
     expect(entity).toContain(
-      "return (__cu != null && java.util.Objects.equals(__cu.tier(), com.loom.api.t.domain.Tier.Gold));",
+      "return (caller != null && java.util.Objects.equals(caller.tier(), com.loom.api.t.domain.Tier.Gold));",
     );
     // No query re-decides it.
     expect(await emitted("java", /TicketJpaRepository\.java$/)).not.toContain(

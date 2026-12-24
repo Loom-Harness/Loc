@@ -197,16 +197,16 @@ describe("java generator — layered service (S5)", () => {
     // service no longer calls a validator at the floor — parse → factory → save.
     expect(svc).not.toContain("Validator");
     expect(svc).toContain(
-      "var aggregate = Order.create(code, status, shipTo, notes, total, placedAt);",
+      "var order = Order.create(code, status, shipTo, notes, total, placedAt);",
     );
-    expect(svc).toContain("repository.save(aggregate);");
-    expect(svc).toContain("publishEvents(aggregate);");
+    expect(svc).toContain("repository.save(order);");
+    expect(svc).toContain("publishEvents(order);");
   });
 
   it("operations follow load-mutate-save", async () => {
     const svc = javaFile(await files(), `${ROOT}/features/orders/OrderService.java`)!;
-    expect(svc).toContain("var aggregate = repository.getById(id);");
-    expect(svc).toContain("aggregate.addItem(sku, qty, price);");
+    expect(svc).toContain("var order = repository.getById(id);");
+    expect(svc).toContain("order.addItem(sku, qty, price);");
   });
 });
 
@@ -228,10 +228,10 @@ describe("java generator — paged reads", () => {
     const impl = javaFile(f, `${ROOT}/features/orders/OrderRepositoryImpl.java`)!;
     // Server-side sort (M-T2.6): a whitelisted Sort built into the PageRequest.
     expect(impl).toContain(
-      "var result = jpa.findAllPaged(PageRequest.of(page - 1, pageSize, __sort));",
+      "var result = jpa.findAllPaged(PageRequest.of(page - 1, pageSize, sortOrder));",
     );
     expect(impl).toContain(
-      'Sort __sort = (java.util.Set.of("code", "status").contains(__sortField) ? org.springframework.data.jpa.domain.JpaSort.unsafe("desc".equals(dir) ? Sort.Direction.DESC : Sort.Direction.ASC, "collate(" + __sortField + " as ucs_basic)") : Sort.by("desc".equals(dir) ? Sort.Direction.DESC : Sort.Direction.ASC, __sortField)).and(Sort.by(Sort.Order.asc("id")));',
+      'Sort sortOrder = (java.util.Set.of("code", "status").contains(sortField) ? org.springframework.data.jpa.domain.JpaSort.unsafe("desc".equals(dir) ? Sort.Direction.DESC : Sort.Direction.ASC, "collate(" + sortField + " as ucs_basic)") : Sort.by("desc".equals(dir) ? Sort.Direction.DESC : Sort.Direction.ASC, sortField)).and(Sort.by(Sort.Order.asc("id")));',
     );
     expect(impl).toContain(
       "return new Paged<>(result.getContent(), page, pageSize, (int) result.getTotalElements(), result.getTotalPages());",
@@ -331,28 +331,28 @@ language Domain { term Account { plural: Accounts } }
       'problem(422, "Unprocessable Entity", e.getMessage(), "problem.domain-floor", request), 422',
     );
     expect(advice).toContain(
-      'typed(problem(404, "Not Found", e.getMessage(), "problem.not-found", request), request), 404',
+      'withAggregateType(problem(404, "Not Found", e.getMessage(), "problem.not-found", request), request), 404',
     );
   });
 
-  it("advice logs the fault tier through CatalogLog with each fault's real status", async () => {
+  it("advice logs the fault tier through StructuredLog with each fault's real status", async () => {
     // S1 parity: every fault handler emits its catalog event (warn) at the
     // real HTTP status, alongside the existing internal_error — matching
     // Hono/.NET/Python/vanilla so the log stream is uniform cross-backend.
     const advice = javaFile(await files(), `${ROOT}/api/ApiExceptionAdvice.java`)!;
     expect(advice).toContain(
-      'CatalogLog.event("domain_error", "warn", "message", "Validation failed", "status", 422);',
+      'StructuredLog.event("domain_error", "warn", "message", "Validation failed", "status", 422);',
     );
     expect(advice).toContain(
-      'CatalogLog.event("forbidden", "warn", "message", e.getMessage(), "status", 403);',
+      'StructuredLog.event("forbidden", "warn", "message", e.getMessage(), "status", 403);',
     );
     expect(advice).toContain(
-      'CatalogLog.event("domain_error", "warn", "message", e.getMessage(), "status", 422);',
+      'StructuredLog.event("domain_error", "warn", "message", e.getMessage(), "status", 422);',
     );
     expect(advice).toContain(
-      'CatalogLog.event("disallowed", "warn", "message", e.getMessage(), "status", 409);',
+      'StructuredLog.event("disallowed", "warn", "message", e.getMessage(), "status", 409);',
     );
-    expect(advice).toContain('CatalogLog.event("not_found", "warn", "status", 404);');
+    expect(advice).toContain('StructuredLog.event("not_found", "warn", "status", 404);');
   });
 
   it("the controller logs the S2 info narrative (aggregate_created + operation_invoked)", async () => {
@@ -361,13 +361,13 @@ language Domain { term Account { plural: Accounts } }
     // with aggregate/op/id — matching Hono/.NET so the narrative anchors faults.
     const ctrl = javaFile(await files(), `${ROOT}/features/orders/OrdersController.java`)!;
     expect(ctrl).toContain(
-      'CatalogLog.event("aggregate_created", "info", "aggregate", "Order", "id", id.value());',
+      'StructuredLog.event("aggregate_created", "info", "aggregate", "Order", "id", id.value());',
     );
     expect(ctrl).toContain(
-      'CatalogLog.event("operation_invoked", "info", "aggregate", "Order", "op", "confirm", "id", id);',
+      'StructuredLog.event("operation_invoked", "info", "aggregate", "Order", "op", "confirm", "id", id);',
     );
     expect(ctrl).toContain(
-      'CatalogLog.event("operation_invoked", "info", "aggregate", "Order", "op", "addItem", "id", id);',
+      'StructuredLog.event("operation_invoked", "info", "aggregate", "Order", "op", "addItem", "id", id);',
     );
   });
 
@@ -437,7 +437,7 @@ describe("java generator — single-row read absence 404 (RS-22/RS-27)", () => {
     const advice = javaFile(files_, `${ABS_ROOT}/api/ApiExceptionAdvice.java`)!;
     expect(advice).toContain("@ExceptionHandler(AggregateNotFoundException.class)");
     expect(advice).toContain(
-      'return respond(typed(problem(404, "Not Found", e.getMessage(), "problem.not-found", request), request), 404);',
+      'return respond(withAggregateType(problem(404, "Not Found", e.getMessage(), "problem.not-found", request), request), 404);',
     );
     // RS-9 — `type` is present and `about:blank`, written through setProperty
     // so Spring's NON_DEFAULT suppression cannot drop it.

@@ -42,7 +42,7 @@ const FIXTURE = "projection-fold-statements";
 const FOLD_FILES: Record<string, (p: string) => boolean> = {
   node: (p) => p.endsWith("/host/projections.ts"),
   dotnet: (p) => /AccountBoardOnAccount(Opened|Closed)Handler\.cs$/.test(p),
-  java: (p) => p.endsWith("LedgerDispatcher.java"),
+  java: (p) => p.endsWith("LedgerEventListener.java"),
   python: (p) => p.endsWith("/app/host/dispatch.py"),
   vanilla: (p) => /on_account_(opened|closed)\.ex$/.test(p),
 };
@@ -84,7 +84,7 @@ const ARMS: Record<string, Record<string, RegExp>> = {
       /state\.setCharged\(\(state\.charged\(\) == null \? [\w.]*BigDecimal\.ZERO : state\.charged\(\)\)\.add\(e\.fee\(\)\)\)/,
     "remove (int)": /state\.setEntries\(state\.entries\(\) - e\.amount\(\)\)/,
     "remove (collection)":
-      /state\.tags\(\)\.removeIf\(__x -> java\.util\.Objects\.equals\(__x, e\.tag\(\)\)\)/,
+      /state\.tags\(\)\.removeIf\(item -> java\.util\.Objects\.equals\(item, e\.tag\(\)\)\)/,
   },
   python: {
     let: /\n {4}stamped = e\.at\n[\s\S]*state\.at = stamped/,

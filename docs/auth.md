@@ -1337,9 +1337,9 @@ snapshots keep the unmasked `from`.
 ```java
 // generated (Spring) — audit keeps `from`; reads use `fromMasked`
 public static PersonResponse fromMasked(Person value) {
-    User __maskUser = CurrentUserAccessor.currentOrNull();
+    User viewer = CurrentUserAccessor.currentOrNull();
     return new PersonResponse(value.id().value(), value.name(),
-        (__maskUser != null && (__maskUser.permissions().contains("hr.salaryUnmask"))) ? value.salary() : null);
+        (viewer != null && (viewer.permissions().contains("hr.salaryUnmask"))) ? value.salary() : null);
 }
 ```
 

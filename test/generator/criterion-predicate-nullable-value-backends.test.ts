@@ -113,7 +113,7 @@ describe("java (JPQL) — nullable value operand", () => {
   it("orderings and non-nullable values stay plain", async () => {
     const c = await criteria();
     expect(c).toContain('cb.greaterThan(root.<Integer>get("priority"), p)');
-    const exact = c.slice(c.indexOf("Specification<WorkOrder> Exact("));
+    const exact = c.slice(c.indexOf("Specification<WorkOrder> exact("));
     expect(exact.split("\n")[1]).toContain('cb.equal(root.<TechnicianId>get("technicianId"), t)');
     expect(await repo()).toContain(
       '@Query("select e from WorkOrder e where e.technicianId = :#{@currentUserAccessor.user()?.boss()} order by e.id asc")',
@@ -125,11 +125,11 @@ describe("java (JPQL) — nullable value operand", () => {
   // An ordering against an optional param stays plain (null matches nothing).
   it("an optional param tests null in the Specification", async () => {
     const c = await criteria();
-    const byTech = c.slice(c.indexOf("Specification<WorkOrder> ByTech("));
+    const byTech = c.slice(c.indexOf("Specification<WorkOrder> byTech("));
     expect(byTech.split("\n")[1]).toContain(
       'return (root, query, cb) -> (t == null ? cb.isNull(root.<TechnicianId>get("technicianId")) : cb.equal(root.<TechnicianId>get("technicianId"), t));',
     );
-    const above = c.slice(c.indexOf("Specification<WorkOrder> Above("));
+    const above = c.slice(c.indexOf("Specification<WorkOrder> above("));
     expect(above.split("\n")[1]).toContain('cb.greaterThan(root.<Integer>get("priority"), p)');
   });
 });

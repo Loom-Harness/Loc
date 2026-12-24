@@ -216,7 +216,7 @@ export function renderHatchWrapper(
         );
         if (holdsTransaction) {
           out.push(
-            `        var __tx = transactionManager.getTransaction(org.springframework.transaction.TransactionDefinition.withDefaults());`,
+            `        var __transaction = transactionManager.getTransaction(org.springframework.transaction.TransactionDefinition.withDefaults());`,
           );
         }
         break;
@@ -234,7 +234,7 @@ export function renderHatchWrapper(
           `        try {`,
           returnType ? `            __result = ${call};` : `            ${call};`,
           `        } catch (RuntimeException | Error __e) {`,
-          `            transactionManager.rollback(__tx);`,
+          `            transactionManager.rollback(__transaction);`,
           `            throw __e;`,
           `        }`,
         );
@@ -242,14 +242,14 @@ export function renderHatchWrapper(
       }
       case "commit": {
         // A query handler holds no transaction, so it commits nothing.
-        if (holdsTransaction) out.push(`        transactionManager.commit(__tx);`);
+        if (holdsTransaction) out.push(`        transactionManager.commit(__transaction);`);
         break;
       }
       case "events": {
         out.push(
-          `        for (var __ev : __events) {`,
-          `            ${javaProjectRef("CatalogLog")}.event(${javaLogEvent("eventDispatched")}, "event_type", __ev.getClass().getSimpleName());`,
-          `            eventPublisher.publishEvent(__ev);`,
+          `        for (var __event : __events) {`,
+          `            ${javaProjectRef("StructuredLog")}.event(${javaLogEvent("eventDispatched")}, "event_type", __event.getClass().getSimpleName());`,
+          `            eventPublisher.publishEvent(__event);`,
           `        }`,
         );
         break;
@@ -277,7 +277,7 @@ function renderInvoke(
   const call = `${env.portField}.handle(request, ctx)`;
   return [
     `    private ${ret} invoke(${requestType} request, ${javaHatchCtxName(h)} ctx) {`,
-    `        ${javaProjectRef("CatalogLog")}.event(${javaLogEvent("externHandlerInvoked")}, "handler", ${owner});`,
+    `        ${javaProjectRef("StructuredLog")}.event(${javaLogEvent("externHandlerInvoked")}, "handler", ${owner});`,
     `        var __span = ${javaProjectRef("Tracing")}.TRACER.spanBuilder(${owner}).startSpan();`,
     `        try (${javaRef("io.opentelemetry.context", "Scope")} _ = __span.makeCurrent()) {`,
     env.returnType ? `            return ${call};` : `            ${call};`,

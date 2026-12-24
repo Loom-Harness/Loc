@@ -82,8 +82,8 @@ public void confirm() {
     this.recompute();
     if (!(this.lines.size() > 0)) throw new DomainException("Business rule violated");
     this.status = Status.Placed;
-    this._domainEvents.add(new OrderConfirmed(this.id, Instant.now()));
-    this._assertInvariants();
+    this.domainEvents.add(new OrderConfirmed(this.id, Instant.now()));
+    this.assertInvariants();
 }
 ```
 == python
@@ -354,7 +354,7 @@ _domainEvents.Add(new LinePriced(Order: this.Id, Total: next));
 ```java
 var next = this.subtotal.add(price);
 this.subtotal = next;
-this._domainEvents.add(new LinePriced(this.id, next));
+this.domainEvents.add(new LinePriced(this.id, next));
 ```
 == python
 ```python
@@ -483,7 +483,7 @@ Notes.Add("line");
 ```java
 this.status = Status.Placed;
 this.notes.add("line");
-{ var __rm = "draft"; this.notes.removeIf(__e -> java.util.Objects.equals(__e, __rm)); }
+{ var removed = "draft"; this.notes.removeIf(e -> java.util.Objects.equals(e, removed)); }
 ```
 == python
 ```python
@@ -740,26 +740,26 @@ public static Account FromEvents(AccountId id, IReadOnlyList<IDomainEvent> event
 == java
 ```java
 // accounts/domain/Account.java — a sealed-interface switch
-private void _applyOpened(Opened e) {
+private void applyOpened(Opened e) {
     this.owner = e.owner();
     this.balance = 0;
 }
-private void _applyDeposited(Deposited e) {
+private void applyDeposited(Deposited e) {
     this.balance = this.balance + e.amount();
 }
-void _apply(DomainEvent ev) {
+void apply(DomainEvent ev) {
     switch (ev) {
-        case Opened e -> _applyOpened(e);
-        case Deposited e -> _applyDeposited(e);
+        case Opened e -> applyOpened(e);
+        case Deposited e -> applyDeposited(e);
         default -> { }
     }
 }
-public static Account _fromEvents(AccountId id, List<DomainEvent> events) {
-    var e = new Account();
-    e.id = id;
-    for (var ev : events) e._apply(ev);
-    e._assertInvariants();
-    return e;
+public static Account fromEvents(AccountId id, List<DomainEvent> events) {
+    var account = new Account();
+    account.id = id;
+    for (var event : events) account.apply(event);
+    account.assertInvariants();
+    return account;
 }
 ```
 == python
@@ -1179,9 +1179,9 @@ public async ValueTask<Wallet> Handle(RenameWalletCommand command, CancellationT
 ```java
 // <context>/application/RenameWalletHandler.java
 public Wallet handle(WalletId walletId, String name) {
-    var w = walletsRepository.getById(walletId);
+    var w = walletRepository.getById(walletId);
     w.rename(name);
-    walletsRepository.save(w);
+    walletRepository.save(w);
     return w;
 }
 ```

@@ -29,11 +29,11 @@ describe("java generator — principal (tenancy) capability filter", () => {
     const entity = await file("/Account.java");
     expect(entity).toContain(
       '@FilterDef(name = "Account_filter", autoEnabled = true, applyToLoadByKey = true, parameters = {\n' +
-        '    @ParamDef(name = "__cuTenantId", type = String.class, resolver = Account.FilterParam__cuTenantId.class)\n' +
+        '    @ParamDef(name = "currentUserTenantId", type = String.class, resolver = Account.CurrentUserTenantIdParameter.class)\n' +
         "})",
     );
     expect(entity).toContain(
-      '@Filter(name = "Account_filter", condition = "tenant_id = :__cuTenantId")',
+      '@Filter(name = "Account_filter", condition = "tenant_id = :currentUserTenantId")',
     );
     expect(entity).not.toContain("@SQLRestriction");
   });
@@ -41,10 +41,10 @@ describe("java generator — principal (tenancy) capability filter", () => {
   it("resolves the parameter from the ambient principal, null without one", async () => {
     const entity = await file("/Account.java");
     expect(entity).toContain(
-      "public static final class FilterParam__cuTenantId implements java.util.function.Supplier<String> {",
+      "public static final class CurrentUserTenantIdParameter implements java.util.function.Supplier<String> {",
     );
-    expect(entity).toContain("var __cu = CurrentUserAccessor.currentOrNull();");
-    expect(entity).toContain("return __cu == null ? null : __cu.tenantId();");
+    expect(entity).toContain("var caller = CurrentUserAccessor.currentOrNull();");
+    expect(entity).toContain("return caller == null ? null : caller.tenantId();");
   });
 
   it("no repository query spells the tenant predicate; by id is still a query", async () => {

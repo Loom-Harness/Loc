@@ -97,7 +97,7 @@ export const NIMBUS_JOSE_JWT_VERSION = "10.9.1";
 export const JAVA_UUID_GENERATOR_VERSION = "5.2.0";
 
 /** JobRunr — durable `timerSource … cron:` scheduling (scheduling.md).
- *  We pull the CORE (`tenant.jobrunr:jobrunr`), not the Spring-Boot starter: the
+ *  We pull the CORE (`org.jobrunr:jobrunr`), not the Spring-Boot starter: the
  *  starter has no Spring-Boot-4 support yet (its autoconfig only partially
  *  activates), so `JobRunrConfig` wires the core directly.  Shipped only when a
  *  deployable owns a cron timer. */
@@ -107,7 +107,7 @@ export const JOBRUNR_VERSION = "7.5.1";
  *  uses to attach a `.smap` sidecar as a compiled class's
  *  `SourceDebugExtension` attribute (JSR-45).  Only pulled
  *  onto the BUILDSCRIPT classpath — the build script itself imports
- *  `tenant.objectweb.asm.*` to define the task — never onto the generated
+ *  `org.objectweb.asm.*` to define the task — never onto the generated
  *  app's own runtime classpath.  9.8+ is required to read Java 25 class
  *  files (major version 69); 9.10.1 is the current stable. */
 export const ASM_VERSION = "9.10.1";
@@ -120,7 +120,7 @@ const SOURCEMAP_FENCE_BEGIN = "// loom:sourcemap-begin";
 const SOURCEMAP_FENCE_END = "// loom:sourcemap-end";
 
 /** `buildscript {}` block supplying ASM's classpath to the build SCRIPT
- *  ITSELF (the task below imports `tenant.objectweb.asm.*` directly).  In
+ *  ITSELF (the task below imports `org.objectweb.asm.*` directly).  In
  *  Gradle's Kotlin DSL, `plugins {}` is extracted and applied before the
  *  rest of the script compiles, so nothing but a leading `buildscript {}`
  *  may sit above it — this is why the block is emitted at the very TOP of
@@ -263,7 +263,7 @@ export function renderGradleBuild(
     // Structured-log JSON encoder for the observability catalog channel
     // (config/logback.xml).  Renders the SLF4J key/value pairs + MDC carrier
     // ids + timestamp into the cross-backend `{ts,level,event,…}` envelope, so
-    // CatalogLog logs through SLF4J instead of hand-serialising JSON.
+    // StructuredLog logs through SLF4J instead of hand-serialising JSON.
     `    implementation("net.logstash.logback:logstash-logback-encoder:${LOGSTASH_ENCODER_VERSION}")`,
     // OpenTelemetry tracing (M-T7.1): the ExecutionContextFilter opens a SERVER
     // span per request; exported via OTLP/HTTP only when a collector endpoint
@@ -327,7 +327,7 @@ export function renderApplication(
     `import org.springframework.boot.SpringApplication;`,
     `import org.springframework.boot.autoconfigure.SpringBootApplication;`,
     ``,
-    `import ${configPkg(basePkg)}.CatalogLog;`,
+    `import ${configPkg(basePkg)}.StructuredLog;`,
     ``,
     `@SpringBootApplication`,
     `public class Application {`,
@@ -346,13 +346,13 @@ export function renderApplication(
           `        for (String[] required : requiredAuthEnv) {`,
           `            var vars = java.util.Arrays.copyOfRange(required, 1, required.length);`,
           `            if (java.util.Arrays.stream(vars).allMatch(v -> System.getenv(v) == null || System.getenv(v).isEmpty())) {`,
-          `                CatalogLog.event(${javaLogEvent("configMissing")}, "setting", required[0], "vars", String.join(", ", vars));`,
+          `                StructuredLog.event(${javaLogEvent("configMissing")}, "setting", required[0], "vars", String.join(", ", vars));`,
           `                System.exit(1);`,
           `            }`,
           `        }`,
         ]
       : []),
-    `        CatalogLog.event(${javaLogEvent("serverStarting")});`,
+    `        StructuredLog.event(${javaLogEvent("serverStarting")});`,
     `        SpringApplication.run(Application.class, args);`,
     `    }`,
     `}`,

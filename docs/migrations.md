@@ -1781,7 +1781,7 @@ database could not replay them; `generate system` refuses them with
 | .NET / EF Core | `Migrations/<chain>/<slug>.cs` (`migrationBuilder.Sql(...)`), plus the chain's migrations DbContext `<Name>ContextMigrations` / `<Name>DeployableMigrations` and its registration extension | `Database.Migrate()` on each chain's DbContext | `"<schema>".__EFMigrationsHistory` (`MigrationsHistoryTable`) |
 | .NET / Dapper | `Migrations/<chain>/<slug>.cs` (a `SchemaMigration` with its `Chain` and `Statements`) | `DbSchema.EnsureAsync` (see below) | `"<schema>"._migrations` |
 | Phoenix / Ecto | `priv/repo/migrations/<chain>/<ts>_create_<table>.exs` | `Release.migrate()` (the release's boot, and the project's `mix ecto.migrate` alias): `Ecto.Migrator.run(…, prefix: <schema>)` per chain | `"<schema>".schema_migrations` |
-| Java / Spring | `src/main/resources/db/migration/<chain>/V<v>__<Mod>_<Name>.sql` | one Flyway run per chain (`MigrationCatalogConfig`'s `FlywayMigrationStrategy`: the auto-configured settings, the chain's folder and schema) | `"<schema>".flyway_schema_history` |
+| Java / Spring | `src/main/resources/db/migration/<chain>/V<v>__<Mod>_<Name>.sql` | one Flyway run per chain (`MigrationLoggingConfig`'s `FlywayMigrationStrategy`: the auto-configured settings, the chain's folder and schema) | `"<schema>".flyway_schema_history` |
 | Python / FastAPI | `migrations/<chain>/<tag>.sql`; `migrations/chains.json` | `run_migrations()` from the FastAPI lifespan, chain by chain | `"<schema>"._migrations` |
 
 The .NET migrations DbContexts map no entity: each owns its chain's migrations

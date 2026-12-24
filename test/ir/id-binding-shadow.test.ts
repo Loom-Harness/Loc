@@ -293,7 +293,7 @@ const UNBOUND_RECEIVER = /this\._id|self\._id|\b(?:this|self|record)\.(?:_?id|_?
 const BACKENDS: readonly { dir: string; read: RegExp }[] = [
   { dir: "hono_api/", read: /workOrders\.getById\(/ },
   { dir: "dotnet_api/", read: /_?workOrders\.GetByIdAsync\(/i },
-  { dir: "java_api/", read: /workOrdersRepository\.getById\(/ },
+  { dir: "java_api/", read: /workOrderRepository\.getById\(/ },
   { dir: "py_api/", read: /work_orders\.get_by_id\(/ },
   { dir: "phoenix_api/", read: /Context\.get_work_order\(/ },
 ];

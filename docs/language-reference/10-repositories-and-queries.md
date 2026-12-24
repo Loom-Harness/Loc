@@ -448,9 +448,9 @@ public async Task<Paged<Order>> FindAllByOrdersForCustomer(string c, int page, i
 ```java
 // OrderJpaRepository:  @Query("select e from Order e where e.customer = :c") Page<Order> findAllByOrdersForCustomer(@Param("c") String c, Pageable pageable);
 public Paged<Order> findAllByOrdersForCustomer(String c, int page, int pageSize, String sort, String dir) {
-    String __sortField = java.util.List.of("id", "customer", "ref", "total", "status", "placedAt").contains(sort) ? sort : "id";
-    Sort __sort = Sort.by("desc".equals(dir) ? Sort.Direction.DESC : Sort.Direction.ASC, __sortField);
-    var result = jpa.findAllByOrdersForCustomer(c, PageRequest.of(page - 1, pageSize, __sort));
+    String sortField = java.util.List.of("id", "customer", "ref", "total", "status", "placedAt").contains(sort) ? sort : "id";
+    Sort sortOrder = Sort.by("desc".equals(dir) ? Sort.Direction.DESC : Sort.Direction.ASC, sortField);
+    var result = jpa.findAllByOrdersForCustomer(c, PageRequest.of(page - 1, pageSize, sortOrder));
     return new Paged<>(result.getContent(), page, pageSize, (int) result.getTotalElements(), result.getTotalPages());
 }
 ```
@@ -559,7 +559,7 @@ retrieval BigActive(min: money) of Order {
 
 A retrieval is a domain declaration: it has no route and no `requires` of its own. To put one on the wire, expose it with [`pagedHandler(of: <Retrieval>, requires?: <Policy>)`](22-macros.md) + `pagedRoute(of: <Retrieval>)` — a paged route whose default order is the retrieval's `sort:` (§[paged `queryHandler`](#orderall--the-paged-queryhandler)).
 
-A retrieval lowers to one repository method (on node a phrase with its repository, `orders.findBigActive`; elsewhere `run<Name>`) that consumes the reified criterion and applies the sort. Paging is a **call-site** argument (`Agg.all(BigActive(m), page: { offset: 0, limit: 100 })`), never part of the declaration:
+A retrieval lowers to one repository method (on node and java a phrase with its repository, `orders.findBigActive`; elsewhere `run<Name>`) that consumes the reified criterion and applies the sort. Paging is a **call-site** argument (`Agg.all(BigActive(m), page: { offset: 0, limit: 100 })`), never part of the declaration:
 
 ::: tabs backend
 == node
@@ -586,8 +586,8 @@ public sealed class OrdersBigActiveSpec : Specification<Order>
 ```
 == java
 ```java
-public List<Order> runBigActive(BigDecimal min, Integer offset, Integer limit) {
-    return jpa.findAll(OrderCriteria.HighValue(min),
+public List<Order> findBigActive(BigDecimal min, Integer offset, Integer limit) {
+    return jpa.findAll(OrderCriteria.highValue(min),
         new OffsetLimitPageRequest(offset, limit, Sort.by(Sort.Order.desc("total"), Sort.Order.asc("ref")))).getContent();
 }
 ```
@@ -647,7 +647,7 @@ var domain = await _orders.All(query.Page, query.PageSize, query.Sort, query.Dir
 ```
 == java
 ```java
-return ordersRepository.findAllPaged(page, pageSize, sort, dir);
+return orderRepository.findAllPaged(page, pageSize, sort, dir);
 ```
 == python
 ```python
@@ -690,7 +690,7 @@ public async ValueTask<Paged<OrderResponse>> Handle(ListBigQuery query, Cancella
 ```java
 // <context>/application/ListBigHandler.java
 public Paged<Order> handle(BigDecimal min, int page, int pageSize, String sort, String dir) {
-    return ordersRepository.findAllByHighValue(min, page, pageSize, sort, dir);
+    return orderRepository.findAllByHighValue(min, page, pageSize, sort, dir);
 }
 ```
 == python
@@ -797,12 +797,12 @@ public async Task<Product?> FindByIdIgnoringSoftDeletable(ProductId id, Cancella
 java.util.List<Product> findFirstProductsInRegionIgnoringSoftDeletable(@Param("region") String region, Pageable pageable);
 
 // ProductRepositoryImpl: the promoted softDeletable @Filter is disabled around the read
-__session.disableFilter("softDeletable");
+session.disableFilter("softDeletable");
 try {
     var result = jpa.findFirstProductsInRegionIgnoringSoftDeletable(region, PageRequest.of(0, 1)).stream().findFirst().orElse(null);
     …
 } finally {
-    __session.enableFilter("softDeletable");
+    session.enableFilter("softDeletable");
 }
 ```
 == python
@@ -869,8 +869,8 @@ return domain.Select(d => new OrderWithCustomerRow(d.Id.Value, d.Ref, customerBy
 ```java
 // application/views/CatalogQueryProjections.java
 public List<OrderWithCustomerRow> orderWithCustomer() {
-    var customerById = customersRepository.findAll().stream().collect(Collectors.toMap(__a -> __a.id().value(), __a -> __a));
-    return ordersRepository.orderWithCustomer().stream()
+    var customerById = customerRepository.findAll().stream().collect(Collectors.toMap(a -> a.id().value(), a -> a));
+    return orderRepository.orderWithCustomer().stream()
         .map(a -> new OrderWithCustomerRow(a.id().value(), a.ref(), customerById.get(a.customerId().value()).name()))
         .toList();
 }

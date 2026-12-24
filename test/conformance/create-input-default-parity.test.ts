@@ -77,7 +77,7 @@ function appliesDefault(files: Map<string, string>, backend: Backend, field: str
       // SERVICE (`request.qty() != null ? …`) — the coalesce moved into the
       // factory so one site per backend owns the rule, which is also what makes
       // the omission genuinely testable from the domain layer.
-      return new RegExp(`e\\.${field} = ${field} != null \\? ${field} :`).test(all);
+      return new RegExp(`item\\.${field} = ${field} != null \\? ${field} :`).test(all);
     case "vanilla":
       // Ecto schema default.
       return new RegExp(`field :${field},[^\\n]*default:`).test(all);

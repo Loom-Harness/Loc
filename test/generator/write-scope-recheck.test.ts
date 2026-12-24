@@ -188,7 +188,7 @@ describe("java", () => {
     expect(
       guardsBefore(
         await fileEnding("java", "/TouchOneHandler.java"),
-        "ledgersRepository.getById(l.id());",
+        "ledgerRepository.getById(l.id());",
         "l.touch();",
       ),
     ).toBe(true);

@@ -102,7 +102,7 @@ public async ValueTask<OrderId> Handle(PlaceCommand command, CancellationToken c
 // <context>/application/PlaceHandler.java
 public OrderId handle(String code, String region) {
     var o = Order.create(code, region);
-    ordersRepository.save(o);
+    orderRepository.save(o);
     return o.id();
 }
 ```

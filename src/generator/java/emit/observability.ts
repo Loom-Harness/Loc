@@ -1,7 +1,7 @@
 import { lines } from "../../../util/code-builder.js";
 import { javaLogEvent, javaLogEventLevel, javaLogEventName } from "../../_obs/render-java.js";
 import { JAVA_RUNTIME } from "../../_symbols/plan.js";
-import { configPkg, hostPkg, projectTypesImport } from "../layout.js";
+import { configPkg, hostPkg } from "../layout.js";
 import type { FlywayChain } from "./migrations.js";
 
 // ---------------------------------------------------------------------------
@@ -46,10 +46,10 @@ export function renderCatalogLogger(basePkg: string): string {
     ` *  level, so a catalog \`trace\` event folds to \`debug\` (both for the`,
     ` *  emitted \`level\` value and for threshold comparison) — matching the`,
     ` *  Hono \`level: process.env.LOG_LEVEL ?? "info"\` channel. */`,
-    `public final class CatalogLog {`,
+    `public final class StructuredLog {`,
     `    private static final Logger LOG = LoggerFactory.getLogger("${JAVA_RUNTIME.catalogLogger}");`,
     ``,
-    `    private CatalogLog() {`,
+    `    private StructuredLog() {`,
     `    }`,
     ``,
     `    // Numeric rank per level — higher = more severe.  trace folds onto debug.`,
@@ -72,16 +72,16 @@ export function renderCatalogLogger(basePkg: string): string {
     `        return RANK.containsKey(l) ? l : "info";`,
     `    }`,
     ``,
-    `    /** kvs alternate key/value; numbers serialise as raw JSON numbers,`,
+    `    /** fields alternate key/value; numbers serialise as raw JSON numbers,`,
     `     *  everything else as JSON strings (escaping handled by the encoder). */`,
-    `    public static void event(String name, String level, Object... kvs) {`,
-    `        var lvl = normalize(level);`,
-    `        if (RANK.get(lvl) < THRESHOLD) {`,
+    `    public static void event(String name, String level, Object... fields) {`,
+    `        var severity = normalize(level);`,
+    `        if (RANK.get(severity) < THRESHOLD) {`,
     `            return;`,
     `        }`,
-    `        var builder = builderFor(lvl).addKeyValue("level", lvl).addKeyValue("event", name);`,
-    `        for (int i = 0; i + 1 < kvs.length; i += 2) {`,
-    `            builder = builder.addKeyValue(String.valueOf(kvs[i]), kvs[i + 1]);`,
+    `        var builder = builderFor(severity).addKeyValue("level", severity).addKeyValue("event", name);`,
+    `        for (int i = 0; i + 1 < fields.length; i += 2) {`,
+    `            builder = builder.addKeyValue(String.valueOf(fields[i]), fields[i + 1]);`,
     `        }`,
     `        builder.log();`,
     `    }`,
@@ -89,8 +89,8 @@ export function renderCatalogLogger(basePkg: string): string {
     `    /** Map the folded catalog level onto the SLF4J level the event logs at.`,
     `     *  The \`${JAVA_RUNTIME.catalogLogger}\` logger stays open (TRACE) in logback so filtering`,
     `     *  happens once, here, against \`LOG_LEVEL\` — not a second time downstream. */`,
-    `    private static LoggingEventBuilder builderFor(String lvl) {`,
-    `        return switch (lvl) {`,
+    `    private static LoggingEventBuilder builderFor(String severity) {`,
+    `        return switch (severity) {`,
     `            case "debug" -> LOG.atDebug();`,
     `            case "warn" -> LOG.atWarn();`,
     `            case "error" -> LOG.atError();`,
@@ -154,7 +154,7 @@ export function renderLogbackConfig(): string {
     `        </encoder>`,
     `    </appender>`,
     ``,
-    `    <!-- Catalog events are gated in CatalogLog by LOG_LEVEL; keep the logger`,
+    `    <!-- Catalog events are gated in StructuredLog by LOG_LEVEL; keep the logger`,
     `         open (TRACE) so logback doesn't filter a second time.`,
     `         additivity=false keeps the JSON lines off the CONSOLE appender. -->`,
     `    <logger name="${JAVA_RUNTIME.catalogLogger}" level="TRACE" additivity="false">`,
@@ -176,11 +176,11 @@ export function renderLogbackConfig(): string {
  *  `flyway_schema_history` in the chain's schema.  The callback hangs off each
  *  run and surfaces the same migrations_starting / migration_applied /
  *  migrations_complete / migration_failed events the other backends emit —
- *  through CatalogLog, so they share the envelope (the failure event comes
+ *  through StructuredLog, so they share the envelope (the failure event comes
  *  from the strategy, which logs the full cause chain).  Wired via a
  *  FlywayConfigurationCustomizer bean, emitted only when the project ships
  *  migrations. */
-export function renderMigrationCatalogCallback(
+export function renderMigrationLoggingCallback(
   basePkg: string,
   chains: readonly FlywayChain[],
 ): string {
@@ -195,16 +195,16 @@ export function renderMigrationCatalogCallback(
     `import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;`,
     `import org.springframework.context.annotation.Bean;`,
     `import org.springframework.context.annotation.Configuration;`,
-    projectTypesImport(basePkg),
+    `import ${configPkg(basePkg)}.StructuredLog;`,
     ``,
     `/** Emits the cross-backend migration-lifecycle catalog events from Flyway's`,
     ` *  in-process boot run.  \`id\` = the migration version, \`name\` = its`,
     ` *  description; durations are Flyway's per-migration execution time. */`,
     `@Configuration`,
-    `public class MigrationCatalogConfig {`,
+    `public class MigrationLoggingConfig {`,
     `    @Bean`,
-    `    FlywayConfigurationCustomizer migrationCatalogCustomizer() {`,
-    `        return configuration -> configuration.callbacks(new MigrationCatalogCallback());`,
+    `    FlywayConfigurationCustomizer migrationLoggingCustomizer() {`,
+    `        return configuration -> configuration.callbacks(new MigrationLoggingCallback());`,
     `    }`,
     ``,
     `    /** The migration chains in apply order: each chain's script folder and`,
@@ -222,7 +222,7 @@ export function renderMigrationCatalogCallback(
     `     *  callbacks only see a summary, while the driver's reason (e.g. the`,
     `     *  duplicated key) lives on the wrapped cause. */`,
     `    @Bean`,
-    `    FlywayMigrationStrategy migrationCatalogStrategy() {`,
+    `    FlywayMigrationStrategy migrationLoggingStrategy() {`,
     `        return flyway -> {`,
     `            try {`,
     `                for (String[] chain : CHAINS) {`,
@@ -235,7 +235,7 @@ export function renderMigrationCatalogCallback(
     `                        .migrate();`,
     `                }`,
     `            } catch (FlywayException e) {`,
-    `                CatalogLog.event(${javaLogEvent("migrationFailed")}, "error", causeChain(e));`,
+    `                StructuredLog.event(${javaLogEvent("migrationFailed")}, "error", causeChain(e));`,
     `                throw e;`,
     `            }`,
     `        };`,
@@ -250,7 +250,7 @@ export function renderMigrationCatalogCallback(
     `        return String.join(" | caused by: ", parts);`,
     `    }`,
     ``,
-    `    static final class MigrationCatalogCallback implements Callback {`,
+    `    static final class MigrationLoggingCallback implements Callback {`,
     `        @Override`,
     `        public boolean supports(Event event, Context context) {`,
     `            return event == Event.BEFORE_MIGRATE`,
@@ -267,16 +267,16 @@ export function renderMigrationCatalogCallback(
     `        public void handle(Event event, Context context) {`,
     `            var info = context.getMigrationInfo();`,
     `            switch (event) {`,
-    `                case BEFORE_MIGRATE -> CatalogLog.event(${javaLogEvent("migrationsStarting")});`,
+    `                case BEFORE_MIGRATE -> StructuredLog.event(${javaLogEvent("migrationsStarting")});`,
     `                case AFTER_EACH_MIGRATE -> {`,
     `                    if (info != null) {`,
-    `                        CatalogLog.event(${javaLogEvent("migrationApplied")},`,
+    `                        StructuredLog.event(${javaLogEvent("migrationApplied")},`,
     `                            "id", String.valueOf(info.getVersion()),`,
     `                            "name", info.getDescription(),`,
     `                            "duration_ms", info.getExecutionTime());`,
     `                    }`,
     `                }`,
-    `                case AFTER_MIGRATE -> CatalogLog.event(${javaLogEvent("migrationsComplete")});`,
+    `                case AFTER_MIGRATE -> StructuredLog.event(${javaLogEvent("migrationsComplete")});`,
     `                default -> {`,
     `                }`,
     `            }`,
@@ -284,7 +284,7 @@ export function renderMigrationCatalogCallback(
     ``,
     `        @Override`,
     `        public String getCallbackName() {`,
-    `            return "MigrationCatalogCallback";`,
+    `            return "MigrationLoggingCallback";`,
     `        }`,
     `    }`,
     `}`,
@@ -292,7 +292,7 @@ export function renderMigrationCatalogCallback(
   );
 }
 
-export function renderLifecycleCatalog(basePkg: string): string {
+export function renderLifecycleLogger(basePkg: string): string {
   return lines(
     `package ${configPkg(basePkg)};`,
     ``,
@@ -304,23 +304,23 @@ export function renderLifecycleCatalog(basePkg: string): string {
     `/** Server lifecycle catalog events (server_starting is printed by`,
     ` *  Application.main before the context boots). */`,
     `@Component`,
-    `public class LifecycleCatalog {`,
+    `public class LifecycleLogger {`,
     `    @EventListener(ApplicationReadyEvent.class)`,
     `    public void onReady() {`,
-    `        CatalogLog.event(${javaLogEvent("serverListening")});`,
+    `        StructuredLog.event(${javaLogEvent("serverListening")});`,
     `    }`,
     ``,
     `    @EventListener(ContextClosedEvent.class)`,
     `    public void onClosed() {`,
-    `        CatalogLog.event(${javaLogEvent("serverShutdown")});`,
-    `        CatalogLog.event(${javaLogEvent("serverDrained")});`,
+    `        StructuredLog.event(${javaLogEvent("serverShutdown")});`,
+    `        StructuredLog.event(${javaLogEvent("serverDrained")});`,
     `    }`,
     `}`,
     ``,
   );
 }
 
-export function renderRequestCatalogFilter(basePkg: string): string {
+export function renderRequestLoggingFilter(basePkg: string): string {
   return lines(
     `package ${configPkg(basePkg)};`,
     ``,
@@ -339,10 +339,10 @@ export function renderRequestCatalogFilter(basePkg: string): string {
     ` *  duration, the cross-backend access-log shape.  Also records the`,
     ` *  Prometheus HTTP metrics at the request_end seam. */`,
     `@Component`,
-    `public class RequestCatalogFilter extends OncePerRequestFilter {`,
+    `public class RequestLoggingFilter extends OncePerRequestFilter {`,
     `    private final HttpMetrics metrics;`,
     ``,
-    `    public RequestCatalogFilter(HttpMetrics metrics) {`,
+    `    public RequestLoggingFilter(HttpMetrics metrics) {`,
     `        this.metrics = metrics;`,
     `    }`,
     ``,
@@ -350,12 +350,12 @@ export function renderRequestCatalogFilter(basePkg: string): string {
     `    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)`,
     `            throws ServletException, IOException {`,
     `        var startedAt = System.nanoTime();`,
-    `        CatalogLog.event(${javaLogEvent("requestStart")}, "method", request.getMethod(), "path", request.getRequestURI());`,
+    `        StructuredLog.event(${javaLogEvent("requestStart")}, "method", request.getMethod(), "path", request.getRequestURI());`,
     `        try {`,
     `            chain.doFilter(request, response);`,
     `        } finally {`,
     `            var durationMs = (System.nanoTime() - startedAt) / 1_000_000.0;`,
-    `            CatalogLog.event(`,
+    `            StructuredLog.event(`,
     `                ${javaLogEventName("requestEnd")},`,
     `                ${javaLogEventLevel("requestEnd")},`,
     `                "method", request.getMethod(),`,
