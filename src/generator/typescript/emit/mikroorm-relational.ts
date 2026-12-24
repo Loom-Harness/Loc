@@ -11,6 +11,7 @@ import { readOrderFor } from "../../../ir/enrich/read-scope.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import { hasSavePreconditions } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import type { MembershipRolePlan } from "../../../ir/plan/membership-role.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
@@ -37,6 +38,7 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
+import { mikroInviteGuardLines } from "../invite-guard.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { ownHandle } from "../own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
@@ -650,6 +652,8 @@ export function renderMikroRepository(
   foreign: readonly ForeignProbe[] = [],
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** `agg` is the system's membership table. */
+  membership?: MembershipRolePlan,
 ): string {
   // TPH (aggregate-inheritance.md, sharedTable): a concrete subtype is a
   // subclass schema of the base's single-table-inheritance root, so `row` is
@@ -1059,6 +1063,7 @@ export function renderMikroRepository(
     ...refPortLines(agg, ctx, foreign, "mikroorm"),
     ...mikroSaveTxLines([
       // Reference admission first, so a refused reference writes nothing.
+      ...(membership ? mikroInviteGuardLines(membership) : []),
       ...mikroRefAdmissionLines(agg, ctx, foreign),
       ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : [upsertCall]),
       ...(hasAssocs ? assocSaveLines(agg, "em", "    ") : []),

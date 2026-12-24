@@ -106,6 +106,7 @@ import {
   tphConcretesOf,
   uniqueKeyIndex,
 } from "../ir/util/inheritance.js";
+import { membershipActiveKey } from "../ir/util/membership-aggregate.js";
 import { enumPool, valueObjectPool } from "../ir/util/reachable-types.js";
 import {
   effectiveSavingShape,
@@ -4653,9 +4654,20 @@ function isSoftDeletable(agg: AggregateIR): boolean {
 }
 
 function uniqueIndexesFor(agg: AggregateIR, tableName: string): IndexShape[] {
-  if (!agg.uniqueKeys || agg.uniqueKeys.length === 0) return [];
   const softDeletable = isSoftDeletable(agg);
-  return agg.uniqueKeys.map((uk) => {
+  const member = membershipActiveKey(agg);
+  const active: IndexShape[] = member
+    ? [
+        {
+          name: uniqueIndexName(tableName, member.fields.map(snake)),
+          table: tableName,
+          columns: member.fields.map(snake),
+          unique: true,
+          predicate: softDeletable ? `is_deleted = false AND ${member.where}` : member.where,
+        },
+      ]
+    : [];
+  const declared = (agg.uniqueKeys ?? []).map((uk) => {
     const columns = uniqueKeyFields(agg, uk).map((c) => snake(c));
     return {
       name: uniqueIndexName(tableName, columns),
@@ -4665,6 +4677,7 @@ function uniqueIndexesFor(agg: AggregateIR, tableName: string): IndexShape[] {
       ...(softDeletable ? { predicate: "is_deleted = false" } : {}),
     };
   });
+  return [...declared, ...active];
 }
 
 /** Stamp the aggregate ROOT table with its reshape-detection metadata

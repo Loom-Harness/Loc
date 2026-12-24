@@ -3,6 +3,10 @@
 // listeners — the founding invite and the erase-everywhere fan-out still run.
 // `membership-default-deny.mjs` drives it with tokens from the emulated issuer.
 //
+// With `founderRole: owner`, only an owner of the tenant, or the system
+// principal (the founding), gives that role or takes it away, and a tenant
+// holds one invite or membership of an address, concurrent invites included.
+//
 // The read gate on `Member` admits `currentUser.isSystem`: the fan-out loads
 // each row as the system principal through that gate.
 system MembershipDefaultDeny {
@@ -11,7 +15,11 @@ system MembershipDefaultDeny {
     enforcement: denyByDefault
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
   }
-  roles { owner grants [membersManage]  clerk }
+  roles {
+    owner grants [membersManage]
+    admin grants [membersManage]
+    clerk
+  }
   user { id: string  email: string?  emailVerified: bool?  permissions: string[] }
 
   subdomain Core {

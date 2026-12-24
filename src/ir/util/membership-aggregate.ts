@@ -8,6 +8,7 @@
 import { TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import type { AggregateIR, BoundedContextIR, SystemIR } from "../types/loom-ir.js";
 import { macroNameOf } from "../types/origin.js";
+import { TENANT_OWNED_TENANT_ID_FIELD } from "./tenant-stance.js";
 
 /** The membership aggregate of `sys` and its context, or `undefined` when the
  *  tenancy binds none. */
@@ -31,4 +32,15 @@ export function membershipAggregateOf(
  *  nothing of. */
 export function writtenByMembershipEntry(agg: Pick<AggregateIR, "origin">): boolean {
   return macroNameOf(agg.origin) === TENANT_MEMBERSHIP_CAPABILITY;
+}
+
+/** A tenant holds one ACTIVE membership of a person: the membership table's
+ *  partial unique index, which every node schema and the migration chain
+ *  render.  `fields` are the aggregate's, `where` the Postgres predicate over
+ *  its columns.  `undefined` for every other aggregate. */
+export function membershipActiveKey(
+  agg: Pick<AggregateIR, "capabilities">,
+): { fields: readonly string[]; where: string } | undefined {
+  if (!agg.capabilities?.includes(TENANT_MEMBERSHIP_CAPABILITY)) return undefined;
+  return { fields: [TENANT_OWNED_TENANT_ID_FIELD, "user"], where: "status = 'active'" };
 }

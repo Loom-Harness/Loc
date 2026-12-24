@@ -704,10 +704,25 @@ if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(I
 
 Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bound), `email` (both `sensitive(pii)` and `mask unless P()`, or `mask unless false` with no `profileReaders`: nobody reads them), `invitedAt: datetime? managed = now()`, `status: HStatus managed = invited`, and:
 
-- `create(email, role)` — the invite. Gated by `currentUser.isSystem || currentUser.permissions.contains(M)`; its request carries only `email` and `role` (the bind writes `user` and `name`), it refuses a missing e-mail, writes a row with no user and raises `HInvited { member, email, role }`, the hook an author sends mail from.
+- `create(email, role)` — the invite. Gated by `currentUser.isSystem || currentUser.permissions.contains(M)`; its request carries only `email` and `role` (the bind writes `user` and `name`), it refuses a missing e-mail, answers 409 when the tenant already holds an active row for the address or a pending one that has not expired (compared case-insensitively; expired, revoked, left and erased rows do not block), writes a row with no user and raises `HInvited { member, email, role }`, the hook an author sends mail from.
 - `operation changeRole(role)` and `operation revoke()` (status `revoked`) — the same gate, on an invited or active row. `remove` is the aggregate's delete verb (`H.remove(h)`), so the operation is `revoke`.
-- `operation leave()` — the member's own act.
+- `operation leave()` — the member's own act, the last owner's included.
 - `operation erase()` — blanks `name` and `email`, status `erased`. The invite's gate, which the system principal of the erase-everywhere workflow passes. A person erases their own memberships by creating an `HErasure`.
+
+**The founder ceiling.** With `founderRole: F`, `M` alone never gives F or takes it away: only a caller whose membership role in the operating tenant is F, or the system principal, may invite with F, `changeRole` to or from F, or `revoke` or `erase` a member who holds it. Without `founderRole:` the four carry `M` alone.
+
+```ddd
+membership using Member(manage: membersManage, founderRole: owner)
+// unfold:
+//   operation revoke() requires currentUser.permissions.contains(membersManage) … && (currentUser.isSystem || currentUser.role == owner || this.role != owner) { … }
+```
+
+```ts
+// node: the operation's gate
+if (!((currentUser.isSystem === true || currentUser.permissions.includes("core.membersManage")) && (currentUser.isSystem === true || currentUser.role === "owner" || this._role !== "owner"))) throw new ForbiddenError(…);
+```
+
+A tenant holds one membership of a person: a partial unique index on (tenant, user) over active rows. A database that already holds two active rows of one person in a tenant fails to create the index, naming the pair; nothing is changed, so revoke all but one row and migrate again.
 
 Beside H: `enum HStatus { invited active left revoked erased }`, `published event HInvited is tenantOwned` (carries the invited row's tenant; published, so a listener in another context — the registry's — can take it), `aggregate HErasure` (the data subject's request, shared data; its `create` emits `HUserErased`), `event HUserErased` (shared: it carries no tenant), `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and sends `HEraseOne` for each inside `with currentTenant = m.tenantId { … }` (its handler runs `erase()`). H also carries `derived tenant: string = tenantId` (the row's tenant on the wire), and the context gets `projection My<Registry> { tenant: <Registry> id  name: string?  role: string }` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` and joined to the registry for the name — read by `queryHandler MyMemberships(): My<Registry>[]`: the tenant switcher's "Your tenants" source — which `routes` mounts tenant-less on an api that routes H's subdomain, `route GET "/me/memberships" -> Ctx.MyMemberships` (a route the author writes at that path wins); on node a signed-in caller with no membership in the operating tenant still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless the registry rung admitted their switch into that tenant, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
 
@@ -732,12 +747,12 @@ if (!(currentUser.isSystem === true || currentUser.permissions.includes("core.me
 
 The two workflows' instance reads are closed because an instance is started by an event with no tenant. `HErasure`'s reads are refused until a `policy { read HErasure requires … }` line opens them; leaving it out is a warning.
 
-**Replacing the invite.** An authored unnamed `create` on H replaces the generated one, as an authored `changeRole` or `revoke` replaces the generated operation. The generated invite lets any holder of `M` invite any catalogue role; a role ceiling is the author's to write:
+**Replacing the invite.** An authored unnamed `create` on H replaces the generated one, as an authored `changeRole` or `revoke` replaces the generated operation. The replacement carries its own gate, so the author writes the founder ceiling in it (and may narrow it):
 
 ```ddd
 aggregate Member is tenantOwned {
   create(email: string?, role: string)
-    requires currentUser.isSystem || currentUser.permissions.contains(membersManage) && (role != "owner" || currentUser.role == owner) {
+    requires currentUser.isSystem || currentUser.permissions.contains(membersManage) && (role != owner || currentUser.role == owner) {
       precondition email != null
       email := email
       role := role
@@ -751,9 +766,9 @@ aggregate Member is tenantOwned {
 if (!(currentUser.isSystem === true || currentUser.permissions.includes("core.membersManage") && (role !== "owner" || currentUser.role === "owner"))) throw new ForbiddenError(…);
 ```
 
-The founding listener calls `create(email, role)`, so a replacement keeps those two parameters. Two macros that each write an unnamed `create` are still refused.
+The one-pending-invite check belongs to the membership table, so it holds for a replacement too. The founding listener calls `create(email, role)`, so a replacement keeps those two parameters. Two macros that each write an unnamed `create` are still refused.
 
-**Joining.** A member joins through the invited row. On a request whose caller holds no active row in the operating tenant, the server first binds every invited row addressed to the caller's e-mail, when `currentUser.emailVerified` is true: the e-mail is compared case-insensitively, a row invited more than `inviteTtl` days ago (14 by default) never binds (a row with no `invitedAt`, such as a seed row, does), and binding sets `user`, `status` active and, when the principal declares `name`, the member's name. There is no accept step. A bound member's requests never run it, and the e-mail is never read again once bound. The bind runs on any request, so the own-memberships feed (the landing page's read) binds the caller's invites in every tenant at once.
+**Joining.** A member joins through the invited row. On a request whose caller holds no active row in the operating tenant, the server first binds every invited row addressed to the caller's e-mail, when `currentUser.emailVerified` is true: the e-mail is compared case-insensitively, a row invited more than `inviteTtl` days ago (14 by default) never binds (a row with no `invitedAt`, such as a seed row, does), and binding sets `user`, `status` active and, when the principal declares `name`, the member's name. There is no accept step. It claims one row per tenant, the oldest invite, and none in a tenant where the caller is already active. Besides that miss path, the own-memberships feed (the landing page's read) runs it for every caller, so a person active in one tenant sees an invite into another; no other request of a bound member runs it, and the e-mail is never read again once a row is bound.
 
 ```ddd
 roles { admin grants [membersManage]  clerk }

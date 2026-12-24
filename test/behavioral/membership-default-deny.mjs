@@ -42,6 +42,8 @@ const PERSONAS = [
   person("root", "root", ["core.found"]),
   person("ada", "ada"),
   person("bob", "bob"),
+  person("cat", "cat"),
+  person("dee", "dee"),
 ];
 
 function appSource(deplDir) {
@@ -104,6 +106,15 @@ async function run(mod, issuer) {
       hers.length === 1 && hers[0].tenant === acme && hers[0].role === "owner",
       hers,
     );
+    const second = await pglite
+      .query(
+        `insert into people.members select (jsonb_populate_record(m, jsonb_build_object('id', gen_random_uuid()))).* from people.members m where status = 'active' limit 1`,
+      )
+      .then(
+        () => "inserted",
+        (err) => String(err?.message ?? err),
+      );
+    check("the database refuses a second active row of a person in a tenant", /duplicate key/.test(second), second);
     // Bob also joins Acme, so one erasure has two tenants to reach.
     const invited = await send("ada", "POST", "/api/members", {
       tenant: acme,
@@ -143,6 +154,7 @@ async function run(mod, issuer) {
         new Set(rows.rows.map((r) => r.tenant_id)).has(globex),
       rows.rows,
     );
+    await ownersOnly({ send, check, memberships, acme });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {
@@ -150,6 +162,57 @@ async function run(mod, issuer) {
     await pglite.close().catch(() => undefined);
   }
   return checks;
+}
+
+/** The founder ceiling and the one-invite-per-address rule, in Acme. */
+async function ownersOnly({ send, check, memberships, acme }) {
+  const at = { tenant: acme };
+  const invite = (who, email, role) =>
+    send(who, "POST", "/api/members", { ...at, body: { email: `${email}@x.test`, role } });
+  const act = (who, id, verb, body = {}) =>
+    send(who, "POST", `/api/members/${id}/${verb}`, { ...at, body });
+  const roleOf = async (id) => (await send("ada", "GET", `/api/members/${id}`, at)).body;
+
+  const catRow = (await invite("ada", "cat", "admin")).body.id;
+  check("cat binds as admin", (await memberships("cat")).some((m) => m.role === "admin"));
+  const adaRow = (await send("ada", "GET", "/api/members", at)).body.items.find((m) => m.user === "ada").id;
+  const clerk = (await invite("cat", "clerk", "clerk")).body.id;
+  check("an admin invites a clerk", clerk !== undefined, clerk);
+
+  for (const [name, res] of [
+    ["invite an owner", await invite("cat", "second", "owner")],
+    ["make a clerk an owner", await act("cat", clerk, "change_role", { role: "owner" })],
+    ["change an owner's role", await act("cat", adaRow, "change_role", { role: "clerk" })],
+    ["revoke an owner", await act("cat", adaRow, "revoke")],
+    ["erase an owner", await act("cat", adaRow, "erase")],
+  ]) {
+    check(`an admin may not ${name}`, res.status === 403, res);
+  }
+  const untouched = await roleOf(adaRow);
+  check("the owner is untouched", untouched.role === "owner" && untouched.status === "active", untouched);
+  const managed = await act("cat", clerk, "change_role", { role: "admin" });
+  check("an admin re-roles everyone else", managed.status === 204, managed);
+
+  const owner = await invite("ada", "dee", "owner");
+  check("an owner invites an owner", owner.status === 201, owner);
+  const dee = owner.body.id;
+  check("dee binds as owner", (await memberships("dee")).some((m) => m.role === "owner"));
+  const demoted = await act("ada", dee, "change_role", { role: "clerk" });
+  const promoted = await act("ada", dee, "change_role", { role: "owner" });
+  check("an owner takes and gives the role", demoted.status === 204 && promoted.status === 204, [demoted, promoted]);
+  const revoked = await act("ada", dee, "revoke");
+  const erased = await act("ada", dee, "erase");
+  check("an owner revokes and erases an owner", revoked.status === 204 && erased.status === 204, [revoked, erased]);
+
+  // Two invites to one address at once: one row, one refusal.
+  const both = await Promise.all([invite("ada", "twin", "clerk"), invite("ada", "TWIN", "admin")]);
+  const statuses = both.map((r) => r.status).sort();
+  check("two concurrent invites make one row", statuses[0] === 201 && statuses[1] === 409, both);
+
+  // `leave` is the member's own act, the last owner's included.
+  const left = await act("cat", catRow, "leave");
+  const lastLeft = await act("ada", adaRow, "leave");
+  check("a member and the last owner leave", left.status === 204 && lastLeft.status === 204, [left, lastLeft]);
 }
 
 /** Generate, bundle, run; returns the checks. */

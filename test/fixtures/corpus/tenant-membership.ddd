@@ -173,6 +173,48 @@ system Mem {
     expect(api.members.getById(d)).toThrow(403)
   }
 
+  test e2e "a tenant holds one invite or membership of an address, whatever its case" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let p = api.members.create({ email: "pat@x.test", role: "clerk" })
+    // Pending: a second invite is refused and changes nothing.
+    expect(api.members.create({ email: "PAT@x.test", role: "admin" })).toThrow(409)
+    expect(api.members.getById(p).role).toBe("clerk")
+    // Active: the same.
+    as { id: "pat", tenantId: "acme", email: "pat@x.test", emailVerified: true }
+    expect(api.people.myMemberships().count()).toBe(1)
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(api.members.create({ email: "Pat@X.test", role: "admin" })).toThrow(409)
+    // A row that has ended does not block a new invite, and another tenant's never does.
+    api.members.revoke(p)
+    let again = api.members.create({ email: "pat@x.test", role: "clerk" })
+    expect(api.members.getById(again).status).toBe("invited")
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    let elsewhere = api.members.create({ email: "pat@x.test", role: "clerk" })
+    expect(api.members.getById(elsewhere).status).toBe("invited")
+  }
+
+  test e2e "a member sees an invite into a second tenant in their feed, and one membership per tenant binds" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    api.members.create({ email: "kit@x.test", role: "clerk" })
+    as { id: "kit", tenantId: "acme", email: "kit@x.test", emailVerified: true }
+    expect(api.people.myMemberships().count()).toBe(1)
+    // Active in acme, invited to globex afterwards: the feed binds it.
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    api.members.create({ email: "kit@x.test", role: "clerk" })
+    // Invited again to acme under another address Kit also verifies: Kit is
+    // already active there, so that invite never becomes a second membership.
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let second = api.members.create({ email: "kit@work.test", role: "admin" })
+    as { id: "kit", tenantId: "acme", email: "kit@x.test", emailVerified: true }
+    expect(api.people.myMemberships().count()).toBe(2)
+    as { id: "kit", tenantId: "acme", email: "kit@work.test", emailVerified: true }
+    let mine = api.people.myMemberships()
+    expect(mine.count()).toBe(2)
+    expect(mine.where(m => m.tenant == "acme").first().role).toBe("clerk")
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(api.members.getById(second).status).toBe("invited")
+  }
+
   test e2e "leave is the member's own act" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     let a = api.members.create({ email: "dave@x.test", role: "clerk" })
@@ -245,15 +287,15 @@ system Mem {
 
   test e2e "history reads for an admin, before and after the actor's membership is erased, and for nobody else" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    let t = api.members.create({ email: "tess@x.test", role: "admin" })
-    as { id: "tess", tenantId: "acme", email: "tess@x.test", emailVerified: true }
+    let t = api.members.create({ email: "tia@x.test", role: "admin" })
+    as { id: "tia", tenantId: "acme", email: "tia@x.test", emailVerified: true }
     api.members.rename(t, { to: "Tessa" })
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     expect(api.members.history(t).count).toBe(2)
     as { id: "anon", tenantId: "acme" }
     expect(api.members.history(t)).toThrow(403)
-    as { id: "tess", tenantId: "acme", email: "tess@x.test", emailVerified: true }
-    api.memberErasures.create({ user: "tess" })
+    as { id: "tia", tenantId: "acme", email: "tia@x.test", emailVerified: true }
+    api.memberErasures.create({ user: "tia" })
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     expect(api.members.history(t).where(e => e.action == "rename").count).toBe(1)
   }

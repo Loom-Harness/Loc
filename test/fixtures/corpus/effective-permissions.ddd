@@ -73,8 +73,8 @@ system Perms {
 
   test e2e "the token's permissions do not admit a member to a gate their role does not grant" against d {
     as { id: "ada", tenantId: "acme", permissions: [] }
-    api.members.create({ email: "max@x.test", role: "manager" })
-    as { id: "max", tenantId: "acme", email: "max@x.test", emailVerified: true, permissions: ["shop.membersAdd"] }
+    api.members.create({ email: "mia@x.test", role: "manager" })
+    as { id: "mia", tenantId: "acme", email: "mia@x.test", emailVerified: true, permissions: ["shop.membersAdd"] }
     expect(api.members.create({ email: "zoe@x.test", role: "clerk" })).toThrow(403)
     as { id: "ada", tenantId: "acme", permissions: [] }
     api.members.create({ email: "zoe@x.test", role: "clerk" })

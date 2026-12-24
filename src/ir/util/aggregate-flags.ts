@@ -16,6 +16,7 @@
 import { emitsRestDestroy } from "../enrich/wire-projection.js";
 import { hasSavePreconditions } from "../plan/save-preconditions.js";
 import type { AggregateIR, TypeIR } from "../types/loom-ir.js";
+import { membershipActiveKey } from "./membership-aggregate.js";
 import { aggregateIsEventSourced } from "./resolve-datasource.js";
 import { aggregateIsVersioned } from "./versioned-capability.js";
 
@@ -37,7 +38,9 @@ export function aggregatesHaveSavePreconditions(aggregates: readonly AggregateIR
 /** True when some aggregate declares a `unique` key — gates each backend's
  *  unique-violation (integrity → 409) handling. */
 export function aggregatesHaveUniqueKeys(aggregates: readonly AggregateIR[]): boolean {
-  return aggregates.some((a) => (a.uniqueKeys?.length ?? 0) > 0);
+  return aggregates.some(
+    (a) => (a.uniqueKeys?.length ?? 0) > 0 || membershipActiveKey(a) !== undefined,
+  );
 }
 
 /** Peel `optional` / `array` wrappers off a field type. */
