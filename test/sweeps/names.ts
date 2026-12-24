@@ -269,11 +269,21 @@ export function loweredModel(slot: string, names: readonly string[]): string {
   });
 }
 
-/** The names a slot of `LOWERED` is tried under: every reserved word, and every
+/** The reserved words a pull request tries.  The rest are for the nightly run: a
+ *  word starts failing only at a new binding site, and every site reads the
+ *  symbol plan (`symbol-plan-census.test.ts`). */
+const SAMPLE_WORDS = ["class", "default", "delete", "new"];
+
+/** Whether this run tries every reserved word: the scheduled workflow run, or a
+ *  local one with `LOOM_NIGHTLY=1`. */
+export const isNightly = (env: Readonly<Record<string, string | undefined>>): boolean =>
+  env.LOOM_NIGHTLY === "1" || env.GITHUB_EVENT_NAME === "schedule";
+
+/** The names a slot of `LOWERED` is tried under: reserved words, and every
  *  local, import and member of the modules `files` binds the neutral name in. */
-export function loweredNames(files: ReadonlyMap<string, string>): string[] {
+export function loweredNames(files: ReadonlyMap<string, string>, nightly: boolean): string[] {
   const neutral = NEUTRAL_TYPE.toLowerCase();
-  const out = new Set<string>(reservedWords("ts"));
+  const out = new Set<string>(nightly ? reservedWords("ts") : SAMPLE_WORDS);
   for (const [f, text] of files) {
     if (!f.endsWith(".ts") || !new RegExp(`\\b${neutral}`).test(text)) continue;
     const members = [...text.matchAll(MEMBERS)].map((m) => (m[1] ?? m[2])!);

@@ -8,6 +8,7 @@ import { parseString } from "../_helpers/parse.js";
 import type { Cell } from "./axes.js";
 import {
   harvestNames,
+  isNightly,
   isTypeSlot,
   LANDINGS,
   LOWERED,
@@ -283,7 +284,10 @@ export async function sweepLowered(
   for (const slot of Object.keys(LOWERED))
     slots.push({
       prefix: `lowered/${slot}.`,
-      names: loweredNames(await harvestOf(slot, loweredModel(slot, [NEUTRAL_TYPE]))),
+      names: loweredNames(
+        await harvestOf(slot, loweredModel(slot, [NEUTRAL_TYPE])),
+        isNightly(process.env),
+      ),
       model: (names) => loweredModel(slot, names),
       ownUnit: () => false,
     });
