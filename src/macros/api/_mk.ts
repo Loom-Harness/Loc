@@ -40,9 +40,11 @@ import type {
   CallSuffix,
   CanExpr,
   CommandHandler,
+  Component,
   Create,
   Destroy,
   FilterDecl,
+  FrameClause,
   HandlerRef,
   IdType,
   IfLetStmt,
@@ -396,4 +398,12 @@ export function mkStateBlock(shape: AstLiteral<StateBlock>): StateBlock {
 
 export function mkActionDecl(shape: AstLiteral<ActionDecl>): ActionDecl {
   return mkAst<ActionDecl>(shape);
+}
+
+export function mkComponent(shape: AstLiteral<Component>): Component {
+  return mkAst<Component>(shape);
+}
+
+export function mkFrameClause(shape: AstLiteral<FrameClause>): FrameClause {
+  return mkAst<FrameClause>(shape);
 }
