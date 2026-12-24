@@ -40,7 +40,6 @@ import {
   ownFieldsOf,
   tableOwnerName,
 } from "../../../ir/util/inheritance.js";
-import { membershipActiveKey } from "../../../ir/util/membership-aggregate.js";
 import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import { isValueCollectionType, valueCollectionsFor } from "../../../ir/util/value-collections.js";
@@ -917,7 +916,7 @@ function projectionStateColumns(proj: ProjectionIR, ctx: EnrichedBoundedContextI
  *  row frees its key), which MikroORM only expresses as the index's full DDL. */
 function mikroUniquesLines(agg: EnrichedAggregateIR, pool: AggPool): string[] {
   const keys = agg.uniqueKeys ?? [];
-  const member = membershipActiveKey(agg);
+  const member = agg.activeUniqueKey;
   if (keys.length === 0 && !member) return [];
   const table = aggregateTableName(agg, pool);
   const softDeletable = agg.capabilities?.includes("softDeletable") ?? false;

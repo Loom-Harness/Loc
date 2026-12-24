@@ -34,7 +34,6 @@ import {
   tableOwnerName,
   tphConcretesOf,
 } from "../../../ir/util/inheritance.js";
-import { membershipActiveKey } from "../../../ir/util/membership-aggregate.js";
 import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import type { ResolvedDataSource } from "../../../ir/util/resolve-datasource.js";
@@ -1186,7 +1185,7 @@ function uniqueIndexEntries(agg: AggregateIR, tableName: string): string[] {
     return `    ${key}: uniqueIndex("${tableName}_${cols.join("_")}_uq").on(${on})${where},`;
   };
   const deleted = softDeletable ? "is_deleted = false" : undefined;
-  const member = membershipActiveKey(agg);
+  const member = agg.activeUniqueKey;
   return [
     ...(agg.uniqueKeys ?? []).map((uk) => entry(uniqueKeyFields(agg, uk), deleted)),
     ...(member

@@ -48,7 +48,7 @@ import {
 } from "../../../util/test-reset.js";
 import { TOOLCHAIN_VERSION } from "../../../util/toolchain-version.js";
 import { ref } from "../../_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
 import { PG_UNIQUE_VIOLATION } from "../../_persistence/pg-sqlstate.js";
@@ -405,7 +405,7 @@ function renderMembershipRoleLookup(
       "      const em = db.fork();",
       `      const address = email.replace(/[\\\\%_]/g, (m) => "\\\\" + m);`,
       `      const rows = await em.find(${row}, { ${plan.statusField}: ${JSON.stringify(b.invitedValue)}, ${b.emailField}: { $ilike: address }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { filters: false, orderBy: [{ ${b.invitedAtField}: "asc" }, { id: "asc" }] });`,
-      `      const held = new Set((await em.find(${row}, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }, { filters: false })).map((m) => m.${plan.tenantField}));`,
+      `      const held = new ${jsGlobal("Set")}((await em.find(${row}, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }, { filters: false })).map((m) => m.${plan.tenantField}));`,
       "      for (const invite of rows) {",
       `        if (held.has(invite.${plan.tenantField})) continue;`,
       `        held.add(invite.${plan.tenantField});`,
@@ -432,7 +432,7 @@ function renderMembershipRoleLookup(
     // caller is already active: a person holds one membership there.
     `      const open = ${T.and}(${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(b.invitedValue)}), ${T.sql}\`lower(\${${t}.${b.emailField}}) = lower(\${email})\`, ${T.sql}\`(\${${t}.${b.invitedAtField}} is null or \${${t}.${b.invitedAtField}} > \${${cutoff}})\`);`,
     `      const invites = await db.select({ id: ${t}.id, tenant: ${t}.${plan.tenantField} }).from(${t}).where(open).orderBy(${t}.${b.invitedAtField}, ${t}.id);`,
-    `      const held = new Set((await db.select({ tenant: ${t}.${plan.tenantField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)})))).map((m) => m.tenant));`,
+    `      const held = new ${jsGlobal("Set")}((await db.select({ tenant: ${t}.${plan.tenantField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)})))).map((m) => m.tenant));`,
     "      for (const invite of invites) {",
     "        if (held.has(invite.tenant)) continue;",
     "        held.add(invite.tenant);",

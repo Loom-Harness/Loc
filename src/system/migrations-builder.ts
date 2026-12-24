@@ -106,10 +106,7 @@ import {
   tphConcretesOf,
   uniqueKeyIndex,
 } from "../ir/util/inheritance.js";
-import {
-  MEMBERSHIP_ACTIVE_PREDICATE,
-  membershipActiveKey,
-} from "../ir/util/membership-aggregate.js";
+import { MEMBERSHIP_ACTIVE_PREDICATE } from "../ir/util/membership-aggregate.js";
 import { enumPool, valueObjectPool } from "../ir/util/reachable-types.js";
 import {
   effectiveSavingShape,
@@ -3894,7 +3891,7 @@ function markConcurrentIndexes(
   });
 }
 
-/** Ahead of the one-active-membership index (`membershipActiveKey`) built on a
+/** Ahead of the one-active-membership index (`AggregateIR.activeUniqueKey`) built on a
  *  table that already holds rows: refuse, naming the duplicated (tenant, user)
  *  pairs, instead of letting the index build fail on the first of them.  No row
  *  is changed — which membership a person keeps is the operator's call.  It runs
@@ -4688,7 +4685,7 @@ function isSoftDeletable(agg: AggregateIR): boolean {
 
 function uniqueIndexesFor(agg: AggregateIR, tableName: string): IndexShape[] {
   const softDeletable = isSoftDeletable(agg);
-  const member = membershipActiveKey(agg);
+  const member = agg.activeUniqueKey;
   const active: IndexShape[] = member
     ? [
         {

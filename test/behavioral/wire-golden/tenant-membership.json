@@ -377,6 +377,40 @@
     },
     {
       "seq": 30,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 409,
+      "body": {
+        "code": "problem.unique-conflict",
+        "detail": "A resource with these values already exists.",
+        "instance": "/api/members",
+        "params": {
+          "type": "People.Member"
+        },
+        "status": 409,
+        "title": "Conflict",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/members/{id}",
+      "status": 200,
+      "body": {
+        "email": "pat@x.test",
+        "id": "<volatile:key>",
+        "invitedAt": null,
+        "name": "",
+        "role": "clerk",
+        "rowVersion": 1,
+        "status": "invited",
+        "tenant": "acme",
+        "user": null
+      }
+    },
+    {
+      "seq": 32,
       "method": "GET",
       "path": "/api/me/memberships",
       "status": 200,
@@ -389,7 +423,198 @@
       ]
     },
     {
-      "seq": 31,
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 409,
+      "body": {
+        "code": "problem.unique-conflict",
+        "detail": "A resource with these values already exists.",
+        "instance": "/api/members",
+        "params": {
+          "type": "People.Member"
+        },
+        "status": 409,
+        "title": "Conflict",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/members/{id}/revoke",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/members/{id}",
+      "status": 200,
+      "body": {
+        "email": "pat@x.test",
+        "id": "<volatile:key>",
+        "invitedAt": null,
+        "name": "",
+        "role": "clerk",
+        "rowVersion": 1,
+        "status": "invited",
+        "tenant": "acme",
+        "user": null
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/members/{id}",
+      "status": 200,
+      "body": {
+        "email": "pat@x.test",
+        "id": "<volatile:key>",
+        "invitedAt": null,
+        "name": "",
+        "role": "clerk",
+        "rowVersion": 1,
+        "status": "invited",
+        "tenant": "globex",
+        "user": null
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/me/memberships",
+      "status": 200,
+      "body": [
+        {
+          "name": null,
+          "role": "clerk",
+          "tenant": "acme"
+        }
+      ]
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/me/memberships",
+      "status": 200,
+      "body": [
+        {
+          "name": null,
+          "role": "clerk",
+          "tenant": "acme"
+        },
+        {
+          "name": null,
+          "role": "clerk",
+          "tenant": "globex"
+        }
+      ]
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/me/memberships",
+      "status": 200,
+      "body": [
+        {
+          "name": null,
+          "role": "clerk",
+          "tenant": "acme"
+        },
+        {
+          "name": null,
+          "role": "clerk",
+          "tenant": "globex"
+        }
+      ]
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/members/{id}",
+      "status": 200,
+      "body": {
+        "email": "kit@work.test",
+        "id": "<volatile:key>",
+        "invitedAt": null,
+        "name": "",
+        "role": "admin",
+        "rowVersion": 1,
+        "status": "invited",
+        "tenant": "acme",
+        "user": null
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/me/memberships",
+      "status": 200,
+      "body": [
+        {
+          "name": null,
+          "role": "clerk",
+          "tenant": "acme"
+        }
+      ]
+    },
+    {
+      "seq": 48,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -403,14 +628,14 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 49,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 33,
+      "seq": 50,
       "method": "GET",
       "path": "/api/members/{id}",
       "status": 200,
@@ -427,7 +652,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 51,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -436,7 +661,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 52,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -445,14 +670,14 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 53,
       "method": "POST",
       "path": "/api/members/{id}/rename",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 37,
+      "seq": 54,
       "method": "GET",
       "path": "/api/members/{id}",
       "status": 200,
@@ -469,7 +694,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 55,
       "method": "POST",
       "path": "/api/members/{id}/rename",
       "status": 403,
@@ -483,7 +708,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 56,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -492,7 +717,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 57,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -501,14 +726,14 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 58,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 42,
+      "seq": 59,
       "method": "POST",
       "path": "/api/members/{id}/rename",
       "status": 403,
@@ -522,7 +747,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 60,
       "method": "POST",
       "path": "/api/members/{id}/rename",
       "status": 403,
@@ -536,7 +761,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 61,
       "method": "GET",
       "path": "/api/members/{id}",
       "status": 403,
@@ -550,7 +775,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 62,
       "method": "POST",
       "path": "/api/members",
       "status": 403,
@@ -564,7 +789,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 63,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -573,7 +798,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 64,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -582,7 +807,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 65,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -591,7 +816,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 66,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -600,14 +825,14 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 67,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 51,
+      "seq": 68,
       "method": "GET",
       "path": "/api/me/memberships",
       "status": 200,
@@ -625,7 +850,7 @@
       ]
     },
     {
-      "seq": 52,
+      "seq": 69,
       "method": "GET",
       "path": "/api/me/memberships",
       "status": 200,
@@ -638,7 +863,7 @@
       ]
     },
     {
-      "seq": 53,
+      "seq": 70,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -647,7 +872,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 71,
       "method": "GET",
       "path": "/api/members",
       "status": 403,
@@ -661,7 +886,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 72,
       "method": "GET",
       "path": "/api/me/memberships",
       "status": 200,
@@ -674,7 +899,7 @@
       ]
     },
     {
-      "seq": 56,
+      "seq": 73,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -683,14 +908,14 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 74,
       "method": "POST",
       "path": "/api/members/{id}/rename",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 58,
+      "seq": 75,
       "method": "GET",
       "path": "/api/members/{id}/history",
       "status": 200,
@@ -724,7 +949,7 @@
               "field": "name"
             },
             {
-              "after": "tess@x.test",
+              "after": "tia@x.test",
               "before": null,
               "field": "email"
             },
@@ -767,7 +992,7 @@
       ]
     },
     {
-      "seq": 59,
+      "seq": 76,
       "method": "GET",
       "path": "/api/members/{id}/history",
       "status": 403,
@@ -781,7 +1006,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 77,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 201,
@@ -790,7 +1015,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 78,
       "method": "GET",
       "path": "/api/members/{id}/history",
       "status": 200,
@@ -824,7 +1049,7 @@
               "field": "name"
             },
             {
-              "after": "tess@x.test",
+              "after": "tia@x.test",
               "before": null,
               "field": "email"
             },
@@ -863,11 +1088,41 @@
           ],
           "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
+        },
+        {
+          "action": "MemberEraseEverywhere",
+          "actor": {
+            "causedBy": "tia",
+            "homeOrg": null,
+            "id": "<volatile:key>",
+            "isSystem": true,
+            "kind": "unknown",
+            "name": null,
+            "operatingTenant": "acme",
+            "permissions": null,
+            "role": null
+          },
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": "",
+              "before": "Tessa",
+              "field": "name"
+            },
+            {
+              "after": null,
+              "before": "tia@x.test",
+              "field": "email"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
         }
       ]
     },
     {
-      "seq": 62,
+      "seq": 79,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -876,14 +1131,14 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 80,
       "method": "POST",
       "path": "/api/members/{id}/erase",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 64,
+      "seq": 81,
       "method": "GET",
       "path": "/api/members/{id}",
       "status": 200,
@@ -900,7 +1155,7 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 82,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -909,7 +1164,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 83,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -918,7 +1173,7 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 84,
       "method": "POST",
       "path": "/api/members/{id}/erase",
       "status": 403,
@@ -932,7 +1187,7 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 85,
       "method": "POST",
       "path": "/api/members/{id}/erase",
       "status": 403,
@@ -946,7 +1201,7 @@
       }
     },
     {
-      "seq": 69,
+      "seq": 86,
       "method": "GET",
       "path": "/api/members/{id}",
       "status": 200,
@@ -963,7 +1218,7 @@
       }
     },
     {
-      "seq": 70,
+      "seq": 87,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -972,7 +1227,7 @@
       }
     },
     {
-      "seq": 71,
+      "seq": 88,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -981,7 +1236,7 @@
       }
     },
     {
-      "seq": 72,
+      "seq": 89,
       "method": "POST",
       "path": "/api/docs",
       "status": 201,
@@ -990,7 +1245,7 @@
       }
     },
     {
-      "seq": 73,
+      "seq": 90,
       "method": "GET",
       "path": "/api/me/memberships",
       "status": 200,
@@ -1003,14 +1258,14 @@
       ]
     },
     {
-      "seq": 74,
+      "seq": 91,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 75,
+      "seq": 92,
       "method": "POST",
       "path": "/api/doc_shares",
       "status": 403,
@@ -1024,7 +1279,7 @@
       }
     },
     {
-      "seq": 76,
+      "seq": 93,
       "method": "POST",
       "path": "/api/doc_shares",
       "status": 403,
@@ -1038,7 +1293,7 @@
       }
     },
     {
-      "seq": 77,
+      "seq": 94,
       "method": "GET",
       "path": "/api/docs/{id}",
       "status": 404,
@@ -1055,7 +1310,7 @@
       }
     },
     {
-      "seq": 78,
+      "seq": 95,
       "method": "POST",
       "path": "/api/doc_shares",
       "status": 201,
@@ -1064,7 +1319,7 @@
       }
     },
     {
-      "seq": 79,
+      "seq": 96,
       "method": "GET",
       "path": "/api/docs/{id}",
       "status": 200,
@@ -1079,7 +1334,7 @@
       }
     },
     {
-      "seq": 80,
+      "seq": 97,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -1088,7 +1343,7 @@
       }
     },
     {
-      "seq": 81,
+      "seq": 98,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -1097,7 +1352,7 @@
       }
     },
     {
-      "seq": 82,
+      "seq": 99,
       "method": "GET",
       "path": "/api/audit/trail?row=<uuid>",
       "status": 200,
@@ -1144,7 +1399,7 @@
       }
     },
     {
-      "seq": 83,
+      "seq": 100,
       "method": "GET",
       "path": "/api/audit/trail?row=<uuid>",
       "status": 200,
@@ -1157,7 +1412,7 @@
       }
     },
     {
-      "seq": 84,
+      "seq": 101,
       "method": "GET",
       "path": "/api/audit/trail?row=<uuid>",
       "status": 403,
@@ -1171,7 +1426,7 @@
       }
     },
     {
-      "seq": 85,
+      "seq": 102,
       "method": "PATCH",
       "path": "/api/members",
       "status": 405,
@@ -1185,7 +1440,7 @@
       }
     },
     {
-      "seq": 86,
+      "seq": 103,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -1199,7 +1454,7 @@
       }
     },
     {
-      "seq": 87,
+      "seq": 104,
       "method": "POST",
       "path": "/api/members",
       "status": 400,
@@ -1213,7 +1468,7 @@
       }
     },
     {
-      "seq": 88,
+      "seq": 105,
       "method": "GET",
       "path": "/api/workflows/member_erase_everywhere/instances/{id}",
       "status": 403,
@@ -1227,7 +1482,7 @@
       }
     },
     {
-      "seq": 89,
+      "seq": 106,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -1241,7 +1496,7 @@
       }
     },
     {
-      "seq": 90,
+      "seq": 107,
       "method": "POST",
       "path": "/api/members/{id}/revoke",
       "status": 404,
@@ -1258,7 +1513,7 @@
       }
     },
     {
-      "seq": 91,
+      "seq": 108,
       "method": "POST",
       "path": "/api/members/{id}/revoke",
       "status": 404,
@@ -1275,7 +1530,7 @@
       }
     },
     {
-      "seq": 92,
+      "seq": 109,
       "method": "POST",
       "path": "/api/members/{id}/revoke",
       "status": 404,
@@ -1292,7 +1547,7 @@
       }
     },
     {
-      "seq": 93,
+      "seq": 110,
       "method": "POST",
       "path": "/api/members/{id}/change_role",
       "status": 422,
@@ -1313,7 +1568,7 @@
       }
     },
     {
-      "seq": 94,
+      "seq": 111,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -1322,7 +1577,7 @@
       }
     },
     {
-      "seq": 95,
+      "seq": 112,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -1336,7 +1591,7 @@
       }
     },
     {
-      "seq": 96,
+      "seq": 113,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -1350,7 +1605,7 @@
       }
     },
     {
-      "seq": 97,
+      "seq": 114,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,
@@ -1364,7 +1619,7 @@
       }
     },
     {
-      "seq": 98,
+      "seq": 115,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,
