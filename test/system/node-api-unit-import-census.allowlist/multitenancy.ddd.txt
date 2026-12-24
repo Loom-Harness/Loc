@@ -1,0 +1,7 @@
+multitenancy.ddd d/core-api/invoice.routes.ts repository billing/invoice.repository
+multitenancy.ddd d/core-api/org.routes.ts repository directory/org.repository
+multitenancy.ddd d/core-api/plan.routes.ts repository catalog/plan.repository
+multitenancy.ddd d/core-api/routes.ts host-schema host/schema
+multitenancy.ddd d/core-api/routes.ts repository billing/invoice.repository
+multitenancy.ddd d/core-api/routes.ts repository catalog/plan.repository
+multitenancy.ddd d/core-api/routes.ts repository directory/org.repository

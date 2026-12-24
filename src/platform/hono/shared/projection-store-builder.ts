@@ -82,6 +82,9 @@ export interface ProjectionStoreArgs {
   readonly dedupe: boolean;
   /** The projection's database, on a deployable keeping state in several. */
   readonly databaseOf: (p: ProjectionIR) => string | undefined;
+  /** Projections whose completion notice a ui listens to: their fold answers
+   *  whether it saved a row, which is when the notice goes out. */
+  readonly noticed?: ReadonlySet<string>;
 }
 
 /** `host/projections.store.ts`: one store per folded projection. */
@@ -131,7 +134,7 @@ function visibleRows(
 function renderStore(
   p: ProjectionIR,
   ctx: EnrichedBoundedContextIR,
-  { usingMikro, tables, dedupe, databaseOf }: ProjectionStoreArgs,
+  { usingMikro, tables, dedupe, databaseOf, noticed }: ProjectionStoreArgs,
 ): string[] {
   const type = N.type(p.name);
   const table = `${TS.schema}.${N.stem(plural(p.name))}`;
@@ -205,6 +208,7 @@ function renderStore(
           usingMikro,
           tables,
           dedupe,
+          answers: noticed?.has(p.name) ?? false,
         })),
   ];
 }
@@ -221,6 +225,8 @@ function renderFold(a: {
   usingMikro: boolean;
   tables: SystemTables;
   dedupe: boolean;
+  /** Answer whether a row was saved. */
+  answers: boolean;
 }): string[] {
   const { type, table, rowClass, corr, tenantCol, usingMikro } = a;
   const omitted = [corr, ...(tenantCol ? [tenantCol] : [])].map((c) => JSON.stringify(c));
@@ -245,17 +251,18 @@ function renderFold(a: {
       `await ${h}.insert(${table}).values(state).onConflictDoUpdate({ target: ${target}, set: state });`,
     ];
   };
+  const skipped = a.answers ? " false" : "";
   const claimed = usingMikro
     ? [
         "    if (event.id !== undefined) {",
         `      const claimed = await tx.execute(${JSON.stringify(inboxClaimSql("?", "?", true, a.tables))}, [event.consumer, event.id]);`,
-        "      if (claimed.length === 0) return;",
+        `      if (claimed.length === 0) return${skipped};`,
         "    }",
       ]
     : [
         "    if (event.id !== undefined) {",
         `      const claimed = await tx.execute(${TS.sql}\`${inboxClaimSql("${event.consumer}", "${event.id}", true, a.tables)}\`);`,
-        "      if (claimed.rows.length === 0) return;",
+        `      if (claimed.rows.length === 0) return${skipped};`,
         "    }",
       ];
   // Under MikroORM the fold runs on its own fork, so a write the database
@@ -268,6 +275,7 @@ function renderFold(a: {
     ...(a.dedupe
       ? [" *  redelivered event changes nothing and a failed save releases the claim."]
       : []),
+    ...(a.answers ? [" *  Answers whether it saved the row."] : []),
     " */",
     `export async function ${foldName(a.p)}(`,
     `  db: ${TT.Db},`,
@@ -276,15 +284,20 @@ function renderFold(a: {
     ...(a.dedupe ? ["  event: { consumer: string; id: string | undefined },"] : []),
     `  seed: ${usingMikro ? `Partial<${type}State>` : `Omit<${type}State, ${omitted.join(" | ")}>`},`,
     `  apply: (state: ${state}) => void,`,
-    "): Promise<void> {",
+    `): Promise<${a.answers ? "boolean" : "void"}> {`,
     ...(a.dedupe
       ? [
-          `  await ${own}.${usingMikro ? "transactional" : "transaction"}(async (tx) => {`,
+          `  ${a.answers ? "return " : ""}await ${own}.${usingMikro ? "transactional" : "transaction"}(async (tx) => {`,
           ...claimed,
           ...body("tx").map((l) => `    ${l}`),
+          ...(a.answers ? ["    return true;"] : []),
           "  });",
         ]
-      : [`  const conn = ${own};`, ...body("conn").map((l) => `  ${l}`)]),
+      : [
+          `  const conn = ${own};`,
+          ...body("conn").map((l) => `  ${l}`),
+          ...(a.answers ? ["  return true;"] : []),
+        ]),
     "}",
     "",
   ];
