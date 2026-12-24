@@ -1560,6 +1560,8 @@ class Sweep {
         this.instant(),
         this.instant().slice(0, 10),
         "x",
+        // A membership's role is one the model declares.
+        Object.keys(this.facts.membership?.roles ?? {})[0] ?? "x",
       ][shape - 1];
     }
     if (s.format === "uuid") return pick(ids.named(at.name));
@@ -1732,7 +1734,7 @@ interface Position {
 }
 
 /** The shapes `sample` tries for one field, the first being the schema's own. */
-const SHAPES = 8;
+const SHAPES = 9;
 /** The one of them that names a row. */
 const ID_SHAPE = 4;
 

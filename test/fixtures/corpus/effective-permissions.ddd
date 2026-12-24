@@ -75,8 +75,8 @@ system Perms {
 
   test e2e "the token's permissions do not admit a member to a gate their role does not grant" against d {
     as { id: "ada", tenantId: "acme", permissions: [] }
-    api.members.create({ email: "max@x.test", role: "manager" })
-    as { id: "max", tenantId: "acme", email: "max@x.test", emailVerified: true, permissions: ["shop.membersAdd"] }
+    api.members.create({ email: "mia@x.test", role: "manager" })
+    as { id: "mia", tenantId: "acme", email: "mia@x.test", emailVerified: true, permissions: ["shop.membersAdd"] }
     expect(api.members.create({ email: "zoe@x.test", role: "clerk" })).toThrow(403)
     as { id: "ada", tenantId: "acme", permissions: [] }
     api.members.create({ email: "zoe@x.test", role: "clerk" })
@@ -91,10 +91,10 @@ system Perms {
     let r = api.memberErasures.create({ user: "fay" })
     as { id: "ada", tenantId: "acme", permissions: [] }
     expect(api.members.getById(f).status).toBe("erased")
-    // The fan-out workflow has no header gate and a shared event starts it: its
-    // instance has no tenant, so nobody reads it.
-    expect(api.memberEraseEverywhere.instances().count()).toBe(0)
-    expect(api.memberEraseEverywhere.instance(r)).toThrow(404)
+    // A shared event starts the fan-out workflow, so its instance has no tenant
+    // and no reader: its instance reads are closed.
+    expect(api.memberEraseEverywhere.instances()).toThrow(403)
+    expect(api.memberEraseEverywhere.instance(r)).toThrow(403)
   }
 }
 

@@ -7,11 +7,13 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
+import { MACROS_WITH_REQUIRES_PARAM } from "../../../util/macro-gate-params.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { routeContext, routeHandler } from "../../plan/route-handler.js";
 import type { DeclaredSystemIR, WorkflowIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { isMacroEmitted, macroNameOf } from "../../types/origin.js";
 import { aggregateSegment } from "../../util/api-surface.js";
+import { writtenByMembershipEntry } from "../../util/membership-aggregate.js";
 import { esCreateGateUnsupportedOn } from "../../util/op-gates.js";
 import { byIdRouteFind } from "../../util/read-gates.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
@@ -171,6 +173,21 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
               });
               continue;
             }
+            // Only some macros take a `requires:` argument; naming one the
+            // macro does not declare sends the author to a parse refusal.
+            if (macroName && !MACROS_WITH_REQUIRES_PARAM.has(macroName)) {
+              diags.push({
+                severity: "error",
+                code: "loom.default-deny-ungated",
+                message: diagMessage(
+                  "loom.default-deny-ungated#denybydefault-is-reachable-macro-no-gate-arg",
+                  { name: a.name, opName: op.name, macroName },
+                ),
+                source: `${a.name}/${op.name}`,
+                origin: op.origin,
+              });
+              continue;
+            }
             diags.push({
               severity: "error",
               code: "loom.default-deny-ungated",
@@ -222,7 +239,9 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
       //
       // A built-in (`AccessRecord`, `AuditEntry`) stays a WARNING: it is not
       // the author's aggregate, and refused-until-gated is its posture under
-      // every enforcement.
+      // every enforcement.  So does the erasure request a `membership using`
+      // entry writes beside the member aggregate: the author declares nothing,
+      // and its reads stay refused until a `policy` line opens them.
       //
       // One pass per concrete aggregate: its by-id read, then its list read.  An
       // abstract base's polymorphic reads need no warning of their own: they
@@ -231,7 +250,7 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
       for (const agg of c.aggregates) {
         if (agg.isAbstract) continue;
         const repo = c.repositories.find((r) => r.aggregateName === agg.name);
-        const readSeverity = agg.builtin ? "warning" : "error";
+        const readSeverity = agg.builtin || writtenByMembershipEntry(agg) ? "warning" : "error";
         // The aggregate whose read this is — not the context, which would put
         // every aggregate's warning on one line.  The silencing gate is a
         // `policy { read X requires … }` line about the aggregate.
