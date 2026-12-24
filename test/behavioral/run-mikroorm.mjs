@@ -515,4 +515,4 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 }
 
 const failed = loop.finish(wireBad);
-process.exit(deadLettersBad || jobsFailed || migrateFailed ? 1 : failed);
+process.exit(failed || deadLettersBad || jobsFailed || migrateFailed ? 1 : 0);
