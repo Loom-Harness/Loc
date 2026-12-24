@@ -86,10 +86,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // page's api call carries `paged` only on a list read that answers one page and
   // `responseType` only on an explicit route, `answersId` only on a `create` call,
   // `tenantLink` only on a link to a link-only route in a ui with a tenant
-  // switcher, and `startsWorkflow` only on a workflow's start route named as a
-  // `WorkflowForm` operand.
-  // `absent` on an `object`: only a constructed command that leaves an optional
-  // field out.
+  // switcher, `startsWorkflow` only on a workflow's start route named as a
+  // `WorkflowForm` operand, and `absent` on an `object` only for a constructed
+  // command that leaves an optional field out.
   "expr.ts": 45,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table

@@ -88,6 +88,12 @@ describe("D3 — a markup primitive inside a collection-op lambda", () => {
     expect(ds[0]!.message).toContain("For { each: <collection>, i => Card { … } }");
   });
 
+  it("rejects it in an action's body too", async () => {
+    const page = `Button { "Go", onClick: go } state { xs: string[] = [] } action go() { let cards = xs.map(x => Card { Text { x } }) }`;
+    const ds = await diags(page);
+    expect(ds.map((d) => d.code)).toEqual(["loom.markup-primitive-in-collection-lambda"]);
+  });
+
   it("reports the OUTERMOST primitive once, not one per nested primitive", async () => {
     const ds = await diags(QV(`rows.map(i => Card { Text { i.name }, Badge { i.sku } })`));
     expect(ds).toHaveLength(1);
