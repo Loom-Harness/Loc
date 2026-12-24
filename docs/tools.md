@@ -37,7 +37,7 @@ ddd render <file.ddd> --hatches [-o <outdir>] [--json]  # every hatch file with 
 ddd migrate add <name> <file.ddd>                 # record schema changes in migrations/ (see Migrations workflow)
 ddd migrate status <file.ddd> [--json]            # each module's recorded head and its unrecorded changes
 ddd migrate remove <file.ddd>                     # delete the newest recorded migration
-ddd migrate rebase <file.ddd>                     # after a merge leaves two heads, re-record one on top of the other
+ddd migrate rebase <file.ddd> [--allow-destructive]  # after a merge leaves two heads, re-record one on top of the other
 ddd diff <file.ddd> [--baseline <old.ddd> | --git <ref>] [--json]  # classify changes as compatible / breaking-for-clients / breaking-for-data; exit 1 on breaking
 ddd verify <file.ddd> --results <results.json>    # join test results onto the requirements graph
 ddd verify <file.ddd> --from-vitest <report.json> # …the same, straight from `vitest run --reporter=json`
@@ -204,7 +204,7 @@ project the .NET namespace and `.csproj` keep the capitalised form.
 | `--locales <dir>` | `generate system` | Translator tree root to read locale catalogs from (default `<.ddd dir>/locales`); each locale found is emitted into every frontend with a translation runtime — see [i18n](#i18n-translator-workflow-ddd-i18n). |
 | `--verify-ir` | `generate system` | Run the IR verifier (a compiler self-check of the lowering/enrichment output) before validation and exit non-zero on a violation. |
 | `--trace` | `generate system` | Emit trace-level domain instrumentation (`value_computed`, `precondition_evaluated`, …) into the generated project.  Off by default — see [`observability.md`](observability.md). |
-| `--allow-destructive` | `migrate add` | Permit destructive steps (column/table drops, NOT-NULL column adds without a default on an existing table, reshapes) in the recorded migration.  Off by default a destructive delta aborts with a `loom.migration-destructive` error — see [`migrations.md`](migrations.md) § Destructive changes. |
+| `--allow-destructive` | `migrate add` | Permit destructive steps (column/table drops, narrowing type changes, reshapes) in the recorded migration. A column that becomes NOT NULL with no value for the stored rows needs a backfill either way.  Off by default a destructive delta aborts with a `loom.migration-destructive` error — see [`migrations.md`](migrations.md) § Destructive changes. |
 | `--all-warnings` | `parse`, `generate system` | Print every IR-level warning in full.  By default a warning code that fires more than three times (a per-field `exposed` warning, typically) prints its first occurrence plus one line naming the rest — `… and 3 more loom.field-exposed warning(s): Desk/Agent.note, Desk/Queue.note, Desk/Tag.note`.  The `N warning(s)` count and `--json` output always carry every diagnostic. |
 
 `ddd parse` exits non-zero if the source has errors.  `ddd generate`
@@ -239,7 +239,7 @@ decides.  The set lives in `src/diagnostics/advisory.ts`:
 | `loom.index-suggestion` | a query-filtered column with no covering leading-column index |
 | `loom.crud-hard-delete` | a `softDeletable` aggregate whose `crud` destroy is a hard `DELETE` |
 | `loom.aggregate-not-constructible` | an aggregate no code path can construct |
-| `loom.loop-gate-not-implied` | a loop over a list read calling a `when`-gated operation whose gate the read's predicate does not carry |
+| `loom.loop-gate-not-implied` | a loop over a list read calling a `when`-gated operation, or sending the command that runs one, whose gate the read's predicate does not carry |
 
 Every command that validates — `parse`, `generate system`, `verify`,
 `snapshot` — prints these through one printer, under `Suggestions (N):` with
@@ -414,7 +414,11 @@ looked like before.
   into its own root) are never counted or pruned.  Dot-entries (`.env`,
   `.git`, `.venv`), a build tool's directories (`node_modules`, `bin`, `obj`,
   `_build`, `deps`, `target`, `build`, `dist`, `out`, `__pycache__`) and
-  `.loomignore`d paths are skipped too.  A hand-written file you keep inside
+  `.loomignore`d paths are skipped too, as are
+  two kinds of file that are yours wherever they sit: the `*.crt` files in a
+  deployable's `certs/` ([Proxy CAs](#proxy-cas-sandboxed-builds)) and package
+  managers' lock files (`package-lock.json`, `mix.lock`, `uv.lock`, …).  A
+  hand-written file you keep inside
   a generated folder belongs in `.loomignore`: otherwise it is counted with
   the unproduced files and `--prune` deletes it.
 - **Hatch files** — the `extern` implementations, [`extern.md`](extern.md) —
@@ -1292,6 +1296,18 @@ erased it).  Use it only against a throwaway stack:
 export TEST_RESET_TOKEN=$(openssl rand -hex 16)
 TEST_RESET=1 <start each backend>     # backend: switch + token
 cd e2e && npm test                         # suite: same token
+```
+
+Under the generated compose stack, which passes neither variable to a backend,
+add them in a `docker-compose.override.yml` beside it (one entry per backend
+service), with `TEST_RESET_TOKEN` exported in the same shell:
+
+```yaml
+services:
+  api:
+    environment:
+      TEST_RESET: "1"
+      TEST_RESET_TOKEN: ${TEST_RESET_TOKEN:-}
 ```
 
 `E2E_RESET` chooses when it fires:

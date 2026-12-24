@@ -68,7 +68,11 @@ import {
   isValueObject,
   type TemplateStr,
 } from "../../language/generated/ast.js";
-import { type ModelTextIndex, resolveModelText } from "../../language/model-text.js";
+import {
+  contextsReadBy,
+  type ModelTextIndex,
+  resolveModelText,
+} from "../../language/model-text.js";
 import { moneyLiteralText } from "../../language/money-literal.js";
 import { requiresGateExprs } from "../../language/op-gate-params.js";
 import {
@@ -160,6 +164,7 @@ import {
   findValueObjectByName,
   inAggregate,
   inheritedFunction,
+  isOkArm,
   lowerAtom,
   lowerCandidate,
   lowerType,
@@ -218,10 +223,13 @@ export function setAmbientEnumIndex(index: ReadonlyMap<string, readonly string[]
 // `ambientEnumIndex`).  The validator resolves through the SAME
 // `src/language/model-text.ts`, so a path it accepted lowers to the key it
 // checked.
-let modelTextIndex: ModelTextIndex = new Map();
+let modelTextIndex: { index: ModelTextIndex; roots: readonly AstNode[] } = {
+  index: new Map(),
+  roots: [],
+};
 
-export function setModelTextIndex(index: ModelTextIndex): void {
-  modelTextIndex = index;
+export function setModelTextIndex(index: ModelTextIndex, roots: readonly AstNode[]): void {
+  modelTextIndex = { index, roots };
 }
 
 // Project-global index of TOP-LEVEL (ambient) helper `function`s, name →
@@ -856,7 +864,7 @@ function applySuffixToRecv(
     // surface the same IR shape downstream.
     const styleHoist = hoistStyleArg(suffix.args, env);
     const callArgs = styleHoist.remainingEntries;
-    const args = callArgs.map((a) => lowerExpr(a.value, env));
+    const args = callArgs.map((a) => asHandlerRef(lowerExpr(a.value, env), env));
     const argNames = callArgs.map((a) => a.name || undefined);
     const named = argNames.some((n) => n !== undefined);
     // When the receiver IR is a `ref` (we lowered a bare NameRef
@@ -1062,10 +1070,10 @@ function applySuffixToRecv(
   }
   // `<Api>.<handler>` without parentheses, in a page or component: a named
   // route as a value (`OrgSwitch { mine: DeskApi.myMemberships }`), supplied
-  // its arguments by whoever reads it.
+  // its arguments by whoever reads it.  A workflow's start route is a form's
+  // operand, lowered below.
   if (!ms.call && env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
     const route = findApiRouteOperation(recv.name, ms.member);
-    // A workflow's start route is a `WorkflowForm` operand, lowered below.
     if (route && !route.startsWorkflow) {
       return {
         recv: routeOpCall(recv.name, route, [], []),
@@ -1826,7 +1834,9 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
   if (isNullLit(expr)) return lit("null", "null");
   if (isNowExpr(expr)) return lit("now", "now");
   if (isModelText(expr)) {
-    const r = resolveModelText(expr.kind ?? "label", expr.path, modelTextIndex);
+    const r = resolveModelText(expr.kind ?? "label", expr.path, modelTextIndex.index, () =>
+      contextsReadBy(expr, modelTextIndex.roots),
+    );
     // An unresolved path is already a `loom.model-text-*` error; lower to its
     // spelling so the rest of the pipeline stays total.
     if (!r.ok) return lit("string", expr.path.join("."));
@@ -1962,7 +1972,8 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
         ...(absenceSubject ? { subjectShape: "absence" as const } : {}),
         arms: [],
         variantArms: expr.varArms.map((arm) => {
-          const varType = lowerAtom(arm.varType, env);
+          const ok = isOkArm(arm.varType);
+          const varType: TypeIR = ok ? { kind: "none" } : lowerAtom(arm.varType, env);
           // Absence subject: the binding is an alias of the subject itself,
           // narrowed to the matched variant — lower references to it as a
           // subject ref typed at `varType` (Env.refAliases), so backends see
@@ -1987,7 +1998,8 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
             // representation (variant-match.md).  An error payload in the
             // enclosing context tags as `{:error, …}`; everything else is the
             // `{:ok, …}` success carrier.  Other backends ignore this.
-            isError: isErrorVariantTag(variantTag(varType), env),
+            isError: !ok && isErrorVariantTag(variantTag(varType), env),
+            ...(ok ? { ok: true as const } : {}),
           };
         }),
         otherwise: expr.elseExpr ? lowerExpr(expr.elseExpr, env) : undefined,
@@ -2068,10 +2080,14 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
       fieldNames,
       slotTypes,
     );
-    const optional = new Set(
-      props.filter((p) => slotTypes.get(p.name)?.kind === "optional").map((p) => p.name),
-    );
-    return completeValueObjectArgs(call, fieldNames, optional);
+    const omitted = (field: string): ExprIR | undefined => {
+      const p = props.find((q) => q.name === field)!;
+      return (
+        declaredDefault(p, slotTypes.get(field), env) ??
+        (slotTypes.get(field)?.kind === "optional" ? lit("null", "null") : undefined)
+      );
+    };
+    return completeValueObjectArgs(call, fieldNames, omitted);
   }
   const ent = findEntityByName(env, name);
   if (ent && isEntityPart(ent)) {
@@ -2089,6 +2105,13 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
         name: e.name as string,
         value: lowerInSlot(e.value, partSlots.get(e.name as string), env),
       }));
+    // A defaulted field the construction leaves out holds its declared default.
+    for (const p of ent.members.filter(isProperty)) {
+      const value = fields.some((f) => f.name === p.name)
+        ? undefined
+        : declaredDefault(p, partSlots.get(p.name), env);
+      if (value) fields.push({ name: p.name, value });
+    }
     // A part contained by a SIBLING part (not the aggregate root) is nested:
     // its enclosing parent has no id at construction time, so the FK is stamped
     // from tree position on save rather than passed here (tree-position parentId,
@@ -2109,16 +2132,23 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
     const fields = expr.entries
       .filter((e) => e.name !== undefined)
       .map((e) => ({ name: e.name as string, value: lowerExpr(e.value, env) }));
-    // An optional field the construction leaves out is an explicit `null`, as
-    // in a value object or an `emit`: the record type declares the field and
-    // the wire carries the key.  A `command` keeps it absent: absence is what a
-    // partial update reads as "keep the stored value", and `null` as "clear".
+    // A field the construction leaves out holds its declared default; an
+    // optional one without a default is an explicit `null`, as in a value
+    // object or an `emit`: the record type declares the field and the wire
+    // carries the key.  A `command` keeps it absent: absence is what a partial
+    // update reads as "keep the stored value", and `null` as "clear".
     const given = new Set(fields.map((f) => f.name));
+    const absent: { name: string; type: TypeIR }[] = [];
     for (const f of payload.fields) {
-      if (payload.kind !== "command" && f.type.optional && !given.has(f.name))
-        fields.push({ name: f.name, value: lit("null", "null") });
+      if (given.has(f.name)) continue;
+      const type = lowerType(f.type, env);
+      const value = declaredDefault(f, type, env);
+      if (value) fields.push({ name: f.name, value });
+      else if (!f.type.optional) continue;
+      else if (payload.kind === "command") absent.push({ name: f.name, type });
+      else fields.push({ name: f.name, value: lit("null", "null") });
     }
-    return { kind: "object", fields };
+    return { kind: "object", fields, ...(absent.length > 0 ? { absent } : {}) };
   }
   const call = lowerBuilderCallAsCall(expr, env, name, "free");
   return env.ui ? withNavLinkLabel(expr, call) : call;
@@ -2210,29 +2240,51 @@ function rowBindingEnv(
   return { ...env, rowElem: element };
 }
 
+/** The declared `= default` of a record field a construction leaves out.  It
+ *  reads the declaration's own scope: a local of the constructing body never
+ *  captures a name in it. */
+function declaredDefault(
+  field: { readonly default?: Expression },
+  slot: TypeIR | undefined,
+  env: Env,
+): ExprIR | undefined {
+  if (!field.default) return undefined;
+  const declared: Env = {
+    ...env,
+    locals: new Map(),
+    aggregate: undefined,
+    part: undefined,
+    valueObject: undefined,
+    workflow: undefined,
+    projection: undefined,
+  };
+  return lowerInSlot(field.default, slot, declared);
+}
+
 /** A value-object construction as one argument per declared field, in
  *  declaration order: every positional backend (TS / .NET / Java constructors)
  *  takes the full parameter list, so a literal that names its fields out of
- *  order or omits an optional one (`Audit { made: s }`) must not reach them
- *  as spelled.  An omitted optional field is an explicit `null`.  Left as
+ *  order or omits one (`Audit { made: s }`) must not reach them as spelled.
+ *  `omitted` is the value of a field left out: its default, or `null` when it
+ *  is optional; undefined for a required one.  Left as
  *  spelled when the names cannot be mapped (a mixed positional/named
  *  construction that repeats a slot, or a name that is not a field) or a
  *  required field is missing — the validator reports those. */
 function completeValueObjectArgs(
   call: ExprIR,
   fieldNames: string[],
-  optional: ReadonlySet<string>,
+  omitted: (field: string) => ExprIR | undefined,
 ): ExprIR {
   if (call.kind !== "call" || !call.argNames) return call;
   const names = call.argNames;
   if (names.some((n) => n === undefined || !fieldNames.includes(n))) return call;
   if (new Set(names).size !== names.length) return call;
-  if (fieldNames.some((f) => !names.includes(f) && !optional.has(f))) return call;
   const byName = new Map(names.map((n, i) => [n as string, call.args[i]!]));
-  const nullLit: ExprIR = { kind: "literal", lit: "null", value: "null" };
+  const args = fieldNames.map((f) => byName.get(f) ?? omitted(f));
+  if (args.some((a) => a === undefined)) return call;
   return {
     ...call,
-    args: fieldNames.map((f) => byName.get(f) ?? nullLit),
+    args: args as ExprIR[],
     argNames: [...fieldNames],
   };
 }
@@ -2269,7 +2321,7 @@ function lowerBuilderCallAsCall(
   const args = entries.map((e, i) => {
     return slotTypes && unambiguous
       ? lowerInSlot(e.value, slotTypes.get(argNames[i] ?? ""), bodyEnv)
-      : lowerExpr(e.value, bodyEnv);
+      : asHandlerRef(lowerExpr(e.value, bodyEnv), env);
   });
   const named = argNames.some((n) => n !== undefined);
   return {
@@ -2279,6 +2331,22 @@ function lowerBuilderCallAsCall(
     args,
     ...(named ? { argNames } : {}),
     ...(styleHoist.style ? { style: styleHoist.style } : {}),
+  };
+}
+
+/** `onClick: Cart.add(row.id)`: a store action returns nothing, so its call as
+ *  an ARGUMENT is a handler with the arguments its control supplies, as
+ *  `onClick: ship(row.id)` is for a page action. */
+function asHandlerRef(e: ExprIR, env: Env): ExprIR {
+  if (e.kind !== "call" || e.callKind !== "store-action") return e;
+  const { store, action } = e.storeAction;
+  const paramType = env.stores?.get(store)?.actions.get(action)?.paramType;
+  return {
+    kind: "action-ref",
+    actionName: action,
+    storeName: store,
+    callArgs: e.args,
+    ...(paramType ? { paramType } : {}),
   };
 }
 
@@ -3165,9 +3233,12 @@ function dataMemberRef(m: AstNode, name: string, isVo: boolean): ExprIR | undefi
   }
   if (isContainment(m) && m.name === name) {
     const partName = m.partType?.ref?.name ?? "Unknown";
+    const part: TypeIR = { kind: "entity", name: partName, declKind: "part" };
     const t: TypeIR = m.collection
-      ? { kind: "array", element: { kind: "entity", name: partName, declKind: "part" } }
-      : { kind: "entity", name: partName, declKind: "part" };
+      ? { kind: "array", element: part }
+      : m.optional
+        ? { kind: "optional", inner: part }
+        : part;
     return { kind: "ref", name, refKind: "this-prop", type: t };
   }
   if (isDerivedProp(m) && m.name === name) {

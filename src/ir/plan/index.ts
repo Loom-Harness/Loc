@@ -24,6 +24,7 @@
 
 export { type AccessRecordPlan, accessRecord, switchLeavesHomeOrg } from "./access-record.js";
 export { type AnnouncementPlan, type AnnouncingSave, announcementPlan } from "./after-save.js";
+export { awaitsNothing, writeAnswersNothing } from "./awaited-result.js";
 export {
   assignsOwnState,
   carriedInto,
@@ -51,6 +52,7 @@ export {
   deliversLocally,
   type EventRoute,
   eventRoute,
+  fansOutToReplicas,
   listenerDurableEvents,
 } from "./channel-plan.js";
 export {
@@ -265,6 +267,7 @@ export {
   refScopeOf,
   type ScopedReference,
   scopedReferences,
+  subtypeReferences,
 } from "./ref-scope.js";
 export {
   bodyReachesDelete,
@@ -348,7 +351,7 @@ export {
   type ResourceOpRef,
   resourceCalls,
 } from "./workflow-calls.js";
-export { namesBound, namesUsed, refsRead } from "./workflow-names.js";
+export { namesBound, namesUsed, paramsRead, refsRead } from "./workflow-names.js";
 export {
   auditedOpCallAggregates,
   callsAuditedOp,

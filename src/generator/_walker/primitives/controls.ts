@@ -17,7 +17,6 @@ import { opGateFor, opRequiresClientGate } from "../op-gate.js";
 import { queryShape } from "../paged-query.js";
 import { addImport, renderPrimitive } from "../render-primitive.js";
 import {
-  actionHandlerName,
   actionRefArg,
   boolNamed,
   lambdaArg,
@@ -28,10 +27,12 @@ import {
 import type { EventHandlerSource } from "../target.js";
 import type { WalkContext } from "../walker-core.js";
 import {
+  emitArgument,
   emitExpr,
   emitStmt,
   enterScope,
   extendLambdaParams,
+  handlerLocal,
   navArgValue,
   navAttrFragment,
   propagateChildFlags,
@@ -114,7 +115,6 @@ export function emitButton(
   ctx: WalkContext,
   depth: number,
 ): string {
-  void depth;
   // `onClick:` lambda named arg wires the button to
   // a multi-statement event handler.  Takes priority over `to:` if
   // both are written.
@@ -145,22 +145,10 @@ export function emitButton(
   const navigateTo = navArgValue(call, "to", ctx);
   if (onClickHandler !== undefined) {
     // Bound by the target.
-  } else if (onClickAction?.storeName) {
-    // A bare STORE action as the handler (`onClick: Cart.clear`) — record the
-    // store use (so the shell binds the store-action local) and reference that
-    // local, exactly as a store-action call from a body does.  Without this the
-    // handler was silently dropped on every frontend (the ref matched neither
-    // `actionRefArg`'s page-action path nor `to:`/lambda).
-    recordStoreUse(ctx, onClickAction.storeName, onClickAction.actionName);
-    const local = storeActionLocalUseSite(ctx, onClickAction.storeName, onClickAction.actionName);
-    onClickHandler = ctx.target.renderEventHandler
-      ? ctx.target.renderEventHandler([`${local}();`], undefined)
-      : local;
   } else if (onClickAction) {
-    ctx.usedActions?.add(onClickAction.actionName);
-    const handler = actionHandlerName(onClickAction.actionName, ctx.target);
+    const handler = handlerLocal(onClickAction, ctx);
     // `onClick: ship(row.id)` hands the action the arguments the control stands beside.
-    const supplied = onClickAction.callArgs?.map((a) => emitExpr(a, ctx)).join(", ");
+    const supplied = onClickAction.callArgs?.map((a) => emitArgument(a, ctx)).join(", ");
     onClickHandler = ctx.target.renderEventHandler
       ? ctx.target.renderEventHandler([`${handler}(${supplied ?? ""});`], undefined)
       : supplied !== undefined
@@ -212,7 +200,7 @@ export function emitButton(
   if (!resolvedIconSvg && icon) {
     resolvedIconSvg = lookupBuiltinIcon(icon);
   }
-  return renderPrimitive(ctx, "primitive-button", {
+  const button = renderPrimitive(ctx, "primitive-button", {
     label: localizedText(call, ctx, "button", '"Button"'),
     toAttr: navigateTo ? navAttrFragment(navigateTo, ctx, "to") : "",
     hasText: positionalArgs(call).length > 0,
@@ -239,6 +227,20 @@ export function emitButton(
     testidAttr: testidAttr(call, ctx),
     styleAttr: styleAttr(call, ctx),
   });
+  const gate = createLinkGate(call, ctx);
+  return gate === null ? button : ctx.target.renderConditionalChild(gate, button, "null", depth);
+}
+
+/** The client gate of a list page's "New <agg>" link: a caller the create's
+ *  `requires` refuses is not offered the form.  The link is known by the testid
+ *  the scaffold gives it, so an unfolded page keeps the behaviour. */
+function createLinkGate(call: ExprIR & { kind: "call" }, ctx: WalkContext): string | null {
+  const testid = stringNamed(call, "testid");
+  if (!testid) return null;
+  const agg = [...ctx.aggregatesByName.values()].find(
+    (a) => testid === `${routeSegmentFor(a.name)}-list-create`,
+  );
+  return agg ? opRequiresClientGate({ clientGates: agg.createGates }, ctx) : null;
 }
 
 /** `Action(<instance>.<operation>, then?: <effect>)` — a button bound
@@ -963,7 +965,7 @@ function componentAttr(
   // dynamic-attr form (`name={expr}` JSX vs `:name="expr"` v-bind).
   // `renderAttrBinding` returns the attr with a leading separator
   // space; the open-tag assembly adds its own, so trim it here.
-  return ctx.target.renderAttrBinding(name, emitExpr(expr, ctx)).trimStart();
+  return ctx.target.renderAttrBinding(name, emitArgument(expr, ctx)).trimStart();
 }
 
 /** Render a lambda passed to an `action`-typed component param as a TS

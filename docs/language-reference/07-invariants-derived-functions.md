@@ -206,7 +206,7 @@ Two rules of the same owner declare the same name. The name is the rule's i18n k
 
 ### Construction is checked before the floor runs
 
-A construction expression (`V { a: 1, b: 2 }` for a value object or entity part) is validated statically, so the domain floor only ever sees complete, well-typed input: every required field must be supplied (`loom.construction-missing-field`), each value must match its declared type (`loom.construction-field-type`), and an unknown name is `loom.unknown-construction-field` (with the declared-field list as a hint).
+A construction expression (`V { a: 1, b: 2 }` for a value object or entity part) is validated statically, so the domain floor only ever sees complete, well-typed input: every required field must be supplied (`loom.construction-missing-field`), each value must match its declared type (`loom.construction-field-type`), and an unknown name is `loom.unknown-construction-field` (with the declared-field list as a hint). An omitted field holds its declared `= default`. An omitted optional (`T?`) field without one is `null` and travels on the wire as an explicit `null`; in a `command` it stays absent and reads as `null`.
 
 ```ddd
 valueObject V { a: int  b: int }

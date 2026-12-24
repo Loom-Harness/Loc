@@ -5,7 +5,11 @@ import {
   projectionTableName,
 } from "../../../ir/enrich/storage-names.js";
 import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich/stream-tenancy.js";
-import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery.js";
+import {
+  DELIVERY_COLUMNS,
+  DELIVERY_KEY_INDEX,
+  type DeliveryColumn,
+} from "../../../ir/plan/delivery.js";
 import { eventLogTable, hasDurableEvents, hasStateRow } from "../../../ir/plan/index.js";
 import { eventPayloadMasks } from "../../../ir/plan/mask-points.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
@@ -50,8 +54,10 @@ import {
   type BuiltinField,
   type BuiltinStore,
   builtinDescriptor,
+  builtinIndexesOf,
   runtimeTableStore,
 } from "../../../util/builtin-aggregates.js";
+import { OUTBOX_PENDING_PREDICATE } from "../../../util/channels.js";
 import { lines as joinLines } from "../../../util/code-builder.js";
 import {
   lowerFirst,
@@ -179,6 +185,10 @@ export function renderSchema(
   };
   const schemaFor = (agg: AggregateIR): string | undefined => registerSchema(lookup?.(agg)?.schema);
   const prefixFor = (agg: AggregateIR): string | undefined => lookup?.(agg)?.tablePrefix;
+  const manualOf = (agg: AggregateIR): ManualIndexIR[] => [
+    ...(lookup?.(agg)?.manualIndexes ?? []),
+    ...builtinIndexesOf(agg),
+  ];
   const tables: string[] = [];
   for (const agg of ctx.aggregates) {
     // A built-in owns no table: its constant maps its fields onto the runtime
@@ -224,8 +234,8 @@ export function renderSchema(
             part.fields,
             directParentName(agg, part.name, owner),
             ctx,
-            partFkColumns(part.fields),
-            { table: partTableName(part), schema, prefix, manual: lookup?.(agg)?.manualIndexes },
+            idColumnKeys(part.fields, ctx),
+            { table: partTableName(part), schema, prefix, manual: manualOf(agg) },
           ),
         );
       }
@@ -271,22 +281,22 @@ export function renderSchema(
     // per containment.  No part tables, no join tables.
     if (shape === "embedded") {
       tables.push(
-        emitEmbeddedTable(agg, ctx, indexedColumnsFor(agg, false), {
+        emitEmbeddedTable(agg, ctx, indexedColumnsFor(agg, false, ctx), {
           schema,
           prefix,
-          manual: lookup?.(agg)?.manualIndexes,
+          manual: manualOf(agg),
         }),
       );
       continue;
     }
-    const indexed = indexedColumnsFor(agg, true);
+    const indexed = indexedColumnsFor(agg, true, ctx);
     tables.push(
       emitTable(agg.name, agg.fields, undefined, ctx, indexed, {
         table: aggregateTableName(agg, ctx.aggregates),
         schema,
         prefix,
         uniqueOf: agg,
-        manual: lookup?.(agg)?.manualIndexes,
+        manual: manualOf(agg),
       }),
     );
     for (const part of agg.parts) {
@@ -296,8 +306,8 @@ export function renderSchema(
           part.fields,
           directParentName(agg, part.name, agg.name),
           ctx,
-          partFkColumns(part.fields),
-          { table: partTableName(part), schema, prefix, manual: lookup?.(agg)?.manualIndexes },
+          idColumnKeys(part.fields, ctx),
+          { table: partTableName(part), schema, prefix, manual: manualOf(agg) },
         ),
       );
     }
@@ -684,7 +694,10 @@ function outboxTable(tables: SystemTables, factory: string): string {
   attempts: integer("attempts").notNull().default(0),
   deadAt: timestamp("dead_at", { withTimezone: true }),
 ${DELIVERY_COLUMNS.map((c) => `  ${camelizeSnake(c.name)}: ${drizzleDeliveryColumn(c)},`).join("\n")}
-});`;
+}, (table) => ({
+  outboxPendingIdx: index("${tables.index.outboxPending}").on(table.occurredAt).where(sql\`${OUTBOX_PENDING_PREDICATE}\`),
+  outboxKeyIdx: index("${tables.index.outboxKey}").on(${DELIVERY_KEY_INDEX.columns.map((c) => `table.${camelizeSnake(c)}`).join(", ")}).where(sql\`${DELIVERY_KEY_INDEX.predicate}\`),
+}));`;
 }
 
 /** The drizzle constant of a built-in aggregate: its fields (and, under
@@ -763,22 +776,53 @@ function provenanceTable(name: string, tableFactory: string): string {
 ]);`;
 }
 
+/** An `unchecked` reference is a plain column: no foreign key, and so no
+ *  covering index in the migration. */
+function isUncheckedRef(type: TypeIR): boolean {
+  const base = type.kind === "optional" ? type.inner : type;
+  return base.kind === "id" && base.unchecked === true;
+}
+
+function isIdType(type: TypeIR): boolean {
+  return (type.kind === "optional" ? type.inner : type).kind === "id";
+}
+
 /** Root columns that carry a plain index — exactly the FK covering indexes the
  *  shared migration creates for `X id` columns (`fkIndexedFields`).  Find
  *  filters contribute nothing: Loom auto-emits no performance index
  *  (D-INDEX-SUGGEST), and a Drizzle index the migrations never create makes
  *  `drizzle-kit` diverge from the migrated database. */
-function indexedColumnsFor(agg: AggregateIR, uniqueIndexed: boolean): Set<string> {
-  return new Set(fkIndexedFields(agg, uniqueIndexed).map((f) => f.name));
+function indexedColumnsFor(
+  agg: AggregateIR,
+  uniqueIndexed: boolean,
+  ctx: BoundedContextIR,
+): Set<string> {
+  const direct = fkIndexedFields(agg, uniqueIndexed)
+    .filter((f) => !isUncheckedRef(f.type))
+    .map((f) => f.name);
+  // An `X id` inside a flattened value object is a column of its own.
+  const nested = idColumnKeys(
+    agg.fields.filter((f) => !isIdType(f.type)),
+    ctx,
+  );
+  return new Set([...direct, ...nested]);
 }
 
-/** A part's `X id` columns — the migration puts a covering index on each. */
-function partFkColumns(fields: readonly FieldIR[]): Set<string> {
-  return new Set(
-    fields
-      .filter((f) => (f.type.kind === "optional" ? f.type.inner : f.type).kind === "id")
-      .map((f) => f.name),
-  );
+/** The column keys of the checked `X id` leaves of `fields` — the migration
+ *  puts a covering index on each.  A value object flattens into one column per
+ *  member, keyed as `drizzleColumnLines` keys it (`nestedKey`). */
+function idColumnKeys(fields: readonly FieldIR[], ctx: BoundedContextIR): Set<string> {
+  const out = new Set<string>();
+  const walk = (name: string, type: TypeIR): void => {
+    const base = type.kind === "optional" ? type.inner : type;
+    if (base.kind === "id" && !base.unchecked) out.add(name);
+    if (base.kind !== "valueobject") return;
+    for (const m of findValueObjectInScope(ctx, base.name)?.fields ?? []) {
+      walk(nestedKey(name, m.name), m.type);
+    }
+  };
+  for (const f of fields) walk(f.name, f.type);
+  return out;
 }
 
 /** The index entries the migration creates beyond the FK covering ones: the
@@ -973,6 +1017,8 @@ function emitEventLogTable(
       : []),
     `}, (table) => ({`,
     `  ${constName}Pk: primaryKey({ columns: [table.streamType, table.streamId, table.version] }),`,
+    // The replay cursor's index, as the migration creates it.
+    `  ${constName}SeqKey: uniqueIndex("${tableName}_seq_key").on(table.seq),`,
     `}));`,
   ].join("\n");
 }
@@ -1028,7 +1074,17 @@ function emitTphTable(
       lines.push(...drizzleColumnLines({ ...f, optional: true }, ctx).map((s) => `  ${s}`));
     }
   }
-  const entries = uniqueIndexEntries(base, tableName);
+  // The indexes the migration puts on the shared table: its `X id` columns,
+  // the unique keys, the tenant read index.
+  const shared = [
+    ...base.fields,
+    ...tphConcretesOf(base, ctx.aggregates).flatMap((c) => ownFieldsOf(c, base)),
+  ];
+  const entries = [...idColumnKeys(shared, ctx)].map(
+    (col) =>
+      `    ${lowerFirst(base.name)}${pascalize(col)}Idx: index("${tableName}_${snake(col)}_idx").on(table.${col}),`,
+  );
+  entries.push(...uniqueIndexEntries(base, tableName));
   entries.push(
     ...extraIndexEntries({
       entity: base.name,

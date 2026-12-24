@@ -2059,7 +2059,8 @@ catalogue) from the realm's default group. `emailVerified` is
 then read from the realm's own verified flag, so a registered user binds an
 invite only once an admin marks the e-mail verified. Under a tenancy with a
 `membership using` entry, the demo tenant also holds a pending invite per role
-for that user's e-mail; the first sign-in binds it.
+for that user's e-mail; the first sign-in binds it. `demo` and `demo-admin` get the
+first role of the catalogue there, and `demo-other` gets it in the second tenant.
 
 ```ddd
 roles { admin grants [membersManage]  clerk }
@@ -2385,6 +2386,13 @@ auth { oidc { issuer: env("OIDC_ISSUER") clientId: "gate" audience: env("OIDC_AU
 
 A literal value needs no check: it is its own fallback.
 
+The node backend also runs the browser sign-in, so it checks two more settings
+the same way: an `env("…")`-bound `clientId`, and `OIDC_REDIRECT_URI`. The
+latter falls back to `http://localhost:3000/api/auth/callback`, so an unset one
+stops the start only under `NODE_ENV=production`, which the generated image
+sets; an empty one always does. It logs every missing setting before it exits.
+<!-- gate: `test/generator/typescript/auth-oidc-boot-settings.test.ts` -->
+
 ## Token audience (`aud`)
 
 `oidc { audience: … }` is the token's intended recipient. When it resolves to a
@@ -2426,7 +2434,8 @@ by setting `OIDC_AUDIENCE` in compose — no `.ddd` edit, no rebuild.
 > **A rejected token is logged.** Every verifier still answers a failed
 > verification with 401 (never 500), and now also logs the catalog event
 > `auth_token_rejected` at `debug` with a `reason` field (`unexpected "aud"
-> claim value`, `Audience doesn't match`, a discovery failure, …). Set
+> claim value`, `Audience doesn't match`, …; on the frozen backends also a
+> discovery failure). Set
 > `LOG_LEVEL=debug` to see why a token was refused.
 >
 > **An ID token is not a credential.** The node verifier refuses a token whose
@@ -2557,7 +2566,7 @@ loom.api-call-principal-unsupported S/shopSvc: 'onPoke.create(p: Poked)' on depl
 calls 'tenants', which 'netSvc' serves with 'auth: required'.  A typed call forwards the
 caller's own credential, and an event reactor (…) has none, so the call would answer 401.
 Make the call from a command workflow or handler, or drop 'auth: required' on 'netSvc'.
-A service credential for reactor callers is tracked in #4804.
+A service credential for reactor callers is not supported yet.
 ```
 
 ## Auth routes
@@ -2606,12 +2615,42 @@ The handshake is hardened by default (no knobs):
   On node, tabs that renew at the same moment share one exchange, because they
   present the same cookie and the token is good for one. The bundled dev realm
   of an all-node system refuses a spent token; a real IdP decides that itself.
-- **Sign-out revokes the refresh token** (node) — `/api/auth/logout` sends the
-  refresh token to the IdP's revocation endpoint (RFC 7009) when discovery names
-  one, so a copy of it cannot open a new session. Both cookies are cleared
-  whatever the IdP answers, and sign-out waits for it 2 seconds at most; a
-  failure is logged as `auth_revoke_failed`. The access token stays valid until
-  it expires, and the IdP's own session stays open.
+- **A token larger than one cookie** (node) — a browser silently drops a cookie
+  over 4096 bytes, so a longer access token is split over `session`, `session.1`
+  and `session.2` (12,000 bytes together). A larger one fails the sign-in and
+  logs `auth_sign_in_failed`. A proxy may allow less: nginx refuses a `Cookie`
+  header over 8 KB unless `large_client_header_buffers` says otherwise.
+- **An identity provider that can't be reached is a 503** (node), never a 401 or
+  a sign-out: no answer within 5 seconds, a 5xx, or a discovery or key document
+  that can't be read. It holds for `/api/auth/login`, `/api/auth/refresh`, which
+  keeps the cookies, and any request whose token can't be checked because the
+  signing keys were never read. Keys already read keep working. The answer is
+  `problem.unavailable` with `Retry-After`; `/api/auth/callback` sends the
+  browser back to the app instead. The log names the host and the innermost
+  cause:
+
+  ```json
+  {"level":"error","event":"identity_provider_unavailable","host":"id.example.com","path":"/realms/shop/.well-known/openid-configuration","reason":"getaddrinfo ENOTFOUND id.example.com"}
+  ```
+  <!-- gate: `test/generator/typescript/auth-oidc-keys-outage.test.ts` -->
+- **Sign-out ends the session everywhere it can** (node) — `/api/auth/logout`
+  clears the cookies, sends the refresh token to the IdP's revocation endpoint
+  (RFC 7009) when discovery names one, and then sends the browser on to the IdP's
+  `end_session_endpoint` (OpenID Connect RP-Initiated Logout), which ends the
+  IdP's own session and returns to the app. Without that, the next person at the
+  browser would be signed straight back in. When the IdP offers no such endpoint,
+  or doesn't say so in time, the next sign-in from this browser sends
+  `prompt=login`, so the IdP asks for the password. There is no setting for this.
+  - The request carries the ID token as `id_token_hint`, so the IdP doesn't ask
+    whether to sign out. It is kept in an HttpOnly cookie that only
+    `/api/auth/logout` receives.
+  - `post_logout_redirect_uri` is `OIDC_POST_LOGIN_REDIRECT`, read against the
+    origin of `OIDC_REDIRECT_URI`. **Register it with the IdP**; Keycloak uses the
+    client's valid redirect URIs unless you list others.
+  - Other apps that share the IdP's session are signed out of it as well.
+  - Sign-out waits 2 seconds at most for the IdP; a failed revocation is logged
+    as `auth_revoke_failed`. The access token stays valid until it expires.
+  <!-- gate: `test/e2e/auth-oidc-e2e.test.ts` -->
 - **`Secure` cookies, gated on the deploy flag** — the session, refresh and
   PKCE cookies carry `Secure` (and `SameSite=Lax`, so the IdP's redirect back
   to `/callback` still carries them) unless `SECURE_TRANSPORT` is
@@ -2625,6 +2664,27 @@ The handshake is hardened by default (no knobs):
 Hono, .NET, Java/Spring, Python/FastAPI and Phoenix each emit the handshake
 with these three properties.
 <!-- gate: `test/harness/fake-oidc.test.ts` (the code-flow driver every backend's behavioural leg runs, proven against hand-written handshakes) -->
+
+### When a sign-in fails, and when a session ends
+
+On node the cookies of a sign-in carry its `state` in their name, so two tabs can
+sign in at once; they last 30 minutes. A sign-in that cannot be finished (an
+unknown `state`, a refusal by the IdP, a failed code exchange) goes back to the
+page it started from, or to `OIDC_POST_LOGIN_REDIRECT`, with `signInFailed=1` in
+the query, and logs `auth_sign_in_failed` with the reason:
+
+```http
+GET /api/auth/callback?error=access_denied&state=…
+302 Location: https://app.example.com/orders?signInFailed=1
+```
+
+The React app shows "Signing in did not work. Please try again." above the
+Sign in button and takes the mark off the address. It also goes to the Sign in
+screen when a request answers 401 and the session cannot be renewed, for example
+after a sign-out in another tab; a tab notices at its next request. A tenant
+chosen in the [tenant switcher](language-reference/15-ui-pages-structure.md#the-tenant-switcher)
+is dropped when a different user signs in on the tab.
+<!-- gate: `test/harness/fake-oidc.test.ts` -->
 
 ### Requests from another origin's page
 

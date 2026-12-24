@@ -481,7 +481,7 @@ fails the fast suite.
 | `behavioral-e2e-java.yml` | `cd test/behavioral && node run-java.mjs` | pg |
 | `behavioral-e2e-elixir.yml` | `cd test/behavioral && node run-elixir.mjs`, then the shared-database leg: `LOOM_BH_ELIXIR_SCHEMA=shared node run-elixir.mjs --value-objects <cases>` (every case declaring a value object, plus the case list in the workflow; no flag and no list runs the whole corpus) | pg, mirror |
 | `behavioral-e2e-mikroorm.yml` | `cd test/behavioral && node run-mikroorm.mjs` | pg |
-| `behavioral-ui-e2e.yml` | `cd test/behavioral && node run-ui.mjs` (then `node paged-ui.mjs`, `node can-ui.mjs`, `node route-read-ui.mjs`, `node dropdown-ui.mjs`, `node i18n-ui.mjs` — the translated-locale leg, all four static-bundle frontends) | — |
+| `behavioral-ui-e2e.yml` | `cd test/behavioral && node run-ui.mjs` (then `node paged-ui.mjs`, `node can-ui.mjs`, `node route-read-ui.mjs`, `node dropdown-ui.mjs`, `node i18n-ui.mjs` — the translated-locale leg, all four static-bundle frontends). Local only, in no workflow: `node membership-form-ui.mjs` | — |
 | `behavioral-ui-vue-e2e.yml` | `cd test/behavioral && node run-ui.mjs sales-system-vue` (the Vue/Vuetify round-trip + the numeric LIST probe; same harness as the React cell) | — |
 | `behavioral-heex-ui-e2e.yml` | `npm run test:behavioral-heex-ui`, then `npm run test:behavioral-heex-i18n` (add `LOOM_HEX_MIRROR=1` behind a TLS-fingerprint proxy) | pg, mirror |
 | `conformance-parity.yml` | `LOOM_E2E=1 LOOM_E2E_PARITY_ONLY=1 LOOM_E2E_STRICT_PARITY=1 npx vitest run test/e2e/e2e.test.ts` (the showcase generated once per backend, each booted as its own stack in turn; every served OpenAPI document against the reference and pairwise; `LOOM_E2E_PLATFORMS=node,python` narrows the set), then `npm run test:shared-storage` (the generated compose stack with deployables on two storages, then the multi-backend harness on `node,python`: the same model booted as one stack per backend, each held to the same wire) | — |
@@ -513,6 +513,7 @@ fails the fast suite.
 | `multi-backend-e2e.yml` | `npm run test:multi-backend` (`LOOM_MB_MEMBERS` narrows it; behind a TLS proxy add `LOOM_E2E_CA_DIR=<dir of *.crt>` and `LOOM_E2E_GRADLE_INIT=scripts/gradle-central-mirror.init.gradle.kts`) | docker + compose |
 | `lifecycle-e2e.yml` | `npm run test:lifecycle` (every backend; `LOOM_LIFECYCLE_CELLS=node,dotnet:dapper` narrows to `<backend>[:<persistence>]` cells; behind a TLS proxy add `LOOM_E2E_CA_DIR=<dir of *.crt>`) | docker + compose |
 | `timer-e2e.yml` | `npm run test:timer` (all five backends; `LOOM_TIMER_E2E_BACKENDS=node,…` narrows; behind a TLS proxy add `LOOM_E2E_CA_DIR=<dir of *.crt>`) | docker + compose |
+| `first-user-e2e.yml` | `npm run test:first-user-e2e` (behind a TLS proxy add `LOOM_E2E_CA_DIR=<dir of *.crt>`) | docker + compose, Playwright Chromium |
 | `gateway-e2e.yml` | `npm run test:gateway-e2e` (behind a TLS proxy add `LOOM_E2E_CA_DIR=<dir of *.crt>`) | docker + compose, Playwright Chromium |
 | `context-integration-e2e.yml` | `bash scripts/context-integration-e2e.sh <node\|python\|dotnet\|java\|elixir>` | pg |
 | `k8s-build.yml` | `npm run test:k8s` (helm + kubeconform on PATH) | — |

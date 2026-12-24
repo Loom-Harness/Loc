@@ -69,7 +69,10 @@ docker compose up --build
 ```
 
 Open <http://localhost:3001> for the generated React UI (the API is on
-<http://localhost:3000>, its surface at `/openapi.json`).  `--platform`
+<http://localhost:3000>).  The API's OpenAPI document is in
+`contracts/api.openapi.json`, and served at `/openapi.json` (the node backend
+asks for the scrape token there: `curl -H 'Authorization: Bearer
+dev-scrape-token' localhost:3000/openapi.json`).  `--platform`
 takes `node`, `dotnet`, `elixir`, `java` or `python`; `--template blank`
 starts from an empty system instead of the CRUD starter.  Behind a
 TLS-intercepting proxy, the generated Dockerfiles need its CA first &mdash;
@@ -197,8 +200,9 @@ the second starts everything on ports 3000 / 8080 / 4000 / 3001.
 **Every REST route the backends serve is mounted under `/api`**, named by
 the aggregate's snake_cased plural — so it is
 `curl localhost:3000/api/orders` (and `/api/orders/{id}`), not
-`/orders`.  The full surface of a generated backend is always its own
-`GET /openapi.json`.
+`/orders`.  The full surface of a generated backend is its
+`contracts/<deployable>.openapi.json`, also served at `GET /openapi.json` (on
+node, [to the scrape token only](docs/observability.md)).
 
 ## CLI
 

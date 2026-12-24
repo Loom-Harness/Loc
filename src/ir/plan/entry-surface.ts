@@ -1099,12 +1099,16 @@ export function httpEntries(
 
 /** The deployable mounts the file routes: it hosts an aggregate with a `File`
  *  field and binds an objectStore for its bytes. */
-function servesFiles(
+export function servesFiles(
   d: DeployableIR,
   contexts: readonly BoundedContextIR[],
   sys: SystemIR,
 ): boolean {
-  if (!contexts.some((c) => c.aggregates.some(aggregateHasFileField))) return false;
+  // The entry surface is the node deployable's, which looks inside value objects.
+  const holdsFile = contexts.some((c) =>
+    c.aggregates.some((a) => aggregateHasFileField(a, c.valueObjects)),
+  );
+  if (!holdsFile) return false;
   const wired = new Set(d.dataSourceNames);
   const store = sys.dataSources.find((r) => wired.has(r.name) && r.kind === "objectStore");
   return !!store && sys.storages.some((s) => s.name === store.storageName);

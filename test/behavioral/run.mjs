@@ -70,6 +70,7 @@ import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
 import { runTwoTenancyChecks } from "./two-tenancies.mjs";
 import { runMaskResultChecks } from "./mask-results.mjs";
 import { runFileAccessChecks } from "./file-access.mjs";
+import { runFileLinkChecks } from "./file-link.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
 import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
@@ -918,6 +919,18 @@ if (runsCheck("request-dedupe")) {
 if (runsCheck("file-access")) {
   process.stdout.write("\n▶ file-access\n");
   const checks = await runFileAccessChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The file-link checks (file-link.mjs): a stored file's address opens it with the
+// sign-in alone, however the deployable's request names its tenant.
+if (runsCheck("file-link")) {
+  process.stdout.write("\n▶ file-link\n");
+  const checks = await runFileLinkChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

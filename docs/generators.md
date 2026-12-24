@@ -1219,8 +1219,15 @@ handlers every command runs in); python lacked the method receivers `self` /
 A second table, `escapeTargetMember`, holds names a target reserves as a class
 MEMBER although they are legal bindings — TS `constructor` and `then` (an
 operation named `then` makes every aggregate a thenable, so `await
-repo.getById(…)` breaks), and Dart's inherited `Object` members (`hashCode`,
-`toString`, `noSuchMethod`, `runtimeType`).
+repo.getById(…)` breaks), the public methods of a generated TS entity class
+(`pullEvents`, `drainLineage`, `pullRuntimeEffect`, `toString`), and Dart's
+inherited `Object` members (`hashCode`, `toString`, `noSuchMethod`,
+`runtimeType`).
+
+A TS entity class also keeps slots of its own behind an underscore (`_events`,
+`_parentId`, `_streamVersion`, …). A field of one of those names keeps its state
+in a slot with a trailing underscore (`tsBackingSlot`, `_symbols/plan.ts`):
+`events` is read and written as `_events_`, and its getter stays `events`.
 
 Scope collisions are a separate concern and stay with each backend's namer:
 a `.ddd` name landing on a local the generated method declares for itself
@@ -1376,7 +1383,7 @@ writes everything to a flat tree:
 | Platform | Internal port | Env | Depends on `db` | Healthcheck path |
 | --- | --- | --- | --- | --- |
 | `dotnet` | 8080 | `ConnectionStrings__Default=Host=db;Port=5432;Database=<slug>;…` | yes | `/ready` |
-| `node` | 3000 | `DATABASE_URL=postgres://<slug>_runtime:…/<slug>` (the runtime role), `MIGRATOR_DATABASE_URL=postgres://postgres:…/<slug>` (the owner that runs migrations and seeds), `RUNTIME_DB_ROLE=<slug>_runtime` (drizzle persistence; MikroORM keeps the single `DATABASE_URL`) | yes | `/ready` |
+| `node` | 3000 | `DATABASE_URL=postgres://<slug>_runtime:…/<slug>` (the runtime role), `MIGRATOR_DATABASE_URL=postgres://postgres:…/<slug>` (the owner that runs migrations and seeds), `RUNTIME_DB_ROLE=<slug>_runtime` (drizzle persistence; MikroORM keeps the single `DATABASE_URL`). Optional, with drizzle: `DATABASE_POOL_MAX` (connections per process, 10) and `DATABASE_POOL_TIMEOUT_MS` (how long a request waits for a free one before it fails, 5000) | yes | `/ready` |
 | `web` (react, vue, svelte) | 3000 | `VITE_API_BASE_URL=…/api` (build-time base override; the bundle defaults to a relative `/api`) + `VITE_API_PROXY_TARGET=http://<backend-svc>:<port>` | no | `/` |
 | `python` | 8000 | `DATABASE_URL=postgresql+asyncpg://…/<slug>` | yes | `/ready` |
 | `java` | 8080 | `SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/<slug>`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | yes | `/ready` |

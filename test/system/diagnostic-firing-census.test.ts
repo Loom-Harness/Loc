@@ -5621,6 +5621,28 @@ system S {
 }
 language D { term Org { plural: Orgs }  term P { plural: Ps }  term W { plural: Ws } }`,
 
+  // A read gate that refuses the system principal stops the erase job.
+  "loom.tenant-membership-erase-gate": `
+system S {
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  roles { admin grants [membersManage] }
+  subdomain M {
+    tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
+    permissions { membersManage }
+    sensitivity { pii }
+    context C has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned { }
+      policy {
+        write Org requires currentUser.tenantId == "root"
+        read Member requires currentUser.role == admin
+      }
+    }
+  }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required tenant: user.tenantId serves: none }
+}`,
   "loom.tenant-membership-invite-ttl": `
 system S {
   user { id: string  tenantId: string  email: string? }
@@ -7401,6 +7423,8 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   "loom.migration-projection-column-start": "test/system/migration-projection-fill.test.ts",
   "loom.migration-projection-fill": "test/system/migration-projection-fill.test.ts",
   "loom.migration-stored-event": "test/system/migration-stored-events.test.ts",
+  "loom.migration-stored-json": "test/system/stored-json.test.ts",
+  "loom.migration-shared-table-rows": "test/system/stored-json.test.ts",
   // Phase ⑨, same reason: a declared enum value rename announces the JSON
   // places it cannot rewrite only on a generation that runs it, against a
   // BASELINE. The pointed-at file drives it on a document-shaped aggregate and
