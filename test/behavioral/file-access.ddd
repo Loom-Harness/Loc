@@ -62,6 +62,11 @@ system FileAccess {
           send CreateEmbCommand { title: "second", body: f }
         }
       }
+      projection LedProof keyed by led {
+        led: Led id
+        proof: File?
+        on(e: Opened) { proof := e.proof }
+      }
       policy {
         write Org requires currentUser.role == hr
         read Rel requires currentUser.role == hr
@@ -94,6 +99,7 @@ language Domain {
   term Doc { plural: Docs }
   term Emb { plural: Embs }
   term Led { plural: Leds }
+  term LedProof { plural: LedProofs }
   term Page { plural: Pages }
   term Note { plural: Notes }
   term DocPage { plural: DocPages }
