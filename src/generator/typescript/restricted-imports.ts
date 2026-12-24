@@ -108,9 +108,10 @@ const REACHES = new RegExp(
   "gm",
 );
 /** `import(path)`, `require(path)`: a module nobody can check.  A model may call
- *  an operation `import` or `require`, so a declaration (typed parameters) is
- *  not one, nor is a call of a function the module declares itself. */
-const COMPUTED = /(?<![.\w])(?<!function )(import|require)\s*\(\s*(?!["'`)]|\w+\??\s*:)/g;
+ *  an operation `import` or `require`, so a declaration (typed parameters, or a
+ *  body after them) is not one, nor is a call of a function the module declares itself. */
+const COMPUTED =
+  /(?<![.\w])(?<!function )(import|require)\s*\(\s*(?!["'`)]|\w+\??\s*:|[^()]*\)\s*\{)/g;
 const computesAnImport = (text: string): boolean =>
   [...text.matchAll(COMPUTED)].some(([, verb]) => !new RegExp(`\\bfunction ${verb}\\b`).test(text));
 
