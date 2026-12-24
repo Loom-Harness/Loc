@@ -2659,7 +2659,7 @@ system Shop {
   });
 });
 
-describe("a scalar that becomes a list of itself", () => {
+describe("a column that changes type", () => {
   const TEXT = { kind: "text" } as const;
   const one = (type: ColumnType): SchemaSnapshot => ({
     schemaVersion: 1,
@@ -2683,6 +2683,14 @@ describe("a scalar that becomes a list of itself", () => {
       'ALTER TABLE "carts" ALTER COLUMN "note" TYPE TEXT[] ' +
         'USING CASE WHEN "note" IS NULL THEN NULL ELSE ARRAY["note"]::TEXT[] END;',
     ]);
+  });
+
+  it("the refusal of a decimal made an integer lists fractions, not every stored value", () => {
+    const base = one({ kind: "decimal", precision: 19, scale: 4 });
+    const steps = diffSchema(base, one({ kind: "int" }));
+    expect(() => applyDestructivePolicy(steps, base, open)).toThrow(
+      'WHERE "note" <> trunc("note") OR "note" NOT BETWEEN -2147483648 AND 2147483647;',
+    );
   });
 
   it("a list of another type is still a cast, and refused", () => {

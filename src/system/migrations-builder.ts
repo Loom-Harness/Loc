@@ -2383,9 +2383,7 @@ function describeDestructive(s: MigrationStep): string {
         column: s.name,
         from: renderPgType(s.from),
         to,
-        query:
-          `SELECT * FROM ${qualifiedSql(s.schema, s.table)} ` +
-          `WHERE NOT pg_input_is_valid(${column}::text, '${to}');`,
+        query: `SELECT * FROM ${qualifiedSql(s.schema, s.table)} WHERE ${lossyCast(s.from, s.to, column)};`,
       });
     }
     case "alterColumnNullable":
@@ -2393,6 +2391,17 @@ function describeDestructive(s: MigrationStep): string {
     default:
       return s.op;
   }
+}
+
+/** The predicate of the stored values a type change cannot carry over.  A
+ *  decimal casts to an integer by rounding, so its text (`100.0000`) says
+ *  nothing: what counts is a fraction, or a value out of range. */
+function lossyCast(from: ColumnType, to: ColumnType, column: string): string {
+  if (from.kind === "decimal" && (to.kind === "int" || to.kind === "bigint")) {
+    const bits = to.kind === "int" ? 31n : 63n;
+    return `${column} <> trunc(${column}) OR ${column} NOT BETWEEN ${-(2n ** bits)} AND ${2n ** bits - 1n}`;
+  }
+  return `NOT pg_input_is_valid(${column}::text, '${renderPgType(to)}')`;
 }
 
 /** Why a capability column has no automatic backfill (see
