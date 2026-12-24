@@ -20,7 +20,7 @@ import {
   NODE_FILES,
   NODE_MODULES,
 } from "./layout.js";
-import { MAKES_ITS_CALLER, UNCONVERTED } from "./store-imports.js";
+import { MAKES_ITS_CALLER, ON_THE_BRIDGE, UNCONVERTED } from "./store-imports.js";
 
 /** Modules that are not stores and keep the tables for good. */
 const WIRING: ReadonlySet<string> = new Set([
@@ -79,6 +79,8 @@ const KINDS = {
   test: (path) => path.endsWith(".test.ts"),
   /** Still waits for its store. */
   unconverted: (path) => UNCONVERTED.some((u) => u.file.test(path)),
+  /** Still opens its repositories for the ambient caller. */
+  onTheBridge: (path) => ON_THE_BRIDGE.some((m) => m.file.test(path)),
   /** Still says itself who it runs for. */
   makesItsCaller: (path) => MAKES_ITS_CALLER.some((m) => m.file.test(path)),
 } as const satisfies Record<string, (path: string) => boolean>;
@@ -180,9 +182,15 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: kit("work"),
-    names: ["unboundedWork", "isWork"],
+    names: ["unboundedWork"],
     only: ["bridge", "test"],
     why: "only the bridge for code without an entry opens a `work` that never ends",
+  },
+  {
+    from: kit("ambientWork"),
+    names: ["ambientWork"],
+    only: ["onTheBridge", "test"],
+    why: "a new module takes the `work` of its entry; the list of those that do not yet only shrinks",
   },
   {
     // The whole `work` behind the narrow one hand-written code holds.

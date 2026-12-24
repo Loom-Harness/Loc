@@ -39,6 +39,8 @@ function renderAmbientWork(plan: {
   readonly signIn: boolean;
   /** An event may be raised in another tenant, for a partner. */
   readonly crossTenant: boolean;
+  /** It keeps state in several databases. */
+  readonly several: boolean;
 }): string {
   const W = `Work<${plan.signIn ? "SignedIn" : "AnonymousScope"}>`;
   return `${lines(
@@ -49,14 +51,14 @@ function renderAmbientWork(plan: {
       ? [
           `import { requestContext } from "${obsModule("als")}";`,
           `import { anonymousScope, type Db, principalScope, reactionScope } from "${NODE_MODULES.store}";`,
-          `import { type Delivery, type Raised, isWork, unboundedWork, type Work } from "${NODE_MODULES.work}";`,
+          `import { type Delivery, type Raised, unboundedWork, type Work } from "${NODE_MODULES.work}";`,
           `import type { SignedIn } from "${authModule("callers")}";`,
           `import { currentEventOrigin, type EventOrigin, runAsEventOrigin${plan.crossTenant ? ", runAsRaised" : ""} } from "${authModule("middleware")}";`,
           `import type { User } from "${authModule("user-types")}";`,
         ]
       : [
           `import { type AnonymousScope, anonymousScope, type Db } from "${NODE_MODULES.store}";`,
-          `import { type Delivery, type Raised, isWork, unboundedWork, type Work } from "${NODE_MODULES.work}";`,
+          `import { type Delivery, type Raised, unboundedWork, type Work } from "${NODE_MODULES.work}";`,
         ]),
     "",
     "/** What the code before `work` dispatches through. */",
@@ -68,8 +70,9 @@ function renderAmbientWork(plan: {
     ...(plan.signIn
       ? [
           "/** Without a frame (a seed, a timer) and in a request nobody signed in to, it is",
-          " *  nobody.  The type says signed in, as today's code assumes: nobody has no tenant,",
-          " *  so a scoped read finds nothing and a row that names no tenant is refused. */",
+          " *  nobody.  The type says signed in, as the code before `work` assumes, and nobody",
+          " *  does not get by on it: a read whose scope names the user is refused, and so is",
+          " *  storing a row that names no tenant. */",
           "function ambientCaller(): SignedIn {",
           "  const user = (requestContext()?.currentUser ?? undefined) as User | undefined;",
           "  if (user === undefined) return anonymousScope() as never;",
@@ -92,16 +95,11 @@ function renderAmbientWork(plan: {
         ]
       : ["const within = <T>(_origin: unknown, body: () => Promise<T>): Promise<T> => body();"]),
     "",
-    "/** The `work` over `db` for whoever the frame names.  Given a `work`, it is that one: a",
-    " *  repository opened inside another's transaction, or by a converted entry. */",
+    "/** The `work` over `db`, which may be an open transaction, for whoever the frame names. */",
     "export function ambientWork<E extends { readonly type: string }, H extends Db>(",
-    `  db: H | ${W},`,
-    "  events?: Dispatcher<E>,",
-    "  /** The repository's own database, in an app with several. */",
-    "  own: (db: H) => Db = (db) => db,",
+    "  db: H,",
+    "  events: Dispatcher<E>,",
     `): ${W} {`,
-    `  if (isWork(db)) return db as ${W};`,
-    '  if (events === undefined) throw new Error("a repository opened with a handle needs a dispatcher");',
     "  const delivery: Delivery = {",
     "    async record(raised, tx) {",
     "      if (events.recordDurable === undefined) return raised;",
@@ -132,7 +130,7 @@ function renderAmbientWork(plan: {
     "      throw error;",
     "    },",
     "  };",
-    `  return unboundedWork(own(db as H), ${plan.signIn ? "ambientCaller" : "anonymousScope"}, delivery);`,
+    `  return unboundedWork(db, ${plan.signIn ? "ambientCaller" : "anonymousScope"}, delivery${plan.several ? `, (name) => ${T.onDatabase}(name as never, db)` : ""});`,
     "}",
   )}\n`;
 }

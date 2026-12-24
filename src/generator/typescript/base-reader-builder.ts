@@ -63,9 +63,9 @@ import {
   openOnWork,
   openRepository,
   queryMember,
+  STORE_WORK,
   workMember,
 } from "./open-repository.js";
-import { ownHandle } from "./own-handle.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { renderTsExpr } from "./render-expr.js";
 import { hydrateRootExpr } from "./repository-find-hydrate.js";
@@ -234,7 +234,7 @@ export function buildBaseReaderFile(
     `// Read-only; writes go through the per-concrete repos.`,
     `export class ${base.name}Repository {`,
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
-    ...workMember(DB, TT.DomainEventDispatcher, ownHandle(database)).slice(0, -1),
+    ...workMember(database).slice(0, -1),
     ...concretes.map(
       (c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name), "this.work")};`,
     ),
@@ -292,7 +292,6 @@ export function buildBaseReaderFile(
     ...derivedImports(fullBody, [
       { from: barrel("schema"), namespace: "schema" },
       { from: barrel("read-scopes"), values: [drizzleScopeFnName(base)] },
-      { from: barrel("events"), types: ["DomainEventDispatcher"] },
     ]),
     tsImportSlot(authModule("user-types")),
     ...derivedImports(fullBody, [
@@ -370,10 +369,8 @@ export function buildTpcBaseReaderFile(
     `// order before paging.  Read-only; writes go through the per-concrete repos.`,
     `export class ${base.name}Repository {`,
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
-    `  constructor(db: ${DB} | ReturnType<typeof ${T.ambientWork}>, events?: ${TT.DomainEventDispatcher}) {`,
-    ...concretes.map(
-      (c) => `    this.${repoField(c.name)} = ${openRepository(repoCtor(c.name), "db", "events")};`,
-    ),
+    `  constructor(work: ${STORE_WORK}) {`,
+    ...concretes.map((c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name))};`),
     `  }`,
     "",
     `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${base.name} | null> {`,
@@ -408,7 +405,6 @@ export function buildTpcBaseReaderFile(
     ...derivedImports(body, [
       ...(mikro ? [] : [{ from: "drizzle-orm/node-postgres", types: ["NodePgDatabase"] }]),
       ...(mikro ? [] : [{ from: barrel("schema"), namespace: "schema" }]),
-      { from: barrel("events"), types: ["DomainEventDispatcher"] },
     ]),
     tsImportSlot(authModule("user-types")),
     ...derivedImports(body, [
@@ -469,7 +465,7 @@ export function buildMikroBaseReaderFile(
     `// Read-only; writes go through the per-concrete repos.`,
     `export class ${base.name}Repository {`,
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
-    ...workMember(TT.EntityManager, TT.DomainEventDispatcher).slice(0, -1),
+    ...workMember(undefined).slice(0, -1),
     ...concretes.map(
       (c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name), "this.work")};`,
     ),
@@ -524,7 +520,6 @@ export function buildMikroBaseReaderFile(
         values: [rootRow],
         types: concretes.map((c) => rowClassOf(c.name)),
       },
-      { from: barrel("events"), types: ["DomainEventDispatcher"] },
     ]),
     tsImportSlot(authModule("user-types")),
     ...derivedImports(body, [

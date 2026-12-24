@@ -420,6 +420,15 @@ describe("the work of code without an entry", () => {
   const open = (log: string[], caller: () => typeof ann = () => ann) =>
     unboundedWork(fake(log), caller, delivery(log));
 
+  it("is on a database by name, in an app with several", async () => {
+    const log: string[] = [];
+    const stores = (name: string) => fake(log, `${name} `);
+    const work = unboundedWork(fake(log), () => ann, quiet, stores).on("shop");
+    await work.transaction((work) => sql(work, "order"));
+    expect(log).toEqual(["shop 1:begin", "shop 1:order", "shop 1:commit"]);
+    expect(() => open([]).on("shop")).toThrow("no database 'shop'");
+  });
+
   it("runs two transactions side by side, each delivering its own events", async () => {
     const log: string[] = [];
     const work = open(log);

@@ -32,7 +32,6 @@ import {
   WORK_USER,
   workMember,
 } from "./open-repository.js";
-import { ownHandle } from "./own-handle.js";
 import { renderTsExpr, renderTsType } from "./render-expr.js";
 import {
   blobGetByIdLines,
@@ -145,7 +144,7 @@ export function buildEventSourcedRepositoryFile(
     `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
-    ...workMember(DB, TT.DomainEventDispatcher, ownHandle(database)),
+    ...workMember(database),
     "",
     QUERY_SLOT,
     `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
@@ -366,7 +365,6 @@ export function buildEventSourcedRepositoryFile(
     `import * as Ids from "${barrel("ids")}";`,
     `import type * as Events from "${barrel("events")}";`,
     tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     `import { requestLog } from "${obsModule("als")}";`,
     "",
     `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,

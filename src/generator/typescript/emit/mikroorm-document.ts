@@ -382,7 +382,6 @@ export function renderMikroDocumentRepository(
       voImportLine,
       `import * as Ids from "${barrel("ids")}";`,
       tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-      `import type { DomainEventDispatcher } from "${barrel("events")}";`,
       docAudited && stampImportLine(agg, { update: documentUpdateStamps(agg) }),
       `import { requestLog } from "${obsModule("als")}";`,
       "",

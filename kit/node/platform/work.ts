@@ -336,25 +336,31 @@ export function unboundedWork<Caller>(
   connections: Connections,
   caller: () => Caller,
   delivery: Delivery,
+  /** The handle of a database by name, in an app with several. */
+  own?: (name: string) => Db,
 ): Work<Caller> {
-  return new Unbounded(connections, caller, delivery);
-}
-
-/** Whether `x` is a `work`: a repository that takes one is still constructed with a
- *  handle by code that has none.  It goes with `unboundedWork`. */
-export function isWork(x: object): x is Work<never> {
-  return x instanceof Work;
+  return new Unbounded(connections, caller, delivery, own);
 }
 
 class Unbounded<out Caller> extends Work<Caller> {
   readonly #caller: () => Caller;
   readonly #open: <Other>(caller: Other) => Work<Other>;
+  readonly #on: (name: string) => Work<Caller>;
 
-  constructor(connections: Connections, caller: () => Caller, delivery: Delivery) {
+  constructor(
+    connections: Connections,
+    caller: () => Caller,
+    delivery: Delivery,
+    own?: (name: string) => Db,
+  ) {
     const db = connections instanceof Map ? undefined : (connections as Db);
     super(connections, db, undefined as Caller, delivery, unit(undefined));
     this.#caller = caller;
     this.#open = (caller) => new Work(connections, db, caller, delivery, unit(undefined));
+    this.#on = (name) =>
+      own === undefined
+        ? this.#open(caller()).on(name)
+        : new Unbounded(own(name), caller, delivery, own);
     Object.defineProperty(this, "caller", { get: caller });
   }
 
@@ -378,7 +384,7 @@ class Unbounded<out Caller> extends Work<Caller> {
   }
 
   override on(name: string): Work<Caller> {
-    return this.#open(this.#caller()).on(name);
+    return this.#on(name);
   }
 
   override async apart(): Promise<void> {

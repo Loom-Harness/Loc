@@ -26,10 +26,10 @@ import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
 import { aggregateModule, authModule, obsModule, repositoryModule } from "../layout.js";
-import { openOnWork } from "../open-repository.js";
+import { openOnWork, STORE_WORK } from "../open-repository.js";
 import { MODULE_TYPES, renderModuleExpr } from "../render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "../render-stmt.js";
-import { T, TT } from "../ts-symbols.js";
+import { TT } from "../ts-symbols.js";
 
 const EVENTS: readonly ObserveEventIR[] = ["create", "update", "delete"];
 
@@ -186,7 +186,7 @@ export function writeAppendedMethodLines(agg: AggregateIR): string[] {
   if (targets.length === 0) return [];
   return [
     "  /** @internal The rows an observer appended, written on the observed save's transaction. */",
-    `  private async _writeAppended(rows: readonly ${appendedRowType(targets)}[], pendingEvents: ReturnType<${agg.name}["pullEvents"]>, work: ReturnType<typeof ${T.ambientWork}>): Promise<void> {`,
+    `  private async _writeAppended(rows: readonly ${appendedRowType(targets)}[], pendingEvents: ReturnType<${agg.name}["pullEvents"]>, work: ${STORE_WORK}): Promise<void> {`,
     "    for (const row of rows) {",
     "      pendingEvents.push(...row.pullEvents());",
     ...targets.map(

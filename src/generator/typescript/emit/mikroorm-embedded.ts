@@ -509,7 +509,6 @@ export function renderMikroEmbeddedRepository(
       voImportLine,
       `import * as Ids from "${barrel("ids")}";`,
       tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-      `import type { DomainEventDispatcher } from "${barrel("events")}";`,
       `import { requestLog } from "${obsModule("als")}";`,
       "",
       body,

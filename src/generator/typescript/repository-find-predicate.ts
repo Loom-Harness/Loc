@@ -56,7 +56,7 @@ import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { columnTypeOf, filterOperand, mayBeNull } from "./filter-operand.js";
 import { barrel } from "./layout.js";
-import { WORK_USER } from "./open-repository.js";
+import { spelledForCaller, WORK_USER } from "./open-repository.js";
 import { TS_INTRINSIC_RENDERERS } from "./render-expr.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
@@ -794,9 +794,7 @@ export function lowerToDrizzle(
 ): DrizzleLowering | null {
   const lowered = lowerToDrizzleSymbols(expr, tableName, ctx, opts);
   if (!lowered) return null;
-  // The operators are imported off the text; `userOf` stays a marker, so the module that
-  // names its caller imports it.
-  return { ...lowered, expr: lowered.expr.split(T.userOf).map(spellMarkers).join(T.userOf) };
+  return { ...lowered, expr: spelledForCaller(lowered.expr) };
 }
 
 // ---------------------------------------------------------------------------

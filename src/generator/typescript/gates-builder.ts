@@ -95,7 +95,7 @@ const modelNames = (ctx: BoundedContextIR) => ({
 export function gateNames(agg: EnrichedAggregateIR, ctx: BoundedContextIR): GateNames {
   const A = agg.name;
   const model = modelNames(ctx);
-  const taken = new Set(["writable", "events", A, ...model.types, ...model.services]);
+  const taken = new Set(["writable", A, ...model.types, ...model.services]);
   const take = (name: string): string => {
     let free = name;
     while (taken.has(free)) free += "_";
@@ -154,11 +154,9 @@ const readsUser = (gates: readonly RequiresStmtIR[]): boolean =>
 const FRAME = [
   "work",
   "_work",
-  "db",
   "own",
   "patch",
   "onAllowed",
-  "events",
   "writable",
   "input",
   "result",
@@ -167,12 +165,7 @@ const FRAME = [
   "DisallowedError",
 ];
 
-export function renderGatesModule(
-  agg: EnrichedAggregateIR,
-  ctx: EnrichedBoundedContextIR,
-  /** The context's database, on a deployable with several. */
-  database?: string,
-): string {
+export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
   const A = agg.name;
   const names = gateNames(agg, ctx);
   const own = N.binding(lowerFirst(A));
@@ -186,12 +179,9 @@ export function renderGatesModule(
    *  one that is nobody included. */
   const frame = (readsUser: boolean, used: boolean): string =>
     `${used ? "work" : "_work"}: ${TT.HandedWork}<${readsUser ? `${TT.Actor}<${TT.User}>` : `${TT.Caller}<unknown>`}>`;
-  /** `pred` as a condition.  One that asks the database runs as a store call of the
-   *  work.  The handle is opaque here; the store the query opens takes it back as
-   *  its own library's. */
-  const on = database === undefined ? "" : `.on(${JSON.stringify(database)})`;
-  const holds = (e: ExprIR, pred: string): string =>
-    queries([e]) ? `(await ${T.own}(work)${on}.run(async (db) => ${pred}))` : pred;
+  /** The `work` a gate's `exists` opens its store on.  An act may be anybody's, so the
+   *  type is let go: a store whose rows are a user's refuses nobody itself. */
+  const existsWork = `${T.own}(work) as never`;
   const { readOnly } = names;
   const ops = publicOperations(agg);
   const body: string[] = [];
@@ -209,15 +199,12 @@ export function renderGatesModule(
     patch = false,
   ): string => {
     const expr = gateForAnyPrincipal(g.expr);
-    const pred = holds(
-      expr,
-      renderTsExpr(expr, {
-        thisName: row,
-        principalExpr: "work.caller.user",
-        existsHandle: "db as never",
-        paramExpr,
-      }),
-    );
+    const pred = renderTsExpr(expr, {
+      thisName: row,
+      principalExpr: "work.caller.user",
+      existsWork,
+      paramExpr,
+    });
     const sent =
       patch && g.maskWriteOf !== undefined
         ? `patch.${N.field(g.maskWriteOf)} !== undefined && `
@@ -324,7 +311,7 @@ export function renderGatesModule(
       ...(pauses ? ["onAllowed?.();"] : []),
       ...(state
         ? [
-            `if (!(${holds(state, renderTsExpr(state, { thisName: row, paramExpr: local, existsHandle: "db as never" }))})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
+            `if (!(${renderTsExpr(state, { thisName: row, paramExpr: local, existsWork })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
           ]
         : []),
       `${op.returnType ? "const result = " : ""}writable(${row}).${N.method(lowerFirst(op.name))}(${[
@@ -380,15 +367,12 @@ export function renderGatesModule(
   }
 
   const text = body.join("\n");
-  const asks = /, events\)\./.test(text);
   return `${lines(
     "// Auto-generated.",
     // Bound plainly: a model may name an aggregate as the kit names a type.
     `import { ${A} } from "${aggregateModule(A)}";`,
     ...modelImports(text, ctx),
     "",
-    // An `exists` read opens a store, which wants a dispatcher; it publishes nothing.
-    asks ? `const events = ${T.NoopDomainEventDispatcher};\n` : null,
     text,
   )}\n`;
 }

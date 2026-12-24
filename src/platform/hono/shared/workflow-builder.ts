@@ -440,7 +440,7 @@ const OUTBOX = TS_RUNTIME.outboxTable;
 //         events dispatch after the callback returns successfully (so
 //         rollbacks discard them)
 //
-// Repositories are constructed inline (`new XRepository(db, events)`)
+// Repositories are constructed inline (`openRepository`)
 // rather than passed in — keeps the route function self-contained
 // and matches how aggregate-routes wire their own repos.
 // ---------------------------------------------------------------------------

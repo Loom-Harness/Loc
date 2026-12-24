@@ -323,7 +323,6 @@ export function renderMikroEventSourcedRepository(
       `import * as Ids from "${barrel("ids")}";`,
       `import type * as Events from "${barrel("events")}";`,
       tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-      `import type { DomainEventDispatcher } from "${barrel("events")}";`,
       (repoUsesUser || streamMasked) && tsImportSlot(authModule("user-types")),
       `import { requestLog } from "${obsModule("als")}";`,
       "",

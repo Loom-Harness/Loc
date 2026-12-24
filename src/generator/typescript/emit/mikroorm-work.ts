@@ -15,11 +15,10 @@ import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
 import { authModule, NODE_MODULES } from "../layout.js";
 import { workMember } from "../open-repository.js";
-import { ownHandle } from "../own-handle.js";
-import { T, TT } from "../ts-symbols.js";
 
-/** The user a repository's own predicates compare with, as an expression. */
-export const WORK_USER = "this.work.caller.user";
+export { WORK_USER } from "../open-repository.js";
+
+import { T, TT } from "../ts-symbols.js";
 
 /** Who a save stamps its row with, as an expression inside its transaction. */
 export const workStamp = (): string =>
@@ -35,11 +34,7 @@ export const indented = (body: readonly (string | null | false)[]): string[] =>
 /** The members of the repository class ahead of its reads.  `#query` is a private
  *  name, which no `find` of the model can take. */
 export function mikroWorkMembers(database: string | undefined): string[] {
-  return [
-    ...workMember(TT.EntityManager, TT.DomainEventDispatcher, ownHandle(database)),
-    "",
-    ...mikroQueryMember(),
-  ];
+  return [...workMember(database), "", ...mikroQueryMember()];
 }
 
 /** `#query`: the one way a repository reaches the database. */

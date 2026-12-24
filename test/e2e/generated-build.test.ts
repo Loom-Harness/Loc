@@ -184,7 +184,7 @@ describe.skipIf(!ENABLED)(
           // and the absence of the `SELECT *` + rehydrate path it replaced.
           expect(routes).toContain("db.select({ orders: count()");
           expect(routes).toContain("sum(schema.orders.total)");
-          expect(routes).not.toContain("OrderRepository(db, events);\n      const rows");
+          expect(routes).not.toContain("new OrderRepository(");
           // One row out, so the response is the row — not an array of one.
           expect(routes).toContain("const SalesTotalsResponse = SalesTotalsRow.openapi(");
           await linkDependencies(proj);

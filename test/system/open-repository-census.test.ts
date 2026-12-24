@@ -9,6 +9,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { spellMarkers } from "../../src/generator/_imports/symbol.js";
 import { openRepository } from "../../src/generator/typescript/open-repository.js";
 import { expectReach } from "../_helpers/census-reach.js";
 
@@ -57,9 +58,9 @@ describe("opening a repository", () => {
     expect(byHand("`new ${repositoryClass(agg.name)}(db, events)`")).toHaveLength(1);
   });
 
-  it("answers today's constructor call", () => {
-    expect(openRepository("OrderRepository", "tx", "events")).toBe(
-      "new OrderRepository(tx, events)",
+  it("opens on the bridge", () => {
+    expect(spellMarkers(openRepository("OrderRepository", "tx", "events"))).toBe(
+      "new OrderRepository(ambientWork(tx, events))",
     );
   });
 });

@@ -22,7 +22,6 @@ import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { markedWrites, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, raiseLine, workMember } from "./open-repository.js";
-import { ownHandle } from "./own-handle.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { admittedTargets, type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
 import {
@@ -213,7 +212,7 @@ export function buildRepositoryFile(
     // parameter properties — the latter is non-erasable sugar Node's
     // type stripping rejects; see docs/debugging.md
     // (the generated TypeScript must stay erasable) and emit/value-objects.ts's renderValueObject.
-    ...workMember(DB, TT.DomainEventDispatcher, ownHandle(database)),
+    ...workMember(database),
     "",
     findByIdM,
     "",
@@ -295,7 +294,6 @@ export function buildRepositoryFile(
     // `ConcurrencyError` only when this aggregate is `versioned` — a
     // non-versioned repository's imports stay byte-identical.
     tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     `import { requestLog } from "${obsModule("als")}";`,
     "",
     `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,

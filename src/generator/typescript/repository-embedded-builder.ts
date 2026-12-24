@@ -31,7 +31,6 @@ import {
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { markedWrites, saveOpening, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, queryMember, workMember } from "./open-repository.js";
-import { ownHandle } from "./own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { renderTsType } from "./render-expr.js";
@@ -283,7 +282,7 @@ export function buildEmbeddedRepositoryFile(
     `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
-    ...workMember(DB, TT.DomainEventDispatcher, ownHandle(database)),
+    ...workMember(database),
     "",
     QUERY_SLOT,
     `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
@@ -451,7 +450,6 @@ export function buildEmbeddedRepositoryFile(
     voOrEnumImportLine,
     `import * as Ids from "${barrel("ids")}";`,
     tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     audited && stampImportLine(agg, { update: true }),
     `import { requestLog } from "${obsModule("als")}";`,
     "",

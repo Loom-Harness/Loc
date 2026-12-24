@@ -82,6 +82,10 @@ describe("the table", () => {
       line: 'import { afterSettled } from "../platform/settled-writes";',
       admits: ["sales/history.store.ts"],
     },
+    "a new module takes the `work` of its entry": {
+      line: 'import { ambientWork } from "../platform/ambient-work";',
+      admits: ["sales/dispatch.ts", "host/app.ts", "sales/order.test.ts"],
+    },
     "only the host app and the event relay": {
       line: 'import { settling } from "../platform/settled-writes";',
       admits: ["host/app.ts", "host/workflows.ts"],

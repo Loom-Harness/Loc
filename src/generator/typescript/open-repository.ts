@@ -2,12 +2,17 @@
 // here, so what a repository is opened with changes in one place
 // (`test/system/open-repository-census.test.ts`).
 
+import { spellMarkers } from "../_imports/symbol.js";
+import { refType, tsNamed } from "../_imports/ts.js";
+import { authModule, NODE_MODULES } from "./layout.js";
 import { T } from "./ts-symbols.js";
 
-/** Open `repository` (its class, as the file spells it) over `handle`, raising its
- *  events through `dispatcher`; all three are expressions in the emitted code. */
+/** Open `repository` (its class, as the file spells it) in code that is handed no `work`
+ *  yet: over the bridge, for whoever the ambient frame names, on `handle` and raising
+ *  through `dispatcher`.  All three are expressions in the emitted code.  The module it
+ *  lands in stands on `ON_THE_BRIDGE` (`store-imports.ts`). */
 export function openRepository(repository: string, handle: string, dispatcher: string): string {
-  return `new ${repository}(${handle}, ${dispatcher})`;
+  return openOnWork(repository, `${T.ambientWork}(${handle}, ${dispatcher})`);
 }
 
 /** Open `repository` on `work`, an expression: the same caller, in the same
@@ -16,15 +21,17 @@ export function openOnWork(repository: string, work = "work"): string {
   return `new ${repository}(${work})`;
 }
 
-/** The members of a repository that uses a `work`, in place of its handle and its
- *  dispatcher.  `db` and `events` are the types its constructor takes today, and
- *  `handle` the database it lives on, as an expression over `db`.  A `work` is on it
- *  already. */
-export function workMember(db: string, events: string, handle = "db"): string[] {
+/** The type of the `work` a repository is opened on. */
+export const STORE_WORK = `${refType(tsNamed(NODE_MODULES.work, "Work"))}<${refType(tsNamed(authModule("callers"), "StoreCaller"))}>`;
+
+/** The member of a repository that holds its `work`, and the constructor that takes it:
+ *  on `database`, in an app with several (`databaseOfContext`). */
+export function workMember(database: string | undefined): string[] {
+  const own = database === undefined ? "work" : `work.on(${JSON.stringify(database)})`;
   return [
-    `  private readonly work: ReturnType<typeof ${T.ambientWork}>;`,
-    `  constructor(db: ${db} | ReturnType<typeof ${T.ambientWork}>, events?: ${events}) {`,
-    `    this.work = ${T.ambientWork}(db, events${handle === "db" ? "" : `, (db: ${db}) => ${handle}`});`,
+    `  private readonly work: ${STORE_WORK};`,
+    `  constructor(work: ${STORE_WORK}) {`,
+    `    this.work = ${own};`,
     `  }`,
   ];
 }
@@ -96,6 +103,12 @@ export function queryMember(handle: string, body?: string): string[] {
     "",
   ];
 }
+
+/** `text` with its symbols spelled, `userOf` alone kept as one: the operators of a
+ *  predicate are imported off the text, and the module that names its caller imports
+ *  that. */
+export const spelledForCaller = (text: string): string =>
+  text.split(T.userOf).map(spellMarkers).join(T.userOf);
 
 /** The user of a repository's caller. */
 export const WORK_USER = `${T.userOf}(${OWN_CALLER})`;

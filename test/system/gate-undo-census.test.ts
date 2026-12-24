@@ -198,7 +198,7 @@ function converted(files: ReadonlyMap<string, string>): Files {
 const CLOSED_REPOSITORY = `import type * as Ids from "./ids";
 import type { ChangedOrder, LoadedOrder, NewOrder, RemovedOrder } from "./order.gates";
 export declare class OrderRepository {
-  constructor(db: unknown, events: unknown);
+  constructor(work: unknown);
   findById(id: Ids.OrderId): Promise<LoadedOrder | null>;
   getById(id: Ids.OrderId): Promise<LoadedOrder>;
   save(row: ChangedOrder, expectedVersion?: number): Promise<void>;

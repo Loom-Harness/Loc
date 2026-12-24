@@ -45,7 +45,7 @@ import { tsRepoHandle } from "../_symbols/plan.js";
 import { type LiveTypeTarget, renderTypeWith } from "../_type/target.js";
 import { renderChangesCall } from "./emit/snapshot.js";
 import { obsModule, repositoryModule } from "./layout.js";
-import { openRepository } from "./open-repository.js";
+import { openOnWork, openRepository } from "./open-repository.js";
 import { T, TT } from "./ts-symbols.js";
 
 // ---------------------------------------------------------------------------
@@ -80,6 +80,8 @@ export interface TsRenderContext {
    *  that already holds one — a read through the outer pool would wait on the
    *  transaction's own connection. */
   existsHandle?: string;
+  /** The `work` it reads on instead, in code that is handed one. */
+  existsWork?: string;
   /** Read-repo handle expressions to PREPEND to a `domain-service` call's
    *  arguments (domain-services.md rev. 4 — the `reading` tier).  A
    *  `reading` service operation takes one read-repo parameter per repository
@@ -254,11 +256,18 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   // domain-expression position consumes one today; emit a TS array literal
   // so unexpected uses still compile.
   list: (elements) => `[${elements.join(", ")}]`,
-  // An in-app `exists`: the gate's handler holds `db` + `events` (the router's
-  // transactional signature), so the quantified aggregate's repository is
-  // constructed in place, as a workflow does.
-  existsRead: (e, args, ctx) =>
-    `((await ${openRepository(importRef(tsNamed(`${repositoryModule(e.aggregate)}`, `${e.aggregate}Repository`)), ctx.existsHandle ?? "db", "events")}.${e.read.find}(${args.join(", ")})) !== null)`,
+  // An in-app `exists` opens the quantified aggregate's repository in place: on the
+  // `work` of a gated function, or on the `db` + `events` a handler holds.
+  existsRead: (e, args, ctx) => {
+    const repository = importRef(
+      tsNamed(repositoryModule(e.aggregate), `${e.aggregate}Repository`),
+    );
+    const opened =
+      ctx.existsWork === undefined
+        ? openRepository(repository, ctx.existsHandle ?? "db", "events")
+        : openOnWork(repository, ctx.existsWork);
+    return `((await ${opened}.${e.read.find}(${args.join(", ")})) !== null)`;
+  },
 };
 
 export function renderTsExpr(e: ExprIR, ctx: TsRenderContext = DEFAULT): string {

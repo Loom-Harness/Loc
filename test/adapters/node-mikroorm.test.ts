@@ -535,7 +535,7 @@ language Domain { term Widget { plural: Widgets } term Gadget { plural: Gadgets 
     expect(seed).toContain("type Db = EntityManager;");
     // Domain-`create` path via the mikro repository.
     expect(seed).toContain(
-      "const widgetRepo = new WidgetRepository(db, NoopDomainEventDispatcher);",
+      "const widgetRepo = new WidgetRepository(ambientWork(db, NoopDomainEventDispatcher));",
     );
     expect(seed).toContain(
       'await widgetRepo.save(Widget.create({ name: "Alpha", size: 1, tier: Tier.Free }));',
@@ -782,7 +782,7 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     // TPC concrete tables carry the merged base fields.
     expect(entities).toContain("holderName!: string;");
     const reader = files.get("api/o/paymentMethod.repository.ts")!;
-    expect(reader).toContain("new CreditCardRepository(db, events)");
+    expect(reader).toContain("new CreditCardRepository(work)");
     expect(reader).toContain("this.creditCardRepo.all()");
     expect(reader).toContain("results.flat()");
     // The merge is ordered by id and paged globally.

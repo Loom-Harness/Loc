@@ -218,7 +218,7 @@ describe("MikroORM query-time projections", () => {
     // both adapters, and the mikro repo really does declare the method.
     const mikro = await emit(sys("mikroorm"));
     const qp = mikro.get("d/host/query-projections.ts") as string;
-    expect(qp).toContain("const repo = new OrderRepository(db, events);");
+    expect(qp).toContain("const repo = new OrderRepository(ambientWork(db, events));");
     expect(qp).toContain("const rows = await repo.openOrders();");
     const repo = mikro.get("d/orders/order.repository.ts") as string;
     expect(repo).toContain("async openOrders(");

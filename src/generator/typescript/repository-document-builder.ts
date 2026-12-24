@@ -42,7 +42,6 @@ import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./
 import { markedWrites, markLoaded, saveOpening, storedRowType } from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { queryMember, WORK_USER, workMember } from "./open-repository.js";
-import { ownHandle } from "./own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { renderTsExpr, renderTsType } from "./render-expr.js";
@@ -166,7 +165,7 @@ export function buildDocumentRepositoryFile(
     `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
-    ...workMember(DB, TT.DomainEventDispatcher, ownHandle(database)),
+    ...workMember(database),
     "",
     QUERY_SLOT,
     `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
@@ -335,7 +334,6 @@ export function buildDocumentRepositoryFile(
     voOrEnumImportLine,
     `import * as Ids from "${barrel("ids")}";`,
     tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     audited && stampImportLine(agg, { update: documentUpdateStamps(agg) }),
     `import { requestLog } from "${obsModule("als")}";`,
     "",

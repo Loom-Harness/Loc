@@ -2381,7 +2381,7 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "aggregate-gates",
         agg.name,
-        renderGatesModule(agg, ctx, databaseOfContext(ctx.name)),
+        renderGatesModule(agg, ctx),
         agg.origin,
         construct,
       );
@@ -2647,6 +2647,7 @@ export function generateTypeScriptForContexts(
     emitWorkFiles(out, {
       signIn: authRequired,
       crossTenant: authRequired && systemHasCrossOrgEmits(system.sys),
+      several: allDatabases.length > 1,
     });
   if (authRequired) {
     const surface = entrySurface({ deployable: system.deployable, contexts, sys: system.sys });

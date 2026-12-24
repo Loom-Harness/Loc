@@ -11,6 +11,8 @@
 //   compare  a predicate that names the user compares with bo
 //   stamp    a row bo creates carries his tenant and his id, and so does its change
 //   ambient  opened as today's code does, it still works for ann
+//   no frame opened as today's code does where no request, event or tick runs: it is
+//            opened for nobody, reads no row of a tenant and stores none
 //
 // In one transaction:
 //
@@ -41,6 +43,13 @@ const J = JSON.stringify;
 
 /** Aggregate → how its rows are stored. */
 const SHAPES = { Plain: "columns", Embedded: "columns and JSON parts", Document: "one JSON document" };
+/** Its table, and the column that holds a row's id. */
+const TABLES = {
+  Plain: ["plains", "id"],
+  Embedded: ["embeddeds", "id"],
+  Document: ["documents", "id"],
+  Ledger: ["desk_events", "stream_id"],
+};
 const stem = (name) => name[0].toLowerCase() + name.slice(1);
 
 /** How the entry reaches the database, per adapter: `open()` answers a handle for
@@ -93,6 +102,7 @@ import { migrate } from ${J(join(dir, "platform/migrate.ts"))};
 import { runAsUser } from ${J(join(dir, "platform/auth/middleware.ts"))};
 import { anonymousScope, principalScope } from ${J(join(dir, "platform/store.ts"))};
 import { unboundedWork } from ${J(join(dir, "platform/work.ts"))};
+import { ambientWork } from ${J(join(dir, "platform/ambient-work.ts"))};
 ${Object.keys(SHAPES)
   .map((n) => `import { ${n} } from ${J(join(dir, `desk/${stem(n)}.ts`))};\nimport { ${n}Repository } from ${J(join(dir, `desk/${stem(n)}.repository.ts`))};`)
   .join("\n")}
@@ -115,18 +125,35 @@ export async function run() {
     const delivery = { record: async (raised) => raised, deliver: async () => {}, failed: (_r, e) => { throw e; }, unwritten: (_c, e) => { throw e; } };
     const boScope = await runAsUser(bo, async () => principalScope({ ...bo, operatingTenant: GLOBEX }, GLOBEX));
     const opened = (Repository, caller) => {
-      const repo = new Repository(store.db, events);
+      const repo = new Repository(ambientWork(store.db, events));
       if (caller) repo.work = unboundedWork(store.db, () => caller, delivery);
       return repo;
     };
     const items = (list) => (Array.isArray(list) ? list : list.items).map((r) => r.id);
     const list = async (repo) => items(await repo.all(1, 50, "", ""));
+    // Counted in the table: a row stored without its tenant is one that nobody can read.
+    const frameless = async (name, Row, Repository, hers, table) => {
+      const repo = opened(Repository);
+      const read = async (run) => run().then((x) => x, (e) => e.constructor.name + ": " + e.message);
+      const seen = {
+        byId: await read(async () => (await repo.findById(hers.id)) === null),
+        byIds: await read(async () => (await repo.findManyByIds([hers.id])).length === 0),
+        list: await read(async () => (repo.all ? await list(repo) : await repo.findAll()).length === 0),
+      };
+      const refused = (x) => x === true || /answers its rows to a signed-in user only|nobody signed in to this work/.test(x);
+      checks.push({ name: "no frame reads no row: " + name, ok: Object.values(seen).every(refused), detail: seen });
+      const lost = Row.create({ title: "t" });
+      const why = await read(async () => { await repo.save(lost); return "saved"; });
+      const [{ n }] = await store.query("select count(*) as n from desk." + table[0] + " where " + table[1] + " = ?", [lost.id]);
+      checks.push({ name: "no frame stores no row: " + name, ok: /^ForbiddenError: /.test(why) && Number(n) === 0, detail: { why, stored: n } });
+    };
+    const tables = ${J(TABLES)};
     for (const [name, [Row, Repository]] of Object.entries({ ${Object.keys(SHAPES).map((n) => `${n}: [${n}, ${n}Repository]`).join(", ")} })) {
+      const hers = Row.create({ title: "t" });
       await runAsUser(ann, async () => {
         const check = (what, ok, detail) => checks.push({ name: what + ": " + name, ok, detail });
         const ambient = opened(Repository);
         const forBo = opened(Repository, boScope);
-        const hers = Row.create({ title: "t" });
         await ambient.save(hers);
         const his = Row.create({ title: "t" });
         await forBo.save(his);
@@ -152,18 +179,20 @@ export async function run() {
         check("read: nobody is answered no row", nobody === "", nobody);
         if (name === "Plain") {
           // ann has the tag, and bo has none.
-          await new TagRepository(store.db, events).save(Tag.create({ title: "t" }));
+          await new TagRepository(ambientWork(store.db, events)).save(Tag.create({ title: "t" }));
           const tagged = [await forBo.findTagged("t"), await ambient.findTagged("t")].map((rows) => rows.map((x) => x.id).join());
           check("read: a row another one must exist for", tagged[0] === "" && tagged[1] === hers.id, tagged);
           const mine = async (repo) => (await repo.findMineTitled("t")).map((x) => x.id).join();
           check("compare: the user of a criterion", (await mine(forBo)) === his.id && (await mine(ambient)) === hers.id, { bo: await mine(forBo), ann: await mine(ambient) });
         }
       });
+      await frameless(name, Row, Repository, hers, tables[name]);
     }
     if (${adapter === "drizzle"}) {
+      const hers = Ledger.create({ title: "t" });
       await runAsUser(ann, async () => {
         const [ambient, forBo] = [opened(LedgerRepository), opened(LedgerRepository, boScope)];
-        const [hers, his] = [Ledger.create({ title: "t" }), Ledger.create({ title: "t" })];
+        const his = Ledger.create({ title: "t" });
         await ambient.save(hers);
         await forBo.save(his);
         const ids = async (read) => (await read).map((r) => r?.id ?? null).join();
@@ -176,6 +205,7 @@ export async function run() {
         };
         checks.push({ name: "read and stamp: Ledger", ok: Object.values(seen).every(Boolean), detail: seen });
       });
+      await frameless("Ledger", Ledger, LedgerRepository, hers, tables.Ledger);
     }
     const other = await open();
     try {
@@ -183,19 +213,19 @@ export async function run() {
       for (const [name, [Row, Repository]] of Object.entries(shapes)) {
         await runAsUser(bo, async () => {
           const check = (what, ok, detail) => checks.push({ name: what + ": " + name, ok, detail });
-          const reader = new Repository(other.db, events);
+          const reader = new Repository(ambientWork(other.db, events));
           const stored = async (row) => (await reader.findById(row.id)) !== null;
           const raising = () => { const row = Row.create({ title: "t" }); row.announce(); return row; };
           const refused = (run) => run.then(() => null, (e) => e);
 
           const lost = raising();
-          const unrecorded = new Repository(store.db, { ...events, recordDurable: async () => { throw new Error("no outbox"); } });
+          const unrecorded = new Repository(ambientWork(store.db, { ...events, recordDurable: async () => { throw new Error("no outbox"); } }));
           const why = await refused(unrecorded.save(lost));
           check("whole: an event that cannot be recorded", why?.message === "no outbox" && !(await stored(lost)), { why: why?.message, stored: await stored(lost) });
 
           const kept = raising();
           const seen = [];
-          const listening = new Repository(store.db, { dispatch: async () => { seen.push(await stored(kept)); throw Object.assign(new Error("listener"), { code: "23505" }); } });
+          const listening = new Repository(ambientWork(store.db, { dispatch: async () => { seen.push(await stored(kept)); throw Object.assign(new Error("listener"), { code: "23505" }); } }));
           const said = await refused(listening.save(kept));
           check("after: a listener sees the committed row", seen.length > 0 && seen[0], seen);
           check("after: a listener's error is its own", said?.message === "listener" && (await stored(kept)), { said: said?.message });
@@ -203,7 +233,7 @@ export async function run() {
           const joined = Row.create({ title: "t" });
           let inside;
           await refused(store.transaction(async (tx) => {
-            const repo = new Repository(tx, events);
+            const repo = new Repository(ambientWork(tx, events));
             await repo.save(joined);
             inside = (await repo.findById(joined.id)) !== null;
             throw new Error("undo");
@@ -211,19 +241,19 @@ export async function run() {
           check("joined: a rollback takes the row along", inside === true && !(await stored(joined)), { inside, stored: await stored(joined) });
 
           const raced = raising();
-          await new Repository(store.db, events).save(raced);
+          await new Repository(ambientWork(store.db, events)).save(raced);
           const [first, second] = [await reader.findById(raced.id), await reader.findById(raced.id)];
           first.announce();
           second.announce();
           const heard = [];
-          const writer = new Repository(store.db, { dispatch: async (e) => { heard.push(e.type); } });
+          const writer = new Repository(ambientWork(store.db, { dispatch: async (e) => { heard.push(e.type); } }));
           await writer.save(first);
           const behind = await refused(writer.save(second));
           check("lost: the later of two saves", behind?.constructor.name === "ConcurrencyError" && heard.length === 1, { why: behind?.message, heard });
         });
       }
       await runAsUser(bo, async () => {
-        const repo = new PlainRepository(store.db, events);
+        const repo = new PlainRepository(ambientWork(store.db, events));
         const count = async (id) => [
           (await repo.findById(id)) !== null,
           Number((await other.query("select count(*) as n from desk.lines where plain_id = ?", [id]))[0].n),

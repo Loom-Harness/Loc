@@ -167,7 +167,7 @@ describe("mikroorm polymorphic base reader", () => {
     expect(routes).toContain("repo.findPage(");
     expect(routes).toContain("repo.findById(");
     expect(file(f, "host/app.ts")).toContain(
-      "equipmentRoutes(new EquipmentRepository(db, events))",
+      "equipmentRoutes(new EquipmentRepository(ambientWork(db, events)))",
     );
   });
 });
