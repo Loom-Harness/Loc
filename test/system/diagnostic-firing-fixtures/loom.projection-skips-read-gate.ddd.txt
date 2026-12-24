@@ -1,0 +1,14 @@
+// A projection over a read-gated aggregate of its own context, with no gate.
+system S {
+  roles { clerk }
+  user { id: string  role: string }
+  subdomain Sub { context C has handlers {
+    aggregate Booking has crud { room: string }
+    policy { read Booking requires currentUser.role == clerk }
+    projection Upcoming { room: string  from Booking as b  select room = b.room }
+  } }
+  api A has routes(of: Sub)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+}

@@ -494,6 +494,8 @@ if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: list o
 
 A projection keeps its own header gate (`projection P requires <expr> { … }`).
 
+A read of another aggregate that asks whether a row of this one `exists` takes the gate too: see [What an `exists` tells](../auth.md#what-an-exists-tells).
+
 ## `criterion`
 
 A `criterion` is a named, parameterised, **pure boolean predicate** over a candidate type (the Specification pattern). `of <Agg>` names the candidate; inside the body, bare field names (and `this`) resolve against it — the same convention as `invariant`/`derived`. `of <Agg> as <alias>` binds an explicit candidate name instead (an alias that shadows a parameter is `loom.criterion-alias-collision`); `of bool` is an ambient predicate with no candidate — those two are the only admitted targets (`loom.criterion-unsupported-target`), and a criterion may only filter the aggregate it is declared `of` (`loom.criterion-target-mismatch` when a `find`/`retrieval`/`filter` on another aggregate names it). Criteria compose with `&& || !` (the boolean operators *are* the composition), must be pure (`loom.criterion-impure`), acyclic (`loom.criterion-cycle`), and called with the right arity (`loom.criterion-arity`).

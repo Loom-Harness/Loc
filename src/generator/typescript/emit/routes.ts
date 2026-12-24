@@ -954,12 +954,6 @@ export function renderHttpIndex(
       "      credentials: true,",
       "    }),",
       "  );",
-      ...(authRequired && options.cookieSession
-        ? [
-            "  // A page of another origin may not use the caller's session cookie.",
-            `  app.use("*", ${T.cookieOriginGuard}());`,
-          ]
-        : []),
       `  // No request body over ${RUNTIME_ENV.maxBodyBytes} is read${fileUpload ? `, nor an upload over ${RUNTIME_ENV.maxUploadBytes}` : ""}.`,
       `  const maxBody = Number(process.env.${RUNTIME_ENV.maxBodyBytes} ?? ${DEFAULT_BODY_LIMIT})${options.bytesAllowance ? ` + ${options.bytesAllowance}` : ""};`,
       ...(fileUpload
@@ -968,6 +962,12 @@ export function renderHttpIndex(
             '  app.use("*", limitBody((path) => (path === "/files" || path === "/api/files" ? maxUpload : maxBody)));',
           ]
         : ['  app.use("*", limitBody(() => maxBody));']),
+      ...(authRequired && options.cookieSession
+        ? [
+            "  // A page of another origin may not use the caller's session cookie.",
+            `  app.use("*", ${T.cookieOriginGuard}());`,
+          ]
+        : []),
       "  // An empty request body reads as `{}` on every route — so a",
       "  // parameterless command answers a body-less POST the way it answers `{}`.",
       '  app.use("*", emptyBodyAsEmptyObject);',
