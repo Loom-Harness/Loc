@@ -18,6 +18,7 @@ d: requires on GET /api/me/memberships :: no claim values satisfy not !currentUs
 d: requires on GET /api/member_erasures :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on GET /api/member_erasures/{id} :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on GET /api/members/{id}/history :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: requires on GET /api/members/{id}/history :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on GET /api/orgs/search :: no member of any role satisfies not !currentUser.isSystem
 d: requires on GET /api/projections/my_org :: no member of any role satisfies not !currentUser.isSystem
 d: requires on GET /api/workflows/member_erase_everywhere/instances :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
