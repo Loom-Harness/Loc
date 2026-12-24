@@ -25,6 +25,10 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "MiddlewareHandler",
     "RequestLogger",
     "SERVICE_NAME",
+    "CALLS_OTHER_SYSTEMS",
+    // The watch over the database pool (`platform/obs/database.ts`) binds no model
+    // name; the error handlers import only its function.
+    "DatabaseUnavailable",
     // The database registry (`platform/databases.ts`) binds no model name; a
     // domain type of either name is imported under an alias beside it.
     "DATABASES",
