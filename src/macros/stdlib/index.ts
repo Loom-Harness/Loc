@@ -23,7 +23,7 @@ import scaffoldSubdomain from "./scaffold/scaffoldSubdomain.macro.js";
 import scaffoldWorkflow from "./scaffold/scaffoldWorkflow.macro.js";
 import sharing from "./sharing/sharing.js";
 import softDelete from "./softDelete/softDelete.macro.js";
-import softDeleteByDefault from "./softDelete/softDeleteByDefault.macro.js";
+import softDeleteContext from "./softDelete/softDeleteContext.macro.js";
 import tenantMembership from "./tenantMembership/tenantMembership.js";
 
 let _loaded = false;
@@ -34,11 +34,11 @@ const SHIPPED: readonly MacroDefinition[] = [
   // the former audit/auditable/auditedByDefault macros were removed in the
   // typed-capabilities migration.
   // Soft-delete: state + filter is the built-in `capability softDeletable`
-  // (src/macros/prelude.ts); `softDelete` (ops) + `softDeleteByDefault` stay
-  // macros.  The former `softDeletable` (state) + `softDelete` (context filter)
+  // (src/macros/prelude.ts); `softDelete` (ops, on an aggregate or a context) stays
+  // a macro.  The former `softDeletable` (state) + `softDelete` (context filter)
   // macros were removed in the typed-capabilities migration.
   softDelete,
-  softDeleteByDefault,
+  softDeleteContext,
   // Other capabilities
   crud,
   // Tenancy: `has multitenancy` applies `tenantOwned` to a context.

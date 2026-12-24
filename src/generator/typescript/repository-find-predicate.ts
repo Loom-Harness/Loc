@@ -227,6 +227,15 @@ export interface DrizzleLoweringOptions {
   principalAccessor?: string;
 }
 
+/** The aggregates of the hosted context that declares `name`, for an `exists`
+ *  over another context's aggregate; `undefined` when no hosted context does. */
+export function hostedAggregatesWith(name: string): readonly EnrichedAggregateIR[] | undefined {
+  for (const c of hosted.values()) {
+    if (c.aggregates.some((a) => a.name === name)) return c.aggregates;
+  }
+  return undefined;
+}
+
 /** {@link lowerToDrizzle} for a module whose imports are derived from use: each
  *  drizzle operator and the `schema` namespace is a symbol. */
 export function lowerToDrizzleSymbols(
