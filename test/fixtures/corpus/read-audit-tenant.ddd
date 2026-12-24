@@ -46,6 +46,13 @@ system ReadAuditTenant {
         return 1
       }
 
+      // Any tenant's order, read without leaving one's own.
+      criterion Titled(wanted: string) of Order = title == wanted
+      queryHandler OrderAnywhere(title: string): Order {
+        let found = Order.find(Titled(title)) ignoring tenantOwned
+        if let o = found { return o } else { notFound }
+      }
+
       criterion ReadsOf(row: string) of AuditEntry = targetId == row && kind != change
       queryHandler Trail(row: string): AuditEntryResponse paged {
         let r = AuditEntries.all(ReadsOf(row))
@@ -56,6 +63,7 @@ system ReadAuditTenant {
   api ShopApi has routes(of: Shop) {
     route POST "/orders/peek-as-janitor" send Sales.PeekJanitor
     route POST "/orders/peek-into" send Sales.PeekInto
+    route GET "/orders/anywhere/{title}" -> Sales.OrderAnywhere
     route GET "/trail/{row}" -> Sales.Trail
   }
   storage primary { type: postgres }
@@ -88,6 +96,14 @@ system ReadAuditTenant {
     expect(api.sales.trail(o.id).total).toBe(0)
     as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "auditor" }
     expect(api.sales.trail(o.id).total).toBe(1)
+
+    // The same without entering Globex: the row decides, not where Cleo stands.
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(api.sales.orderAnywhere("Lamp").title).toBe("Lamp")
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
+    expect(api.sales.trail(o.id).total).toBe(0)
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "auditor" }
+    expect(api.sales.trail(o.id).total).toBe(2)
   }
 }
 
