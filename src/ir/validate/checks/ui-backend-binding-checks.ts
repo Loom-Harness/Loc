@@ -24,14 +24,22 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
+import { API_BASE_PATH } from "../../../util/api-base.js";
+import { createRequestRecord } from "../../plan/create-request.js";
 import { derivedSurfaceOf } from "../../plan/derived-surface.js";
+import { workflowRequestParams } from "../../plan/workflow-request.js";
 import type {
   ActionIR,
+  BoundedContextIR,
   DeclaredSystemIR,
+  DeployableIR,
   DerivedIR,
   ExprIR,
   StateFieldIR,
+  TypeIR,
 } from "../../types/loom-ir.js";
+import { aggregateSegment } from "../../util/api-surface.js";
+import { apisServedBy } from "../../util/routed-handler.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -97,6 +105,68 @@ export function validateUiBackendBindings(sys: DeclaredSystemIR, diags: LoomDiag
 // a bare `Task` ref beside the handle-rooted read, which the first arm sees.)
 // -------------------------------------------------------------------------
 
+/** Whether `server` serves the list read of aggregate `name`: it mounts the
+ *  derived routes of its context, or a served api writes `GET /<aggregate>`. */
+function listRouted(
+  server: DeployableIR,
+  sys: DeclaredSystemIR,
+  context: string,
+  name: string,
+): boolean {
+  if (derivedSurfaceOf(server, sys, context).mounted) return true;
+  const path = `/${aggregateSegment(name)}`;
+  return apisServedBy(server, sys.apis).some((api) =>
+    api.routes.some((r) => r.method.toUpperCase() === "GET" && r.path === path),
+  );
+}
+
+/** The aggregates whose rows the form `call` renders a picker over: one per
+ *  `<X> id` (or list of them) its request takes. */
+function pickerTargets(
+  call: Extract<ExprIR, { kind: "call" }>,
+  contexts: readonly BoundedContextIR[],
+): { target: string; form: string }[] {
+  const named = (arg: string, at: number): string | undefined => {
+    const i = call.argNames?.indexOf(arg) ?? -1;
+    const e = i >= 0 ? call.args[i] : call.args[at];
+    return e?.kind === "ref" ? e.name : undefined;
+  };
+  let form: string;
+  let types: readonly TypeIR[] = [];
+  if (call.name === "WorkflowForm") {
+    const name = named("runs", 0);
+    const ctx = contexts.find((c) => c.workflows.some((w) => w.name === name));
+    const wf = ctx?.workflows.find((w) => w.name === name);
+    if (!ctx || !wf) return [];
+    form = `WorkflowForm { runs: ${wf.name} }`;
+    types = workflowRequestParams(wf, ctx).map((p) => p.type);
+  } else if (call.name === "CreateForm" || call.name === "OperationForm") {
+    const name = named("of", 0);
+    const ctx = contexts.find((c) => c.aggregates.some((a) => a.name === name));
+    const agg = ctx?.aggregates.find((a) => a.name === name);
+    if (!ctx || !agg) return [];
+    if (call.name === "CreateForm") {
+      form = `CreateForm { of: ${agg.name} }`;
+      types = createRequestRecord(ctx.payloads, agg)?.fields.map((f) => f.type) ?? [];
+    } else {
+      const opName = named("op", 1);
+      const op = agg.operations.find((o) => o.name === opName);
+      form = `OperationForm { of: ${agg.name}, op: ${opName} }`;
+      types = op?.params.map((p) => p.type) ?? [];
+    }
+  } else return [];
+  const aggregates = new Set(contexts.flatMap((c) => c.aggregates.map((a) => a.name)));
+  const targetOf = (t: TypeIR): string | undefined => {
+    if (t.kind === "optional") return targetOf(t.inner);
+    if (t.kind === "array") return targetOf(t.element);
+    return t.kind === "id" && aggregates.has(t.targetName) ? t.targetName : undefined;
+  };
+  return types.flatMap((t) => {
+    const target = targetOf(t);
+    return target ? [{ target, form }] : [];
+  });
+}
+
 interface ScannedBody {
   state: StateFieldIR[];
   derived: DerivedIR[];
@@ -108,6 +178,7 @@ interface ScannedBody {
 export function validateUiReadsServed(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   // aggregate name → its owning context + subdomain, within this system.
   const owner = new Map<string, { ctx: string; subdomain: string }>();
+  const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   for (const sd of sys.subdomains) {
     for (const c of sd.contexts) {
       for (const a of c.aggregates) owner.set(a.name, { ctx: c.name, subdomain: sd.name });
@@ -166,8 +237,23 @@ export function validateUiReadsServed(sys: DeclaredSystemIR, diags: LoomDiagnost
         m.sites.add(site);
         misses.set(o.ctx, m);
       };
+      // aggregate a form's picker lists → where no route serves that list.
+      const unlisted = new Map<string, { subdomain: string; forms: Set<string> }>();
+      const notePickers = (call: Extract<ExprIR, { kind: "call" }>): void => {
+        for (const { target: aggName, form } of pickerTargets(call, contexts)) {
+          const o = owner.get(aggName);
+          // An unserved context is the reads' complaint; a self-hosted ui
+          // calls no route.
+          if (!o || selfHosted || !served.has(o.ctx) || listRouted(target, sys, o.ctx, aggName))
+            continue;
+          const u = unlisted.get(aggName) ?? { subdomain: o.subdomain, forms: new Set<string>() };
+          u.forms.add(form);
+          unlisted.set(aggName, u);
+        }
+      };
       const scan = (site: string, s: ScannedBody): void => {
         const visit = (e: ExprIR): void => {
+          if (e.kind === "call") notePickers(e);
           if (e.kind === "ref") {
             if (e.refKind === "unknown") note(e.name, site);
             return;
@@ -204,6 +290,23 @@ export function validateUiReadsServed(sys: DeclaredSystemIR, diags: LoomDiagnost
             aggregates: [...u.aggregates].sort().join(", "),
             api: covering[0] ?? `${u.subdomain}Api`,
             declared: covering.length > 0,
+          }),
+          source: `${d.name}/${uiName}`,
+          origin: d.origin,
+        });
+      }
+      for (const [aggregate, u] of [...unlisted].sort(([a], [b]) => a.localeCompare(b))) {
+        diags.push({
+          severity: "error",
+          code: "loom.ui-aggregate-unserved",
+          message: diagMessage("loom.ui-aggregate-unserved#picker", {
+            uiName,
+            dName: d.name,
+            targetName: target.name,
+            forms: [...u.forms].sort().join(", "),
+            aggregate,
+            path: `${API_BASE_PATH}/${aggregateSegment(aggregate)}`,
+            subdomain: u.subdomain,
           }),
           source: `${d.name}/${uiName}`,
           origin: d.origin,
