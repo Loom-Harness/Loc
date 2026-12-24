@@ -188,6 +188,7 @@ import {
   isUi,
   isUiFunction,
   isUiNotification,
+  isUiReadModelUpdate,
   isUnaryExpr,
   isValueObject,
   isWithStmt,
@@ -711,6 +712,12 @@ export class Elaborator {
       const s = scope.child();
       const ev = node.event?.ref;
       if (ev) s.bind(node.bind, Ty.record({ of: "event", ref: ev }), node, "event-param");
+      return s;
+    }
+    // `on <Projection>.updated(k)`: the binding is the row's key, as text.
+    if (isUiReadModelUpdate(node)) {
+      const s = scope.child();
+      s.bind(node.bind, Ty.prim("string"), node, "param");
       return s;
     }
     if (isPage(node) || isComponent(node) || isStore(node)) {
@@ -2471,7 +2478,7 @@ export class Elaborator {
         if (name === PRINCIPAL_COPY_MEMBER && AstUtils.getContainerOfType(ms, isObserveDecl))
           return Ty.opt(Ty.prim("json"));
         // The membership role is a string whether or not `user { }` declares it.
-        if (name === PRINCIPAL_ROLE && this.index.hasTenantMembership()) return Ty.prim("string");
+        if (name === PRINCIPAL_ROLE && this.index.hasTenantMembership(ms)) return Ty.prim("string");
         const f = shape.ref?.fields.find((x) => x.name === name);
         return f ? this.resolveType(f.type, scope) : Ty.unknown("unresolved-member");
       }

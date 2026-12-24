@@ -49,12 +49,13 @@ import type {
   AggregateIR,
   ApiIR,
   BoundedContextIR,
+  DeclaredSystemIR,
+  DeployableIR,
   ExprIR,
   LiteralKind,
   ProjectionIR,
   RepositoryIR,
   SubdomainIR,
-  SystemIR,
   TestE2EIR,
   TestStmtIR,
   TypeIR,
@@ -96,7 +97,7 @@ interface MagicCall {
 
 export function validateE2ERouteContract(
   test: TestE2EIR,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   modulesByName: Map<string, SubdomainIR>,
   diags: LoomDiagnostic[],
 ): void {
@@ -163,7 +164,7 @@ export function validateE2ERouteContract(
  *  refusal (`toThrow(403)`) has no body to differ in. */
 function warnFrozenHistoryRead(
   statements: readonly TestStmtIR[],
-  target: SystemIR["deployables"][number],
+  target: DeployableIR,
   contexts: BoundedContextIR[],
   source: string,
   diags: LoomDiagnostic[],

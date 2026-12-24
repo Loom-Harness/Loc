@@ -106,6 +106,7 @@ const NOT_PROBED: Record<string, string> = {
   MigrationStepOwner: "cross-reference target type, never printed as a node",
   NamedDecl: "cross-reference target type",
   ProjectionSource: "cross-reference target type",
+  ReadModel: "cross-reference target type",
   ResourceTarget: "cross-reference target type",
   Targetable: "cross-reference target type",
   TestSubject: "cross-reference target type",

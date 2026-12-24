@@ -4,7 +4,7 @@
 // WHY THIS EXISTS.  It used to be four independent copies of
 // `f.type.kind === "primitive" && f.type.name === "string"`, one per backend
 // (dotnet, python, java, elixir), each deciding for itself what the header may
-// carry.  Hono had no such filter and spread the decoded JSON wholesale.  So a
+// carry.  So a
 // `permissions: string[]` claim rode the header on node and was silently
 // discarded on the other four, leaving the field at its built-in EMPTY LIST —
 // which made every `requires currentUser.permissions.contains(…)` gate fail
@@ -47,12 +47,13 @@ export type DevClaimKind =
 //                              built-in value: that would turn "lacking the
 //                              claim" into the admin-shaped identity.
 //
-// Any other value (a wrong shape) keeps the built-in value, as before.
+// Any other value (a wrong shape) describes no principal either: node refuses
+// the request (401).  The frozen backends keep the claim's built-in value.
 
 /** One carried claim: its decode kind and whether it may be absent. */
-export interface DevClaimField {
+export interface DevClaimField<K extends string = DevClaimKind> {
   readonly field: FieldIR;
-  readonly kind: DevClaimKind;
+  readonly kind: K;
   /** True for an optional (`T?`) claim: a JSON null makes it absent. */
   readonly optional: boolean;
 }
@@ -85,8 +86,30 @@ function devClaimOptional(field: FieldIR): boolean {
 
 /** The carryable fields, in declaration order. Empty ⇒ emit no merge at all. */
 export function devClaimFields(fields: readonly FieldIR[] | undefined): DevClaimField[] {
+  return carriedBy(devClaimKind, fields);
+}
+
+/** The kinds node's stub carries: the shared ones, plus `bool`.  A JSON
+ *  boolean needs no decoder there, and a `test e2e … as { … }` principal may
+ *  set one (`emailVerified`, which binds a membership invite). */
+export function nodeDevClaimKind(field: FieldIR): DevClaimKind | "bool" | undefined {
+  const t: TypeIR = field.type.kind === "optional" ? field.type.inner : field.type;
+  return t.kind === "primitive" && t.name === "bool" ? "bool" : devClaimKind(field);
+}
+
+/** {@link devClaimFields} for node's stub ({@link nodeDevClaimKind}). */
+export function nodeDevClaimFields(
+  fields: readonly FieldIR[] | undefined,
+): DevClaimField<DevClaimKind | "bool">[] {
+  return carriedBy(nodeDevClaimKind, fields);
+}
+
+function carriedBy<K extends string>(
+  kindOf: (field: FieldIR) => K | undefined,
+  fields: readonly FieldIR[] | undefined,
+): DevClaimField<K>[] {
   return (fields ?? []).flatMap((field) => {
-    const kind = devClaimKind(field);
+    const kind = kindOf(field);
     return kind ? [{ field, kind, optional: devClaimOptional(field) }] : [];
   });
 }

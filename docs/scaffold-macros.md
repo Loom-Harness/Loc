@@ -242,6 +242,11 @@ Notes:
   declares. So the dashboard works without the macro too.
 - **Nullable columns are excluded.** SQL `SUM` skips NULLs, so the tile would
   describe a different row set than the `rowCount` beside it.
+- **Masked columns are excluded.** A projection row is served unredacted, so a
+  `mask unless` field gets no sum and is never the day the series groups on; the
+  `rowCount` tile and the other sums stay. An aggregate whose contained part has
+  a masked field gets no dashboard, because it cannot be a projection source
+  (`loom.field-mask-projection-source`).
 - **The source has to have columns.** Every tile is a direct-table aggregation
   computed in SQL, so it can only name real columns
   (`loom.projection-columnless-source`). Three aggregate shapes get **no

@@ -46,6 +46,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "../migrations.md#a-unique-index-on-a-populated-table--loommigration-unique-on-existing-table",
   "loom.migration-stored-event":
     "../migrations.md#a-stored-event-changes-only-compatibly--loommigration-stored-event",
+  "loom.migration-projection-column-start": "../migrations.md#a-new-field-on-a-folded-projection",
   "loom.migration-projection-fill":
     "../migrations.md#a-new-folded-projection-states-its-initial-fill--loommigration-projection-fill",
   "loom.migration-enum-narrowed":

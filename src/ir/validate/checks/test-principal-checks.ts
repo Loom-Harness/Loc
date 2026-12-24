@@ -22,7 +22,13 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { devClaimKind } from "../../../util/dev-claims.js";
 import { e2ePrincipalsOfTest } from "../../plan/test-principal.js";
-import type { FieldIR, LoomModel, SystemIR, TestPrincipalIR, UserIR } from "../../types/loom-ir.js";
+import type {
+  DeclaredSystemIR,
+  FieldIR,
+  LoomModel,
+  TestPrincipalIR,
+  UserIR,
+} from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -101,7 +107,7 @@ function checkClaims(
       });
       continue;
     }
-    // The node dev stub carries every JSON claim; a `bool` is carried there.
+    // The node dev stub carries a `bool` claim too (`nodeDevClaimKind`).
     if (e2e && shape !== "bool" && devClaimKind(field) === undefined) {
       diags.push({
         severity: "error",
@@ -130,7 +136,7 @@ export function validateTestPrincipals(loom: LoomModel, diags: LoomDiagnostic[])
   for (const sys of loom.systems) validateE2EPrincipals(sys, diags);
 }
 
-function validateE2EPrincipals(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function validateE2EPrincipals(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   // A fullstack block lowers once per kind; report each block once.
   const seen = new Set<string>();
   for (const t of sys.e2eTests) {

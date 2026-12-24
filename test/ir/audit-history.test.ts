@@ -146,7 +146,7 @@ describe("entity history — the diff boundary (security)", () => {
     const agg = ctx.aggregates.find((a) => a.name === "Employee")!;
     expect(maskedHistoryFields(ctx.payloads, agg)).toEqual([]);
     // A `snapshot(row)` a body takes is not behind that gate and keeps the mask.
-    const member = snapshotMembers(ctx.payloads, agg).find((m) => m.name === "salary");
+    const member = snapshotMembers(ctx, agg).find((m) => m.name === "salary");
     expect(member?.wire.maskUnless).toBeDefined();
   });
 
@@ -191,6 +191,31 @@ describe("entity history — read gate", () => {
     expect(gates(await contextOf(FROZEN)).history).toBeUndefined();
     const line = gates(await contextOf(withPolicy(FROZEN, READ_TRAIL)));
     expect(line.history).toBe(gates(await contextOf(withPolicy(SRC, READ_TRAIL))).history);
+  });
+});
+
+describe("entity history — a trail nobody may read", () => {
+  const closed = async (src: string) => {
+    const { model } = await parseString(src, { validate: false });
+    return validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
+      (d) => d.code === "loom.audit-history-closed",
+    );
+  };
+
+  it("warns, naming the aggregates and the line to write", async () => {
+    const [d, ...more] = await closed(SRC);
+    expect(more).toEqual([]);
+    expect(d?.severity).toBe("warning");
+    expect(d?.message).toContain("'Employee'");
+    expect(d?.message).toContain("read AuditEntry requires");
+  });
+
+  it("is quiet once a line decides it, one that closes it too", async () => {
+    expect(await closed(withPolicy(SRC, "read AuditEntry requires false"))).toEqual([]);
+  });
+
+  it("is quiet on a frozen backend, whose history the row's own gate decides", async () => {
+    expect(await closed(FROZEN)).toEqual([]);
   });
 });
 

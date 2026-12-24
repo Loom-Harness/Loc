@@ -16,7 +16,7 @@ import { platformFamily } from "../../../language/validators/data/platform-rules
 import { backendPlatformNames, factsFor } from "../../../platform/metadata.js";
 import { polymorphicReadFor } from "../../enrich/read-scope.js";
 import { pagedReturn } from "../../stdlib/generics.js";
-import type { SystemIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR, SystemIR } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/loom-ir.js";
 import { macroNameOf } from "../../types/origin.js";
 import {
@@ -163,7 +163,7 @@ export function validateDocumentAggregationFilters(sys: SystemIR, diags: LoomDia
 const CROSS_CONTEXT_REPOSITORY_ARM_FAMILIES: ReadonlySet<string> = new Set(["java", "elixir"]);
 
 export function validateCrossContextRepositoryProjections(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   diags: LoomDiagnostic[],
 ): void {
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
@@ -208,7 +208,10 @@ export function validateCrossContextRepositoryProjections(
 
 const NO_BASE_PROJECTION_READ_FAMILIES: ReadonlySet<string> = new Set(["dotnet", "java", "python"]);
 
-export function validateAbstractProjectionSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateAbstractProjectionSources(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   for (const ctx of contexts) {
     for (const p of ctx.projections ?? []) {
@@ -278,7 +281,7 @@ export function validateAbstractProjectionSources(sys: SystemIR, diags: LoomDiag
 // An `extern` handler has no body to check.
 
 /** True when a frozen backend deployable of `sys` hosts context `name`. */
-function frozenHosts(sys: SystemIR, name: string): boolean {
+function frozenHosts(sys: DeclaredSystemIR, name: string): boolean {
   const backends = new Set(backendPlatformNames());
   return sys.deployables.some(
     (d) =>
@@ -288,7 +291,10 @@ function frozenHosts(sys: SystemIR, name: string): boolean {
   );
 }
 
-export function validatePagedQueryHandlerShape(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validatePagedQueryHandlerShape(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   for (const sd of sys.subdomains) {
     for (const c of sd.contexts) {
       for (const h of c.queryHandlers ?? []) {

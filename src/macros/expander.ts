@@ -69,6 +69,14 @@ import {
   type Ui,
 } from "../language/generated/ast.js";
 import { lowerLanguage } from "../language/language-terms.js";
+import {
+  boundAggregate,
+  type DeclaredTenancy,
+  declaredTenancies,
+  projectMembers,
+  tenancyAt,
+  tenancyEntries,
+} from "../language/tenancy-scope.js";
 import { servedByLiveTargets } from "../platform/reads-through-apis.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { setDeclaredPlurals, snake } from "../util/naming.js";
@@ -76,14 +84,7 @@ import { PLANNED_MACRO_NAMES } from "../util/planned-builtin-names.js";
 import { ACCESS_RECORD_CAPABILITY, CURRENT_TENANT_ACCESSOR } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
-import type {
-  MacroDefinition,
-  MacroFacts,
-  OriginToken,
-  ParamSpec,
-  ParamType,
-  RefKinds,
-} from "./api/define.js";
+import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
 import {
   _withOrigin,
   emitStmt,
@@ -104,6 +105,7 @@ import { eventStreamUnions } from "./stdlib/event-stream-union.js";
 import { queueStatsRecords } from "./stdlib/queue-stats-record.js";
 import { writeRegistrySearch } from "./stdlib/registry-search.js";
 import { contractRecords } from "./stdlib/scaffold/_contracts-shared.js";
+import { tenancyFacts } from "./tenancy-facts.js";
 
 // The deep-clone reference rebuilder `copyAstNode` expects — the
 // language Linker's `buildReference`.  A capability's members are cloned
@@ -244,17 +246,13 @@ interface Inventory {
   /** Typed capability declarations (typed-capabilities.md) keyed by name.
    * A `with <cap>` clause resolves against this when no macro matches. */
   Capability: Map<string, Capability>;
-  /** The claim the deployables' `tenant: user.<claim>` name (its written name:
-   *  macro expansion runs before linking), when one does. */
-  tenancyClaim?: string;
-  /** The `tenancy using <Registry>` aggregate's written name. */
-  tenancyRegistry?: string;
+  /** The tenancies of the project the document belongs to, by their written
+   *  names: macro expansion runs before linking. */
+  tenancies: readonly DeclaredTenancy[];
   /** The `user { id: <T> }` field's type, when the workspace declares one. */
   userIdType?: TypeRef;
   /** The `user { … }` block's field names, when the workspace declares one. */
   userFields?: Set<string>;
-  /** The `tenancy using <Registry> { … }` entries, by the aggregate each binds. */
-  tenancyEntries: Map<string, TenancyEntry[]>;
   /** The contexts a deployable's `contexts: [...]` serves directly — each
    *  such context gets the scaffold's contract records spliced (see
    *  `spliceImplicitApiContracts`). */
@@ -287,7 +285,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     deployables: new Map(),
     uiFrameworks: new Map(),
     expanded: new WeakSet(),
-    tenancyEntries: new Map(),
+    tenancies: [],
   };
   const scan = (root: Model): void => {
     for (const node of AstUtils.streamAllContents(root)) {
@@ -315,19 +313,6 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       }
     }
     for (const node of AstUtils.streamAllContents(root)) {
-      const claim = isDeployable(node) ? node.tenant?.claim?.$refText : undefined;
-      if (claim && inv.tenancyClaim === undefined) inv.tenancyClaim = claim;
-      if (isTenancyBlock(node)) {
-        if (node.registry?.$refText && inv.tenancyRegistry === undefined)
-          inv.tenancyRegistry = node.registry.$refText;
-        for (const entry of node.entries) {
-          const bound = entry.binding?.name;
-          if (!bound) continue;
-          const list = inv.tenancyEntries.get(bound) ?? [];
-          list.push(entry);
-          inv.tenancyEntries.set(bound, list);
-        }
-      }
       if (isUserBlock(node)) {
         const id = node.fields.find((f) => f.name === "id");
         if (id?.type) inv.userIdType = id.type;
@@ -340,13 +325,12 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
   // graph lets a macro ref-list argument (e.g. `scaffold(subdomains:
   // [Sales])`) resolve a `subdomain` declared in another file, which the
   // implicit-system composition then folds into the one project system.
-  if (shared) {
-    for (const doc of shared.workspace.LangiumDocuments.all) {
-      const root = doc.parseResult?.value as Model | undefined;
-      if (root && root !== model) scan(root);
-    }
-  }
+  const siblings = [...(shared?.workspace.LangiumDocuments.all ?? [])]
+    .map((doc) => doc.parseResult?.value as Model | undefined)
+    .filter((root): root is Model => root !== undefined && root !== model);
+  for (const root of siblings) scan(root);
   scan(model);
+  inv.tenancies = declaredTenancies(projectMembers(model, siblings));
   return inv;
 }
 
@@ -579,8 +563,9 @@ function expandHost(
   // A `tenancy using` entry binding this aggregate applies its binding's macro
   // to it, with the entry's arguments.
   if (kind === "aggregate") {
-    for (const entry of inv.tenancyEntries.get((host as Aggregate).name) ?? []) {
-      const call = tenancyEntryCall(entry);
+    for (const entry of tenancyEntries(tenancyAt(host, inv.tenancies))) {
+      const call =
+        entry.binding?.name === (host as Aggregate).name ? tenancyEntryCall(entry) : undefined;
       if (call && AstUtils.getDocument(entry) === doc) {
         expandOneCall(call, host, kind, doc, inv, buildRef);
       }
@@ -591,9 +576,10 @@ function expandHost(
   // way to mark the registry: an authored application is refused
   // (`loom.tenant-registry-authored`), and `unfold` does not print the marker,
   // since the block writes it again.
-  if (kind === "aggregate" && (host as Aggregate).name === inv.tenancyRegistry) {
+  const tenancy = tenancyAt(host, inv.tenancies);
+  if (kind === "aggregate" && tenancy && (host as Aggregate).name === tenancy.registry) {
     writeRegistryMarker(host as Aggregate);
-    if (boundBy(inv, "membership")) {
+    if (boundAggregate(tenancy, "membership")) {
       writeFounding(host as Aggregate);
       writeRegistrySearch(host as Aggregate);
     }
@@ -1071,7 +1057,12 @@ function expandOneCall(
         error: (code, message) =>
           recordDiagnostic(doc, { severity: "error", code, message, node: call, property: "name" }),
         sibling: markSibling,
-        facts: factsOf(inv),
+        // Assigned onto, never spread: a refusing fact is a getter.
+        facts: Object.assign(tenancyFacts(host, inv.tenancies), {
+          userIdType: inv.userIdType,
+          userFields: inv.userFields,
+          servedLive: (context: string) => servedLive(inv, context),
+        }),
       }),
     );
   } catch (err) {
@@ -1209,6 +1200,10 @@ function expandCapability(
           isAggregate,
         );
   for (const agg of targets) {
+    // Written on the aggregate and applied by its context (`is tenantOwned` in
+    // a `has multitenancy` context): one application.  A second would add the
+    // capability's unnamed members again, the stamp and the filter.
+    if ((agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG]?.includes(cap.name)) continue;
     if (cap.name === OPTIMISTIC_CONCURRENCY && settleRowVersionMember(agg, doc) !== "none")
       continue;
     // The `isDeleted` collision — the G2 seam on `softDeletable`'s filter
@@ -1263,7 +1258,11 @@ function expandCapability(
     for (const m of cloned) {
       resolveSelfTypes(m as AstNode, agg.name, buildRef);
       if (cap.name === "tenantOwned")
-        resolveTenancyAnchor(m as AstNode, inv.tenancyClaim, inv.tenancyRegistry !== undefined);
+        resolveTenancyAnchor(
+          m as AstNode,
+          tenancyAt(agg, inv.tenancies)?.claim,
+          inv.tenancies.length > 0,
+        );
       // Tag a spliced `filter` / `stamp` / save-time `precondition` / `observe` member with the
       // capability that contributed it, so lowering can populate
       // `contextFilterOrigins` (the provenance the `ignoring <Cap>` bypass
@@ -1851,21 +1850,11 @@ export function collectUnresolvedMacroRefs(
   _macroDepsByDoc.set(AstUtils.getDocument(model), { unresolved, providers });
 }
 
-function factsOf(inv: Inventory): MacroFacts {
-  return {
-    tenancyRegistry: inv.tenancyRegistry,
-    userIdType: inv.userIdType,
-    userFields: inv.userFields,
-    partnership: boundBy(inv, "partnership"),
-    membership: boundBy(inv, "membership"),
-    servedLive: (context) => servedLive(inv, context),
-  };
-}
-
-/** The facts an expansion over `model` hands its macros, for a caller that
- *  re-runs one (`unfold`). */
-export function macroFacts(model: Model): MacroFacts {
-  return factsOf(buildInventory(model));
+/** `MacroFacts.servedLive` over `model`, for a caller that re-runs a macro
+ *  (`unfold`). */
+export function servedLiveIn(model: Model): (context: string) => boolean {
+  const inv = buildInventory(model);
+  return (context) => servedLive(inv, context);
 }
 
 /** `servedByLiveTargets` over the declared deployables: the ones that list
@@ -1888,14 +1877,6 @@ function servedLive(inv: Inventory, context: string): boolean {
       })),
     ),
   });
-}
-
-/** The aggregate the tenancy block's `<kind> using` entry binds, when one does. */
-function boundBy(inv: Inventory, kind: string): string | undefined {
-  for (const [name, entries] of inv.tenancyEntries) {
-    if (entries.some((e) => e.kind === kind)) return name;
-  }
-  return undefined;
 }
 
 function resolveRef(inv: Inventory, kinds: RefKinds, name: string): AstNode | undefined {

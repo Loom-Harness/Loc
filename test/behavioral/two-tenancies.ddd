@@ -1,0 +1,116 @@
+// The model of `two-tenancies.mjs`: two tenancies in one system, each with a
+// membership, both reading their tenant from the SAME claim
+// (`loom.tenancy-claim-shared` warns), and a shared context whose event both
+// listen to.
+system TwoTenancies {
+  user { id: string  email: string  emailVerified: bool  permissions: string[]  tenantId: string }
+  roles { doctor technician }
+
+  subdomain Clinics {
+    permissions { membersManage }
+    sensitivity { pii }
+    tenancy using Clinic { membership using Doctor(manage: membersManage) }
+    context ClinicDirectory has handlers {
+      aggregate Clinic has crud { name: string }
+      policy { write Clinic requires currentUser.isSystem }
+    }
+    context ClinicPeople has handlers, multitenancy(Clinic) { aggregate Doctor { } }
+    context Visits has handlers, multitenancy(Clinic) {
+      aggregate Visit has crud { patient: string }
+      projection VisitCountries keyed by country {
+        country: Geo.Country id
+        renames: int
+        on(e: Geo.CountryRenamed) { renames := renames + 1 }
+      }
+    }
+  }
+
+  subdomain Labs {
+    permissions { membersManage }
+    sensitivity { pii }
+    tenancy using Lab { membership using Technician(manage: membersManage) }
+    context LabDirectory has handlers {
+      aggregate Lab has crud { name: string }
+      policy { write Lab requires currentUser.isSystem }
+    }
+    context LabPeople has handlers, multitenancy(Lab) { aggregate Technician { } }
+    context Samples has handlers, multitenancy(Lab) {
+      aggregate Sample has crud { code: string }
+      projection SampleCountries keyed by country {
+        country: Geo.Country id
+        renames: int
+        on(e: Geo.CountryRenamed) { renames := renames + 1 }
+      }
+    }
+  }
+
+  // No tenancy: every clinic and every lab reads the same countries.
+  subdomain Reference {
+    context Geo has handlers {
+      aggregate Country has crud {
+        code: string
+        operation rename(to: string) {
+          code := to
+          emit CountryRenamed { country: this.id }
+        }
+      }
+      published event CountryRenamed { country: Country id }
+      channel CountryNews { carries: [CountryRenamed], delivery: broadcast, retention: log }
+    }
+  }
+
+  api ClinicApi has routes(of: Clinics)
+  api LabApi has routes(of: Labs)
+  api GeoApi has routes(of: Reference)
+  storage pg { type: postgres }
+  storage bus { type: kafka }
+  channelSource geoBus { for: CountryNews, use: bus }
+  resource clinicDirectoryState { for: ClinicDirectory, kind: state, use: pg }
+  resource clinicPeopleState { for: ClinicPeople, kind: state, use: pg }
+  resource visitsState { for: Visits, kind: state, use: pg }
+  resource labDirectoryState { for: LabDirectory, kind: state, use: pg }
+  resource labPeopleState { for: LabPeople, kind: state, use: pg }
+  resource samplesState { for: Samples, kind: state, use: pg }
+  resource geoState { for: Geo, kind: state, use: pg }
+  deployable clinics {
+    platform: node
+    contexts: [ClinicDirectory, ClinicPeople, Visits]
+    dataSources: [clinicDirectoryState, clinicPeopleState, visitsState]
+    channels: [geoBus]
+    serves: ClinicApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+  deployable labs {
+    platform: node
+    contexts: [LabDirectory, LabPeople, Samples]
+    dataSources: [labDirectoryState, labPeopleState, samplesState]
+    channels: [geoBus]
+    serves: LabApi
+    port: 4001
+    auth: required
+    tenant: user.tenantId
+  }
+  deployable reference {
+    platform: node
+    contexts: [Geo]
+    dataSources: [geoState]
+    channels: [geoBus]
+    serves: GeoApi
+    port: 4002
+    auth: required
+  }
+}
+
+language Domain {
+  term Clinic { plural: Clinics }
+  term Doctor { plural: Doctors }
+  term Visit { plural: Visits }
+  term VisitCountries { plural: VisitCountrieses }
+  term Lab { plural: Labs }
+  term Technician { plural: Technicians }
+  term Sample { plural: Samples }
+  term SampleCountries { plural: SampleCountrieses }
+  term Country { plural: Countries }
+}

@@ -14,6 +14,8 @@
 //       targets alone serve it.
 //   loom.history-not-audited    — the aggregate keeps no trail: it has no
 //       change trail, or its response record leaves no field to diff.
+//   loom.audit-history-closed   — a context keeps a trail, and no `policy`
+//       line says who may read it, so every read of it is refused.
 //   loom.instance-read-placement — `W.instances()` / `W.instance(k)` outside a
 //       queryHandler `let`.
 //   loom.instance-read-unobservable — the workflow keeps no instance rows to
@@ -27,11 +29,12 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { backendPlatformNames } from "../../../platform/metadata.js";
 import { servedByLiveTargets } from "../../../platform/reads-through-apis.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { pagedReturn } from "../../stdlib/generics.js";
 import type {
   BoundedContextIR,
+  DeclaredSystemIR,
   ProjectionIR,
-  SystemIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
@@ -103,7 +106,7 @@ function projectionReadMisfit(
  *  in a context live targets alone serve.  A trail grows with every command, so
  *  it is read a page at a time; a frozen backend or ui keeps the list it was
  *  frozen with (`servedByLiveTargets`, which the `handlers` macro asks too). */
-export function validateUnpagedHistoryReads(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateUnpagedHistoryReads(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
     const lists = (ctx.queryHandlers ?? []).filter(
       (h) =>
@@ -137,6 +140,25 @@ export function validateUnpagedHistoryReads(sys: SystemIR, diags: LoomDiagnostic
         origin: ctx.origin,
       });
   }
+}
+
+/** A trail is recorded that nobody can read: closed is the safe default, but a
+ *  history route that refuses every caller is rarely meant. */
+export function validateTrailReadable(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const keepsStore = ctx.aggregates.some((a) => a.builtin && a.name === AUDIT_ENTRY_AGGREGATE);
+  if (!keepsStore || ctx.policyReadGates.some((g) => g.aggregate === AUDIT_ENTRY_AGGREGATE)) return;
+  const trailed = ctx.repositories.filter((r) => r.historyFind).map((r) => r.aggregateName);
+  if (trailed.length === 0) return;
+  diags.push({
+    severity: "warning",
+    code: "loom.audit-history-closed",
+    message: diagMessage("loom.audit-history-closed", {
+      context: ctx.name,
+      aggregates: trailed.map((n) => `'${n}'`).join(", "),
+    }),
+    source: `${ctx.name}/${trailed[0]}`,
+    origin: ctx.aggregates.find((a) => a.name === trailed[0])?.origin,
+  });
 }
 
 export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {

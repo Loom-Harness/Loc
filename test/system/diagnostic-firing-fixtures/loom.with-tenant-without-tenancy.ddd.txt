@@ -1,0 +1,14 @@
+// `with currentTenant` in a system with no `tenancy by`.
+system S {
+  user { id: string  role: string }
+  subdomain M {
+    context C has handlers {
+      aggregate Note has crud { text: string }
+      command Remind { org: string }
+      commandHandler Handler(cmd: Remind): int {
+        with currentTenant = cmd.org { }
+        return 1
+      }
+    }
+  }
+}

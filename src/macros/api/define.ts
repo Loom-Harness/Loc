@@ -168,7 +168,8 @@ export interface ExpandContext<P extends ParamSpec, T extends MacroTarget> {
 
 /** Workspace facts available to `expand` through `ExpandContext.facts`. */
 export interface MacroFacts {
-  /** The `tenancy using <Registry>` aggregate's written name. */
+  /** The registry of the tenancy the macro's host belongs to
+   *  (`tenancy using <Registry>`), by its written name. */
   tenancyRegistry?: string;
   /** The `user { id: <T> }` field's type. */
   userIdType?: TypeRef;
@@ -183,6 +184,11 @@ export interface MacroFacts {
   /** Whether live targets alone host and read the context of this name
    *  (`servedByLiveTargets`), so its scaffolded reads take the live shape. */
   servedLive?: (context: string) => boolean;
+  /** The membership aggregate of every tenancy the project declares, for a
+   *  macro whose host is no context's (`routes` on an api). */
+  memberships?: ReadonlySet<string>;
+  /** The registry of every tenancy the project declares, for such a macro. */
+  registries?: ReadonlySet<string>;
 }
 
 /** A macro registered with the compiler.  Stdlib ships these

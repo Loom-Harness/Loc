@@ -173,7 +173,7 @@ values for every wire field, and reading them is a grant of its own:
 
 | Guard | How history gets it |
 |---|---|
-| **The trail's gate** | `policy { read AuditEntry requires … }`, the same line that gates the store. Fails → `403`, before any query runs. With no such line the answer is `403` for everyone: a row's history is closed until the model says who reads the trail. |
+| **The trail's gate** | `policy { read AuditEntry requires … }`, the same line that gates the store. Fails → `403`, before any query runs. With no such line the answer is `403` for everyone: a row's history is closed until the model says who reads the trail, and the build warns that it is (`loom.audit-history-closed`). |
 | **Read gate** | The aggregate's own read gate (`policy { read X requires … }`) holds as well: the synthesized find joins it, taken from the list read `all`, with the trail's gate, and a caller has to pass both. |
 | **Capability filters** (`tenantOwned`, and any `filter` capability) | The history read addresses the store by `target_type`/`target_id` and applies no tenant predicate of its own. Scoping rides the **entity** instead — the handler resolves the row through `findById`, which already carries every capability predicate. A row the caller cannot read yields `404`, the same answer the entity read gives, so history discloses nothing about another tenant's rows, not even their existence. The find's `ignoring` stance is copied from the list read too, so widening one widens both. |
 

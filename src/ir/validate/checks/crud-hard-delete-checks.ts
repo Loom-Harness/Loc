@@ -24,11 +24,14 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import type { EnrichedSystemIR } from "../../types/loom-ir.js";
+import type { EnrichedDeclaredSystemIR } from "../../types/loom-ir.js";
 import { canonicalDestroy } from "../../util/canonical-lifecycle.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-export function validateCrudishHardDelete(sys: EnrichedSystemIR, diags: LoomDiagnostic[]): void {
+export function validateCrudishHardDelete(
+  sys: EnrichedDeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
       for (const agg of ctx.aggregates) {

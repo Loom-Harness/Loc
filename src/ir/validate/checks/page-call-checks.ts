@@ -17,7 +17,7 @@ import {
   pageLinksOf,
   routeReadRefusal,
 } from "../../plan/page-calls.js";
-import type { ExprIR, SystemIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR, ExprIR } from "../../types/loom-ir.js";
 import { listReadCallName } from "../../util/api-surface.js";
 import { pageRouteOperationsOf } from "../../util/route-operations.js";
 import { apisServedBy } from "../../util/routed-handler.js";
@@ -31,7 +31,7 @@ function wrongIdArgument(
   arg: ExprIR,
   op: Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>["pageApiOp"],
   name: string,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
 ): { expected: string; got: string } | undefined {
   if (arg.kind !== "ref" && arg.kind !== "member") return undefined;
   const written = arg.kind === "ref" ? arg.type : arg.memberType;
@@ -55,7 +55,7 @@ function wrongIdArgument(
   return { expected, got: got.targetName };
 }
 
-export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const seen = new Set<string>();
   const once = (d: LoomDiagnostic): void => {
     const key = `${d.code}|${d.message}`;

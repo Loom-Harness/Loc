@@ -31,7 +31,7 @@ describe("walker-side e2e page-object emitter", () => {
   it("emits e2e/pages/<page-snake>.ts for a walker-eligible explicit page", async () => {
     const files = await buildAndGenerate(`
       system S {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp {
           page Welcome {
             route: "/welcome"
@@ -41,7 +41,8 @@ describe("walker-side e2e page-object emitter", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -58,7 +59,7 @@ describe("walker-side e2e page-object emitter", () => {
   it("exposes one Locator getter per static testid (camel-cased name)", async () => {
     const files = await buildAndGenerate(`
       system S {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp {
           page Welcome {
             route: "/welcome"
@@ -68,7 +69,8 @@ describe("walker-side e2e page-object emitter", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -85,14 +87,15 @@ describe("walker-side e2e page-object emitter", () => {
   it("parameterised routes emit urlFor + goto with typed params", async () => {
     const files = await buildAndGenerate(`
       system S {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp {
           page OrderDetail(orderId: string) {
             route: "/orders/:orderId"
             body:  Heading { "Order", testid: "order-detail-h" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -109,7 +112,7 @@ describe("walker-side e2e page-object emitter", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
@@ -125,7 +128,8 @@ describe("walker-side e2e page-object emitter", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -144,7 +148,7 @@ language Domain { term Order { plural: Orders } }
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
@@ -159,7 +163,8 @@ language Domain { term Order { plural: Orders } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -178,7 +183,7 @@ language Domain { term Order { plural: Orders } }
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
@@ -189,7 +194,8 @@ language Domain { term Order { plural: Orders } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }

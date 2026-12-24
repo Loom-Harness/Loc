@@ -13,7 +13,9 @@
 //     its home tenant: `bea` (home `B1`) is a member of `A1`; `lea` left `A1`.
 //   - `Janitor` is a service principal: `SweepAccount` relabels an account as
 //     it, and its entry names it `service:Janitor` with its role.  So does
-//     `SweepLoaded`, whose account is saved after the Janitor's block.
+//     `SweepLoaded`, whose account is loaded ahead of the Janitor's block.
+//     `SweepChanged` changes the account as the caller first.
+//   - `ChangeElsewhere` changes an account, then again in another tenant.
 //
 // Not a corpus `test e2e`: the pseudonym arm needs the `x-tenant-context` and
 // `x-access-reason` headers, which that vocabulary cannot send.
@@ -56,6 +58,31 @@ system HistoryActors {
         with currentUser = Janitor { a.relabel(cmd.label) }
         return 1
       }
+      command SweepChanged { account: Account id  first: string  then: string }
+      commandHandler SweepChangedAsJanitor(cmd: SweepChanged): int {
+        let a = Account.get(cmd.account)
+        a.relabel(cmd.first)
+        with currentUser = Janitor { a.relabel(cmd.then) }
+        return 1
+      }
+      criterion Labelled(label: string) of Account = this.label == label
+      command SweepTurns { account: Account id  perAccount: string }
+      commandHandler SweepTurnsAsJanitor(cmd: SweepTurns): int {
+        let a = Account.get(cmd.account)
+        let turns = Account.all(Labelled(cmd.perAccount))
+        for t in turns {
+          with currentUser = Janitor { a.relabel("swept in turn") }
+          a.relabel("mine in turn")
+        }
+        return 1
+      }
+      command ChangeElsewhere { account: Account id  tenant: string  first: string  then: string }
+      commandHandler ChangeElsewhereHandler(cmd: ChangeElsewhere): int {
+        let a = Account.get(cmd.account)
+        a.relabel(cmd.first)
+        with currentTenant = cmd.tenant { a.relabel(cmd.then) }
+        return 1
+      }
 
 
       seed default raw {
@@ -84,6 +111,9 @@ system HistoryActors {
   api PeopleApi has routes(of: Core) {
     route POST "/sweep-account" send People.SweepAccount
     route POST "/sweep-loaded" send People.SweepLoaded
+    route POST "/sweep-changed" send People.SweepChanged
+    route POST "/sweep-turns" send People.SweepTurns
+    route POST "/change-elsewhere" send People.ChangeElsewhere
   }
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
