@@ -1,5 +1,4 @@
-// The audit facts about one aggregate: which fields are `sensitive(…)` and which
-// tenant a row's entry belongs to.
+// Which tenant an audited row's entry belongs to.
 
 import type { AggregateIR } from "../types/loom-ir.js";
 import { type ScopeTenant, scopeTenant } from "./tenant-scope.js";
@@ -9,9 +8,4 @@ import { type ScopeTenant, scopeTenant } from "./tenant-scope.js";
  *  tenant column, or nowhere for a row outside tenancy. */
 export function auditRowTenant(agg: AggregateIR): ScopeTenant | undefined {
   return scopeTenant(agg);
-}
-
-/** The `sensitive(…)` fields of `agg`, in declaration order. */
-export function auditSensitiveFields(agg: Pick<AggregateIR, "fields">): string[] {
-  return agg.fields.filter((f) => (f.sensitivity?.length ?? 0) > 0).map((f) => f.name);
 }

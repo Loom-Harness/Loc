@@ -29,6 +29,7 @@ export const COVERED_ELSEWHERE: readonly string[] = [
   "loom.applier-guard",
   "loom.applier-impure",
   "loom.applier-on-non-event-sourced",
+  "loom.audit-history-closed",
   "loom.audit-history-ungated",
   "loom.auth-missing-client-id",
   "loom.auth-missing-issuer",

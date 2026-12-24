@@ -64,6 +64,7 @@ import * as projection from "./messages/projection.js";
 import * as removed from "./messages/removed.js";
 import * as roles from "./messages/roles.js";
 import * as routes from "./messages/routes.js";
+import * as sensitivity from "./messages/sensitivity.js";
 import * as snapshot from "./messages/snapshot.js";
 import * as system from "./messages/system.js";
 import * as tenancy from "./messages/tenancy.js";
@@ -100,6 +101,7 @@ export const MESSAGE_FAMILIES = {
   roles,
   mask,
   migration,
+  sensitivity,
   snapshot,
   routes,
   system,
@@ -136,6 +138,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...roles.messages,
   ...mask.messages,
   ...migration.messages,
+  ...sensitivity.messages,
   ...snapshot.messages,
   ...routes.messages,
   ...system.messages,
