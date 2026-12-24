@@ -244,7 +244,7 @@ export interface FormFieldVM {
    *  `errors.price?.amount?.message` (dotted path → optional-chained
    *  access).  Templates splice via `error={{expr errorExpr}}`. */
   errorExpr: string;
-  /** Local variable name for `useAllX().data` in id-select fields. */
+  /** Local variable name for `useXList().data` in id-select fields. */
   hookVar?: string;
   /** Target aggregate's display field name (becomes the option label). */
   displayField?: string;

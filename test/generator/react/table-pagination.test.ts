@@ -63,7 +63,7 @@ describe("Table client-side pagination (React)", () => {
       `t("chrome.pageOf", "Page {page} of {pages}", { page: pageNum, pages: Math.max(1, Math.ceil(`,
     );
     expect(content).toContain(
-      "disabled={pageNum >= Math.max(1, Math.ceil(((customerAll.data) ?? []).length / 25))}",
+      "disabled={pageNum >= Math.max(1, Math.ceil(((customer.data) ?? []).length / 25))}",
     );
     // The page state is declared via useState<number>.
     expect(content).toMatch(/const \[pageNum, setPageNum\] = useState<number>\(1\)/);

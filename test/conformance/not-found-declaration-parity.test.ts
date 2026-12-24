@@ -235,7 +235,7 @@ describe("F13 (runtime) — every backend ANSWERS the not-found rung on a miss",
   it("node throws the shared carrier from the repository method", async () => {
     const repo = await fileMatching(/\/wallet\.repository\.ts$/);
     expect(repo).toMatch(
-      /async getByOwnerRef\([^)]*\)[\s\S]*?if \(rootRows\.length === 0\) throw new AggregateNotFoundError/,
+      /async getByOwnerRef\([^)]*\)[\s\S]*?if \(walletRows\.length === 0\) throw new AggregateNotFoundError/,
     );
   });
 

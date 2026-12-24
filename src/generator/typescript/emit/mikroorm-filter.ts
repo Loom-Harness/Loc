@@ -20,7 +20,7 @@ import { principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../../util/intrinsics.js";
-import { snake } from "../../../util/naming.js";
+import { nestedKey, snake } from "../../../util/naming.js";
 import { MAKE_INTERVAL_ARG, temporalInterval } from "../../_expr/pg-interval.js";
 import { pgRoundHalfEven } from "../../_expr/pg-intrinsics.js";
 import { renderPrincipalTest } from "../../_expr/principal-term.js";
@@ -78,14 +78,14 @@ const FILTER_OP: Record<string, string> = {
  *  Accepts `this.<field>` (a `member` over `this` — the shape a repository
  *  `find ... where this.field` lowers to), a bare `this-prop` ref (`total` — the
  *  shape a projection `... where total` / criterion candidate field lowers to), and a
- *  VO subfield `this.<field>.<sub>` (→ the flattened `<field>_<sub>` column, the
- *  MikroORM twin of the drizzle `<field>_<sub>` column). */
+ *  VO subfield `this.<field>.<sub>` (→ the flattened `<field><Sub>` property, the
+ *  MikroORM twin of the drizzle key of the same name). */
 
 function thisFieldColumn(e: ExprIR): string | null {
   if (e.kind === "member" && e.receiver.kind === "this") return e.member;
   if (e.kind === "ref" && e.refKind === "this-prop") return e.name;
   if (e.kind === "member" && e.receiver.kind === "member" && e.receiver.receiver.kind === "this")
-    return `${e.receiver.member}_${e.member}`;
+    return nestedKey(e.receiver.member, e.member);
   return null;
 }
 

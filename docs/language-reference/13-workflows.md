@@ -341,12 +341,12 @@ The body answers once, after the `match`: lowering keeps each arm's statements i
 ```ts
 // host/workflows.ts — POST /api/workflows/pay
 let workflowResult!: { type: string } & Record<string, unknown>;
-const __rollback = new Error("expected failure");
-const __deferred = deferredDispatcher(events);
+const rollback = new Error("expected failure");
+const deferredEvents = deferredDispatcher(events);
 try {
 await db.transaction(async (tx) => {
-  const accounts = new AccountRepository(tx, __deferred);
-  const notes = new NoteRepository(tx, __deferred);
+  const accounts = new AccountRepository(tx, deferredEvents);
+  const notes = new NoteRepository(tx, deferredEvents);
   workflowEvents.push({ type: "Attempted", account: account, amt: amt });
   const a = await accounts.getById(account);
   const r = a.withdraw(amt);
@@ -355,12 +355,12 @@ await db.transaction(async (tx) => {
     case "int": { const left = r.value; workflowResult = { type: "Receipt", ...(({ left: left })) }; break; }
     case "Insufficient": { const e = r; workflowResult = { type: "PaymentDeclined", ...(({ available: amt - e.needed })) }; break; }
   }
-  if (workflowResult.type === "PaymentDeclined") throw __rollback;
+  if (workflowResult.type === "PaymentDeclined") throw rollback;
 });
 } catch (err) {
-  if (err !== __rollback) throw err;
+  if (err !== rollback) throw err;
 }
-if (!(workflowResult.type === "PaymentDeclined")) await __deferred.flush();
+if (!(workflowResult.type === "PaymentDeclined")) await deferredEvents.flush();
 if (workflowResult.type === "PaymentDeclined") {
   return httpCtx.json({ ...workflowResult, type: "/errors/payment-declined", title: "Payment Declined", status: 409, detail: "Payment Declined", instance: httpCtx.req.path }, 409, { "content-type": "application/problem+json" });
 }
@@ -613,7 +613,7 @@ workflow Labeller {
 ```
 ```ts
 // host/workflows.ts (node)
-const o = (await orders.runFindAllByByCode(c, { limit: 1 }))[0] ?? null;
+const o = (await orders.findByCode(c, { limit: 1 }))[0] ?? null;
 const text = o !== null ? o.status : "missing";
 await db.transaction(async (tx) => {
   await dispatchCreateNoteCommand(tx, __deferred, { text: text });
@@ -681,7 +681,7 @@ queryHandler CountBig(n: int): int { return Item.all(Big(n)).count }
 
 ```ts
 // node — the read is the hoisted `let`, the answer reads off it
-const readItems = await items.runFindAllByBig(n);
+const readItems = await items.findBig(n);
 return httpCtx.json(readItems.length as unknown, 200);
 ```
 
@@ -831,10 +831,10 @@ export async function fulfillmentOnPaymentReceived(
   events: DomainEventDispatcher,
   paid: Events.PaymentReceived,
 ): Promise<void> {
-  const __key = paid.order;
-  const state = await loadFulfillment(db, __key);
+  const key = paid.order;
+  const state = await loadFulfillment(db, key);
   if (!state) {
-    requestLog().warn({ event: "event_unrouted", workflow: "fulfillment", event_type: "PaymentReceived", key: __key });
+    requestLog().warn({ event: "event_unrouted", workflow: "fulfillment", event_type: "PaymentReceived", key: key });
     return;
   }
   await dispatchMarkSettledOrderCommand(db, events, { id: state.orderId });
@@ -882,11 +882,11 @@ workflow ShipOnPlacement {
 ```ts
 // host/workflows.ts — no load, no state save, no unrouted outcome
 export async function shipOnPlacementOnOrderPlaced(db, events, e: Events.OrderPlaced): Promise<void> {
-  const __deferred = deferredDispatcher(events);
-  await db.transaction(async (__tx) => {
-    await shipOnPlacementOnOrderPlacedApply(__tx, __deferred, e);
+  const deferredEvents = deferredDispatcher(events);
+  await db.transaction(async (tx) => {
+    await shipOnPlacementOnOrderPlacedApply(tx, deferredEvents, e);
   });
-  await __deferred.flush();
+  await deferredEvents.flush();
 }
 async function shipOnPlacementOnOrderPlacedApply(db, events, e: Events.OrderPlaced): Promise<void> {
   await dispatchCreateShipmentCommand(db, events, { orderRef: e.ref, status: "Pending" });
@@ -1077,12 +1077,12 @@ function foldSettlement(key: string, events: Events.DomainEvent[]): SettlementSt
 
 export async function settlementOnPaymentReceived(db, events, pr): Promise<void> {
   const workflowEvents: Events.DomainEvent[] = [];
-  const __key = pr.order;
-  const __stream = await loadSettlementEvents(db, __key as string);
-  if (__stream.length === 0) { requestLog().warn({ event: "event_unrouted", workflow: "settlement", … }); return; }
-  const state = foldSettlement(__key as string, __stream);
+  const key = pr.order;
+  const history = await loadSettlementEvents(db, key as string);
+  if (history.length === 0) { requestLog().warn({ event: "event_unrouted", workflow: "settlement", … }); return; }
+  const state = foldSettlement(key as string, history);
   workflowEvents.push({ type: "Settled", order: pr.order });
-  await appendSettlementEvents(db, __key as string, workflowEvents.filter((e) => Settlement_FOLDED_EVENTS.has(e.type)));
+  await appendSettlementEvents(db, key as string, workflowEvents.filter((e) => Settlement_FOLDED_EVENTS.has(e.type)));
   for (const ev of workflowEvents) await events.dispatch(ev);
 }
 ```

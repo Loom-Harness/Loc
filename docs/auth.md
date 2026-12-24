@@ -116,7 +116,7 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   // orders' projection reader
   const rows = await repo.orderCard();                                         // Orders' database
   const customerByIdRead = await customersReadPort.customerByIds(rows.map((r) => r.customer));
-  const __j0_email_seen = !customerByIdRead.hidden.has("email");               // decided in the port
+  const seesCustomerEmail = !customerByIdRead.hidden.has("email");               // decided in the port
   ```
   <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd`, `test/fixtures/corpus/sibling-read-two-databases.ddd` -->
 
@@ -535,7 +535,7 @@ A `queryHandler` runs it with `Order.all(OrdersMine())`:
 // <context>/order.repository.ts (Hono)
 const ordersMineCriterion = () => eq(schema.orders.customerId, requireCurrentUser().customerId);
 
-async runFindAllByOrdersMine(page?: { offset?: number; limit?: number }): Promise<Order[]> {
+async findMine(page?: { offset?: number; limit?: number }): Promise<Order[]> {
   let query = this.db.select().from(schema.orders).where(ordersMineCriterion()).orderBy(asc(schema.orders.id)).$dynamic();
   // …
 }
@@ -868,8 +868,8 @@ if (!((currentUser.permissions).includes("ops.manage"))) throw new ForbiddenErro
 const created = Shipment.create({ reference: body.reference, quantity: body.quantity });
 
 // …and the destroy route: load (the 404 probe), gate, THEN delete
-const __loaded = await repo.getById(Ids.ShipmentId(id));
-if (!((currentUser.permissions).includes("ops.manage") && __loaded.quantity === 0)) throw new ForbiddenError("Forbidden: …");
+const existing = await repo.getById(Ids.ShipmentId(id));
+if (!((currentUser.permissions).includes("ops.manage") && existing.quantity === 0)) throw new ForbiddenError("Forbidden: …");
 await repo.delete(Ids.ShipmentId(id));
 ```
 
@@ -1236,7 +1236,7 @@ workflow touchLedgers {
 // loads its row through `getById` (the write-scope load) before the mutation
 await db.transaction(async (tx) => {
   for (const l of rows) {
-    await dispatchTouchLedgerCommand(tx, __deferred, { id: l.id });
+    await dispatchTouchLedgerCommand(tx, deferredEvents, { id: l.id });
   }
 });
 ```
@@ -1402,8 +1402,8 @@ is masked, and it descends into the containment:
 
 ```ts
 // generated (Hono) — `toWireMasked`
-for (const __m0 of (wire["comments"] ?? []) as Record<string, unknown>[]) {
-  if (!(currentUser !== null && (currentUser.role === "agent"))) __m0.internal = null;
+for (const entry of (wire["comments"] ?? []) as Record<string, unknown>[]) {
+  if (!(currentUser !== null && (currentUser.role === "agent"))) entry.internal = null;
 }
 ```
 
@@ -1499,7 +1499,7 @@ workflow CheckSsn {
 // with the inherited gate: a non-hr caller gets 403 before the query runs,
 // never a 200-or-404.
 if (!(currentUser.role === "hr")) throw new ForbiddenError("Forbidden: mask unless — the read filters Driver on a masked field");
-const d = (await drivers.runFindAllByBySsn(s, { limit: 1 }))[0] ?? null;
+const d = (await drivers.findBySsn(s, { limit: 1 }))[0] ?? null;
 ```
 
 ```ddd
@@ -2026,10 +2026,10 @@ password grant (the `demo` user) and sends it as the bearer, so
 
 ```ts
 // generated — e2e/Shop.e2e.test.ts
-const __DEV_IDP_TOKEN_URL = process.env.E2E_OIDC_TOKEN_URL ?? "http://localhost:8081/realms/shop/protocol/openid-connect/token";
+const DEV_IDP_TOKEN_URL = process.env.E2E_OIDC_TOKEN_URL ?? "http://localhost:8081/realms/shop/protocol/openid-connect/token";
 it("creates an order against api", async () => {
   const base = ENDPOINTS.api;
-  await __ensureBearer();
+  await ensureBearer();
   // …
 });
 ```
@@ -2197,7 +2197,7 @@ written as a raw scalar — the id is a distinct nominal type on three of the fi
 backends, so a bare literal does not compile:
 
 ```ts
-// node — auth/dev-stub.ts   (`type CustomerId = string & { __brand }`)
+// node — auth/dev-stub.ts   (`type CustomerId = string & { brand }`)
 customerId: Ids.CustomerId("00000000-0000-0000-0000-000000000000"),
 ```
 

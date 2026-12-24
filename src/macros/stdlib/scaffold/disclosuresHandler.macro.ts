@@ -40,8 +40,8 @@ import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
  *     targetType == "Order" && targetId == row && kind != change
  *   query ListOrderDisclosuresQuery { row: string }
  *   queryHandler ListOrderDisclosures(query: ListOrderDisclosuresQuery): AuditEntryResponse paged {
- *     let r = AuditEntries.all(DisclosuresOfOrder(query.row))
- *     return r
+ *     let result = AuditEntries.all(DisclosuresOfOrder(query.row))
+ *     return result
  *   }
  *
  *  The trail is gated like every read of the audit store
@@ -87,7 +87,7 @@ export default defineMacro({
         namedType(AUDIT_ENTRY_RESPONSE, { paged: true }),
         [
           letStmt(
-            "r",
+            "result",
             memberAccess(nameRef(AUDIT_ENTRIES), repoOpVerb("select-many"), {
               call: true,
               args: [
@@ -97,7 +97,7 @@ export default defineMacro({
               ],
             }),
           ),
-          returnStmt(nameRef("r")),
+          returnStmt(nameRef("result")),
         ],
       ),
     ];

@@ -15,6 +15,7 @@
 // already reference.
 
 import { claimsReadRows } from "../../ir/plan/delivery.js";
+import { queryMethodName } from "../../ir/plan/query-method.js";
 import { hasIgnoring } from "../../ir/plan/row-scope.js";
 import { codePointSortFields } from "../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
@@ -435,8 +436,8 @@ function txCallbackBody(
     const ownerCol = joinColumnName(assoc.ownerFk);
     const targetCol = joinColumnName(assoc.targetFk);
     return [
-      `      const ${assoc.fieldName}Rows = await tx.select({ t: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(eq(schema.${joinConst}.${ownerCol}, id)).orderBy(schema.${joinConst}.${targetCol});`,
-      `      const ${assoc.fieldName} = ${assoc.fieldName}Rows.map((r) => ${T.Ids}.${assoc.targetAgg}Id(r.t));`,
+      `      const ${assoc.fieldName}Rows = await tx.select({ id: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(eq(schema.${joinConst}.${ownerCol}, id)).orderBy(schema.${joinConst}.${targetCol});`,
+      `      const ${assoc.fieldName} = ${assoc.fieldName}Rows.map((r) => ${T.Ids}.${assoc.targetAgg}Id(r.id));`,
     ];
   });
   return [
@@ -669,7 +670,7 @@ export function findQueryMethod(
   );
 }
 
-/** Emit a `run<Name>(...)` repository method from a `RetrievalIR` — the
+/** Emit the repository method (`queryMethodName`) of a `RetrievalIR` — the
  *  named query bundle (retrieval.md).  Mirrors the array-returning
  *  `findQueryMethod` path (same bulk-load + hydrate), adding the
  *  retrieval's `sort` (→ `.orderBy(asc/desc(col))`) and a call-site
@@ -703,7 +704,7 @@ export function runMethod(
   actorTenant?: string,
 ): string {
   const tableName = repoTableName(agg, ctx);
-  const methodName = `run${N.type(retrieval.name)}`;
+  const methodName = queryMethodName(ctx, retrieval.name);
   // Retrieval params + an optional call-site page argument.  `page` is
   // never part of the declaration (retrieval.md) — it rides here.
   const baseParams = retrieval.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);

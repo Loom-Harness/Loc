@@ -1,4 +1,4 @@
-<form onSubmit={handleSubmit(async (vals) => {{{submitBody}}})}{{{testidAttr}}}>
+<form onSubmit={handleSubmit(async (values) => {{{submitBody}}})}{{{testidAttr}}}>
 {{indent}}<Stack gap={2}>
 {{#each fieldHtmls}}{{../innerIndent}}{{{this}}}
 {{/each}}{{innerIndent}}<FormFailure error={errors.root?.submit} testid="{{errorTestid}}" />

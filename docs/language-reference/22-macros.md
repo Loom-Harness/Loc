@@ -271,14 +271,14 @@ Generating the full system materialises the leaf pages — a Home plus per-aggre
 == react
 ```
 web_app/src/pages/home.tsx
-web_app/src/pages/products/list.tsx     ← useAllProducts(), Table, "New product" button, pager
+web_app/src/pages/products/list.tsx     ← useProductList(), Table, "New product" button, pager
 web_app/src/pages/products/new.tsx
 web_app/src/pages/products/detail.tsx
 ```
 ```tsx
 // pages/products/list.tsx (excerpt) — the List page binds the aggregate's paged findAll hook
 export default function ProductList() {
-  const productAll = useAllProducts({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
+  const products = useProductList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
   return (
     <Stack data-testid="products-list">
       {/* breadcrumbs, title, "New product" → navigate("/products/new") */}
@@ -326,13 +326,13 @@ command RenameProductCommand {
 }
 
 queryHandler GetProductById(query: GetProductByIdQuery): ProductResponse {
-  let o = Product.get(query.id)
-  return o
+  let product = Product.get(query.id)
+  return product
 }
 
 commandHandler RenameProduct(cmd: RenameProductCommand) {
-  let o = Product.get(cmd.id)
-  o.rename(cmd.newName)
+  let product = Product.get(cmd.id)
+  product.rename(cmd.newName)
 }
 ```
 ::: end
@@ -360,8 +360,8 @@ context Sales has handlers {
 == expanded
 ```ddd
 commandHandler CloseOrder(cmd: CloseOrderCommand): Order or Unsettled {
-  let o = Order.get(cmd.id)
-  let r = o.close()
+  let order = Order.get(cmd.id)
+  let r = order.close()
   match r {
     Order v => { return v }
     Unsettled v => { fail v }
@@ -383,7 +383,7 @@ switch (r.type) {
     break;
   }
 }
-if (handlerResult.type === "Unsettled") throw __rollback;   // 409 problem+json, nothing written
+if (handlerResult.type === "Unsettled") throw rollback;   // 409 problem+json, nothing written
 ```
 ::: end
 
@@ -408,8 +408,8 @@ payload CanResult { allowed: bool }
 query CanCloseTicketQuery { id: Ticket id }
 
 queryHandler canCloseTicket(query: CanCloseTicketQuery): CanResult {
-  let o = Ticket.get(query.id)
-  return CanResult { allowed: can o.close() }
+  let ticket = Ticket.get(query.id)
+  return CanResult { allowed: can ticket.close() }
 }
 // on the api, from routes:
 route GET "/tickets/{id}/can_close" send Support.CanCloseTicketQuery
@@ -419,8 +419,8 @@ route GET "/tickets/{id}/can_close" send Support.CanCloseTicketQuery
 ```ts
 // http/deskApi-routes.ts — GET /tickets/{id}/can_close
 const tickets = new TicketRepository(db, events);
-const o = await tickets.getById(id);
-return httpCtx.json(({ allowed: ((!o.closed)) }) as unknown, 200);
+const ticket = await tickets.getById(id);
+return httpCtx.json(({ allowed: ((!ticket.closed)) }) as unknown, 200);
 ```
 ::: end
 
@@ -473,11 +473,11 @@ route GET "/products/projections/cheapest" send Catalog.ListProductByCheapestQue
 // controls; the route's `sort` defaults to "", i.e. the declared order
 request: { query: z.object({ needle: z.string(), page: …, pageSize: …, sort: z.string().default(""), dir: z.string().default("asc") }) },
 …
-const __query = httpCtx.req.valid("query");
-const query = { needle: __query.needle };
+const queryParams = httpCtx.req.valid("query");
+const query = { needle: queryParams.needle };
 if (!(currentUser.role === "staff")) throw new ForbiddenError("Forbidden: Staff()");
 const products = new ProductRepository(db, events);
-const result = await products.pageCheapest(query.needle, __query.page, __query.pageSize, __query.sort, __query.dir);
+const result = await products.pageCheapest(query.needle, queryParams.page, queryParams.pageSize, queryParams.sort, queryParams.dir);
 
 // <context>/product.repository.ts — a whitelisted `sort` wins, else the declared terms + `id`
 const orderBy = Object.hasOwn(sortColumns, sort)

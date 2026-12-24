@@ -1091,10 +1091,10 @@ calls.  Per-call dispatch:
 
 | DSL form (api) | Lowered to (vitest+fetch) |
 | --- | --- |
-| `api.<aggregate>.create({...})` | `__post(\`${base}/api/<plural>\`, {...})` |
-| `api.<aggregate>.getById(idExpr)` | `__get(\`${base}/api/<plural>/${idExpr}.id\`)` (`.id` auto-appended for known let-bindings) |
-| `api.<aggregate>.<op>(idExpr, body?)` | `__post(\`${base}/api/<plural>/${idExpr}.id/<op_snake>\`, body ?? {})` |
-| `api.<aggregate>.<find>(args)` | `__getQuery(\`${base}/api/<plural>/<find_snake>\`, args)` |
+| `api.<aggregate>.create({...})` | `post(\`${base}/api/<plural>\`, {...})` |
+| `api.<aggregate>.getById(idExpr)` | `get(\`${base}/api/<plural>/${idExpr}.id\`)` (`.id` auto-appended for known let-bindings) |
+| `api.<aggregate>.<op>(idExpr, body?)` | `post(\`${base}/api/<plural>/${idExpr}.id/<op_snake>\`, body ?? {})` |
+| `api.<aggregate>.<find>(args)` | `getQuery(\`${base}/api/<plural>/<find_snake>\`, args)` |
 
 | DSL form (ui — target is react) | Lowered to (Playwright via page objects) |
 | --- | --- |
