@@ -253,6 +253,23 @@ export const messages = {
     `'${p.verb}'.${didYouMean(p.suggestion)} The operation body carries exactly the declared parameters and the backend ` +
     `rejects an unknown key (422), so the call fails for the typo rather than for whatever the ` +
     `test claims to prove. Accepted keys: ${p.known}.`,
+  "loom.e2e-unknown-body-key#record": (p: {
+    slug: unknown;
+    verb: unknown;
+    key: unknown;
+    record: unknown;
+    known: unknown;
+    suggestion?: unknown;
+  }) =>
+    `e2e: 'api.${p.slug}.${p.verb}({…})' sends '${p.key}', which is no field of '${p.record}'.` +
+    `${didYouMean(p.suggestion)} Its fields: ${p.known}.`,
+  "loom.e2e-missing-required-field#record": (p: {
+    slug: unknown;
+    verb: unknown;
+    record: unknown;
+    missing: unknown;
+  }) =>
+    `e2e: 'api.${p.slug}.${p.verb}({…})' omits ${p.missing}, which '${p.record}' requires: the request is refused (422) before the handler runs.`,
   "loom.e2e-unknown-body-key#workflow-run": (p: {
     slug: unknown;
     key: unknown;
@@ -276,6 +293,8 @@ export const messages = {
     `only an optional one ('p: T?') may be left out: a parameter with an '= default' is still ` +
     `required on the wire, because the default is applied in the BODY, not by the request ` +
     `schema. The backend answers 422 without it. Required keys: ${p.known}.`,
+  "loom.e2e-call-arity#row": (p: { root: unknown; slug: unknown; verb: unknown }) =>
+    `e2e: '${p.root}.${p.slug}.${p.verb}(…)' acts on one row and names none. Pass its id first: '${p.root}.${p.slug}.${p.verb}(id, …)'.`,
   "loom.e2e-call-arity": (p: { slug: unknown; verb: unknown; takes: unknown; got: unknown }) =>
     `e2e: 'api.${p.slug}.${p.verb}(…)' takes ${p.takes} argument(s) and got ${p.got}. The ` +
     `request is built from the arguments by position, so a surplus one is never sent. Remove it, ` +

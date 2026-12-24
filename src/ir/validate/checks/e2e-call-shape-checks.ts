@@ -13,10 +13,14 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { nearestName } from "../../../util/edit-distance.js";
 import { UUID_WIRE_PATTERN } from "../../../util/uuid-wire.js";
+import { isRequiredCreateInput } from "../../enrich/wire-projection.js";
 import type { LoomModel, TestStmtIR } from "../../types/loom-ir.js";
 import { eachBody } from "../../util/bodies.js";
+import { canonicalDestroy } from "../../util/canonical-lifecycle.js";
 import { findWorkflowBySlug } from "../../util/e2e-workflow-accessor.js";
+import { requestRecordFor } from "../../util/handler-contracts.js";
 import { apisServedBy, resolveRoutedHandler } from "../../util/routed-handler.js";
 import { walkTestStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -45,7 +49,9 @@ export function validateE2ECallShapes(loom: LoomModel, diags: LoomDiagnostic[]):
     const apis = apisServedBy(target, sys.apis);
     const source = `${sys.name}/${body.decl.name}`;
     for (const stmt of body.stmts) {
-      const calls = apiCalls(stmt);
+      if (body.decl.kind === "ui")
+        for (const call of magicCalls(stmt, "ui")) checkUiRow(call, contexts, source, diags);
+      const calls = magicCalls(stmt, "api");
       for (const call of calls) {
         // A call with no route has no request to be measured against, and a
         // routed handler's arity is its own check.
@@ -61,13 +67,43 @@ export function validateE2ECallShapes(loom: LoomModel, diags: LoomDiagnostic[]):
   });
 }
 
-function apiCalls(stmt: TestStmtIR): MagicCall[] {
+function magicCalls(stmt: TestStmtIR, root: "api" | "ui"): MagicCall[] {
   const out: MagicCall[] = [];
   walkTestStmtExprsDeep(stmt, (e) => {
-    const call = matchMagicCall(e, "api");
+    const call = matchMagicCall(e, root);
     if (call) out.push(call);
   });
   return out;
+}
+
+/** A page object opens one row's page: `ui.orders.getById()` and an operation's
+ *  form name it by their first argument. */
+function checkUiRow(
+  call: MagicCall,
+  contexts: Contexts,
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  if (call.args.length > 0) return;
+  const agg = resolveAggregate(call.slug, contexts)?.agg;
+  const onRow =
+    call.verb === "getById" ||
+    agg?.operations.some((o) => o.visibility === "public" && o.name === call.verb);
+  if (agg && onRow) missingRow("ui", call, source, diags);
+}
+
+function missingRow(
+  root: "api" | "ui",
+  call: MagicCall,
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  diags.push({
+    severity: "error",
+    code: "loom.e2e-call-arity",
+    source,
+    message: diagMessage("loom.e2e-call-arity#row", { root, slug: call.slug, verb: call.verb }),
+  });
 }
 
 function checkCallArguments(
@@ -80,7 +116,10 @@ function checkCallArguments(
   const resolved = resolveAggregate(call.slug, contexts);
   if (!resolved) {
     const wf = findWorkflowBySlug(call.slug, contexts);
-    if (!wf) return;
+    if (!wf) {
+      checkRoutedRecords(call, contexts, apis, source, diags);
+      return;
+    }
     if (call.verb === "instances") checkArity(call, 0, 0, source, diags);
     if (call.verb === "instance") checkArity(call, 1, 1, source, diags);
     return;
@@ -94,10 +133,70 @@ function checkCallArguments(
     checkArity(call, 1, 1, source, diags);
     return;
   }
-  // `api.<agg>.all(<query>)`, unless a routed handler answers that name.
-  if (call.verb === "all" && !resolveRoutedHandler(call.slug, call.verb, contexts, apis)) {
-    checkArity(call, 0, 1, source, diags);
+  // An operation or a destroy acts on one row, named by the first argument.
+  const operation = resolved.agg.operations.some(
+    (o) => o.visibility === "public" && o.name === call.verb,
+  );
+  if (operation || (call.verb === "destroy" && canonicalDestroy(resolved.agg))) {
+    // A bare `all()` is the list read, also beside an operation of that name.
+    if (call.args.length === 0 && call.verb !== "all") missingRow("api", call, source, diags);
+    return;
   }
+  if (checkRoutedRecords(call, contexts, apis, source, diags)) return;
+  if (call.verb === "all") checkArity(call, 0, 1, source, diags);
+}
+
+/** The fields of each record sent to a routed handler: every key is a field of
+ *  the record, and every required field is sent.  True when the call reaches a
+ *  routed handler. */
+function checkRoutedRecords(
+  call: MagicCall,
+  contexts: Contexts,
+  apis: ReturnType<typeof apisServedBy>,
+  source: string,
+  diags: LoomDiagnostic[],
+): boolean {
+  const routed = resolveRoutedHandler(call.slug, call.verb, contexts, apis);
+  if (!routed) return false;
+  for (const [i, b] of routed.bindings.entries()) {
+    const record = requestRecordFor(b.param.type, routed.context);
+    const sent = call.args[i];
+    if (!record || sent?.kind !== "object") continue;
+    const known = record.fields.map((f) => f.name);
+    const unknown = sent.fields.filter((f) => !known.includes(f.name));
+    for (const f of unknown)
+      diags.push({
+        severity: "error",
+        code: "loom.e2e-unknown-body-key",
+        source,
+        message: diagMessage("loom.e2e-unknown-body-key#record", {
+          slug: call.slug,
+          verb: call.verb,
+          key: f.name,
+          record: record.name,
+          known: known.join(", ") || "(none)",
+          suggestion: nearestName(f.name, known),
+        }),
+      });
+    // A misspelled key is also a missing one: report the spelling alone.
+    if (unknown.length > 0) continue;
+    const missing = record.fields.filter(
+      (f) => isRequiredCreateInput(f) && !sent.fields.some((s) => s.name === f.name),
+    );
+    if (missing.length > 0)
+      diags.push({
+        severity: "error",
+        code: "loom.e2e-missing-required-field",
+        source,
+        message: diagMessage("loom.e2e-missing-required-field#record", {
+          slug: call.slug,
+          verb: call.verb,
+          record: record.name,
+          missing: missing.map((f) => `'${f.name}'`).join(", "),
+        }),
+      });
+  }
+  return true;
 }
 
 /** Refuse an argument count outside `min..max`. */
