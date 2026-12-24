@@ -86,6 +86,10 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
           [
             "NODE_ENV",
             RUNTIME_ENV.scrapeToken,
+            // The drizzle adapter's pool; MikroORM keeps its own.
+            ...(args.deployable.persistence === "mikroorm"
+              ? []
+              : [RUNTIME_ENV.dbPoolMax, RUNTIME_ENV.dbPoolTimeoutMs]),
             RUNTIME_ENV.maxBodyBytes,
             RUNTIME_ENV.maxUploadBytes,
           ],

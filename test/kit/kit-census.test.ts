@@ -59,6 +59,10 @@ describe("runtime kit census", () => {
       // The cookie origin check ships with an `auth { oidc }` project; its
       // verbatim-copy check is below.
       if (f === "platform/auth/cookie-origin.ts") continue;
+      // The provider calls ship with it.
+      if (f === "platform/auth/provider.ts") continue;
+      // So does the session cookie, with every project that signs callers in.
+      if (f === "platform/auth/session-cookie.ts") continue;
       // `serve()` ships when the route builders register through it (#7877); the
       // check below pins that nothing ships it.
       if (f === "platform/route.ts") continue;
@@ -145,13 +149,25 @@ language Domain { term T { plural: Ts } }`;
         "../obs/als",
       ),
     );
+    const provider = "d/platform/auth/provider.ts";
+    expect(oidc.get(provider)).toBe(
+      readFileSync(join(root, "platform/auth/provider.ts"), "utf8").replace(
+        "~/platform/obs/als",
+        "../obs/als",
+      ),
+    );
     const app = oidc.get("d/host/app.ts")!;
     expect(app.indexOf("cookieOriginGuard())")).toBeGreaterThan(-1);
     expect(app.indexOf("cookieOriginGuard())")).toBeLessThan(
       app.indexOf('app.use("*", authMiddleware)'),
     );
     const stub = await generateSystemFiles(model(""));
+    for (const f of [oidc, stub])
+      expect(f.get("d/platform/auth/session-cookie.ts")).toBe(
+        readFileSync(join(root, "platform/auth/session-cookie.ts"), "utf8"),
+      );
     expect(stub.has(file)).toBe(false);
+    expect(stub.has(provider)).toBe(false);
     expect(stub.get("d/host/app.ts")).not.toContain("cookieOriginGuard");
   });
 

@@ -265,8 +265,8 @@ class Sweep {
   private readonly people = { A: [] as string[], B: [] as string[] };
   private readonly born = new Map<string, number>();
   private readonly cells = new Map<string, Cell[]>();
-  private readonly findings = new Map<string, Finding>();
-  private readonly idOnly = new Set<string>();
+  private findings = new Map<string, Finding>();
+  private idOnly = new Set<string>();
   private readonly reached = new Set<string>();
   private readonly streams = new Set<string>();
   private readonly sentBy = new Map<string, Set<string>>();
@@ -767,10 +767,34 @@ class Sweep {
           const a = await this.send(caller, req, org, route);
           if (a.status >= 200 && a.status < 300) this.reached.add(route.label);
           const seenAs = org && this.maySwitch(caller) ? { ...caller, tenant: org } : caller;
-          this.judgeAnswer(a, seenAs, req, route.label);
+          await this.judgeRead(a, seenAs, req, route.label);
         }
       }
     }
+  }
+
+  /** Judge the answer of a read.  Entering a tenant leaves an access record
+   *  there, which names the user who came in.  A read enters too, and a read's
+   *  own writes are not looked at otherwise, so a finding is judged again with
+   *  the users the records of the reader's tenant name. */
+  private async judgeRead(
+    a: SweepAnswer,
+    caller: SweepCaller,
+    req: SweepRequest,
+    route: string,
+  ): Promise<void> {
+    const before = { findings: new Map(this.findings), idOnly: new Set(this.idOnly) };
+    this.judgeAnswer(a, caller, req, route);
+    const records = this.facts.accessRecords;
+    if (!records || this.findings.size === before.findings.size) return;
+    const visitors = [...(await this.look())]
+      .filter(([name]) => bareTable(name) === records)
+      .flatMap(([, rows]) => [...rows.values()])
+      .filter((row) => this.stampOf(row) === caller.tenant)
+      .flatMap((row) => markersIn(row.actor));
+    this.findings = before.findings;
+    this.idOnly = before.idOnly;
+    this.judgeAnswer(a, caller, req, route, visitors);
   }
 
   /** Ask every read as each caller a read gate refuses, with the gated rows

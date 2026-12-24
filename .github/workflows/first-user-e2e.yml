@@ -1,0 +1,54 @@
+name: First user (runtime e2e)
+
+# What a first user does, on the stack they get: `ddd new` -> `generate system`
+# -> `docker compose up`, for two starters.  The `crud` one keeps a row across a
+# recorded field addition; the `tenant` one signs in through the bundled
+# Keycloak in Chromium and runs its own `test e2e` suite.
+#
+# Builds each image from the emitted Dockerfile, so it needs no host toolchain
+# beyond docker + compose and the Playwright Chromium.
+on:
+  # Nightly run on main only: this leg is neither per-PR nor in the merge queue
+  # (docs/ci-gating.md, "Post-merge net").
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  first-user-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    name: first-user-e2e
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Restore the last toolchain build (incremental tsc)
+        uses: ./.github/actions/restore-loom-build
+      - name: Install Loom toolchain
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run first-user e2e
+        run: npm run test:first-user-e2e -- --reporter=verbose
+
+      - name: Surface failure context
+        if: failure()
+        run: |
+          echo "## First-user e2e failed" >> $GITHUB_STEP_SUMMARY
+          echo '' >> $GITHUB_STEP_SUMMARY
+          echo 'A starter from `ddd new` failed on compose; the run step above has the failing step and, when boot failed, the compose logs.' >> $GITHUB_STEP_SUMMARY

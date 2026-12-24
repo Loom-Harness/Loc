@@ -16,6 +16,7 @@ import {
   findUsesCurrentUser,
 } from "../../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
+import { directParentName } from "../../../ir/util/containment-parent.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
@@ -343,7 +344,10 @@ export function renderMikroDocumentRepository(
     ...agg.parts.flatMap((p) => [entityToDocFn(p, ctx), ""]),
     entityFromDocFn(agg, true, agg.name, ctx),
     "",
-    ...agg.parts.flatMap((p) => [entityFromDocFn(p, false, agg.name, ctx), ""]),
+    ...agg.parts.flatMap((p) => [
+      entityFromDocFn(p, false, directParentName(agg, p.name, agg.name), ctx),
+      "",
+    ]),
   );
 
   const bodyScan = blankTsLiterals(body);
