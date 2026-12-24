@@ -29,7 +29,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the requested organization context is outside the caller's organization scope",
         "instance": "/api/notes",
         "status": 403,
         "title": "Forbidden",
@@ -43,7 +43,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the requested organization context is outside the caller's organization scope",
         "instance": "/api/notes",
         "status": 403,
         "title": "Forbidden",
@@ -151,7 +151,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the requested organization context is outside the caller's organization scope",
         "instance": "/api/notes",
         "status": 403,
         "title": "Forbidden",
@@ -165,7 +165,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the requested organization context is outside the caller's organization scope",
         "instance": "/api/projections/note_touches/{id}",
         "status": 403,
         "title": "Forbidden",
