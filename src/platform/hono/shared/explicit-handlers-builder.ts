@@ -49,7 +49,12 @@ import {
   tsImportSlot,
 } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
-import { barrel, dispatchModule, NODE_MODULES } from "../../../generator/typescript/layout.js";
+import {
+  apiFiles,
+  barrel,
+  dispatchModule,
+  NODE_MODULES,
+} from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { HatchHost } from "../../../ir/plan/handler-hatch.js";
 import { type ResourceCalls, resourceCalls } from "../../../ir/plan/index.js";
@@ -245,5 +250,5 @@ export function buildExplicitRoutesFile(
     "",
     ...body,
   ];
-  return dropUnusedModuleDecls(declareLocals(`${lines.join("\n")}\n`, undefined));
+  return dropUnusedModuleDecls(declareLocals(`${lines.join("\n")}\n`, apiFiles(api.name).routes));
 }

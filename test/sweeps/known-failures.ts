@@ -126,12 +126,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
       "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,DeliveryTarget,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,OutboxClaim,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError}",
     ],
   },
-  {
-    issue: "#8065",
-    what: "an author's type named like one the bus also holds",
-    error: /^(?:c\/bus)\.ts:\d+ TS\d+ /,
-    cells: ["landing/commandRecord.{BusRequest,NodePgDatabase}"],
-  },
 
   // ── React on shadcn ─────────────────────────────────────────────────────
   {
