@@ -175,7 +175,7 @@ language Domain { term Order { plural: Orders } }
     "queryProjection",
   ];
   const slotsOf = async (src: string) => {
-    const sys = (await buildLoomModel(src)).systems[0]!;
+    const sys = theSystem(await buildLoomModel(src));
     const contexts = sys.subdomains.flatMap((x) => x.contexts);
     const planned = httpEntries(entrySurface({ deployable: sys.deployables[0]!, contexts, sys }));
     const mounted = mountedRoutes("node", deployableFiles(await generateSystemFiles(src), "d"));
