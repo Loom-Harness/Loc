@@ -129,14 +129,14 @@ export function needsController(
  * `use<X>List()` hook calls + imports in the form component, plus
  * the option-label resolution (each target's `display`-marked field).
  *
- * `pickersOnly` leaves out a target no field reads: a scalar reference whose target
- * has no `display` renders as a text input, not a picker. */
+ * `pickersOnly` leaves out a target no field reads: a single reference whose
+ * target has no `display` renders as a text input, not a picker. */
 export function idTargetsInFields<A extends PickerTarget>(
   fields: { type: TypeIR }[],
   ctx: AnyTypeScope,
   aggregatesByName: ReadonlyMap<string, A>,
   payloadFields?: PayloadFieldsOf,
-  pickersOnly = false,
+  pickersOnly = true,
 ): A[] {
   const seen = new Set<string>();
   const out: A[] = [];
