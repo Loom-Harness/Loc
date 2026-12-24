@@ -10,8 +10,8 @@ Three interim forms remain, and each has the slice that closes it:
 
 | Interim | Why it is there | Closed by |
 |---|---|---|
-| `save(row: Order \| ChangedOrder)` takes the class instance | bodies still save the row they called an operation on | W4 converts the bodies, W8 drops the class from the type |
-| `StoredOrder` is the instance and the read-only row at once | bodies still call `order.ship(…)` | W4 converts the bodies, W8 narrows loads to `LoadedOrder` |
+| `save(row: Order \| ChangedOrder)` takes the class instance | bodies still save the row they called an operation on | W4 converts the bodies, W6 drops the class from the type |
+| `StoredOrder` is the instance and the read-only row at once | bodies still call `order.ship(…)` | W4 converts the bodies, W6 narrows loads to `LoadedOrder` |
 | A gate's `exists` opens the asked repository with a cast handle: `new SealRepository(db as never, events)` | a repository still takes `db`, not `work` | step 10's repository conversion: the gate passes `work`, and `existsHandle: "db as never"` goes from `gates-builder.ts` |
 
 `insert` still calls `save`. In W4 `insert` only inserts and `save` only updates, where
@@ -84,10 +84,10 @@ stays the same unless the row says otherwise.
 | W4a | The statement target: gates, `factory-let`, `op-call`, `repo-delete`, `saveBefore`; `ownCopies` uses `isOrder`. **Fixes #8109** | `workflow-builder.ts` | W1b, W1c, the #8111 fix, step 4, and the lanes before it on these files |
 | W4b | The save lines of the four handler and route emitters | `workflow-builder.ts`, `explicit-handlers-builder.ts` | W4a. The audit row a handler inserts after `save` belongs to step 4; converting before it would do those lines twice |
 | W5 | Derived routes, if any are left | `routes-builder.ts` | W4, the dead-routes removal |
-| W6 | Hand-written handlers get `work` and the read-only row. **Breaks them once** (owner, decision 5), in one train with change A's exits; fixes #8101 | `hatch-wrapper.ts`, the stub, `docs/extern.md` | W4, A1 |
 | W7 | Seeds, observers, generated tests. The gated create of an event-sourced aggregate is new behaviour: its own fixture and head | `emit/seed.ts`, `emit/integration-tests.ts`, `emit/aggregate.ts` | W4, #7822 |
+| W6 | Hand-written handlers get `work` and the read-only row. **Breaks them once** (owner, decision 5), A1's result half lands before it; fixes #8101. Takes the narrowing with it: `save` takes only `ChangedOrder`, reads answer `LoadedOrder`, `delete` goes; and the import check of hand-written files (#8523) | `hatch-wrapper.ts`, the stub, `docs/extern.md`, the repositories, `src/cli` | W7, A1 |
 | W7b | A body moves out of its entry's file and receives `work` | the workflow and handler builders | with step 6 and ARCHB6 |
-| W8 | Close it: `LoadedOrder` only, `delete` and the unmarked `save` go, the class and the caller makers join the restricted table, no generated body casts a row, the CLI checks hand-written files. Proof: undo each conversion in turn, and `tsc` or the generator must refuse it | repositories, the W2 table, `src/cli` | all of the above on `main` |
+| W8 | Close it: the class and the caller makers join the restricted table, no generated body casts a row, the censuses this makes needless retire. Proof: undo each conversion in turn, and `tsc` or the generator must refuse it | the W2 table | all of the above on `main` |
 
 Every slice carries: wire goldens unchanged on both adapters, `exists-gate-in-transaction`
 green, `npm run test:leaks` with no new finding, the corpus `tsc` leg, and its numbers on #7878.
@@ -109,13 +109,15 @@ write (`src/ir/enrich/exists-reads.ts`).
 4. REC1's decision record D-GATED-WRITES (77804c66ca) lands here, every snippet checked
    against emitted code; its paragraphs on hand-written handlers land with W6.
 
-### W6: proposed on #7878 (comment 8042589297), for ARCHLEAD to decide
+### W6: decided on #7878 (comment 8042589297)
 
 - W6 comes after W7 and takes over W8's narrowing of the repositories (`save` takes only
   `ChangedOrder`, reads answer `LoadedOrder`, `delete` goes). Otherwise hand-written files
   break at W6 and again at W8.
 - `generate system` judges hand-written files with the restricted-imports table and refuses
-  (#8523); no lint rule in the generated project.
+  (#8523); no lint rule in the generated project. It refuses a cast to a marked row type by
+  name too. The owner confirms the sentence in D-NO-READ-BACK when W6 is scheduled.
+- W8 is then only the close: deletions, and the censuses that retire.
 
 ### What W6 leaves alone
 
