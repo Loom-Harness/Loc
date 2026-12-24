@@ -115,10 +115,6 @@
       "why": "a count holds no value of a row"
     },
     {
-      "what": "a read that asks for a gated row with a value of the caller's own",
-      "why": "the sweep does not guess the value, so the answer is no either way"
-    },
-    {
       "what": "an uploaded file that no row names",
       "why": "nothing in the model says whose it is, so no caller is wrong to read it"
     },
