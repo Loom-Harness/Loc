@@ -34,7 +34,8 @@ import {
 } from "../../_channels/bindings.js";
 import { CHANNEL_CONSUMER, CHANNEL_RECONNECT } from "../../_channels/delivery-policy.js";
 import { decodeField, type WireValueObjectFields } from "../../_channels/wire-codec.js";
-import { jsGlobal, tsImportSlot } from "../../_imports/ts.js";
+import { ref } from "../../_imports/symbol.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { freshName, TS_RUNTIME } from "../../_symbols/plan.js";
 import { tsEnvelopeInstant } from "../codec-spelling.js";
 import { authModule, barrel, obsModule } from "../layout.js";
@@ -390,6 +391,10 @@ export function renderChannelsModule(
             `  let chPromise: Promise<${TT.amqp}.Channel> | null = null;`,
             "  let closing = false;",
             "  let reconnecting = false;",
+            "  // Consume callbacks run in the async context their connection was",
+            "  // dialled in.  Any caller may re-dial (the relay, inside its",
+            "  // transaction), so every dial runs in the context this was built in.",
+            `  const atBoot = ${ref(tsNamed("node:async_hooks", "AsyncLocalStorage"))}.snapshot();`,
             "  // Every live subscription — re-attached to a fresh channel when the broker",
             "  // comes back, so a broker restart never needs a service restart.",
             "  const subscriptions: Subscription[] = [];",
@@ -403,7 +408,7 @@ export function renderChannelsModule(
             "  };",
             `  const channel = (): Promise<${TT.amqp}.Channel> => {`,
             "    if (!connPromise || !chPromise) {",
-            `      const conn = ${T.amqp}.connect(url);`,
+            `      const conn = atBoot(() => ${T.amqp}.connect(url));`,
             "      connPromise = conn;",
             "      const ch = conn.then(async (c) => {",
             "        // A dropped connection must not crash the process: forget it and",
