@@ -47,7 +47,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "SpanKind",
     "ATTR_SERVICE_NAME",
     "AdapterNotImplementedError",
-    "AggregateNotFoundError",
     "Answer",
     "AnyPgColumn",
     "Array",
@@ -102,7 +101,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Decimal",
     "DisallowedError",
     "Document",
-    "DomainError",
     // obs/query-error.ts patches drizzle's error class; that unit binds no model name.
     "DrizzleQueryError",
     "Element",
@@ -229,7 +227,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Uppercase",
     "User",
     "UserClaims",
-    "UuidString",
     "ValueObjectInvariantError",
     "ValueObjects",
     "WeakMap",

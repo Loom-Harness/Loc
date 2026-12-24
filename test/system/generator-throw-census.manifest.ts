@@ -1740,6 +1740,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "An aggregation projection `where` Drizzle cannot lower. Every shape the target-neutral predicate oracle admits renders here: test/system/predicate-position-census.test.ts measures each position × adapter × shape and fails on a crash.",
   },
+  "src/platform/hono/shared/projection-query-routes-builder.ts#emitQueryProjectionRoute": {
+    invariant:
+      "The repository arm is reached only by a query-time projection with an aggregate source, and synthProjectionFinds returns one find per such projection of that source, named by the same stem. (src/generator/typescript/projection-finds.ts)",
+  },
   "src/platform/hono/shared/projection-query-routes-builder.ts#groupKeyExpr": {
     invariant:
       "GROUP_KEY_TRANSFORM_INTRINSIC maps the only transform to 'datetime.startOfDay', which DRIZZLE_INTRINSIC_SQL defines. (src/ir/util/projection-aggregate.ts:135-137; src/generator/typescript/repository-find-predicate.ts:88)",

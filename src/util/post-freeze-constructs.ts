@@ -263,6 +263,10 @@ export type PostFreezeConstruct =
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
   | "mask:projectionRow@projection"
+  /** A projection `join` whose key is on an earlier join's row (`join Region as
+   *  r on c.region`), which no backend rendered before
+   *  (`src/ir/util/join-read.ts`). */
+  | "join:chained@projection"
   /** A payload-family record flowing into another one with the same fields
    *  (`structuralCrossings`, `src/ir/plan/structural-crossings.ts`): a frozen
    *  backend's host types keep the two records apart. */
@@ -336,6 +340,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:settle@e2e",
   "stmt:ignoring@create",
   "tenancy:several@system",
+  "join:chained@projection",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack
