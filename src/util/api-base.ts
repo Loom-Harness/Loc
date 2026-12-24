@@ -21,6 +21,9 @@ export const API_BASE_PATH = "/api";
  *  and its key, derived wherever one is answered. */
 export const FILES_PATH = `${API_BASE_PATH}/files`;
 
+/** Where a frozen backend mounts the same routes: at the root. */
+export const ROOT_FILES_PATH = "/files";
+
 /** `/api/` — leading + trailing slash, for backends that combine a relative
  *  route segment (ASP.NET `[Route("api/widgets")]`, FastAPI `prefix="/api"`). */
 export function apiRoutePrefix(): string {

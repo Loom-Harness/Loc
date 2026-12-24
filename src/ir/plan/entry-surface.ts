@@ -24,6 +24,7 @@ import {
   FILES_PATH,
   GATEWAY_APPS_PATH,
   GATEWAY_HEALTH_PATH,
+  ROOT_FILES_PATH,
 } from "../../util/api-base.js";
 import { snake } from "../../util/naming.js";
 import { RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
@@ -733,10 +734,12 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   }
 
   // File routes: a hosted File-bearing aggregate over an objectStore the
-  // deployable binds.  They sit at the root, outside the api base.
+  // deployable binds.  A live backend serves them under the api base like every
+  // other domain route.
   if (servesFiles(d, contexts, sys)) {
-    http("fileUpload", "post", FILES_PATH);
-    http("fileDownload", "get", `${FILES_PATH}/{key}`, {
+    const filesPath = live ? FILES_PATH : ROOT_FILES_PATH;
+    http("fileUpload", "post", filesPath);
+    http("fileDownload", "get", `${filesPath}/{key}`, {
       rowScopes: fileHolderTargets(contexts),
       checks: [{ step: "load" }],
     });
