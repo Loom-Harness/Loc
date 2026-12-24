@@ -45,6 +45,10 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.migration-name-invalid": "../mcp.md#the-loom_-tool-catalog",
   "loom.migration-unique-on-existing-table":
     "../migrations.md#a-unique-index-on-a-populated-table--loommigration-unique-on-existing-table",
+  "loom.migration-stored-json":
+    "../migrations.md#data-stored-as-json-changes-like-a-column--loommigration-stored-json",
+  "loom.migration-shared-table-rows":
+    "../migrations.md#a-shared-tables-subtypes--loommigration-shared-table-rows",
   "loom.migration-stored-event":
     "../migrations.md#a-stored-event-changes-only-compatibly--loommigration-stored-event",
   "loom.migration-projection-column-start": "../migrations.md#a-new-field-on-a-folded-projection",

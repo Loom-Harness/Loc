@@ -127,6 +127,15 @@ event TypeChanged { item: Item id, type: Kind }     // error: loom.reserved-even
 event TypeChanged2 { item: Item id, itemType: Kind } // fine
 ```
 
+A union value carries its variant's name under the same key, beside the variant's own fields, and a problem document carries its URI there. So an `error` may not declare a field named `type`, and neither may a record, value object or aggregate that is a variant of a union (`loom.reserved-union-field`). A record that is no variant may.
+
+```ddd
+error OutOfStock { type: string }                    // error: loom.reserved-union-field
+error OutOfStock2 { kind: string }                   // fine
+payload Tag { type: string }                         // fine, until a union lists it
+commandHandler Pick(c: PickCommand): Tag or Missing extern;  // error: loom.reserved-union-field
+```
+
 One context name is refused under the same code for a different reason: `context permissions` would make `permissions.<name>` read two ways, since `<Context>.permissions.<name>` is the qualified spelling of a context's permission. That entry is language ambiguity, not a generated-code clash, so it carries no target.
 
 Otherwise the rule covers type names only. Any other field, parameter, operation or enum value named like a target keyword is escaped per backend instead (`class` → `class_`), never refused, and no other context or module name is in the table.

@@ -116,11 +116,9 @@ export type ExprIR =
         args: ExprIR[];
         receiverType: TypeIR;
         isCollectionOp: boolean;
-        /** Set when `member` is a recognised test-assertion matcher
-         *  (`toBe`/`toHaveText`/`toBeVisible`/…) — a built-in "intrinsic"
-         *  the type system knows and each backend lowers to its native test
-         *  library (Playwright/vitest/xUnit/ExUnit).  Resolved here so
-         *  backends switch on the flag rather than re-recognising names. */
+        /** Set when `member` is a recognised test-assertion matcher (`toBe`/`toHaveText`/…):
+         *  each backend lowers it to its native test library, and switches on this flag
+         *  rather than re-recognising names. */
         isIntrinsicMatcher?: boolean;
         /** `toThrow(precondition)` / `toThrow(invariant)` — the failure RUNG the
          *  matcher pins, carried from the grammar's `ThrowKind` slot.  It is not
@@ -208,6 +206,9 @@ export type ExprIR =
     | {
         kind: "object";
         fields: { name: string; value: ExprIR }[];
+        /** The optional fields a constructed `command` leaves out: they stay absent (a partial
+         *  update keeps their stored value), not `null`.  A typed record declares them. */
+        absent?: { name: string; type: TypeIR }[];
       }
     | {
         /** Bracketed list literal — `[expr, expr, ...]`.  Produced by

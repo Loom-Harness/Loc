@@ -596,9 +596,11 @@ function mikroArrayToJs(elementMikroType: string): string {
     case "bigint":
       return "(i) => +i";
     case "boolean":
-      return '(i) => i === true || i === "t" || i === "true"';
+      return '(i: string | boolean) => i === true || i === "t" || i === "true"';
     case "datetime":
-      return "(i) => (i instanceof Date ? i : new Date(i))";
+      // Postgres text (`0001-01-01 00:00:00+00`) read as ISO 8601: `new Date`
+      // takes the text itself for a two-digit-year spelling below year 0100.
+      return '(i: string | Date) => (i instanceof Date ? i : new Date(i.replace(" ", "T").replace(/([+-]\\d\\d)$/, "$1:00")))';
     default:
       return "";
   }

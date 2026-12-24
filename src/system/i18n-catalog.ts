@@ -215,6 +215,7 @@ export function buildMessageCatalog(sys: EnrichedDeclaredSystemIR): Record<strin
         flashOnCustomSubmit: formats.has("heex"),
         authGate: uiDrawsAuthGate(sys, ui),
         sessionView: uiDrawsSessionView(sys, ui),
+        signInNotice: authUiDeployables(sys, ui).some((d) => deployableUiFormat(d) === "tsx"),
         crashPanel: uiDrawsCrashPanel(sys, ui),
         liveProblems: formats.has("tsx"),
         fallbackLabels: formats.has("heex"),

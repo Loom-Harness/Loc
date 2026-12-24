@@ -50,6 +50,7 @@ export type MemberExpr = Extract<ExprIR, { kind: "member" }>;
 export type MethodCallExpr = Extract<ExprIR, { kind: "method-call" }>;
 export type CallExpr = Extract<ExprIR, { kind: "call" }>;
 export type NewExpr = Extract<ExprIR, { kind: "new" }>;
+export type ObjectExpr = Extract<ExprIR, { kind: "object" }>;
 export type UnaryExpr = Extract<ExprIR, { kind: "unary" }>;
 export type BinaryExpr = Extract<ExprIR, { kind: "binary" }>;
 export type TernaryExpr = Extract<ExprIR, { kind: "ternary" }>;
@@ -190,7 +191,7 @@ export interface ExprTarget<Ctx extends ExprCtxBase> {
    *  renders under the enclosing `ctx` unchanged. */
   lambdaBodyCtx?(param: string, ctx: Ctx): Ctx;
   newPart(fields: RenderedField[], e: NewExpr, ctx: Ctx): string;
-  object(fields: RenderedField[]): string;
+  object(fields: RenderedField[], e: ObjectExpr): string;
   unary(op: UnaryExpr["op"], operand: string, e: UnaryExpr, ctx: Ctx): string;
   /** `ctx` lets a leaf qualify a framework reference it writes (.NET: the
    *  `Guid.Parse` of a `this.id == <string>` lift, `global::`-qualified when a
@@ -352,7 +353,10 @@ export function renderExprWith<Ctx extends ExprCtxBase>(
         ctx,
       );
     case "object":
-      return t.object(e.fields.map((f) => ({ name: f.name, value: r(f.value) })));
+      return t.object(
+        e.fields.map((f) => ({ name: f.name, value: r(f.value) })),
+        e,
+      );
     case "paren":
       return `(${r(e.inner)})`;
     case "unary":
@@ -892,7 +896,10 @@ export function renderExprWithMarks<Ctx extends ExprCtxBase>(
     case "object": {
       const fields = e.fields.map((f) => ({ name: f.name, value: rm(f.value) }));
       return compose(
-        t.object(fields.map((f) => ({ name: f.name, value: f.value.text }))),
+        t.object(
+          fields.map((f) => ({ name: f.name, value: f.value.text })),
+          e,
+        ),
         fields.map((f) => f.value),
       );
     }

@@ -136,6 +136,13 @@ export const messages = {
     `event '${p.event}' declares a field named 'type', which every emitted event already ` +
     `carries: it holds the event's name and tells events apart on the wire.  Rename the field ` +
     `(\`kind\`, \`${String(p.event).replace(/^[A-Z]/, (c) => c.toLowerCase())}Type\`).`,
+  "loom.reserved-union-field": (p: { name: unknown }) =>
+    `'${p.name}' is a variant of a union and has a field named 'type', which a union value already ` +
+    `carries: it holds the variant's name.  Rename the field (\`kind\`), or make the variant a ` +
+    `record that leaves it out.`,
+  "loom.reserved-union-field#error": (p: { name: unknown }) =>
+    `error '${p.name}' declares a field named 'type', which its answer already carries: it holds ` +
+    `the variant's name in a result, and the problem's URI on the wire.  Rename the field (\`kind\`).`,
   "loom.reserved-type-name#planned": (p: { keyword: unknown; name: unknown }) =>
     `${p.keyword} '${p.name}' takes the name of a built-in type planned after version 1, so the ` +
     `name would read two ways once it ships. Rename the declaration.`,

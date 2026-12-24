@@ -411,6 +411,39 @@ export function checkControlledModalOpForm(
   }
 }
 
+/** `OperationForm` reads one of three shapes: `of: <Agg>, op: <operation>`,
+ *  `<record>.<operation>` or `<Api>.<operation>`.  Any other (`of:
+ *  Order.update`) renders no form on any frontend, so it is refused. */
+export function checkOperationFormShape(
+  host: PageIR | ComponentIR,
+  where: string,
+  diags: LoomDiagnostic[],
+): void {
+  for (const root of walkerRenderedExprs(host)) {
+    walkRenderedPrimitives(root, (e) => {
+      if (e.name !== "OperationForm") return;
+      const named = (name: string): ExprIR | undefined => e.args[(e.argNames ?? []).indexOf(name)];
+      const target = positionalArgsOf(e)[0];
+      const byName = named("of")?.kind === "ref" && named("op")?.kind === "ref";
+      const byRecord = target?.kind === "member" && target.receiver.kind === "ref";
+      const byApi =
+        target?.kind === "call" && target.callKind === "page-api-op" && !!target.pageApiOp.bare;
+      if (byName || byRecord || byApi) return;
+      diags.push({
+        severity: "error",
+        code: "loom.page-primitive-arg-invalid",
+        message: diagMessage("loom.page-primitive-arg-invalid", {
+          name: e.name,
+          expected:
+            "`of: <Aggregate>, op: <operation>`, `<record>.<operation>` or `<Api>.<operation>`",
+        }),
+        source: where,
+        origin: e.origin ?? host.origin,
+      });
+    });
+  }
+}
+
 /** Reject positionals no pack renders.  One diagnostic per (host, primitive):
  *  a body over-filling `Stat` twice made one mistake. */
 

@@ -48,10 +48,10 @@ import {
   isValueObject,
 } from "../generated/ast.js";
 import {
+  containmentType,
   envForNode,
   isAssignable,
   resolveTypeRef,
-  T,
   type Ty,
   typeOf,
   typeToString,
@@ -338,9 +338,7 @@ export function recordFieldTypes(decl: ValueObject | EntityPart | PayloadDecl): 
     if (isProperty(m)) {
       out.set(m.name, resolveTypeRef(m.type));
     } else if (isContainment(m)) {
-      const part = m.partType?.ref;
-      const el = part ? T.record(part) : T.unknown;
-      out.set(m.name, m.collection ? T.array(el) : el);
+      out.set(m.name, containmentType(m));
     }
   }
   return out;

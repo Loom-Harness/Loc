@@ -15,6 +15,8 @@ system Demo {
         note: string?
         tags: string[]?
         addr: Addr?
+        contains seal: Seal?
+        entity Seal { mark: string }
         ${members}
       }
     }
@@ -33,6 +35,7 @@ describe("loom.nullable-receiver", () => {
     ["a scalar property", "derived len: int = note.length"],
     ["an intrinsic call", "derived up: string = note.toUpper()"],
     ["a value-object field", "derived city: string = addr.city"],
+    ["a contained part's field", "derived mark: string = seal.mark"],
     ["a collection op", "derived n: int = tags.count"],
     ["a field read through `this`", "derived len: int = this.note.length"],
   ])("refuses %s on a `T?` receiver", async (_what, member) => {
@@ -43,6 +46,8 @@ describe("loom.nullable-receiver", () => {
     ["a guarded name", "derived len: int = note != null ? note.length : 0"],
     ["a guarded `this` path", "derived len: int = this.note != null ? this.note.length : 0"],
     ["a guarded value-object read", 'derived city: string = addr != null ? addr.city : ""'],
+    ["a guarded contained part", 'derived mark: string = seal != null ? seal.mark : ""'],
+    ["an optional part cleared with null", "operation unseal() { seal := null }"],
     ["the null branch of `== null`", "derived len: int = note == null ? 0 : note.length"],
     ["a later `&&` operand", "derived some: bool = note != null && note.length > 0"],
     ["a later `||` operand", "invariant note == null || note.length <= 10"],

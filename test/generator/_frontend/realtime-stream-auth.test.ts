@@ -153,8 +153,8 @@ describe("realtime SSE stream carries the api client's credential (M-T4.12)", ()
     const all = await generateSystemFiles(authedSystem("react"));
     const oidc = all.get("backend/platform/auth/oidc.ts") ?? "";
     expect(oidc).not.toBe("");
-    expect(oidc).toContain('const cookies = req.headers.get("cookie");');
-    expect(oidc).toContain('if (pair.slice(0, eq).trim() !== "session") continue;');
+    // The reader itself runs in `test/kit/node-session-cookie.test.ts`.
+    expect(oidc).toContain('return sessionToken(req.headers.get("cookie"));');
   });
 });
 

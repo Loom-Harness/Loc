@@ -14,6 +14,7 @@ import { createDddServices } from "../language/ddd-module.js";
 import type { Model } from "../language/generated/ast.js";
 import { loadProject } from "../language/project-loader.js";
 import type { DesignPackInspector } from "../util/design-pack-defects.js";
+import { InputError } from "./input-error.js";
 import { printAstDiagnostics, printIrDiagnostics, printSummary } from "./report.js";
 
 /** What the CLI host offers phase ⑦ beyond the model: a disk-backed reader
@@ -51,7 +52,7 @@ export async function loadDocuments(
   const services = createDddServices(NodeFileSystem);
   const absolute = path.resolve(entryFile);
   if (!fs.existsSync(absolute)) {
-    throw new Error(`File not found: ${absolute}`);
+    throw new InputError(`File not found: ${absolute}`);
   }
   const uri = URI.file(absolute);
   const { LangiumDocuments, LangiumDocumentFactory } = services.shared.workspace;

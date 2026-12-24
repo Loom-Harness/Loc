@@ -5,6 +5,7 @@ import { applyPatches, validateDocuments } from "../../api/index.js";
 import type { CheckSource } from "../../api/rename-check.js";
 import type { ModelPatch } from "../../language/model-patch.js";
 import { importingEntries } from "../importers.js";
+import { InputError } from "../input-error.js";
 import { loadDocuments, withJsonStdout } from "../project.js";
 
 /**
@@ -16,7 +17,7 @@ import { loadDocuments, withJsonStdout } from "../project.js";
 async function runPatch(file: string, patchesFile: string, options: { json?: boolean }) {
   const absolute = path.resolve(file);
   if (!fs.existsSync(absolute)) {
-    throw new Error(`File not found: ${absolute}`);
+    throw new InputError(`File not found: ${absolute}`);
   }
   const source = fs.readFileSync(absolute, "utf8");
   const raw =

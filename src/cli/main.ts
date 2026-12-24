@@ -1,4 +1,5 @@
 import { installFsBackendSource } from "../platform/fs-discovery.js";
+import { isInputError } from "./input-error.js";
 import { buildProgram } from "./program.js";
 import { InvalidModelError } from "./project.js";
 
@@ -25,6 +26,8 @@ await installFsBackendSource(process.cwd()).catch((err) => {
 });
 
 program.parseAsync(process.argv).catch((err) => {
-  console.error(err instanceof InvalidModelError ? err.message : err);
+  // A fault of the CLI keeps its stack; a mistake of the caller's does not.
+  if (err instanceof InvalidModelError) console.error(err.message);
+  else console.error(isInputError(err) ? `ddd: ${err.message}` : err);
   process.exit(1);
 });

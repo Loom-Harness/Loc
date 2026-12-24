@@ -59,6 +59,7 @@ import {
   operationCallName,
   routeSlot,
 } from "../util/api-surface.js";
+import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import {
   type ContractResponse,
   type ContractResponseField,
@@ -1026,12 +1027,22 @@ function operationFacts(
   serverOnlyRole: boolean,
 ): OperationFacts {
   const domain = op.operation;
-  if (!domain) return {};
+  if (!domain) {
+    // Create and DELETE are lifted without their members; the member's gate
+    // still decides whether a client offers it.
+    const member = !agg
+      ? null
+      : op.kind === "create"
+        ? canonicalCreate(agg)
+        : op.kind === "destroy"
+          ? canonicalDestroy(agg)
+          : null;
+    const gates = member ? clientActionGates(member, serverOnlyRole) : undefined;
+    return gates ? { clientGates: gates } : {};
+  }
   const optional = [...maskedPatchParams(domain)];
   const clientGates =
-    op.kind === "operation" || op.kind === "destroy"
-      ? clientActionGates(domain, serverOnlyRole)
-      : undefined;
+    op.kind === "operation" ? clientActionGates(domain, serverOnlyRole) : undefined;
   const paramDefaults =
     op.kind === "operation"
       ? domain.params.flatMap((p) => (p.default ? [{ name: p.name, value: p.default }] : []))

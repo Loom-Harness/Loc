@@ -56,10 +56,12 @@ import { HOOK_CONTRACT_NOTE } from "../../_hatch-note.js";
 import { domainFloorCode, nodeRulePointer } from "../../_i18n/domain-floor.js";
 import { floorRuleText } from "../../_i18n/rule-text.js";
 import { tsImportSlot } from "../../_imports/ts.js";
+import { numericEncode } from "../../_numeric/target.js";
 import { provenancedEntries } from "../../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { constructionSeededFields } from "../../construction-default.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
+import { TS_NUMERIC } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
 import {
@@ -419,7 +421,7 @@ function foldStartExpr(f: FieldIR): string | undefined {
 const FOLD_ZERO: Readonly<Record<FoldRowZero, () => string>> = {
   int: () => "0",
   decimal: () => "0",
-  money: () => `new ${T.Decimal}(0)`,
+  money: () => numericEncode(TS_NUMERIC, "money", "repo-read", "0"),
   bool: () => "false",
   string: () => '""',
   list: () => "[]",
@@ -1223,7 +1225,9 @@ function renderEntity(
             ? [
                 "",
                 `  private ${createBodyName}(${[
-                  ...e.createParams.map((p) => `${p.name}: ${renderTsType(p.type)}`),
+                  ...e.createParams.map(
+                    (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`,
+                  ),
                   ...(e.createUsesUser ? [`currentUser: ${TT.User}`] : []),
                 ].join(", ")}): void {`,
                 renderTsStatements(e.createBody, emitProvenance, {

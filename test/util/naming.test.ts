@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   escapeCsharpIdent,
   escapeElixirIdent,
@@ -45,6 +45,10 @@ describe("naming — snake", () => {
 });
 
 describe("naming — plural", () => {
+  // The dictionary is module state the toolchain fills, and test files share a
+  // worker, so each case starts from an empty one.
+  beforeEach(() => setDeclaredPlurals(new Map()));
+
   it("answers a name as written when the dictionary has no term for it", () => {
     for (const name of ["category", "day", "Box", "church", "order"]) {
       expect(plural(name)).toBe(name);

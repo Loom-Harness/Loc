@@ -5,6 +5,7 @@ import { renderPgStep } from "../../src/generator/sql-pg.js";
 import { systemTablesOf } from "../../src/ir/plan/system-tables.js";
 import type {
   ColumnShape,
+  ColumnType,
   MigrationStep,
   SchemaSnapshot,
   TableShape,
@@ -1974,12 +1975,33 @@ describe("applyDestructivePolicy — NULL→NOT-NULL flips (M-T2.3)", () => {
     expect(out[0]).toMatchObject({ outsideTransaction: true, setNotNull: true });
   });
 
-  it("under --allow-destructive an unbackfilled flip carries the TODO marker", () => {
-    const out = applyDestructivePolicy([flip], emptyBaseline, {
-      allowDestructive: true,
-      module: "Sales",
-    });
-    expect(out.map((s) => s.op)).toEqual(["sqlComment", "alterColumnNullable"]);
+  it("refuses an unbackfilled flip under --allow-destructive too, and says what to write", () => {
+    const refused = (fieldOf?: () => string) => () =>
+      applyDestructivePolicy([flip], emptyBaseline, {
+        allowDestructive: true,
+        module: "Sales",
+        ...(fieldOf ? { fieldOf } : {}),
+      });
+    expect(refused(() => "Order.status")).toThrow(MigrationBackfillRequiredError);
+    expect(refused(() => "Order.status")).toThrow(
+      'migration "backfill-status" { Order.status := <value> }',
+    );
+    // A part's column, or a value object's member, no backfill can name.
+    expect(refused()).toThrow(
+      'sql before "UPDATE orders SET status = <value> WHERE status IS NULL"',
+    );
+  });
+
+  it("accepts the flip once a `sql before` statement of the generation names the column", () => {
+    const withSql = (sql: string) => () =>
+      applyDestructivePolicy([flip], emptyBaseline, {
+        allowDestructive: false,
+        module: "Sales",
+        sqlBefore: () => [sql],
+      });
+    expect(withSql("UPDATE orders SET status = 'x' WHERE status IS NULL")()).toEqual([flip]);
+    expect(withSql("UPDATE orders SET other = 'x'")).toThrow(MigrationDestructiveError);
+    expect(withSql("UPDATE lines SET status = 'x'")).toThrow(MigrationDestructiveError);
   });
 
   it("a NULLABLE add with a backfill gains the UPDATE but no flip", () => {
@@ -2594,6 +2616,33 @@ system Shop {
     expect(drops.at(-1)).toBe("carts__pre_reshape");
   });
 
+  it("a surviving table's key into the reshaped table is re-added once, NOT VALID", async () => {
+    // The stored orders name carts the data move has not copied yet, so a key
+    // that is validated in the same generation fails on them.
+    const baseline = schemaOfBound(
+      (await buildLoomModel(withPlurals(WITH_CHILDREN("relational", ORDER)))).systems[0]!
+        .subdomains[0]!,
+    );
+    const sys = (await buildLoomModel(withPlurals(WITH_CHILDREN("document", ORDER)))).systems[0]!;
+    const out = contextDeltas(sys, chainStore(sys, { Sales: baseline }), {
+      allowDestructive: true,
+    })[0]!;
+    expect(out.steps.filter((s) => s.op === "addForeignKey" || s.op === "dropForeignKey")).toEqual(
+      [],
+    );
+    const sql = out.steps.flatMap((s) => (s.op === "sqlExec" ? [s.sql] : []));
+    expect(sql).toEqual([
+      renderPgStep({
+        op: "dropForeignKey",
+        table: "orders",
+        schema: "orders",
+        column: "cart",
+      }),
+      'ALTER TABLE "orders"."orders" ADD CONSTRAINT "orders_cart_fkey" FOREIGN KEY ("cart") ' +
+        'REFERENCES "orders"."carts" ON DELETE RESTRICT NOT VALID;',
+    ]);
+  });
+
   it("another aggregate dropped in the same generation is not swept into the backup", async () => {
     // `Order.cart: Cart id` is a `restrict` FK — a reference, not ownership —
     // so removing Order while Cart reshapes stays an ordinary dropTable.
@@ -2607,6 +2656,47 @@ system Shop {
     })[0]!;
     expect(out.steps.some((s) => s.op === "dropTable" && s.name === "orders")).toBe(true);
     expect(out.steps.some((s) => s.op === "renameTable" && s.from === "orders")).toBe(false);
+  });
+});
+
+describe("a column that changes type", () => {
+  const TEXT = { kind: "text" } as const;
+  const one = (type: ColumnType): SchemaSnapshot => ({
+    schemaVersion: 1,
+    tables: [
+      {
+        name: "carts",
+        ownerModule: "Orders",
+        columns: [{ name: "note", type, nullable: true }],
+        primaryKey: [],
+        foreignKeys: [],
+        indexes: [],
+      },
+    ],
+  });
+  const open = { allowDestructive: false, module: "Orders" };
+
+  it("wraps each value, and needs no acknowledgement", () => {
+    const base = one(TEXT);
+    const steps = diffSchema(base, one({ kind: "array", inner: TEXT }));
+    expect(applyDestructivePolicy(steps, base, open).map(renderPgStep)).toEqual([
+      'ALTER TABLE "carts" ALTER COLUMN "note" TYPE TEXT[] ' +
+        'USING CASE WHEN "note" IS NULL THEN NULL ELSE ARRAY["note"]::TEXT[] END;',
+    ]);
+  });
+
+  it("the refusal of a decimal made an integer lists fractions, not every stored value", () => {
+    const base = one({ kind: "decimal", precision: 19, scale: 4 });
+    const steps = diffSchema(base, one({ kind: "int" }));
+    expect(() => applyDestructivePolicy(steps, base, open)).toThrow(
+      'WHERE "note" <> trunc("note") OR "note" NOT BETWEEN -2147483648 AND 2147483647;',
+    );
+  });
+
+  it("a list of another type is still a cast, and refused", () => {
+    const base = one(TEXT);
+    const steps = diffSchema(base, one({ kind: "array", inner: { kind: "int" } }));
+    expect(() => applyDestructivePolicy(steps, base, open)).toThrow(MigrationDestructiveError);
   });
 });
 
