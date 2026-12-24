@@ -239,7 +239,7 @@ import {
   repoVerbMethod,
 } from "../../../util/repository-contract.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
-import { commandMiddlewareLines, commandNameIn } from "./command-entry.js";
+import { commandMiddlewareLines, commandNameIn, pgIsolationLevel } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
 import { rateLimitArmLines } from "./error-ladder.js";
@@ -1457,9 +1457,19 @@ export function countedEntryLines(
     counts: true,
     lines: [
       ...(own.length > 0 ? ["    {", ...own, ...rendered, "    }"] : rendered),
-      ...h.limits.map((l) => takeLine(l, ctx, env.paramExprs, "    ", env.inDispatch)),
+      countLines(
+        h.limits.map((l) => takeLine(l, ctx, env.paramExprs, "      ", env.inDispatch)),
+        "    ",
+      ),
     ],
   };
+}
+
+/** An entry's counts, taken ahead of the request's transaction when the
+ *  request has a key (`counted`). */
+export function countLines(takes: readonly string[], pad: string): string {
+  const counted = ref(tsNamed(NODE_MODULES.requestTransaction, "counted"));
+  return [`${pad}await ${counted}(db, async () => {`, ...takes, `${pad}});`].join("\n");
 }
 
 /** The count of a `rateLimited` clause.  A `dispatch<Record>` counts only when
@@ -1540,6 +1550,8 @@ function emitWorkflowRoute(
         ctx,
         { kind: "workflowStart", owner: { workflow: wf.name } },
         "    ",
+        resolveIsolation(wf),
+        facadeCreate(wf)?.rateLimit !== undefined,
       ),
     );
     out.push(`    request: {`);
@@ -5109,19 +5121,6 @@ function mikroIsolationLevel(level: IsolationLevel): string {
       return "REPEATABLE_READ";
     case "serializable":
       return "SERIALIZABLE";
-  }
-}
-
-function pgIsolationLevel(level: IsolationLevel): string {
-  switch (level) {
-    case "readUncommitted":
-      return "read uncommitted";
-    case "readCommitted":
-      return "read committed";
-    case "repeatableRead":
-      return "repeatable read";
-    case "serializable":
-      return "serializable";
   }
 }
 

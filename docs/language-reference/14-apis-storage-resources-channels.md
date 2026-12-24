@@ -373,7 +373,9 @@ On `platform: node`, every command a deployable with a database serves is dedupe
 | another caller | 403 |
 | while the first is still running | 409 |
 
-A request without the header runs as usual. A 5xx answer releases the key, so a retry runs again. Keys are kept 24 hours. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
+A request without the header runs as usual. A 5xx answer releases the key, so a retry runs again. Keys are kept 24 hours.
+
+On `platform: node` a keyed request and its stored answer commit together: the request runs in one transaction that also writes the answer, so a process that dies leaves both, or neither, and a retry runs once. The transaction runs at the isolation level the handler or workflow declares, and the events the request raised in process go out after the commit. A commit refused at `serializable` or `repeatable read` answers 500 and releases the key, so a retry with the same key runs again. A `rateLimited` entry takes its count first, outside that transaction, so a request that fails keeps its count and no counter row stays locked while the body runs. On a deployable that keeps state in several databases, this covers the writes to the database that holds the keys. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
 
 ## `storage`
 

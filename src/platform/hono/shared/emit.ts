@@ -2074,7 +2074,7 @@ export function generateTypeScriptForContexts(
   }
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
-    out.set(NODE_FILES.idempotency, renderIdempotencyModule());
+    out.set(NODE_FILES.idempotency, renderIdempotencyModule(usingMikro ? "mikroorm" : "drizzle"));
     writeStore(
       NODE_FILES.idempotencyStore,
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
@@ -2685,6 +2685,13 @@ export function generateTypeScriptForContexts(
   // The send-fault switch, only for a model whose tests fail a send.
   if (system && usesSendFaults(system.sys)) {
     out.set(NODE_FILES.testFaults, kitFile("node", NODE_FILES.testFaults));
+  }
+
+  // The request transaction ships as kit source wherever something imports it:
+  // the key middleware, and a route that declares its isolation level.
+  const requestModule = `/${NODE_FILES.requestTransaction.replace(/\.ts$/, "")}"`;
+  if ([...out.values()].some((text) => text.includes(requestModule))) {
+    out.set(NODE_FILES.requestTransaction, kitFile("node", NODE_FILES.requestTransaction));
   }
 
   // The test clock ships as kit source, only for a model whose tests move time.

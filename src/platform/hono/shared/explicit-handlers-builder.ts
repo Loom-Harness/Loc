@@ -254,6 +254,7 @@ import {
   type CountedEntry,
   collectReposForWorkflow,
   countedEntryLines,
+  countLines,
   dispatchWorkflowEvents,
   entryErrorAnswer,
   entryResultLines,
@@ -1093,7 +1094,16 @@ function emitRouteHandlerBody(
   // python (`operation_id=`) and java (method name) publish for the same route,
   // which the 5-way OpenAPI parity gate compares exactly.
   out.push(`    operationId: "${camelId(opHandler(h.name))}",`);
-  out.push(...commandMiddlewareLines(ctx, handlerEntryKey(h, ctx), "    "));
+  const routeRole = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
+  out.push(
+    ...commandMiddlewareLines(
+      ctx,
+      handlerEntryKey(h, ctx),
+      "    ",
+      bodyIsolation(handlerScope(h, routeRole), ctx, tenancyHost).level,
+      entryLimits(h, ctx).length > 0 || start?.dispatch.counted === true,
+    ),
+  );
   const reqParts: string[] = [];
   if (pathSlots.length > 0) {
     reqParts.push(
@@ -1367,7 +1377,14 @@ function emitRouteHandlerBody(
       errorAnswer: dispatched ? "dispatch" : "route",
       successAnswer: (v) => entrySuccessAnswer(h, ctx, success.status, v),
       project: externProjection(h, ctx),
-      ...(h.rateLimit ? { count: takeLine(h.rateLimit, ctx, paramExprs, "    ", dispatched) } : {}),
+      ...(h.rateLimit
+        ? {
+            count: countLines(
+              [takeLine(h.rateLimit, ctx, paramExprs, "      ", dispatched)],
+              "    ",
+            ),
+          }
+        : {}),
     });
     if (dispatched && only?.kind === "record" && record?.kind === "entity") {
       dispatchSink.push(dispatchFunction(ctx.name, record.name, only, wrapper, usingMikro));
