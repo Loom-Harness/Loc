@@ -739,7 +739,7 @@ describe("uncoded diagnostic sites — none, and none may return (M-T9.56)", () 
         "diagMessage(...) as the message, attach `code:` in the accept() options, add a " +
         "docs anchor in the matching src/diagnostics/code-docs/<family>.ts (or a row in " +
         "diagnostic-docs-undocumented.ts, which raises its own pinned length), and give " +
-        "the code a FIRING_FIXTURES entry in diagnostic-firing-census.test.ts.\n\n" +
+        "the code a firing fixture: test/system/diagnostic-firing-fixtures/<code>.ddd.txt.\n\n" +
         offenders.join("\n"),
     ).toEqual([]);
   });

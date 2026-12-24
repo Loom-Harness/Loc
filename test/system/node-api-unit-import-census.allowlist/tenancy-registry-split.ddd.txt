@@ -1,0 +1,6 @@
+tenancy-registry-split.ddd catalog/shop-api/product.routes.ts repository catalog/product.repository
+tenancy-registry-split.ddd catalog/shop-api/routes.ts host-schema host/schema
+tenancy-registry-split.ddd catalog/shop-api/routes.ts repository catalog/product.repository
+tenancy-registry-split.ddd orgs/net-api/org.routes.ts repository orgs/org.repository
+tenancy-registry-split.ddd orgs/net-api/routes.ts host-schema host/schema
+tenancy-registry-split.ddd orgs/net-api/routes.ts repository orgs/org.repository

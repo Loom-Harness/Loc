@@ -1,0 +1,13 @@
+system S {
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud {
+      cost: int mask unless currentUser.role == "a"
+      note: int
+      operation copy() { note := exposed(note) }
+    }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+}

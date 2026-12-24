@@ -9,7 +9,13 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
 import { snake } from "../../../util/naming.js";
 import { browserBackplaneEvents } from "../../plan/channel-bindings.js";
-import type { BoundedContextIR, DeployableIR, SubdomainIR, SystemIR } from "../../types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  DeployableIR,
+  SubdomainIR,
+  SystemIR,
+  UiIR,
+} from "../../types/loom-ir.js";
 import { consumedEventNames } from "../../util/channel-consumption.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { validateE2ERouteContract } from "./e2e-route-checks.js";
@@ -310,5 +316,38 @@ export function validateBrowserBackplane(sys: SystemIR, diags: LoomDiagnostic[])
         source: `${sys.name}/${ui.name}`,
       });
     }
+    warnSingleReplicaNotices(sys, ui, diags);
+  }
+}
+
+/** A completion notice crosses replicas only over a listed redis broadcast
+ *  `channelSource` (`noticeBackplane`). */
+function warnSingleReplicaNotices(sys: SystemIR, ui: UiIR, diags: LoomDiagnostic[]): void {
+  const listened = [...new Set((ui.readModelListeners ?? []).map((n) => n.source))];
+  if (listened.length === 0) return;
+  const hosted = new Set((ui.readModelListeners ?? []).map((n) => n.contextName));
+  for (const d of sys.deployables) {
+    // A frontend inherits its target's contexts; the backend does the work.
+    if (d.targetName || !d.contextNames.some((c) => hosted.has(c))) continue;
+    const crosses = (d.channelSourceNames ?? []).some((csName) => {
+      const cs = sys.channelSources.find((s) => s.name === csName);
+      const redis = sys.storages.find((s) => s.name === cs?.storageName)?.type === "redis";
+      const channel = sys.subdomains
+        .flatMap((sd) => sd.contexts)
+        .flatMap((c) => c.channels)
+        .find((ch) => ch.name === cs?.channelName);
+      return redis && channel?.delivery === "broadcast";
+    });
+    if (crosses) continue;
+    diags.push({
+      severity: "warning",
+      code: "loom.ui-event-single-replica",
+      message: diagMessage("loom.ui-event-single-replica#notice", {
+        ui: ui.name,
+        name: listened.join("', '"),
+        deployable: d.name,
+      }),
+      source: `${sys.name}/${ui.name}`,
+    });
   }
 }

@@ -1,0 +1,3 @@
+create-body-stamps.ddd d/club-api/proposal.routes.ts repository meetings/proposal.repository
+create-body-stamps.ddd d/club-api/routes.ts host-schema host/schema
+create-body-stamps.ddd d/club-api/routes.ts repository meetings/proposal.repository
