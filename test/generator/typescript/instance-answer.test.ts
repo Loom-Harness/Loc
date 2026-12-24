@@ -43,7 +43,13 @@ describe("a workflow's own routes answer its instance", () => {
       "has routes(of: M)",
       "api/c/record-wires.ts",
     ],
-    ["no record", "", "", '{ route POST "/watches" send C.StartWatch }', "api/host/workflows.wire.ts"],
+    [
+      "no record",
+      "",
+      "",
+      '{ route POST "/watches" send C.StartWatch }',
+      "api/host/workflows.wire.ts",
+    ],
     [
       "a record names less",
       "",
