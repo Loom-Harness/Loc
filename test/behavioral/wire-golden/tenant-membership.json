@@ -297,12 +297,12 @@
       "path": "/api/members",
       "status": 422,
       "body": {
-        "code": "People.Member.rule.emailMustBeAnAddress",
-        "detail": "Email must be an address",
+        "code": "People.Member.rule.emailMustBeGiven",
+        "detail": "Email must be given",
         "errors": [
           {
-            "code": "People.Member.rule.emailMustBeAnAddress",
-            "message": "Email must be an address",
+            "code": "People.Member.rule.emailMustBeGiven",
+            "message": "Email must be given",
             "params": {
               "email": null
             },

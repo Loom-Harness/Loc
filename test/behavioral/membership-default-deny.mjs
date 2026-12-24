@@ -45,6 +45,8 @@ const PERSONAS = [
   person("cat", "cat"),
   person("dee", "dee"),
   person("fay", "fay"),
+  person("gus", "gus"),
+  person("hal", "hal"),
 ];
 
 function appSource(deplDir) {
@@ -91,6 +93,10 @@ async function run(mod, issuer) {
       const text = await res.text();
       return { status: res.status, body: text ? JSON.parse(text) : null };
     };
+    /** Sign `persona` in under another verified address, as `alias`. */
+    const signIn = async (alias, persona, claims) => {
+      tokens[alias] = await issuer.mint(persona, claims);
+    };
     const memberships = async (who) => (await send(who, "GET", "/api/me/memberships")).body;
     /** Found a tenant naming `owner`; its id. */
     const found = async (name, owner) => {
@@ -107,6 +113,31 @@ async function run(mod, issuer) {
       hers.length === 1 && hers[0].tenant === acme && hers[0].role === "owner",
       hers,
     );
+    // A blank `owner` is refused on the field and founds nothing.  A value that
+    // is no address is taken as written, and binds for a caller whose e-mail
+    // claim is that value; an address binds its holder.
+    for (const owner of ["", "   "]) {
+      const res = await send("root", "POST", "/api/orgs", { body: { name: "Zed", owner } });
+      check(
+        `an owner ${J(owner)} is refused on its field`,
+        res.status === 422 && res.body?.errors?.[0]?.pointer === "/owner",
+        res,
+      );
+    }
+    const zeds = await pglite.query(`select count(*)::int as n from people.orgs where name = 'Zed'`);
+    check("and no tenant is founded", zeds.rows[0].n === 0, zeds.rows);
+    await signIn("ada-login", "gus", { sub: "ada-login", email: "ada", emailVerified: true, permissions: [] });
+    await signIn("hal", "hal", { sub: "hal", email: "hal@x.test", emailVerified: true, permissions: [] });
+    for (const [who, owner] of [["ada-login", "ada"], ["hal", "hal@x.test"]]) {
+      const res = await send("root", "POST", "/api/orgs", { body: { name: owner, owner } });
+      check(`a tenant owned by ${J(owner)} is founded`, res.status === 201, res);
+      const mine = await until(() => memberships(who), (m) => m.length === 1);
+      check(
+        `and ${J(owner)} binds as its owner`,
+        mine.length === 1 && mine[0].tenant === res.body.id && mine[0].role === "owner",
+        mine,
+      );
+    }
     const second = await pglite
       .query(
         `insert into people.members select (jsonb_populate_record(m, jsonb_build_object('id', gen_random_uuid()))).* from people.members m where status = 'active' limit 1`,
@@ -155,10 +186,6 @@ async function run(mod, issuer) {
         new Set(rows.rows.map((r) => r.tenant_id)).has(globex),
       rows.rows,
     );
-    /** Sign `persona` in under another verified address, as `alias`. */
-    const signIn = async (alias, persona, claims) => {
-      tokens[alias] = await issuer.mint(persona, claims);
-    };
     await ownersOnly({ send, check, memberships, acme, signIn, pglite });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));

@@ -52,14 +52,18 @@ const HAND = `
         invitedAt: datetime? managed = now()
         derived tenant: string = tenantId
         status: MemberStatus managed = MemberStatus.invited
+        stamp onCreate { invitedAt := now() }
         create(email: string?, role: string) requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
-          precondition email != null
+          precondition emailMustBeGiven: email != null && email.matches("\\\\S")
+          precondition emailMustBeAnAddress: email == null || currentUser.isSystem || email.matches("^[^@\\\\s]+@[^@\\\\s]+$")
+          precondition roleMustBeDeclared: role.matches("^(admin)$")
           email := email
           role := role
           emit MemberInvited { member: id, email: email ?? "", role: role }
         }
         operation changeRole(role: string) requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
           precondition status == MemberStatus.active || status == MemberStatus.invited
+          precondition newRoleMustBeDeclared: role.matches("^(admin)$")
           role := role
         }
         operation revoke() requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
