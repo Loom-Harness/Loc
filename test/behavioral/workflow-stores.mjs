@@ -1,6 +1,6 @@
-// The stores of the workflow instances and of the outbox, rendered for
-// `workflow-stores.ddd`, written beside the generated app and run against a
-// database.  Each check names what it rests on:
+// The stores of the workflow instances and of the outbox, for
+// `workflow-stores.ddd`, run against a database.  The app emits the first; the
+// second is rendered here and written beside it.  Each check names what it rests on:
 //
 //   instances   an instance belongs to the tenant that runs the body; two tenants using
 //               one key hold two; a caller lists and reads its own tenant's only; an
@@ -36,8 +36,8 @@ const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
 const out = (p) => import(pathToFileURL(join(REPO, "out", p)).href);
 
-/** The two stores of the model's one context, as files of the project. */
-async function renderedStores(src, usingMikro) {
+/** The outbox's store, as a file of the project. */
+async function renderedOutbox(src, usingMikro) {
   const { createDddServices } = await out("language/ddd-module.js");
   const { NodeFileSystem } = await import(pathToFileURL(join(REPO, "node_modules/langium/lib/node/index.js")).href);
   const { URI } = await import(pathToFileURL(join(REPO, "node_modules/vscode-uri/lib/esm/index.mjs")).href);
@@ -46,15 +46,13 @@ async function renderedStores(src, usingMikro) {
   const { systemTablesOf } = await out("ir/plan/system-tables.js");
   const { NODE_FILES, nodeModuleResolver } = await out("generator/typescript/layout.js");
   const { TsOutputMap } = await out("generator/typescript/ts-output.js");
-  const { buildWorkflowStoreFile } = await out("platform/hono/shared/workflow-store-builder.js");
   const { renderOutboxStore } = await out("platform/hono/shared/outbox-store-builder.js");
   const { shared } = createDddServices(NodeFileSystem).Ddd;
   const doc = await shared.workspace.LangiumDocuments.getOrCreateDocument(URI.file(src));
   await shared.workspace.DocumentBuilder.build([doc], { validation: false });
   const sys = enrichLoomModel(lowerModel(doc.parseResult.value)).systems[0];
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
-  const files = new TsOutputMap("workflow stores", nodeModuleResolver(contexts));
-  files.set(NODE_FILES.workflowStore, buildWorkflowStoreFile(contexts[0], { usingMikro, databaseOf: () => undefined }));
+  const files = new TsOutputMap("outbox store", nodeModuleResolver(contexts));
   files.set(NODE_FILES.outboxStore, renderOutboxStore({ usingMikro, tables: systemTablesOf(sys.deployables[0]), pinned: true }));
   return files.assertFinal();
 }
@@ -301,7 +299,7 @@ async function runChecks(usingMikro) {
     writeFileSync(src, usingMikro ? model.replace("platform: node", "platform: node { persistence: mikroorm }") : model);
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const dir = join(genDir, "d");
-    for (const [file, text] of await renderedStores(src, usingMikro)) writeFileSync(join(dir, file), text);
+    for (const [file, text] of await renderedOutbox(src, usingMikro)) writeFileSync(join(dir, file), text);
     // The harness installs drizzle and PGlite; MikroORM is the generated project's.
     if (usingMikro) execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "pipe" });
     const workDir = usingMikro ? dir : drizzleWork;

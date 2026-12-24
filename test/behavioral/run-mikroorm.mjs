@@ -43,7 +43,9 @@ import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes,
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
-import { reportChecks, runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
+import { runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
+import { runMikroInstanceFreshnessChecks } from "./instance-freshness-mikroorm.mjs";
+import { reportChecks } from "./mikro-app.mjs";
 import { runWorkflowStoreChecksOnMikroorm } from "./workflow-stores.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
@@ -485,8 +487,16 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
   deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT));
 }
 
+// A reaction continues the stored instance, not the copy this process loaded
+// (instance-freshness-mikroorm.mjs): the case needs a write beside the server.
+let freshnessBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("instance-freshness"))) {
+  process.stdout.write("\n▶ instance-freshness  [mikroorm]\n");
+  freshnessBad = !reportChecks(await runMikroInstanceFreshnessChecks(DATABASE_URL, PORT));
+}
+
 // The checks of the workflow instances' and the outbox's stores
-// (workflow-stores.mjs): rendered modules no generated app emits.
+// (workflow-stores.mjs): the outbox's is a rendered module no generated app emits.
 let storesFailed = 0;
 if (!EXTERNAL_BASE && (only.length === 0 || only.includes("workflow-stores"))) {
   process.stdout.write("\n▶ workflow-stores  [mikroorm]\n");
@@ -501,4 +511,4 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("workflow-stores"))) {
 const wireBad = await wire.finish();
 
 const failed = loop.finish(wireBad);
-process.exit(deadLettersBad || storesFailed ? 1 : failed);
+process.exit(deadLettersBad || freshnessBad || storesFailed ? 1 : failed);

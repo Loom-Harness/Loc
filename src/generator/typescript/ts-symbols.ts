@@ -90,6 +90,7 @@ const TS_SYM = {
   systemScope: tsNamed(NODE_MODULES.store, "systemScope"),
   PrincipalScope: tsNamed(NODE_MODULES.store, "PrincipalScope"),
   principalScope: tsNamed(NODE_MODULES.store, "principalScope"),
+  reactionScope: tsNamed(NODE_MODULES.store, "reactionScope"),
   TenantScope: tsNamed(NODE_MODULES.store, "TenantScope"),
   tenantScope: tsNamed(NODE_MODULES.store, "tenantScope"),
   openTimers: tsNamed(NODE_MODULES.timerStore, "openTimers"),

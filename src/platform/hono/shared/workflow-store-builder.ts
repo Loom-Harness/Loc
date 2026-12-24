@@ -66,6 +66,10 @@ export function openWorkflowRun(wf: WorkflowIR, db: string, caller: string): str
   return `${storeName(runOpener(wf))}(${db}${workflowInstanceRowScope(wf) ? `, ${caller}` : ""})`;
 }
 
+/** The type of the state a body reads and assigns, `<W>State`. */
+export const workflowStateType = (wf: WorkflowIR): string =>
+  refType(tsNamed(NODE_MODULES.workflowStore, stateTypeName(wf)));
+
 export interface WorkflowStoreArgs {
   readonly usingMikro: boolean;
   /** The context a workflow's stream belongs to, when `ctx` merges several. */

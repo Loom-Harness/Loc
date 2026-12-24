@@ -49,11 +49,8 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#7864",
     what: "workflow state of this type is not on the state a create builds",
     error:
-      /host\/workflows\.ts:\d+ TS2(?:339 Property 'f' does not exist|345 .*'WState|345 .*\{ h: HId; f: string; \}')/,
-    cells: [
-      "type/workflowState.{money,decimal}.opt",
-      "type/workflowState.{vo,voMoney,voNest}.{plain,opt}",
-    ],
+      /host\/workflows\.ts:\d+ TS2(?:339 Property 'f' does not exist|322 .*\{ h: HId; f: string; \}')/,
+    cells: ["type/workflowState.{vo,voMoney,voNest}.{plain,opt}"],
   },
 
   // ── Node: storage shapes ────────────────────────────────────────────────
@@ -120,14 +117,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["name/aggregateType.New"],
   },
 
-  // ── Node on MikroORM: the behavioural corpus ───────────────────────────
-  {
-    issue: "#7934",
-    what: "a workflow answers its saga row through a cast the row class does not allow",
-    error: /host\/workflows\.ts:\d+ TS2352 .*'HoldRow'/,
-    cells: ["corpus/workflow-tx-continuation"],
-  },
-
   // ── Node: a type name the modules it lands in already hold ──────────────
   {
     issue: "#8065",
@@ -135,7 +124,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /^(?:host\/app|host\/boot|host\/workflows)\.ts:\d+ TS\d+ /,
     cells: [
       "landing/event.NoopDomainEventDispatcher",
-      "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,DeliveryTarget,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,OutboxClaim,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError,WState}",
+      "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,DeliveryTarget,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,OutboxClaim,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError}",
     ],
   },
   {
