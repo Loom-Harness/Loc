@@ -39,8 +39,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // record unqualified.
   // A stamp assignment's `capability` is absent on one an aggregate's own
   // `stamp` block writes.  An aggregate's `activeUniqueKey` is absent on every
-  // aggregate but the system's membership table.
-  "aggregate.ts": 23,
+  // aggregate but the system's membership table.  An aggregate's
+  // `rowScopeSplit` is absent where no level rule narrows its rows, and each of
+  // its two halves where none narrows that access.
+  "aggregate.ts": 26,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -87,8 +89,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
   // is absent on every key but `unique (…) ignoring tenantOwned`.
+  // `OperationIR.patch` is absent on every operation whose body has no `patch(…)`.
+  // `FieldIR.exposed` is set only where the author wrote the opt-out.
   // `OperationIR.rateLimit`: present only under a `rateLimited(…)` clause.
-  "members.ts": 15,
+  "members.ts": 16,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -150,10 +154,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   "workflow.ts": 16,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
-  // `single` (only `P.get()`).
+  // `single` (only `P.get()`), and `op-call`'s `fromRecord` (only `update(cmd)`).
   // A `factory-let`'s `bypassAll` / `bypassCaps` are absent on a create
   // written without `ignoring`.
-  "workflow-stmt.ts": 18,
+  "workflow-stmt.ts": 19,
 };
 
 /** `name?:` property signatures anywhere in one module's text. */

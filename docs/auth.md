@@ -915,8 +915,8 @@ await repo.delete(Ids.ShipmentId(id));
 — and neither `create` nor `destroy` has a header `requires` clause to fall back
 on.  Hand the macro a named policy instead:
 `has crud(requires: <Policy>)` splices `requires <Policy>()` first in each
-emitted `create` / `update` / `destroy` body, and `softDelete` /
-`softDeleteByDefault` take the same parameter.  Nothing is inherited — the rule
+emitted `create` / `update` / `destroy` body, and `softDelete` (on an
+aggregate or a context) takes the same parameter.  Nothing is inherited — the rule
 stays visible at the `with` call site.  See
 [`scaffold-macros.md`](scaffold-macros.md#requires--gating-the-emitted-members).
 

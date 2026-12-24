@@ -49,7 +49,7 @@ import {
   pagedRunUsesCurrentUser,
 } from "../../../ir/plan/read-principal.js";
 import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
-import { handlerPatchedFields, routedRequestSlot } from "../../../ir/plan/request-slot.js";
+import { handlerPatchedTypes, routedRequestSlot } from "../../../ir/plan/request-slot.js";
 import {
   handlerConcurrency,
   type RouteConcurrency,
@@ -1004,10 +1004,12 @@ function emitRouteHandlerBody(
     );
     requestImports.set(namedBody, `${routesModule(slot.aggregate.name)}`);
   }
-  const patchedFields = handlerPatchedFields(ctx, h);
+  const patchedTypes = handlerPatchedTypes(ctx, h);
   for (const p of h.params) {
     const rec = requestRecordFor(p.type, ctx);
     if (rec) {
+      const typeOfField = (f: { name: string; type: TypeIR }): TypeIR =>
+        patchedTypes.get(f.name) ?? f.type;
       // The derived request's own schema applies its constant defaults
       // (`.default(…)`), so there the door fills only the server-sourced ones.
       const serverSourced = new Set(serverDefaultedFields(rec.fields).map((f) => f.name));
@@ -1018,16 +1020,16 @@ function emitRouteHandlerBody(
       const doorDefaults = new Map(
         rec.fields.flatMap((f) => (f.default && atDoor(f.name) ? [[f.name, f.default]] : [])),
       );
-      for (const f of rec.fields) addSlot(f.name, f.type, doorDefaults.has(f.name));
+      for (const f of rec.fields) addSlot(f.name, typeOfField(f), doorDefaults.has(f.name));
       materialised.push({
         kind: "record",
         name: p.name,
         fields: rec.fields.map((f) => ({
           field: f.name,
-          type: f.type,
+          type: typeOfField(f),
           // A field the handler applies as a merge patch may be absent: the
           // record type says so whichever route (or the bus) builds it.
-          patched: patchedFields.has(f.name),
+          patched: patchedTypes.has(f.name),
           default: doorDefaults.get(f.name),
         })),
         readsPrincipal: serverDefaultsReadPrincipal(rec.fields),
@@ -1130,7 +1132,12 @@ function emitRouteHandlerBody(
     );
   }
   if (bodySlots.length > 0) {
-    const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${absentZod(s, bodyZod(s.type, ctx))}`).join(", ")} })`;
+    // A field the handler passes on to a `patch(…)` update may be left out.
+    const slotZod = (s: Slot): string =>
+      patchedTypes.has(s.name) && s.type.kind !== "optional"
+        ? `${bodyZod(s.type, ctx)}.optional()`
+        : absentZod(s, bodyZod(s.type, ctx));
+    const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${slotZod(s)}`).join(", ")} })`;
     reqParts.push(`body: { content: { "application/json": { schema: ${namedBody ?? inline} } } }`);
   }
   // A parameterless command that takes over the derived create slot answers
@@ -1462,6 +1469,7 @@ function emitRouteHandlerBody(
         cc,
         hostPrincipal,
         tenancyHost,
+        !!routeCc?.sendsETag,
         records,
       );
       dispatchSink.push(
@@ -1474,6 +1482,7 @@ function emitRouteHandlerBody(
       out.push(
         `    const handlerResult = await ${dispatchName(recordParam.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${entryArg(h, ctx)}${routeCc ? ", __cc" : ""});`,
         ...entryErrorAnswer(er, ctx, "    ", "handlerResult"),
+        ...(routeCc?.sendsETag ? [ROW_ETAG_LINE] : []),
         ...entrySuccessAnswer(h, ctx, success.status),
       );
     } else {
@@ -1490,6 +1499,7 @@ function emitRouteHandlerBody(
           cc,
           hostPrincipal,
           tenancyHost,
+          !!routeCc?.sendsETag,
           records,
         ),
       );
@@ -1756,6 +1766,9 @@ function emitRouteHandlerBody(
  *  route binds the record and answers the result; a later caller (the
  *  command bus, a workflow `send`) calls the same function. */
 /** The tagged value an expected-failure handler's dispatch answers. */
+/** A route's `ETag` from the version its body carried out in `__cc`. */
+const ROW_ETAG_LINE = `    __c.header("etag", versionETag(__cc.${ROW_VERSION_FIELD}!));`;
+
 /** What a concurrency-aware route shares with its dispatch: the request's
  *  `If-Match` going in, the loaded row's version coming back for the `ETag`. */
 const CONCURRENCY_CARRIER_TS = `{ ifMatch?: string; ${ROW_VERSION_FIELD}?: number }`;
@@ -1939,6 +1952,9 @@ function entryHandlerBody(
   principal = true,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
   sys?: Pick<SystemIR, "tenancy" | "dataSources">,
+  /** The route answers the loaded row's version as its `ETag`.  It is carried
+   *  out of the transaction and set on the success answer alone. */
+  sendsETag = false,
   records: ReadonlyMap<string, SentRecord> = NO_RECORDS,
 ): string[] {
   const crossOrg = sys ? crossOrgEmits(sys, h.statements) : NO_CROSS_ORG;
@@ -2009,7 +2025,7 @@ function entryHandlerBody(
             ...concurrencyLines(cc, {
               loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
               id: renderExprWithParams(cc.idArg, paramExprs, "this", readScope),
-              viaDispatch: mode === "dispatch",
+              viaDispatch: mode === "dispatch" || sendsETag,
               sendsETag: false,
               pad: "        ",
             }),
@@ -2049,6 +2065,7 @@ function entryHandlerBody(
   out.push(...entryErrorAnswer(er, ctx, "    ", "handlerResult"));
   out.push(`    await __deferred.flush();`);
   if (hasEmit) out.push(dispatchWorkflowEvents("    ", crossOrg.size > 0));
+  if (sendsETag) out.push(ROW_ETAG_LINE);
   out.push(...entrySuccessAnswer(h, ctx, successStatus));
   return out;
 }
