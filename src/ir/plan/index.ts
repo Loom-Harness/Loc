@@ -227,10 +227,12 @@ export {
   assignsFoldKey,
   type FoldRowSeed,
   type FoldRowZero,
+  type FoldStart,
   type FoldStep,
   foldRowHoldsValue,
   foldRowSeeds,
   foldRowUnseeded,
+  foldStart,
   foldSteps,
   foldsDedupe,
 } from "./projection-fold.js";

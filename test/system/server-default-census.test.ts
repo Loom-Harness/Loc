@@ -72,6 +72,7 @@ const PREDICATE_READERS = [
   "src/generator/python/emit/aggregate.ts",
   "src/generator/python/routes-builder.ts",
   "src/generator/typescript/emit/aggregate.ts",
+  "src/ir/plan/projection-fold.ts",
   "src/platform/mock/aggregate-routes.ts",
 ];
 

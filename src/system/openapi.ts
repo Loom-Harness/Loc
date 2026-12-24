@@ -61,6 +61,7 @@ import { workflowRouteErrorStatuses } from "../ir/plan/workflow-route-status.js"
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
+  PAGED_DIRECTIONS,
   PAGED_MAX_PAGE,
   PAGED_MAX_PAGE_SIZE,
   pagedReturn,
@@ -98,6 +99,7 @@ import {
   foreignValueTypes,
   withForeignValueTypes,
 } from "../ir/util/foreign-event-types.js";
+import { routedAbsenceAnswers404 } from "../ir/util/handler-contracts.js";
 import { joinReadFieldNames } from "../ir/util/join-read.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
@@ -432,7 +434,7 @@ function pagedSchema(paged: { arg: TypeIR; name: string }, doc: Document): void 
 }
 
 /** The paging controls a paged read parses beside its own parameters. */
-function pagingParameters(sort: Schema): Schema[] {
+function pagingParameters(sort: Schema, live: boolean): Schema[] {
   return [
     {
       name: "page",
@@ -452,7 +454,17 @@ function pagingParameters(sort: Schema): Schema[] {
       },
     },
     { name: "sort", in: "query", required: false, schema: sort },
-    { name: "dir", in: "query", required: false, schema: { type: "string", default: "asc" } },
+    {
+      name: "dir",
+      in: "query",
+      required: false,
+      // A frozen backend takes any text and reads all but `desc` as `asc`.
+      schema: {
+        type: "string",
+        ...(live ? { enum: [...PAGED_DIRECTIONS] } : {}),
+        default: "asc",
+      },
+    },
   ];
 }
 
@@ -545,11 +557,14 @@ function findParameters(op: ApiOperationIR, agg: AggregateIR, doc: Document): Sc
   }));
   if (pagedReturn(find.returnType)) {
     out.push(
-      ...pagingParameters({
-        type: "string",
-        enum: [...sortableFields(agg), ""],
-        default: pagedSortDefault(find),
-      }),
+      ...pagingParameters(
+        {
+          type: "string",
+          enum: [...sortableFields(agg), ""],
+          default: pagedSortDefault(find),
+        },
+        doc.used.live,
+      ),
     );
   }
   return out;
@@ -656,7 +671,7 @@ function polymorphicRead(
   if (op.kind === "find") {
     // The base read pages over every concrete's rows in one global order, so
     // it takes the paging controls and no sort.
-    operation.parameters = pagingParameters({ type: "string" }).filter(
+    operation.parameters = pagingParameters({ type: "string" }, doc.used.live).filter(
       (p) => p.name === "page" || p.name === "pageSize",
     );
     const paged = {
@@ -752,11 +767,14 @@ function explicitRoutes(
         const stream = eventStreamReadStmt(h) !== undefined;
         const sortColumns = pagedRunSortColumns(h, ctx);
         parameters.push(
-          ...pagingParameters({
-            type: "string",
-            ...(sortColumns ? { enum: [...sortColumns] } : {}),
-            default: pagedRunSortDefault(h, ctx),
-          }).filter((p) => !stream || (p.name !== "sort" && p.name !== "dir")),
+          ...pagingParameters(
+            {
+              type: "string",
+              ...(sortColumns ? { enum: [...sortColumns] } : {}),
+              default: pagedRunSortDefault(h, ctx),
+            },
+            doc.used.live,
+          ).filter((p) => !stream || (p.name !== "sort" && p.name !== "dir")),
         );
       }
       const operation: Schema = { tags: [api.name], operationId: camelId(opHandler(h.name)) };
@@ -838,7 +856,11 @@ function explicitRoutes(
           content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } },
         };
       }
-      const responses = returnResponse(h.returnType, doc);
+      // A miss of a single-row `T?` answers the declared 404, so its 200 is the row.
+      const responses = returnResponse(
+        routedAbsenceAnswers404(h, ctx) ? peelNullable(h.returnType as TypeIR) : h.returnType,
+        doc,
+      );
       // A result of type `X id` is sent as `{"id": …}` at the status the api
       // declares for the route (`routeSuccess`), as the served route answers it.
       const success = routeSuccess(api, route, h);
@@ -1125,9 +1147,9 @@ function queryRowSchema(p: ProjectionIR, doc: Document): Schema {
           ? { type: "string", enum: [...e.values] }
           : schemaFor(f.type, "response", doc.used);
     const absent = joined.has(f.name);
-    properties[f.name] = absent ? nullable(s) : s;
-    if (!absent && (f.source === "id" || (!f.optional && f.type.kind !== "optional")))
-      required.push(f.name);
+    const optional = f.optional || f.type.kind === "optional";
+    properties[f.name] = absent || (doc.used.live && optional) ? nullable(s) : s;
+    if (!absent && (f.source === "id" || !optional)) required.push(f.name);
   }
   return { type: "object", properties, required };
 }

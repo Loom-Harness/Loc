@@ -891,7 +891,7 @@ Enum.map(rows, fn record -> %{orderId: record.id, ref: record.ref, customerName:
 ```
 ::: end
 
-A `select` that names nothing resolvable is `loom.projection-select-unresolved`; a `where` outside the queryable subset is `loom.projection-where-not-queryable`.
+A `select` that may be absent cannot fill a required field: declare the field `T?` or give the value a fallback, `nick = e.nick ?? ""` (`loom.projection-select-optional`). A field read through a `join` is published nullable either way. A `select` that names nothing resolvable is `loom.projection-select-unresolved`; a `where` outside the queryable subset is `loom.projection-where-not-queryable`.
 
 ### Shorthand — the `select`-less form
 

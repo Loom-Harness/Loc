@@ -218,16 +218,22 @@ export function tsEnvelopeInstant(dateExpr: string): string {
 export const FILE_REF_ZOD =
   'z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int() }).openapi("FileRef")';
 
+/** A bare reference to the registered response schema of an aggregate or a
+ *  contained part. */
+const RESPONSE_SCHEMA_REF = /^\w+Response$/;
+
 /** The `null | undefined` spelling of a zod schema.  The spec generator folds
  *  `.nullish()` on a registered schema into the shared component, which makes
  *  every other use of that component nullable too.  So a named `FileRef` takes a
- *  union (the property publishes `anyOf: [FileRef, null]`), and a named enum or
- *  value-object schema is wrapped in `z.lazy` (the property publishes
+ *  union (the property publishes `anyOf: [FileRef, null]`), and a named enum,
+ *  value-object or `<Name>Response` schema is wrapped in `z.lazy` (the property publishes
  *  `oneOf: [$ref, null]`, and a refused value reports the schema's own issue,
  *  where a union would report `invalid_union`). */
 export function nullishZod(z: string): string {
   if (z === FILE_REF_ZOD) return `z.union([${FILE_REF_ZOD}, z.null()]).optional()`;
-  return isLocalSchemaRef(z) ? `z.lazy(() => ${z}).nullish()` : `${z}.nullish()`;
+  return isLocalSchemaRef(z) || RESPONSE_SCHEMA_REF.test(z)
+    ? `z.lazy(() => ${z}).nullish()`
+    : `${z}.nullish()`;
 }
 
 /** Whether {@link nullishZod} already spelled `z` as nullable. */
