@@ -1916,8 +1916,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
   },
   {
     id: "RS-49",
-    title:
-      'A `money` past its column\'s 15 integer digits, or a `money` / `decimal` that is not finite, is never stored: the write is a 422 "Value out of range" and the row keeps its value',
+    title: 'A number its column cannot hold is a 422 "Value out of range" and is never stored',
     trigger:
       "`cost := salary * months` past 999,999,999,999,999.9999; `rate := rate / by` with `by` zero (`Infinity`, `-Infinity`, `NaN`), in an aggregate operation, a handler, a workflow's own state or a folded projection's column",
     observable:
