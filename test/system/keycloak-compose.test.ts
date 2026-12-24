@@ -63,10 +63,14 @@ describe("bundled dev Keycloak compose", () => {
     expect(compose).toContain("keycloak:");
     expect(compose).toContain("quay.io/keycloak/keycloak");
     expect(compose).toContain("--import-realm");
-    // backend points at the bundled IdP via the host-reachable issuer
-    expect(compose).toContain('OIDC_ISSUER: "http://host.docker.internal:8081/realms/helpdesk"');
+    // backend points at the bundled IdP via the issuer the browser and the backend both resolve
+    expect(compose).toContain('OIDC_ISSUER: "http://keycloak.localhost:8081/realms/helpdesk"');
     expect(compose).toContain('OIDC_CLIENT_ID: "helpdesk-app"');
-    expect(compose).toContain("host.docker.internal:host-gateway");
+    expect(compose).toContain("KC_HOSTNAME: http://keycloak.localhost:8081");
+    // Inside the network the same name is an alias of the service, listening
+    // on the published port.
+    expect(compose).toContain("aliases:\n          - keycloak.localhost");
+    expect(compose).toContain('- "8081:8081"');
     // realm import: a client + a seeded demo user
     const realm = JSON.parse(files.get("keycloak/realm.json")!) as {
       realm: string;
@@ -331,7 +335,7 @@ system FieldOps {
     );
     const compose = files.get("docker-compose.yml")!;
     expect(compose).toContain("keycloak:");
-    expect(compose).toContain('OIDC_ISSUER: "http://host.docker.internal:8081/realms/helpdesk"');
+    expect(compose).toContain('OIDC_ISSUER: "http://keycloak.localhost:8081/realms/helpdesk"');
     expect(files.has("keycloak/realm.json")).toBe(true);
   });
 

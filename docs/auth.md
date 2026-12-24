@@ -196,11 +196,25 @@ line gates it, under every enforcement.
 
 A repository declares no reads of its own, so there is no per-read `requires`:
 who may read an aggregate is an access fact, not a property of one query, so it
-lives beside the `allow` / `deny` rules and covers every read at once
+lives beside the `allow` / `deny` rules and covers every read made through the
+aggregate at once: its list, by-id, find and history reads, and each handler
+that reads it
 ([D-READ-GATE-IN-POLICY](decisions/D-READ-GATE-IN-POLICY.md)):
 
 ```ddd
 policy { read Order requires currentUser.role == clerk }
+```
+
+A projection is served under a gate of its own, so the policy line does not
+reach a query-time projection over an aggregate of its own context. One that
+declares none is refused under every `enforcement`
+(`loom.projection-skips-read-gate`): repeat the gate on its header, or write
+`requires true` to publish it on purpose. The same holds for a projection over
+a projection, or over a workflow's instances, that carries a gate. A source of
+a sibling context brings its producer's gate along (see `projection`s above).
+
+```ddd
+projection OrderBook requires currentUser.role == clerk { … from Order as o … }
 ```
 
 Two reads of one aggregate that must answer to different principals
@@ -901,8 +915,8 @@ await repo.delete(Ids.ShipmentId(id));
 — and neither `create` nor `destroy` has a header `requires` clause to fall back
 on.  Hand the macro a named policy instead:
 `has crud(requires: <Policy>)` splices `requires <Policy>()` first in each
-emitted `create` / `update` / `destroy` body, and `softDelete` /
-`softDeleteByDefault` take the same parameter.  Nothing is inherited — the rule
+emitted `create` / `update` / `destroy` body, and `softDelete` (on an
+aggregate or a context) takes the same parameter.  Nothing is inherited — the rule
 stays visible at the `with` call site.  See
 [`scaffold-macros.md`](scaffold-macros.md#requires--gating-the-emitted-members).
 
@@ -1531,6 +1545,42 @@ A [named policy function](#named-policy-functions) called on a masked field is
 read as if its body stood there: its result is refused, hidden or gated like the
 comparison it makes.
 
+#### What an `exists` tells
+
+A read whose predicate asks whether a row of another aggregate `exists` answers
+with that aggregate's rows without showing one: the desks that come back are the
+booked ones.  So the read inherits the `policy { read X requires … }` gate of
+every aggregate its `criterion` or `retrieval` asks about, as a leading
+`requires` (403).
+
+```ddd
+policy { read Booking requires currentUser.role == clerk }
+criterion Taken() of Desk = exists Booking as b where b.room == this.label
+queryHandler TakenDesks(): Desk[] { let t = Desk.all(Taken())  return t }   // 403 for who is no clerk
+```
+```ts
+// generated (Hono) — ahead of the read
+if (!(currentUser.role === Role.clerk)) throw new ForbiddenError("Forbidden: read Booking requires currentUser.role == clerk");
+```
+
+It holds for a query handler, for a domain service it calls, and for a command
+whose result is computed from such a read.  Three things take no gate:
+
+- a command that answers something else, a `precondition` and a `requires`: the
+  caller learns only that he was refused;
+- a capability `filter` or a row rule (`allow on Desk as d where exists …`): it
+  decides which rows the caller has, whoever may read the rows it asks about;
+- an `exists` written `exposed(…)`: the author says that this much may be seen,
+  and the build warns (`loom.mask-exposed`), naming the aggregate.
+
+```ddd
+criterion Occupied() of Desk = exposed(exists Booking as b where b.room == this.label)
+```
+
+The rows an `exists` looks through are always the ones the caller's tenant and
+the aggregate's row rules leave him.
+<!-- gate: `test/fixtures/corpus/exists-read-gate.ddd` -->
+
 #### Accepting that a masked value leaves — `exposed(…)`
 
 Sometimes the value is meant to go out: a receipt goes to a masked address.
@@ -1550,7 +1600,8 @@ note := c.email                                  // still refused
 ```
 
 Around a value that carries no mask, or where nobody reads it, it accepts
-nothing and is refused (`loom.mask-exposed-nothing`).
+nothing and is refused (`loom.mask-exposed-nothing`), unless it asks whether a
+read-gated row exists: see [What an `exists` tells](#what-an-exists-tells).
 
 It accepts the value the expression computes, never what it was computed from.
 A `provenanced` field is served with its lineage, which lists each input, so a
@@ -1625,7 +1676,7 @@ on another field has the same shape:
 | --- | --- |
 | `loom.field-mask-not-current-user` | the predicate references the row / a param, not just `currentUser` |
 | `loom.mask-flow` | a value computed from a masked field reaches an answer the caller is not held to, a projection row that does not redact it, or a place its mask does not follow |
-| `loom.mask-exposed` (warning) | an `exposed(…)` accepts that a masked value leaves there |
+| `loom.mask-exposed` (warning) | an `exposed(…)` accepts that a masked value leaves there, or that a read tells whether a read-gated row exists |
 | `loom.mask-exposed-nothing` | an `exposed(…)` accepts nothing |
 | `loom.field-mask-principal-without-auth` | the predicate reads `currentUser` but the hosting deployable has no auth (no `auth: required` + `user {}`) — there is no principal to evaluate it against, so the field could only ever read as null; the mask-side sibling of `loom.guard-principal-without-auth` |
 | `loom.field-mask-unsupported` | no backend deployable hosts the context, so no read projection emits the redaction |
@@ -1972,9 +2023,17 @@ keycloak:
   command: ["start-dev", "--import-realm"]   # imports ./keycloak/realm.json
 api:
   environment:
-    OIDC_ISSUER: "http://host.docker.internal:8081/realms/shop"
+    OIDC_ISSUER: "http://keycloak.localhost:8081/realms/shop"
     OIDC_CLIENT_ID: "shop-app"
 ```
+
+The browser and the backends reach the bundled Keycloak by one name, so both
+see the same issuer. On a node stack that name is `keycloak.localhost`: a
+browser resolves `*.localhost` to loopback itself, and inside the compose
+network it is an alias of the service. Where yours does not resolve it
+(Safari), add `127.0.0.1 keycloak.localhost` to `/etc/hosts`. A stack with a
+frozen backend uses `host.docker.internal`, which a Linux browser resolves only
+with a `/etc/hosts` line.
 
 ```ts
 // generated (node) — auth/oidc.ts: the env wins, the declared issuer is the fallback
@@ -2276,7 +2335,7 @@ system Desk {
 
 ```ts
 // generated — api/auth/oidc.ts, booted unchanged in the preview
-const ISSUER = process.env.OIDC_ISSUER ?? "";           // http://host.docker.internal:8081/realms/desk
+const ISSUER = process.env.OIDC_ISSUER ?? "";           // http://keycloak.localhost:8081/realms/desk
 const AUDIENCE = process.env.OIDC_AUDIENCE ?? "desk-api";
 // …
 const { payload } = await jwtVerify(token, await getJwks(), VERIFY_OPTIONS);

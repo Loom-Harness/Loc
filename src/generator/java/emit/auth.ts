@@ -661,7 +661,7 @@ export function renderAuthFiles(
             `        response.setCharacterEncoding("UTF-8");`,
             `        response.setContentType("application/problem+json");`,
             `        response.getWriter().write(`,
-            `            "{\\"type\\":\\"about:blank\\",\\"title\\":\\"Forbidden\\",\\"status\\":403,\\"detail\\":\\"the requested organization context is outside the caller's organization scope\\",\\"instance\\":\\""`,
+            `            "{\\"type\\":\\"about:blank\\",\\"title\\":\\"Forbidden\\",\\"status\\":403,\\"detail\\":\\"the requested tenant context is outside the caller's tenant scope\\",\\"instance\\":\\""`,
             `                + request.getRequestURI() + "\\",\\"code\\":\\"${wireCode("forbidden")}\\"}");`,
             `    }`,
           ]

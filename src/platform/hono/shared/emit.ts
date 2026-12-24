@@ -45,6 +45,7 @@ import {
 } from "../../../ir/plan/referenced-delete.js";
 import { principalIdType } from "../../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
+import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { hatchStub } from "../../../util/hatch.js";
@@ -117,7 +118,11 @@ import {
   type PortSourceRead,
   renderReadPort,
 } from "../../../generator/typescript/emit/read-port.js";
-import { emitMikroSeeds, emitTypescriptSeeds } from "../../../generator/typescript/emit/seed.js";
+import {
+  type DatasetOrder,
+  emitMikroSeeds,
+  emitTypescriptSeeds,
+} from "../../../generator/typescript/emit/seed.js";
 import {
   type OpFragment,
   renderAggregate,
@@ -192,6 +197,7 @@ import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { auditEntryActorTenant } from "../../../ir/plan/audit-entry-actors.js";
+import { declaredBytesAllowance } from "../../../ir/plan/body-limit.js";
 import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
@@ -201,6 +207,7 @@ import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
 import { chainHistories } from "../../../ir/plan/migration-chains.js";
 import { agedTables, tenantPurge, uncoveredPlaces } from "../../../ir/plan/ops-jobs.js";
 import { withPageMethodNames } from "../../../ir/plan/query-method.js";
+import { keepsRateLimits } from "../../../ir/plan/rate-limit.js";
 import {
   announcedReadModels,
   noticeBackplane,
@@ -208,6 +215,7 @@ import {
   workflowNotices,
 } from "../../../ir/plan/read-model-notices.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
+import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { usesTestClock } from "../../../ir/plan/test-clock.js";
@@ -299,16 +307,18 @@ import {
   wireStatus,
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
+import { facadeCreate } from "../../../ir/util/workflow-own-state.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, plural } from "../../../util/naming.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
+import { serviceSlug } from "../../../util/service-slug.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
 import { DRIZZLE_CONNECTION_SETUP } from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
-import { emitPortsRuntime } from "./adapters/ports-runtime.js";
+import { emitPortsRuntime, portKitSource } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
 import { actorIdField, emitAuthFiles } from "./auth-emit.js";
 import {
@@ -340,6 +350,7 @@ import {
 import { buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
 import { buildProjectionStoreFile } from "./projection-store-builder.js";
+import { renderRateLimitStore } from "./rate-limit-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
@@ -644,6 +655,8 @@ export function problemDetailsTs(
   rawBody = false,
   /** A served route has a `reply { … }` block (`replyWith`). */
   reply = false,
+  /** The app limits request bodies (`limitBody`). */
+  limits = rawBody,
 ): string {
   // The codes whose body carries `params.type` (`wireParams`).
   const typedCodes = WIRE_REJECTION_CLASSES.filter((cls) => wireParams(cls).includes("type")).map(
@@ -906,7 +919,7 @@ export function newApp(): OpenAPIHono {
  *  The values are node's verbatim.  A status outside this set falls back to
  *  "Error", as node's own table does for a code it doesn't carry. */
 const REASON_PHRASES: Record<number, string> = {
-${REASON_PHRASE_STATUSES.map((st) => `  ${st}: ${JSON.stringify(frameworkReasonPhrase(st))},`).join("\n")}${rawBody ? `\n  ${RAW_BODY_TOO_LARGE}: ${JSON.stringify(reasonPhrase(RAW_BODY_TOO_LARGE))},` : ""}
+${REASON_PHRASE_STATUSES.map((st) => `  ${st}: ${JSON.stringify(frameworkReasonPhrase(st))},`).join("\n")}${limits ? `\n  ${RAW_BODY_TOO_LARGE}: ${JSON.stringify(reasonPhrase(RAW_BODY_TOO_LARGE))},` : ""}
 };
 
 /** RFC 7807 body for a fault the FRAMEWORK raised — one no domain error class
@@ -954,7 +967,7 @@ function frameworkCode(status: number, detail: string): string {
 }
 
 const FRAMEWORK_CODES: Record<number, string> = {
-${(["no-route", "method-not-allowed", "unsupported-media-type", "unauthenticated", "forbidden", "field-invalid"] as const).map((cls) => `  ${wireStatus(cls)}: ${JSON.stringify(wireCode(cls))},`).join("\n")}${rawBody ? `\n  ${RAW_BODY_TOO_LARGE}: ${JSON.stringify(RAW_BODY_TOO_LARGE_CODE)},` : ""}
+${(["no-route", "method-not-allowed", "unsupported-media-type", "unauthenticated", "forbidden", "field-invalid"] as const).map((cls) => `  ${wireStatus(cls)}: ${JSON.stringify(wireCode(cls))},`).join("\n")}${limits ? `\n  ${RAW_BODY_TOO_LARGE}: ${JSON.stringify(RAW_BODY_TOO_LARGE_CODE)},` : ""}
 };
 
 /** Hono's OWN \`json\` media-type predicate (\`hono/validator/validator.ts\`'s
@@ -1027,7 +1040,7 @@ export const emptyBodyAsEmptyObject: MiddlewareHandler = async (c, next) => {
   }
   await next();
 };
-${rawBody ? RAW_BODY_TS : ""}${reply ? REPLY_TS : ""}`;
+${limits ? LIMIT_BODY_TS : ""}${rawBody ? RAW_BODY_TS : ""}${reply ? REPLY_TS : ""}`;
 }
 
 /** The answer of a route with a \`reply { … }\` block: the result record laid on
@@ -1093,6 +1106,42 @@ export function replyWith(
     return c.body(bytes as never, status as never, headers);
   }
   return c.json(rest, status as never, headers);
+}
+`;
+
+/** The ceiling every request body stands under (`src/ir/plan/body-limit.ts`). */
+const LIMIT_BODY_TS = `
+/** Refuses a body over \`maxFor(path)\` bytes with ${RAW_BODY_TOO_LARGE}: by its Content-Length, or by
+ *  counting where it has none, and then no more than the maximum is held.
+ *  It stands before every reader of the body, the ones ahead of sign-in included. */
+export function limitBody(maxFor: (path: string) => number): MiddlewareHandler {
+  return async (c, next) => {
+    const raw = c.req.raw;
+    if (raw.body === null) return next();
+    const max = maxFor(c.req.path);
+    const tooLarge = (): HTTPException =>
+      new HTTPException(${RAW_BODY_TOO_LARGE}, { message: \`The request body is larger than \${max} bytes.\` });
+    const length = raw.headers.get("Content-Length");
+    if (length !== null) {
+      if (Number(length) > max) throw tooLarge();
+      return next();
+    }
+    const reader = raw.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > max) {
+        await reader.cancel();
+        throw tooLarge();
+      }
+      chunks.push(value);
+    }
+    c.req.raw = new Request(raw.url, { method: raw.method, headers: raw.headers, body: Buffer.concat(chunks), signal: raw.signal });
+    return next();
+  };
 }
 `;
 
@@ -1422,6 +1471,7 @@ export function generateTypeScriptForContexts(
       aggregateRouteTypes(contexts),
       servesRawBody(system),
       servesReply(system),
+      true,
     ),
   );
   out.set(NODE_FILES.wire, kitFile("node", NODE_FILES.wire));
@@ -1697,6 +1747,7 @@ export function generateTypeScriptForContexts(
       fn: `dispatch${start.record}`,
       usesUser: false,
       fields: sentRecord(ctx, start.record)?.fields ?? [],
+      ...(facadeCreate(start.body)?.rateLimit ? { counted: true } : {}),
       ...databaseOfRecord(start.context),
       ...(answer.kind === "result"
         ? { resultTs: structuralResultTs(answer.type, ctx.payloads) }
@@ -1971,6 +2022,7 @@ export function generateTypeScriptForContexts(
       notices: announcedReadModels(merged, system?.sys).length > 0,
       forwardCallerCredential: !!system && forwardsCallerCredential(system.deployable, system.sys),
       idempotencyKeys: keepsKeys,
+      bytesAllowance: declaredBytesAllowance(contexts),
       // `currentUser.role` reads the caller's membership row; the lookup is
       // bound to this deployable's db, so it is wired only where the
       // membership's context is hosted (elsewhere a role reads as absent).
@@ -2055,6 +2107,14 @@ export function generateTypeScriptForContexts(
       }
     }
   };
+  // The `rateLimited` counter, on the deployable that counts.
+  if (system && keepsRateLimits(system.deployable, system.sys)) {
+    out.set(
+      NODE_FILES.rateLimitStore,
+      renderRateLimitStore(usingMikro ? "mikroorm" : "drizzle", systemTables, databases?.[0]?.name),
+    );
+    out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
+  }
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
     out.set(NODE_FILES.idempotency, renderIdempotencyModule());
@@ -2357,6 +2417,9 @@ export function generateTypeScriptForContexts(
     // emits `createInProcessDispatcher` only for a deployable with event
     // subscriptions or durable events, not for every workflow-hosting one.
     const integrationTests = renderContextIntegrationTest(ctx, {
+      database:
+        contextDatabase(system.sys, system.deployable, ctx.name)?.name ??
+        serviceSlug(system.deployable.name),
       inProcessDispatcher: /^export function createInProcessDispatcher\(/m.test(
         out.get(NODE_FILES.workflows) ?? "",
       ),
@@ -2604,8 +2667,10 @@ export function generateTypeScriptForContexts(
     // …drizzle only: the mikroorm adapter maps its tables with no schema and
     // creates them itself, so its raw INSERT stays unqualified (see
     // `emitMikroSeeds`).
-    if (usingMikro) emitMikroSeeds(merged, out, systemTables, databaseOfContext);
-    else emitTypescriptSeeds(merged, out, systemTables, seedSchemaFor, databaseOfContext);
+    const order: DatasetOrder = (datasets) =>
+      seedOrder(datasets, sysContexts, { sys: system.sys, dep: system.deployable });
+    if (usingMikro) emitMikroSeeds(merged, out, systemTables, databaseOfContext, order);
+    else emitTypescriptSeeds(merged, out, systemTables, seedSchemaFor, databaseOfContext, order);
   }
   const hasSeeds = out.has(NODE_FILES.seed);
   // decimal.js is conditional: only depended on when at least one
@@ -2663,6 +2728,10 @@ export function generateTypeScriptForContexts(
   const portFiles = emitPortsRuntime(system.sys, system.deployable, contexts);
   for (const [path, content] of portFiles) out.set(path, content);
   if (portFiles.size > 0) resourceImports.push(`import "${resourceModule("ports")}";`);
+  const wiresMailer = [...bySourceType.values()].flat().some((r) => r.kind === "mailer");
+  if (portFiles.size > 0 || wiresMailer || contextsCallUpstream(contexts)) {
+    out.set(resourceFile("port-kit"), portKitSource());
+  }
 
   // The send-fault switch, only for a model whose tests fail a send.
   if (system && usesSendFaults(system.sys)) {

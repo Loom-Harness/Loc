@@ -17,6 +17,7 @@ import {
   NOBODY,
   revealsToNobody,
 } from "../enrich/mask-flow.js";
+import { existsReadGates, readGatesOf } from "../enrich/mask-gates.js";
 import type {
   BoundedContextIR,
   ExprIR,
@@ -77,6 +78,8 @@ export interface Exposure {
   /** The masked fields it accepts the exit of; empty when it waives none and
    *  no other rule asks for it. */
   waives: readonly string[];
+  /** The read-gated aggregates it lets a read tell a row of. */
+  rows: readonly string[];
   /** It answers a rule about the field that takes the value (an event log, a
    *  broker), whatever the value was computed from. */
   asked: boolean;
@@ -119,6 +122,7 @@ const STORES: Record<BodyKind, typeof FOLLOWED | { not: string }> = {
   "field-default": { not: NO_WRITE },
   "field-mask": { not: NO_WRITE },
   "param-default": { not: NO_WRITE },
+  "rate-limit-key": { not: "it names a counter no caller reads back" },
   invariant: { not: NO_WRITE },
   "operation-gate": { not: NO_WRITE },
   "context-filter": { not: NO_WRITE },
@@ -339,7 +343,7 @@ export function migrationCopies(loom: LoomModel): { stores: MaskedStore[]; expos
       store: () => {},
       accept: (e, waived) => {
         const at = e.origin ? { origin: e.origin } : {};
-        accepted.set(e, { source, waives: [...waived.keys()], asked: false, ...at });
+        accepted.set(e, { source, waives: [...waived.keys()], rows: [], asked: false, ...at });
       },
     });
     const taker = maskScope(to.ctx);
@@ -357,7 +361,8 @@ export function migrationCopies(loom: LoomModel): { stores: MaskedStore[]; expos
 }
 
 /** True when `e` is written `exposed(…)`. */
-const isExposed = (e: ExprIR): boolean => e.kind === "paren" && e.exposed === true;
+const isExposed = (e: ExprIR): e is ExprIR & { kind: "paren" } =>
+  e.kind === "paren" && e.exposed === true;
 
 // ── The event log ────────────────────────────────────────────────────────────
 
@@ -504,13 +509,21 @@ export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exp
   for (const [e, members] of secretFilters(ctx, contextsOf(sys, ctx)).waived) {
     waives.set(e, [...new Set([...(waives.get(e) ?? []), ...members])]);
   }
+  const gates = readGatesOf(contextsOf(sys, ctx), ctx);
   const asked = new Set<ExprIR>(maskedStateLoggedInClear(ctx).accepted);
   for (const m of sys ? brokerMasks(sys) : []) for (const w of m.writes) asked.add(w);
   const out = new Map<ExprIR, Exposure>();
   forEachContextExpr(ctx, ({ expr, source }) => {
     if (!isExposed(expr) || out.has(expr)) return;
     const at = expr.origin ? { origin: expr.origin } : {};
-    out.set(expr, { source, waives: waives.get(expr) ?? [], asked: asked.has(expr), ...at });
+    const rows = existsReadGates(expr.inner, gates).map((g) => g.aggregate);
+    out.set(expr, {
+      source,
+      waives: waives.get(expr) ?? [],
+      rows,
+      asked: asked.has(expr),
+      ...at,
+    });
   });
   return [...out.values()];
 }

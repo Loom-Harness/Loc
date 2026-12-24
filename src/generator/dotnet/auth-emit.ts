@@ -1489,7 +1489,7 @@ function renderMiddleware(
             Type = "about:blank",
             Title = "Forbidden",
             Status = 403,
-            Detail = "the requested organization context is outside the caller's organization scope",
+            Detail = "the requested tenant context is outside the caller's tenant scope",
             Instance = ctx.Request.Path,
             ${csCodeInit("forbidden")},
         }, (JsonSerializerOptions?)null, "application/problem+json");

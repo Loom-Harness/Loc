@@ -123,6 +123,9 @@ export function startedWorkflow(route: RouteIR, ctx: CommandBusContext): Workflo
   const b = route.binding;
   if (b.kind !== "send" || b.context !== ctx.name || route.method.toUpperCase() !== "POST")
     return undefined;
+  // A context whose derived routes no api serves has no command route to stand
+  // for: the written route is the only one there is.
+  if (ctx.derivedSurface === "unmounted") return undefined;
   const caught = handlerFor(ctx, b.record)?.handler;
   if (caught?.form !== "workflow-create") return undefined;
   const wf = (ctx.workflows as readonly WorkflowIR[]).find((w) => w.name === caught.workflow);

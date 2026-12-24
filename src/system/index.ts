@@ -97,6 +97,7 @@ import { renderSystemBriefs } from "./briefs.js";
 import { renderDataSourcesMd } from "./datasources.js";
 import { contextForEmission, systemForEmission, systemForSchema } from "./deployable-view.js";
 import { type DevIdpTokenSource, type DevIdpUser, renderE2EFile } from "./e2e-render.js";
+import { signInFrontDoors } from "./front-doors.js";
 import { healthPath, renderGatewayProject } from "./gateway.js";
 import { collectGiveUps, type GiveUpReport } from "./give-up-report.js";
 import { renderHelmChart } from "./helm.js";
@@ -876,22 +877,6 @@ function frontendOrigins(sys: DeclaredSystemIR): string[] {
     .map((f) => `http://localhost:${f.port}`);
 }
 
-/** The origins a sign-in at `backend` may return to: each frontend that
- *  targets it, and each gateway that gathers one of those.  Narrower than the
- *  CORS allow-list (every frontend in the system), and kept apart from it: a
- *  redirect target is an open-redirect surface, so it never inherits a widened
- *  CORS list. */
-function returnOrigins(sys: DeclaredSystemIR, backend: DeployableIR): string[] {
-  const parts = sys.deployables.filter(
-    (f) => f.targetName === backend.name && platformFor(f.platform).isFrontend,
-  );
-  const names = new Set(parts.map((f) => f.name));
-  const gateways = gatewaysOf(sys).filter((g) =>
-    (g.gathers ?? []).some((p) => names.has(p.deployable)),
-  );
-  return [...parts, ...gateways].map((d) => `http://localhost:${d.port}`);
-}
-
 export { serviceSlug };
 
 // ---------------------------------------------------------------------------
@@ -1134,10 +1119,25 @@ function bundlesKeycloak(sys: DeclaredSystemIR): boolean {
   return bundlesDevKeycloak(sys);
 }
 
-/** Realm + client identifiers + the issuer URL the bundled Keycloak serves.
- *  The issuer uses `host.docker.internal` so the browser (redirects) and the
- *  backend (JWKS / token exchange) resolve the SAME issuer URL — avoiding the
- *  classic Docker localhost-vs-service-name issuer mismatch. */
+/** The hostname both the browser and the backends reach the bundled Keycloak
+ *  by, so they see the SAME issuer URL (the classic Docker
+ *  localhost-vs-service-name mismatch).
+ *
+ *  `keycloak.localhost`: a browser resolves `*.localhost` to loopback by
+ *  itself, so sign-in works on any host, and inside the compose network it is
+ *  an alias of the keycloak service.  A frozen backend keeps
+ *  `host.docker.internal` (some runtimes send `*.localhost` to loopback), which
+ *  a Linux browser does not resolve. */
+function keycloakHost(sys: DeclaredSystemIR): "keycloak.localhost" | "host.docker.internal" {
+  const frozenBackend = sys.deployables.some((d) => {
+    const platform = platformFor(d.platform);
+    return !platform.isFrontend && platform.facts.frozen;
+  });
+  return frozenBackend ? "host.docker.internal" : "keycloak.localhost";
+}
+
+/** Realm + client identifiers + the issuer URL the bundled Keycloak serves
+ *  (see {@link keycloakHost}). */
 function keycloakConfig(sys: DeclaredSystemIR): {
   realm: string;
   clientId: string;
@@ -1149,7 +1149,7 @@ function keycloakConfig(sys: DeclaredSystemIR): {
   return {
     realm,
     clientId: `${realm}-app`,
-    issuer: `http://host.docker.internal:${hostPort}/realms/${realm}`,
+    issuer: `http://${keycloakHost(sys)}:${hostPort}/realms/${realm}`,
     hostPort,
   };
 }
@@ -1159,7 +1159,7 @@ function keycloakConfig(sys: DeclaredSystemIR): {
  *  realm's public client.  `undefined` when no backend requires auth or no
  *  realm is bundled — the suite then emits no minting code at all.
  *
- *  `localhost`, not `host.docker.internal`: the suite runs on the host.  The
+ *  `localhost`, not the issuer's name: the suite runs on the host.  The
  *  token's `iss` is still the `KC_HOSTNAME` URL the backends verify against,
  *  because Keycloak stamps its configured hostname, not the request's. */
 function devIdpTokenSource(sys: DeclaredSystemIR): DevIdpTokenSource | undefined {
@@ -1195,7 +1195,19 @@ function devRealmUsers(sys: DeclaredSystemIR): DevIdpUser[] {
 
 function renderKeycloakService(sys: DeclaredSystemIR): string[] {
   const hostPort = keycloakHostPort(sys);
+  const host = keycloakHost(sys);
+  // As a `*.localhost` name the same address has to work inside the network,
+  // where the alias reaches the container itself, so Keycloak listens on the
+  // published port.
+  const local = host === "keycloak.localhost";
   return [
+    ...(local
+      ? [
+          "# Sign-in goes to http://keycloak.localhost, which most browsers resolve",
+          "# themselves; where yours does not, add `127.0.0.1 keycloak.localhost`",
+          "# to /etc/hosts.",
+        ]
+      : []),
     "keycloak:",
     "  image: quay.io/keycloak/keycloak:26.0",
     '  command: ["start-dev", "--import-realm"]',
@@ -1204,14 +1216,16 @@ function renderKeycloakService(sys: DeclaredSystemIR): string[] {
     "    KC_BOOTSTRAP_ADMIN_PASSWORD: admin",
     // KC_HOSTNAME pins the issuer/endpoint URLs Keycloak advertises in its
     // discovery doc to the host-reachable address (see keycloakConfig).
-    `    KC_HOSTNAME: http://host.docker.internal:${hostPort}`,
+    `    KC_HOSTNAME: http://${host}:${hostPort}`,
+    ...(local ? [`    KC_HTTP_PORT: "${hostPort}"`] : []),
     '    KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"',
     "  ports:",
-    `    - "${hostPort}:8080"`,
+    `    - "${hostPort}:${local ? hostPort : 8080}"`,
     "  volumes:",
     "    - ./keycloak:/opt/keycloak/data/import:ro",
-    "  extra_hosts:",
-    '    - "host.docker.internal:host-gateway"',
+    ...(local
+      ? ["  networks:", "    default:", "      aliases:", `        - ${host}`]
+      : ["  extra_hosts:", '    - "host.docker.internal:host-gateway"']),
   ];
 }
 
@@ -2009,7 +2023,7 @@ function renderDeployableService(d: DeployableIR, sys: DeclaredSystemIR): string
       lines.push(`      condition: ${condition}`);
     }
   }
-  if (oidc) {
+  if (oidc && keycloakHost(sys) === "host.docker.internal") {
     // The backend reaches Keycloak (JWKS / token exchange) via the same
     // host-reachable address the browser uses for redirects.
     lines.push(`  extra_hosts:`);
@@ -2154,7 +2168,7 @@ function renderDeployableService(d: DeployableIR, sys: DeclaredSystemIR): string
     // Where a sign-in may return to (src/util/return-to.ts): the frontends
     // that started it.  Each sign-in link sends the page it left, so the user
     // lands back there; POST_LOGIN is only the fallback.
-    const returnTo = returnOrigins(sys, d);
+    const returnTo = signInFrontDoors(sys, d).map((f) => `http://localhost:${f.port}`);
     if (returnTo.length > 0) {
       lines.push(`    ${RETURN_ORIGINS_ENV}: ${JSON.stringify(returnTo.join(","))}`);
     }

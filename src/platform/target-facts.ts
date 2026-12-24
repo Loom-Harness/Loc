@@ -73,6 +73,9 @@ export interface TargetFacts {
   /** Seconds of compose healthcheck start grace the service needs under OIDC
    *  (the app warms the issuer's keys before it serves `/health`). */
   readonly oidcStartGraceSeconds?: number;
+  /** Environment the target's runtime needs in a cluster, whatever the model:
+   *  the k8s emitters put it in the workload's ConfigMap. */
+  readonly clusterEnv?: Readonly<Record<string, string>>;
   /** The format of a frontend that renders its ui procedurally rather than
    *  through a `.hbs` design pack — it names the frontend's implicit
    *  model-text format, and its `design:` names no pack chrome. */
@@ -192,6 +195,10 @@ export const TARGET_FACTS: Readonly<Record<Platform, TargetFacts>> = {
     // The app warms the issuer's JWKS before its Endpoint starts, so boot
     // waits on the IdP's own boot and realm import.
     oidcStartGraceSeconds: 60,
+    // The Erlang VM sizes its port table by the open-file limit, which some
+    // container runtimes set to 2^30: a table of over 512 MB, so the pod is
+    // killed at its memory limit before the app starts.
+    clusterEnv: { ERL_MAX_PORTS: "65536" },
     frozen: true,
   },
   // The static-bundle host: what it renders is its bound ui's framework;

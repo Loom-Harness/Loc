@@ -249,6 +249,10 @@ export function toWireEntry(
   bodyText: string,
   opts: NormalizeOpts = WIRE_NORMALIZE,
 ): WireEntry {
+  // Node serves the file routes under the api base and the frozen backends at
+  // the root, so both are recorded in the one spelling the goldens hold.
+  url = url.replace("/api/files", "/files");
+  bodyText = bodyText.replaceAll('"/api/files', '"/files');
   let body: Json;
   const spellings: string[] = [];
   const trimmed = bodyText.trim();

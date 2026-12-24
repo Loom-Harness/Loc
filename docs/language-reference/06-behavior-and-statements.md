@@ -151,6 +151,41 @@ A `domainService` may run read-only queries against its OWN context's repositori
 
 Modifiers: `extern` emits only the gates and hands the business decision to a user-registered handler — its body may contain nothing but `requires` and `precondition` statements (`loom.extern-body-not-precondition`), and it can't be `private` (`loom.extern-on-private-operation`); see [Externs](21-externs.md). See [Capabilities](11-capabilities-filters-stamps.md) for `auditable`.
 
+### `patch(…)` — a partial update
+
+```ddd
+operation update(title: string, note: string?) requires currentUser.role == editor {
+  patch(title, note)
+}
+```
+
+`patch(…)` writes each named parameter to the field of the same name, and makes
+the operation's request a JSON Merge Patch: a key the request leaves out keeps
+the stored value, `null` clears an optional field. It stands once, at the top
+level of a public `operation update` that returns nothing, and names every
+parameter (`loom.operation-patch`). The request behaviour is
+[RS-47](../conformance-semantics.md#rs-47--the-generated-update-body-is-a-json-merge-patch-an-absent-key-keeps-the-stored-value-null-clears-a-t-field);
+the call forms are in [`scaffold-macros.md`](../scaffold-macros.md#the-update-body-is-a-merge-patch).
+
+A `commandHandler` may also write a command's fields straight to the row with
+`c.patch(cmd)`, the same partial update without `update`'s gates (invariants and
+`mask unless` write gates still run):
+
+```ddd
+command AmendCard { card: Card id, title: string?, note: string? }
+commandHandler AmendCard(cmd: AmendCard) { let c = Card.get(cmd.card)  c.patch(cmd) }
+```
+
+```ts
+// generated (Hono)
+c.patchAmendCard((cmd.title === undefined ? c.title : cmd.title), (cmd.note === undefined ? c.note : cmd.note));
+```
+
+```ts
+// generated (Hono) — absent keys pass the stored value
+aggregate.update((body.title === undefined ? aggregate.title : body.title), (body.note === undefined ? aggregate.note : (body.note == null ? null : body.note)));
+```
+
 ## Guards — `requires` (403) vs `when` (409) vs `precondition` (422)
 
 Three distinct gates, three distinct HTTP failures. They type identically (each is a `bool` expression) but lower to different throws so the route layer maps them to different statuses — the same three codes on every backend.
@@ -802,7 +837,7 @@ The full runnable example is [`examples/event-sourcing.ddd`](../../examples/even
 
 ## `return` — the exception-less outcome
 
-`operation foo(): X or Error { … return … }` declares an `or`-union return; instead of throwing, the body answers a designed-in outcome that the route translates: `return` a success, answered 200, and [`fail`](#fail--the-declared-error) a declared error, answered at its RFC-7807 status. Each answer is tagged at lowering with the variant whose structural shape matches the returned value. An `error` with no stdlib status and no `httpStatus <Error> -> <code>` line on the serving `api` defaults to **500** and warns (`loom.unmapped-error-status`).
+`operation foo(): X or Error { … return … }` declares an `or`-union return; instead of throwing, the body answers a designed-in outcome that the route translates: `return` a success, answered 200 (on a hand-written route, at the success status its api declares), and [`fail`](#fail--the-declared-error) a declared error, answered at its RFC-7807 status. Each answer is tagged at lowering with the variant whose structural shape matches the returned value. An `error` with no stdlib status and no `httpStatus <Error> -> <code>` line on the serving `api` defaults to **500** and warns (`loom.unmapped-error-status`).
 
 ```ddd
 context Orders {

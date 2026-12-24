@@ -10,7 +10,7 @@
 //
 // Rule 12 of the completion plan: the upload PATH is not a constant this test
 // or the frontend emitter supplies.  It is read off the node backend's own
-// emitted route table in the same generation (`app.post("/files", …)`), and
+// emitted route table in the same generation (`app.post("/api/files", …)`), and
 // every frontend upload site must POST to exactly that path — a frontend that
 // uploads to a path the backend does not mount is a guaranteed 404 that no
 // per-target string pin can see.
@@ -19,6 +19,7 @@
 // and the backend must mount exactly one upload route.
 
 import { describe, expect, it } from "vitest";
+import { API_BASE_PATH } from "../../../src/util/api-base.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -212,9 +213,11 @@ describe("FileUpload on Vue / Svelte / Angular / Flutter (M-T9.20)", () => {
           const paths = uploadPaths(usesClientHelper ? `${src}\n${client}` : src);
           expect(paths.length, `${t.id} ${surface}: no upload site found`).toBeGreaterThan(0);
           for (const p of paths) {
-            expect(p, `${t.id} ${surface}: uploads somewhere the backend does not mount`).toBe(
-              route,
-            );
+            // Every client prefixes the api base to the path it is given.
+            expect(
+              `${API_BASE_PATH}${p}`,
+              `${t.id} ${surface}: uploads somewhere the backend does not mount`,
+            ).toBe(route);
           }
           expect(src, `${t.id} ${surface}: the FileRef is not written back`).toMatch(writeBack);
           // …and the multipart part carries the field name the backend reads.

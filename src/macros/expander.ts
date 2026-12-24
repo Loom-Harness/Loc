@@ -80,7 +80,13 @@ import {
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { setDeclaredPlurals, snake } from "../util/naming.js";
 import { PLANNED_MACRO_NAMES } from "../util/planned-builtin-names.js";
-import { ACCESS_RECORD_CAPABILITY, CURRENT_TENANT_ACCESSOR } from "../util/principal.js";
+import {
+  ACCESS_RECORD_CAPABILITY,
+  CURRENT_TENANT_ACCESSOR,
+  FOUNDER_MUST_BE_ADDRESS,
+  INVITE_EMAIL_SHAPE,
+  NOT_BLANK_SHAPE,
+} from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
 import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
@@ -92,10 +98,13 @@ import {
   idRef,
   memberAccess,
   nameRef,
+  nullLit,
   param,
+  preconditionStmt,
   primType,
   selfId,
 } from "./api/factories.js";
+import { binaryExpr, stringLit } from "./api/ui-factories.js";
 import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate-repositories.js";
@@ -167,6 +176,7 @@ const RETIRED_MACRO_NAMES: Readonly<Record<string, string>> = {
   shareable: "sharing",
   scaffoldDisclosures: "disclosuresHandler",
   scaffoldDisclosuresApi: "disclosuresRoute",
+  softDeleteByDefault: "softDelete",
 };
 
 const _diagnosticsByDoc = new WeakMap<LangiumDocument, ExpansionDiagnostic[]>();
@@ -652,7 +662,9 @@ const FOUNDING_OWNER = "owner";
  *  founds: `published event <Registry>Founded { tenant: <Registry> id, owner:
  *  string? }` beside it, and its canonical create takes the founder's e-mail
  *  as the input-only param `owner` and raises the event with no tenant (the
- *  registry's context holds no tenant data).  The membership's founding
+ *  registry's context holds no tenant data).  The create refuses a blank
+ *  `owner` (`FOUNDER_MUST_BE_ADDRESS`): the listener's invite would refuse it
+ *  after the tenant was already founded, leaving a tenant with no owner.  The membership's founding
  *  listener reads it.  A declared event of that name, or a create that already
  *  takes `owner` (the text `unfold` ejects), is the author's and is kept. */
 function writeFounding(agg: Aggregate): void {
@@ -686,6 +698,23 @@ function writeFounding(agg: Aggregate): void {
     $containerIndex: create.params.length,
   });
   create.params.push(owner);
+  const check = preconditionStmt(
+    binaryExpr(
+      binaryExpr(nameRef(FOUNDING_OWNER), "==", nullLit()),
+      "||",
+      memberAccess(nameRef(FOUNDING_OWNER), "matches", {
+        call: true,
+        args: [stringLit(FOUNDER_MUST_BE_ADDRESS ? INVITE_EMAIL_SHAPE : NOT_BLANK_SHAPE)],
+      }),
+    ),
+    FOUNDER_MUST_BE_ADDRESS ? "ownerMustBeAnAddress" : "ownerMustNotBeBlank",
+  );
+  Object.assign(check, {
+    $container: create,
+    $containerProperty: "body",
+    $containerIndex: create.body.length,
+  });
+  create.body.push(check);
   const raise = emitStmt(event, [
     { name: "tenant", value: selfId() },
     { name: FOUNDING_OWNER, value: nameRef(FOUNDING_OWNER) },
@@ -853,7 +882,7 @@ function expandOneCall(
   // `is` names a capability and `has` a macro; the removed `with` tried both
   // (macro first), so one removed-form error is all a legacy header reports.
   const word = callWord(call);
-  const macro = word === "is" ? undefined : lookupMacro(name);
+  const macro = word === "is" ? undefined : lookupMacro(name, hostKind);
   if (!macro) {
     // A typed capability (typed-capabilities.md).  A macro wins on a name
     // collision; `loom.capability-shadowed-by-macro` refuses the colliding
@@ -965,7 +994,8 @@ function expandOneCall(
     childName: string,
     opts: { target: object; args?: Record<string, unknown> },
   ): unknown[] => {
-    const child = lookupMacro(childName);
+    // A child macro is invoked on a declaration inside the host.
+    const child = lookupMacro(childName, "aggregate");
     if (!child) {
       recordDiagnostic(doc, {
         severity: "error",
@@ -1870,6 +1900,6 @@ function describeRefKinds(kinds: RefKinds): string {
 }
 
 function listMacroNames(): string {
-  const names = allMacros().map((m) => m.name);
+  const names = [...new Set(allMacros().map((m) => m.name))];
   return names.length ? names.join(", ") : "(none registered)";
 }
