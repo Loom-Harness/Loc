@@ -67,14 +67,6 @@ function cases(): Case[] {
 const KNOWN: Record<string, string> = {
   "test/fixtures/corpus/workflow-emitter-names.ddd [python] | d/app/host/dispatch.py | _bill_on_rechecked":
     "#7797: two `on(…)` handlers of one event mint one function name on a frozen target",
-  "test/fixtures/corpus/scaffold-handlers-or-e.ddd [node] | d operationIds | settleOrder":
-    "#4658: a scaffolded handler routed beside the operation route it wraps shares that route's operationId",
-  "test/fixtures/corpus/scaffold-handlers-or-e.ddd [node] | d operationIds | closeOrder":
-    "#4658: a scaffolded handler routed beside the operation route it wraps shares that route's operationId",
-  "test/fixtures/corpus/scaffold-handlers-or-e.ddd [python] | d operationIds | settleOrder":
-    "#4658: a scaffolded handler routed beside the operation route it wraps shares that route's operationId",
-  "test/fixtures/corpus/scaffold-handlers-or-e.ddd [python] | d operationIds | closeOrder":
-    "#4658: a scaffolded handler routed beside the operation route it wraps shares that route's operationId",
 };
 
 interface Sweep {
