@@ -106,11 +106,14 @@ interface ScannedBody {
 }
 
 export function validateUiReadsServed(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
-  // aggregate name → its owning context + subdomain, within this system.
-  const owner = new Map<string, { ctx: string; subdomain: string }>();
+  // aggregate name → every context (and its subdomain) that declares it,
+  // within this system.  Two contexts on separate backends may share a name.
+  const owners = new Map<string, { ctx: string; subdomain: string }[]>();
   for (const sd of sys.subdomains) {
     for (const c of sd.contexts) {
-      for (const a of c.aggregates) owner.set(a.name, { ctx: c.name, subdomain: sd.name });
+      for (const a of c.aggregates) {
+        owners.set(a.name, [...(owners.get(a.name) ?? []), { ctx: c.name, subdomain: sd.name }]);
+      }
     }
   }
   for (const d of sys.deployables) {
@@ -145,18 +148,21 @@ export function validateUiReadsServed(sys: DeclaredSystemIR, diags: LoomDiagnost
       // aggregate has a client here and no route on the backend.
       const unrouted = new Map<string, { subdomain: string; aggregates: Set<string> }>();
       const note = (aggName: string, site: string): void => {
-        const o = owner.get(aggName);
-        if (!o) return;
-        if (served.has(o.ctx)) {
-          if (selfHosted || derivedSurfaceOf(target, sys, o.ctx).mounted) return;
-          const u = unrouted.get(o.ctx) ?? {
-            subdomain: o.subdomain,
+        const declared = owners.get(aggName) ?? [];
+        // A served context's declaration is the one the client binds.
+        const bound = declared.find((c) => served.has(c.ctx));
+        if (bound) {
+          if (selfHosted || derivedSurfaceOf(target, sys, bound.ctx).mounted) return;
+          const u = unrouted.get(bound.ctx) ?? {
+            subdomain: bound.subdomain,
             aggregates: new Set<string>(),
           };
           u.aggregates.add(aggName);
-          unrouted.set(o.ctx, u);
+          unrouted.set(bound.ctx, u);
           return;
         }
+        const o = declared.at(-1);
+        if (!o) return;
         const m = misses.get(o.ctx) ?? {
           subdomain: o.subdomain,
           aggregates: new Set<string>(),

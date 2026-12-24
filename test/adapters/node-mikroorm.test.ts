@@ -146,11 +146,11 @@ language Domain { term Account { plural: Accounts } }
     );
     const repo = files.get("api/o/account.repository.ts")!;
     expect(repo).toContain("Account._fromEvents(");
-    expect(repo).toContain("em.persist(r);");
+    expect(repo).toContain("em.persist(row);");
     expect(repo).toContain("function rowToEvent(");
     // The aggregate's stream is filtered + stamped by its stream_type.
     expect(repo).toContain('{ streamType: "Account", streamId: id as string }');
-    expect(repo).toContain('r.streamType = "Account";');
+    expect(repo).toContain('row.streamType = "Account";');
   });
 
   // A `decimal` column is unbounded Postgres `numeric` (no precision/scale),
@@ -224,7 +224,7 @@ language Domain { term Order { plural: Orders } }
     const { files } = await emit(RETRIEVAL_SRC);
     const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain(
-      "async runBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<Order[]>",
+      "async findBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<Order[]>",
     );
     // where → FilterQuery (enum value + scalar $gte), page → limit/offset,
     // sort → orderBy.
@@ -404,7 +404,7 @@ language Domain { term Order { plural: Orders } }
     );
     // …so the plain read states only its own where…
     expect(repo).toContain(
-      'async runFindAllByOrdersActive(customer: string, page?: { offset?: number; limit?: number }): Promise<Order[]> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const rows = await em.find(OrderRow, { customer: customer }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
+      'async findActive(customer: string, page?: { offset?: number; limit?: number }): Promise<Order[]> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const rows = await em.find(OrderRow, { customer: customer }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
     );
     // …and a read that bypasses it by name or with `*` switches that filter off.
     expect(repo).toContain(
@@ -511,17 +511,17 @@ language Domain { term Pokemon { plural: Pokemons } term Trainer { plural: Train
     const repo = files.get("api/o/trainer.repository.ts")!;
     // findById — inline load of the target-id list.
     expect(repo).toContain(
-      'const party = (await em.find(TrainerPartyRow, { trainerId: id as string }, { orderBy: { pokemonId: "asc" } })).map((jr) => Ids.PokemonId(jr.pokemonId));',
+      'const party = (await em.find(TrainerPartyRow, { trainerId: id as string }, { orderBy: { pokemonId: "asc" } })).map((joinRow) => Ids.PokemonId(joinRow.pokemonId));',
     );
     // Array read — bulk-load into a per-owner map.
     expect(repo).toContain("const partyByOwner = new Map<string, Ids.PokemonId[]>();");
     expect(repo).toContain("const party = partyByOwner.get(row.id) ?? [];");
     // Save — full-list replace (delete owner rows, insert the current set).
     expect(repo).toContain(
-      "await em.nativeDelete(TrainerPartyRow, { trainerId: aggregate.id as string });",
+      "await em.nativeDelete(TrainerPartyRow, { trainerId: trainer.id as string });",
     );
     expect(repo).toContain(
-      "await em.insert(TrainerPartyRow, { trainerId: aggregate.id as string, pokemonId: t as string });",
+      "await em.insert(TrainerPartyRow, { trainerId: trainer.id as string, pokemonId: t as string });",
     );
     // Delete — clear pivot rows (no FK cascade) then the root.
     expect(repo).toContain("await em.nativeDelete(TrainerPartyRow, { trainerId: id as string });");
@@ -704,14 +704,14 @@ language Domain { term Order { plural: Orders } }
     const { files } = await emit(AP_SRC);
     const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain(
-      'total_provenance!: import("../kernel/provenance").ProvLineage | null;',
+      'totalProvenance!: import("../kernel/provenance").ProvLineage | null;',
     );
     expect(entities).toContain(
-      'total_provenance: { type: "json", columnType: "jsonb", nullable: true }',
+      'totalProvenance: { type: "json", columnType: "jsonb", nullable: true }',
     );
     const repo = files.get("api/o/order.repository.ts")!;
-    expect(repo).toContain("total_provenance: aggregate.total_provenance");
-    expect(repo).toContain("total_provenance: row.total_provenance ?? null");
+    expect(repo).toContain("totalProvenance: order.totalProvenance");
+    expect(repo).toContain("totalProvenance: row.totalProvenance ?? null");
   });
 
   it("runs the history flush on the EntityManager (db.transactional + em.insert), not drizzle", async () => {
@@ -822,7 +822,7 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     expect(reader).toContain('em.find(PaymentMethodRow, {}, { orderBy: { id: "asc" } })');
     expect(reader).toContain("switch (row.kind)");
     expect(reader).toContain("findPage(");
-    expect(reader).toContain("toWire(root: PaymentMethod)");
+    expect(reader).toContain("toWire(paymentMethod: PaymentMethod)");
   });
 
   it("TPC gives each concrete its own table + a delegating base reader", async () => {
@@ -882,7 +882,7 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
     expect(entities).toContain("export class OrderLineRow");
     expect(entities).toContain('tableName: "order_lines"');
     expect(entities).toContain("parentId!: string;");
-    expect(entities).toContain("price_amount!: number;");
+    expect(entities).toContain("priceAmount!: number;");
   });
 
   it("bulk-loads parts by parent on reads and diff-syncs them on save", async () => {
@@ -890,12 +890,14 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
     const repo = files.get("api/o/order.repository.ts")!;
     // Collection containment → ByParent map on the array reads.
     expect(repo).toContain("const linesByParent = new Map<string, OrderLine[]>();");
-    expect(repo).toContain("em.find(OrderLineRow, { parentId: { $in: rootIds } }");
+    expect(repo).toContain("em.find(OrderLineRow, { parentId: { $in: orderIds } }");
     // Singular optional containment → nullable local.
     expect(repo).toContain("const shipping = shippingByParent.get(row.id) ?? null;");
     // Save diff-syncs: delete removed child rows, upsert current.
     expect(repo).toContain("await em.upsert(OrderLineRow,");
-    expect(repo).toContain("if (!currentIdsLines.has(r.id)) await em.nativeDelete(OrderLineRow");
+    expect(repo).toContain(
+      "if (!currentOrderLineIds.has(orderLineRow.id)) await em.nativeDelete(OrderLineRow",
+    );
     // Delete clears child rows before the root.
     expect(repo).toContain("await em.nativeDelete(OrderLineRow, { parentId: id as string });");
   });
@@ -942,22 +944,22 @@ language Domain { term Order { plural: Orders } term Box { plural: Boxes } term 
     // Deepest-first bulk-load: Box rows, then Item rows scoped to the box ids.
     expect(repo).toContain("const itemsByParent = new Map<string, Item[]>();");
     expect(repo).toContain(
-      "await em.find(ItemRow, { parentId: { $in: boxesRows.map((r) => r.id) } }",
+      "await em.find(ItemRow, { parentId: { $in: boxRows.map((row) => row.id) } }",
     );
     // Nested Item brands its parentId to BoxId (its direct parent), not OrderId.
-    expect(repo).toContain("parentId: Ids.BoxId(r.parentId)");
+    expect(repo).toContain("parentId: Ids.BoxId(row.parentId)");
   });
 
   it("recursively diff-syncs + cascade-deletes the nested level on save/delete", async () => {
     const { files } = await emit(NESTED_SRC);
     const repo = files.get("api/o/order.repository.ts")!;
     // Save recurses into box.items, stamping the nested FK from tree position.
-    expect(repo).toContain("for (const child of aggregate.boxes)");
-    expect(repo).toContain("for (const child1 of child.items)");
-    expect(repo).toContain("parentId: child.id as string");
+    expect(repo).toContain("for (const box of order.boxes)");
+    expect(repo).toContain("for (const item of box.items)");
+    expect(repo).toContain("parentId: box.id as string");
     // Delete cascades deepest-first (no DB FK): collect box ids, clear items.
-    expect(repo).toContain("const boxesDelIds = (await em.find(BoxRow,");
-    expect(repo).toContain("await em.nativeDelete(ItemRow, { parentId: { $in: boxesDelIds } });");
+    expect(repo).toContain("const boxIds = (await em.find(BoxRow,");
+    expect(repo).toContain("await em.nativeDelete(ItemRow, { parentId: { $in: boxIds } });");
     expect(repo).toContain("await em.nativeDelete(BoxRow, { parentId: id as string });");
   });
 });
@@ -1049,10 +1051,10 @@ language Domain { term TagList { plural: TagLists } term TagItem { plural: TagIt
     // aggregate versioned, so the save is the guarded optimistic-concurrency
     // write (findOne → insert / version-CAS nativeUpdate), not a blind upsert.
     expect(repo).toContain("((row.lines ?? []) as TagItemDoc[]).map((x) => tagItemFromDoc(x))");
-    expect(repo).toContain("lines: aggregate.lines.map((e) => tagItemToDoc(e))");
-    expect(repo).toContain("await em.insert(TagListRow, { id: aggregate.id as string,");
+    expect(repo).toContain("lines: tagList.lines.map((e) => tagItemToDoc(e))");
+    expect(repo).toContain("await em.insert(TagListRow, { id: tagList.id as string,");
     expect(repo).toContain("await em.nativeUpdate(TagListRow,");
-    expect(repo).toContain('throw new ConcurrencyError("TagList", aggregate.id as string)');
+    expect(repo).toContain('throw new ConcurrencyError("TagList", tagList.id as string)');
     expect(repo).not.toContain("await em.upsert(TagListRow, rootRow)");
   });
 });
@@ -1121,14 +1123,14 @@ language Domain { term Article { plural: Articles } term Section { plural: Secti
     // version COLUMN (not the stale blob copy).
     expect(repo).toContain("articleFromDoc(row.data as ArticleDoc, row.rowVersion)");
     // Save is the version-CAS write over the blob (default-on versioning).
-    expect(repo).toContain("const data = articleToDoc(aggregate);");
+    expect(repo).toContain("const data = articleToDoc(article);");
     expect(repo).toContain(
-      "await em.insert(ArticleRow, { id: aggregate.id as string, data, rowVersion: 1 });",
+      "await em.insert(ArticleRow, { id: article.id as string, data, rowVersion: 1 });",
     );
     expect(repo).toContain(
-      "await em.nativeUpdate(ArticleRow, { id: aggregate.id as string, rowVersion: expected }, { data, rowVersion: expected + 1 })",
+      "await em.nativeUpdate(ArticleRow, { id: article.id as string, rowVersion: expected }, { data, rowVersion: expected + 1 })",
     );
-    expect(repo).toContain('throw new ConcurrencyError("Article", aggregate.id as string)');
+    expect(repo).toContain('throw new ConcurrencyError("Article", article.id as string)');
   });
 
   // A document criterion read (`Repo.find(C)` / `findAll(C)`) runs in-app over
@@ -1146,10 +1148,10 @@ language Domain { term Article { plural: Articles } term Section { plural: Secti
       'const rows = await em.find(ArticleRow, {}, { orderBy: { id: "ASC" } });',
     );
     // The criterion read the routed handler makes
-    // (`runFindAllByArticlesPopular(min, { limit: 1 })`) is a method the
+    // (`findPopular(min, { limit: 1 })`) is a method the
     // repository has, filtering the rehydrated documents in-app.
-    expect(files.get("api/a/routes.ts")!).toContain("articles.runFindAllByArticlesPopular(min,");
-    expect(repo).toContain("runFindAllByArticlesPopular(");
+    expect(files.get("api/a/routes.ts")!).toContain("articles.findPopular(min,");
+    expect(repo).toContain("findPopular(");
   });
 });
 
@@ -1189,7 +1191,7 @@ language Domain { term Order { plural: Orders } }
     expect(entities).toContain("pin!: string");
     // …and rides the save projection + hydrate seam.
     const repo = files.get("api/o/order.repository.ts")!;
-    expect(repo).toContain("apiKey: aggregate.apiKey");
+    expect(repo).toContain("apiKey: order.apiKey");
     expect(repo).toContain("apiKey: row.apiKey");
   });
 });
@@ -1256,10 +1258,10 @@ language Domain { term Order { plural: Orders } }
     // `nativeUpdate` whose `stampUpdate` only touches updatedAt/updatedBy, so the
     // create-only createdAt/createdBy stay at their loaded values (immutable).
     expect(repo).toMatch(
-      /await em\.insert\(OrderRow, aggregate\._applyInsertStamps\(stampInsertOrder\([\s\S]*?rowVersion: 1 \}\)\)\);/,
+      /await em\.insert\(OrderRow, order\._applyInsertStamps\(stampInsertOrder\([\s\S]*?rowVersion: 1 \}\)\)\);/,
     );
     expect(repo).toMatch(
-      /await em\.nativeUpdate\(OrderRow, \{ id: aggregate\.id as string, rowVersion: expected \}, aggregate\._applyUpdateStamps\(stampUpdateOrder\([\s\S]*?rowVersion: expected \+ 1 \}\)\), \{ filters: false \}\);/,
+      /await em\.nativeUpdate\(OrderRow, \{ id: order\.id as string, rowVersion: expected \}, order\._applyUpdateStamps\(stampUpdateOrder\([\s\S]*?rowVersion: expected \+ 1 \}\)\), \{ filters: false \}\);/,
     );
   });
 
@@ -1329,7 +1331,7 @@ language Domain { term Player { plural: Players } term Squad { plural: Squads } 
     expect(repo).not.toContain("RosterRow");
     // The reference collection rides the wire straight off the folded aggregate.
     expect(files.get("api/o/squad.wire.ts")!).toContain(
-      "roster: root.roster.map((a) => (a as string))",
+      "roster: squad.roster.map((a) => (a as string))",
     );
   });
 
@@ -1436,7 +1438,7 @@ language Domain { term Player { plural: Players } term Team { plural: Teams } te
     const { files } = await emit(EMB_ASSOC_SRC);
     const repo = files.get("api/o/team.repository.ts")!;
     // Save: the id[] serialises to a plain string array on the root row.
-    expect(repo).toContain("roster: aggregate.roster.map((x) => x as string)");
+    expect(repo).toContain("roster: team.roster.map((x) => x as string)");
     // Read: the jsonb array re-brands to the target id (a bare `<field>` local
     // hydrateRootExpr resolves).
     expect(repo).toContain(
@@ -1780,7 +1782,7 @@ language Domain { term Doc { plural: Docs } }
     const repo = files.get("api/o/doc.repository.ts")!;
     // The method whose signature names `User` — if this stops being emitted the
     // assertion below would pass vacuously, so pin it first.
-    expect(repo).toContain("toWireMasked(root: Doc, currentUser: User | null)");
+    expect(repo).toContain("toWireMasked(doc: Doc, currentUser: User | null)");
     expect(repo).toContain('import type { User } from "../platform/auth/user-types";');
   });
 });

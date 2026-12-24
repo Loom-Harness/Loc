@@ -122,6 +122,22 @@ system Mem {
     expect(api.memberEraseEverywhere.instance(request)).toThrow(403)
   }
 
+  test e2e "nobody reads another person's erasure request, in any tenant" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    api.members.create({ email: "bob@x.test", role: "clerk" })
+    as { id: "bob", tenantId: "acme", email: "bob@x.test", emailVerified: true }
+    let request = api.memberErasures.create({ user: "bob" })
+    // The requests are shared data, one per person who asked to be erased:
+    // with no `read MemberErasure` line their reads are refused, to the person
+    // who filed one and to every tenant's admin alike.
+    expect(api.memberErasures.all()).toThrow(403)
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    expect(api.memberErasures.all()).toThrow(403)
+    expect(api.memberErasures.getById(request)).toThrow(403)
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(api.memberErasures.getById(request)).toThrow(403)
+  }
+
   test e2e "a member's profile is masked for a caller the reader rule refuses" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     let a = api.members.create({ email: "carol@x.test", role: "clerk" })

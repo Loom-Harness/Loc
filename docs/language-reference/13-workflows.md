@@ -92,6 +92,7 @@ end
 | `create(p1: T1, p2: T2, …)` | implicit command (positional domain params) | `POST /api/workflows/<snake>` |
 | `create(c: SomeCommand)` | explicit command (single payload param) | `POST /api/workflows/<snake>` |
 | `create(e: SomeEvent) by e.field` | event-triggered starter (single event param + `by`) | in-process dispatch only |
+| `create(e: SomeEvent)` without `by` | refused: it would be a public route taking a forged event (`loom.workflow-event-create-without-by`) | — |
 
 A workflow may declare at most one **unnamed** `create` (`loom.canonical-create-duplicate-workflow`); extra entry points must be named, and no two share a name (`loom.create-name-conflict-workflow`).
 
@@ -340,12 +341,12 @@ The body answers once, after the `match`: lowering keeps each arm's statements i
 ```ts
 // host/workflows.ts — POST /api/workflows/pay
 let workflowResult!: { type: string } & Record<string, unknown>;
-const __rollback = new Error("expected failure");
-const __deferred = deferredDispatcher(events);
+const rollback = new Error("expected failure");
+const deferredEvents = deferredDispatcher(events);
 try {
 await db.transaction(async (tx) => {
-  const accounts = new AccountRepository(tx, __deferred);
-  const notes = new NoteRepository(tx, __deferred);
+  const accounts = new AccountRepository(tx, deferredEvents);
+  const notes = new NoteRepository(tx, deferredEvents);
   workflowEvents.push({ type: "Attempted", account: account, amt: amt });
   const a = await accounts.getById(account);
   const r = a.withdraw(amt);
@@ -354,12 +355,12 @@ await db.transaction(async (tx) => {
     case "int": { const left = r.value; workflowResult = { type: "Receipt", ...(({ left: left })) }; break; }
     case "Insufficient": { const e = r; workflowResult = { type: "PaymentDeclined", ...(({ available: amt - e.needed })) }; break; }
   }
-  if (workflowResult.type === "PaymentDeclined") throw __rollback;
+  if (workflowResult.type === "PaymentDeclined") throw rollback;
 });
 } catch (err) {
-  if (err !== __rollback) throw err;
+  if (err !== rollback) throw err;
 }
-if (!(workflowResult.type === "PaymentDeclined")) await __deferred.flush();
+if (!(workflowResult.type === "PaymentDeclined")) await deferredEvents.flush();
 if (workflowResult.type === "PaymentDeclined") {
   return httpCtx.json({ ...workflowResult, type: "/errors/payment-declined", title: "Payment Declined", status: 409, detail: "Payment Declined", instance: httpCtx.req.path }, 409, { "content-type": "application/problem+json" });
 }
@@ -612,7 +613,7 @@ workflow Labeller {
 ```
 ```ts
 // host/workflows.ts (node)
-const o = (await orders.runFindAllByByCode(c, { limit: 1 }))[0] ?? null;
+const o = (await orders.findByCode(c, { limit: 1 }))[0] ?? null;
 const text = o !== null ? o.status : "missing";
 await db.transaction(async (tx) => {
   await dispatchCreateNoteCommand(tx, __deferred, { text: text });
@@ -680,7 +681,7 @@ queryHandler CountBig(n: int): int { return Item.all(Big(n)).count }
 
 ```ts
 // node — the read is the hoisted `let`, the answer reads off it
-const readItems = await items.runFindAllByBig(n);
+const readItems = await items.findBig(n);
 return httpCtx.json(readItems.length as unknown, 200);
 ```
 
@@ -830,10 +831,10 @@ export async function fulfillmentOnPaymentReceived(
   events: DomainEventDispatcher,
   paid: Events.PaymentReceived,
 ): Promise<void> {
-  const __key = paid.order;
-  const state = await loadFulfillment(db, __key);
+  const key = paid.order;
+  const state = await loadFulfillment(db, key);
   if (!state) {
-    requestLog().warn({ event: "event_unrouted", workflow: "fulfillment", event_type: "PaymentReceived", key: __key });
+    requestLog().warn({ event: "event_unrouted", workflow: "fulfillment", event_type: "PaymentReceived", key: key });
     return;
   }
   await dispatchMarkSettledOrderCommand(db, events, { id: state.orderId });
@@ -881,11 +882,11 @@ workflow ShipOnPlacement {
 ```ts
 // host/workflows.ts — no load, no state save, no unrouted outcome
 export async function shipOnPlacementOnOrderPlaced(db, events, e: Events.OrderPlaced): Promise<void> {
-  const __deferred = deferredDispatcher(events);
-  await db.transaction(async (__tx) => {
-    await shipOnPlacementOnOrderPlacedApply(__tx, __deferred, e);
+  const deferredEvents = deferredDispatcher(events);
+  await db.transaction(async (tx) => {
+    await shipOnPlacementOnOrderPlacedApply(tx, deferredEvents, e);
   });
-  await __deferred.flush();
+  await deferredEvents.flush();
 }
 async function shipOnPlacementOnOrderPlacedApply(db, events, e: Events.OrderPlaced): Promise<void> {
   await dispatchCreateShipmentCommand(db, events, { orderRef: e.ref, status: "Pending" });
@@ -1076,12 +1077,12 @@ function foldSettlement(key: string, events: Events.DomainEvent[]): SettlementSt
 
 export async function settlementOnPaymentReceived(db, events, pr): Promise<void> {
   const workflowEvents: Events.DomainEvent[] = [];
-  const __key = pr.order;
-  const __stream = await loadSettlementEvents(db, __key as string);
-  if (__stream.length === 0) { requestLog().warn({ event: "event_unrouted", workflow: "settlement", … }); return; }
-  const state = foldSettlement(__key as string, __stream);
+  const key = pr.order;
+  const history = await loadSettlementEvents(db, key as string);
+  if (history.length === 0) { requestLog().warn({ event: "event_unrouted", workflow: "settlement", … }); return; }
+  const state = foldSettlement(key as string, history);
   workflowEvents.push({ type: "Settled", order: pr.order });
-  await appendSettlementEvents(db, __key as string, workflowEvents.filter((e) => Settlement_FOLDED_EVENTS.has(e.type)));
+  await appendSettlementEvents(db, key as string, workflowEvents.filter((e) => Settlement_FOLDED_EVENTS.has(e.type)));
   for (const ev of workflowEvents) await events.dispatch(ev);
 }
 ```
@@ -1138,6 +1139,56 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
 
 - A send runs now when the deployable hosts the record's context on the sending context's storage. A send never crosses deployables: another deployable is asked through its api (a `resource … kind: api` call inside a reaction, a durable listener) or told through an event it listens to. A send to another deployable is refused (`loom.workflow-send-outbox-unsupported`); a send to another database of the same deployable is not part of the block's transaction: it runs as one transaction in the target's database and commits there by itself, under a generated effect key whose stored result a re-run of the block returns instead of sending again. A `transactional` workflow cannot hold such a send (`loom.workflow-step-cross-storage`), and the `loom.effect-in-transaction` hint marks it.
 - A sent command's `requires` is checked against the workflow's caller, or the system principal in a reaction.
+
+## Rate limits
+
+`rateLimited(n, per: <duration>, by: <key>)` in the header of a `commandHandler`, `queryHandler` or workflow command `create` admits `n` calls per window for one value of `by:`, and answers 429 with `Retry-After` past it. It comes after the `requires` gates. A hand-written (`extern`) handler takes it too: the generated wrapper counts.
+
+```ddd
+commandHandler ImportOrders(cmd: Import)
+    requires currentUser.role == manager
+    rateLimited(5, per: hours(1), by: currentUser.id) {
+  …
+}
+```
+
+```ts
+// node
+if (!(currentUser.role === "manager")) throw new ForbiddenError(…);
+if (__entry) await openRateLimits(db, …).take("Sales.ImportOrders", String(currentUser.id), 5, 3600000);
+const __response = await db.transaction(async (tx) => { … });
+```
+
+- **What is counted.** Each request, once, where it enters: after every `requires` of the header, so a caller they refuse uses no quota, and ahead of the body's transaction, so a call whose body fails still counts. A handler a workflow reaches with `send` is not counted, because the workflow's own `create` is the entry. That is what `__entry` says: only the route sets it.
+- **The window** is `days(n)`, `hours(n)` or `minutes(n)`. Windows are fixed and aligned to the epoch, not sliding, so a caller can use one window's quota at its end and the next one's right after.
+- **The key** is one value that is never absent. An optional `by:` is refused, because every caller without it would share one quota. A declaration takes one clause (`loom.rate-limit-invalid`).
+- **Where it is kept.** The counters are the `__rate_limit` table of the deployable's own database, so a limit holds across its replicas.
+- **Where it may stand.** Anywhere else, and on a `create` an event starts, it is `loom.rate-limit-placement`: an event has no caller to refuse. Node renders it; a frozen backend refuses it (`loom.target-frozen-unsupported`).
+- **A clause nothing reaches.** A limit is counted only where a request enters, so a handler reached only by `send` never counts, and neither does an operation no routed handler calls. The clause then does nothing, and `loom.rate-limit-never-counted` warns.
+
+### On an operation or an aggregate
+
+A limit follows its operation, as a `requires` gate does. Every handler a route reaches counts each limited operation its body calls, whether `has handlers` wrote the handler or you did. It counts once per request, even when the body calls the operation in a loop. On an aggregate header the clause is one bucket shared by the public operations, crud's `update` among them; `create` and `destroy` are not operations and are not counted; to limit one, put the clause on its handler. An operation with its own clause uses that one instead.
+
+```ddd
+aggregate Report rateLimited(20, per: minutes(1), by: currentUser.id) has crud {
+  title: string
+  operation export() requires currentUser.role == agent rateLimited(5, per: hours(1), by: currentUser.id) { … }
+  operation rename(to: string) { title := to }   // counted in the aggregate's bucket
+}
+```
+
+```ts
+// node, dispatchExportReportCommand
+if (!(currentUser.role === "agent")) throw new ForbiddenError(…);
+if (__entry) await openRateLimits(db, …).take("Ops.Report.export", String(currentUser.id), 5, 3600000);
+const __response = await db.transaction(async (tx) => { … o.export(); … });
+```
+
+- **The key** reads only `currentUser`, because the call is counted before the row is loaded. To count by a field of the request, put the clause on the handler.
+- **The gates.** A gate that reads the request alone runs before the count. A gate that reads the row, and `when`, run in the body's transaction, after it, so a caller they refuse has used one call.
+- **Hand-written handlers.** The compiler cannot see what an `extern` body calls: put the clause on the `extern` handler itself.
+<!-- gate: `test/fixtures/corpus/rate-limited.ddd`, `test/ir/rate-limit.test.ts` -->
 
 ## `transactional` & isolation
 

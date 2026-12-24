@@ -132,7 +132,7 @@ describe("outbox write atomicity — node/Hono (drizzle)", () => {
   it("the save transaction itself records the durable events, on its own `tx` handle", async () => {
     const files = await emit("node");
     const repo = fileEndingWith(files, "shop/order.repository.ts");
-    const save = from(repo, "async save(aggregate: Order");
+    const save = from(repo, "async save(order: Order");
 
     const txOpen = save.indexOf("await this.db.transaction(async (tx) => {");
     const record = save.indexOf("this.events.recordDurable?.(pendingEvents, tx)");
@@ -146,7 +146,7 @@ describe("outbox write atomicity — node/Hono (drizzle)", () => {
     // ...and the post-commit fan-out only sees what the capture handed back,
     // so a durable event is not ALSO dispatched inline.
     expect(save).toContain("for (const event of dispatchAfterCommit) {");
-    expect(save).not.toContain("for (const event of aggregate.pullEvents()) {");
+    expect(save).not.toMatch(/of \w+\.pullEvents\(\)/);
   });
 
   it("the outbox dispatcher writes the row on the transaction handle it is given", async () => {
@@ -248,7 +248,7 @@ describe("outbox write atomicity — event-sourced append", () => {
   it("node appends and records the durable events in one transaction", async () => {
     const files = await generateSystemFiles(ES_DURABLE("node"));
     const repo = fileEndingWith(files, "accounts/account.repository.ts");
-    const save = from(repo, "async save(aggregate: Account");
+    const save = from(repo, "async save(account: Account");
     const txOpen = save.indexOf("await this.db.transaction(async (tx) => {");
     const insert = save.indexOf("await tx.insert(schema.");
     const record = save.indexOf("this.events.recordDurable?.(pending, tx)");
@@ -262,7 +262,7 @@ describe("outbox write atomicity — event-sourced append", () => {
   it("node (MikroORM) appends and records the durable events in one transaction", async () => {
     const files = await generateSystemFiles(ES_DURABLE("node { persistence: mikroorm }"));
     const repo = fileEndingWith(files, "accounts/account.repository.ts");
-    const save = from(repo, "async save(aggregate: Account");
+    const save = from(repo, "async save(account: Account");
     const txOpen = save.indexOf("await em.transactional(async (tx) => {");
     const record = save.indexOf("this.events.recordDurable?.(pending, tx)");
     const dispatch = save.indexOf("for (const event of dispatchAfterCommit) {");

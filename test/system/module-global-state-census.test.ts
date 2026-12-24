@@ -92,6 +92,11 @@ const PINNED: Record<string, Pin> = {
     reason:
       "WeakMap keyed by the enriched system, which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
   },
+  "src/generator/typescript/emit/tests.ts:recording": {
+    discipline: "scoped-restore",
+    reason:
+      "The helper uses of the test file being rendered, set for the length of `collectTestHelperUses` and restored in its `finally`.",
+  },
   "src/ir/enrich/exists-reads.ts:DERIVED": {
     discipline: "keyed-cache",
     reason:
@@ -295,6 +300,12 @@ const PINNED: Record<string, Pin> = {
       "The registry the clickhouseCloud leak escaped through.  The hook re-seeds the " +
       "built-ins, so overriding a built-in name restores it rather than removing it.",
     hook: { file: "src/util/source-types.ts", name: "_unregisterSourceTypeForTests" },
+  },
+  "test/_helpers/generated-tsc.ts:libs": {
+    discipline: "build-once-cache",
+    reason:
+      "Parsed library declarations by path, one compiler target for every caller; a " +
+      "source file is never changed after it is parsed.",
   },
   "test/_helpers/parse.ts:_chain": {
     discipline: "ordering-chain",

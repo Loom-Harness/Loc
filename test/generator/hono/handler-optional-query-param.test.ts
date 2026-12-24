@@ -34,18 +34,21 @@ beforeAll(async () => {
 
 describe("node: an optional query param decodes like the required one", () => {
   it.each([
-    ["decimal?", 'min: z.coerce.number({ error: "Expected a number." }).optional()'],
+    [
+      "decimal?",
+      'min: z.preprocess((v) => (v === "" ? Number.NaN : v), z.coerce.number({ error: "Expected a number." })).optional()',
+    ],
     [
       "int?",
-      'n: z.coerce.number({ error: "Expected an integer." }).int({ error: "Expected an integer." }).min(-2147483648, "Integer out of range").max(2147483647, "Integer out of range").openapi({ format: "int32" }).optional()',
+      'n: z.preprocess((v) => (v === "" ? Number.NaN : v), z.coerce.number({ error: "Expected an integer." }).int({ error: "Expected an integer." }).min(-2147483648, "Integer out of range").max(2147483647, "Integer out of range").openapi({ format: "int32" })).optional()',
     ],
   ])("%s parses with the inner query schema, absent allowed", (_t, schema) => {
     expect(routes).toContain(`query: z.object({ ${schema} })`);
   });
 
   it("binds the parsed value (or null) and hands it to the criterion read", () => {
-    expect(routes).toContain("const min = (__query.min == null ? null : __query.min);");
-    expect(routes).toContain("await items.runFindAllByCapAbove(min);");
+    expect(routes).toContain("const min = (queryParams.min == null ? null : queryParams.min);");
+    expect(routes).toContain("await items.findCapAbove(min);");
     expect(routes).not.toContain("min: z.string()");
   });
 });

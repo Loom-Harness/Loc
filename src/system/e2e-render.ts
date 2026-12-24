@@ -70,7 +70,7 @@ import {
   TEST_RESET_TOKEN_ENV,
   TEST_SETTLE_PATH,
 } from "../util/test-reset.js";
-import { renderExpectStmt } from "./expect-stmt.js";
+import { arrowBody, renderExpectStmt } from "./expect-stmt.js";
 
 // ---------------------------------------------------------------------------
 // E2E test renderer.
@@ -353,6 +353,10 @@ export function renderE2EFile(
   }
   lines.push(helpers.trim());
   lines.push("");
+  for (const src of requestHelpersFor(body)) {
+    lines.push(tenantContexts ? throughOrgFetch(src) : src);
+    lines.push("");
+  }
   if (moves || delivers) {
     const hooked = sys.deployables.filter(carriesTestHooks).map((d) => serviceSlug(d.name));
     lines.push(hookHelper(hooked));
@@ -374,6 +378,18 @@ export function renderE2EFile(
  *  `tenant: path` deployable reads off the URL. */
 function throughOrgFetch(src: string): string {
   return src.replaceAll("await fetch(url", "await __orgFetch(url");
+}
+
+/** The request helpers `body` calls, plus the ones those call. */
+function requestHelpersFor(body: string): string[] {
+  const picked: string[] = [];
+  let callers = body;
+  for (const h of [...E2E_REQUEST_HELPERS].reverse()) {
+    if (!callers.includes(`${h.name}(`)) continue;
+    picked.unshift(h.src);
+    callers += h.src;
+  }
+  return picked;
 }
 
 function collectContextsFor(
@@ -762,7 +778,7 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
       // form — so assert and render.  If a future change introduces a
       // block lambda in test bodies, this branch needs the `block`
       // alternative.
-      if (e.body) return `(${escapeTsIdent(e.param)}) => ${renderE2EExpr(e.body, ctx)}`;
+      if (e.body) return `(${escapeTsIdent(e.param)}) => ${arrowBody(renderE2EExpr(e.body, ctx))}`;
       return `(${escapeTsIdent(e.param)}) => { /* block-body lambdas not supported in e2e tests */ }`;
     case "member": {
       const recv = parenAwaited(renderE2EExpr(e.receiver, ctx));
@@ -801,9 +817,8 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
     case "call":
       return `${e.name}(${e.args.map((a) => renderE2EExpr(a, ctx)).join(", ")})`;
     case "new":
-      return `({ ${e.fields.map((f) => `${f.name}: ${renderE2EExpr(f.value, ctx)}`).join(", ")} })`;
     case "object":
-      return `({ ${e.fields.map((f) => `${f.name}: ${renderE2EExpr(f.value, ctx)}`).join(", ")} })`;
+      return `{ ${e.fields.map((f) => `${f.name}: ${renderE2EExpr(f.value, ctx)}`).join(", ")} }`;
     case "convert": {
       // Same TS coercion idioms as the domain renderer
       // (`generator/typescript/render-expr.ts`'s renderTsConvert).
@@ -1558,17 +1573,17 @@ const E2E_WIRE_HELPERS: ReadonlyArray<{ name: string; src: string }> = [
     // suite without the option carries no dead helper.
     name: "__postIfMatch",
     src: `async function __postIfMatch(url: string, body: unknown, version: unknown): Promise<__WireBody> {
-  const r = await fetch(url, {
+  const response = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json", "if-match": \`"\${String(version)}"\`, ...__authHeaders() },
     body: JSON.stringify(body ?? {}),
   });
-  const text = await r.text();
-  if (!r.ok) throw new Error(\`POST \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
+  const text = await response.text();
+  if (!response.ok) throw new Error(\`POST \${url} → \${response.status} \${response.statusText}\${text ? ": " + text : ""}\`);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(\`POST \${url} → \${r.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
+    throw new Error(\`POST \${url} → \${response.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
   }
 }`,
   },
@@ -1577,10 +1592,10 @@ const E2E_WIRE_HELPERS: ReadonlyArray<{ name: string; src: string }> = [
     // status header (`hit` / `miss`).
     name: "__cacheStatus",
     src: `async function __cacheStatus(url: string): Promise<string | null> {
-  const r = await fetch(url, { headers: __authHeaders() });
-  const text = await r.text();
-  if (!r.ok) throw new Error(\`GET \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
-  return r.headers.get(${JSON.stringify(CACHE_STATUS_HEADER)});
+  const response = await fetch(url, { headers: __authHeaders() });
+  const text = await response.text();
+  if (!response.ok) throw new Error(\`GET \${url} → \${response.status} \${response.statusText}\${text ? ": " + text : ""}\`);
+  return response.headers.get(${JSON.stringify(CACHE_STATUS_HEADER)});
 }`,
   },
   {
@@ -1660,25 +1675,25 @@ function __instant(v: unknown): string {
     name: "__delete",
     src: `// Canonical destroy — \`DELETE /api/<aggs>/{id}\`.
 //
-// Unlike \`__post\` / \`__get\` this asserts the SUCCESS status, not just \`r.ok\`.
+// Unlike \`__post\` / \`__get\` this asserts the SUCCESS status, not just \`response.ok\`.
 // The derivation declares destroy with NO response type, and
 // \`test/ir/api-surface-parity.test.ts\` reads shape "none" (204, empty body) off
 // all five backends' own routers — Hono's \`204: { description: "No Content" }\`,
 // FastAPI's \`status_code=204\` with no \`response_model\`, Spring's \`void\`,
 // ASP.NET's bare \`[ProducesResponseType(204)]\`, Phoenix's
 // \`send_resp(conn, 204, "")\`.  A backend that answers 200-with-a-body still
-// satisfies \`r.ok\`, which is exactly how the canonical \`update\` route shipped a
+// satisfies \`response.ok\`, which is exactly how the canonical \`update\` route shipped a
 // 200 against a declared 204 (#2342) with every spec-vs-spec gate green.  So the
 // declared contract is checked here, where a real request can see it.
 async function __delete(url: string, version?: unknown): Promise<__WireBody> {
-  const r = await fetch(url, {
+  const response = await fetch(url, {
     method: "DELETE",
     headers: { ...(version === undefined ? {} : { "if-match": \`"\${String(version)}"\` }), ...__authHeaders() },
   });
-  const text = await r.text();
-  if (!r.ok) throw new Error(\`DELETE \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
-  if (r.status !== 204 || text !== "") {
-    throw new Error(\`DELETE \${url} → \${r.status}: expected 204 No Content with an empty body, got \${r.status} \${JSON.stringify(text.slice(0, 200))}\`);
+  const text = await response.text();
+  if (!response.ok) throw new Error(\`DELETE \${url} → \${response.status} \${response.statusText}\${text ? ": " + text : ""}\`);
+  if (response.status !== 204 || text !== "") {
+    throw new Error(\`DELETE \${url} → \${response.status}: expected 204 No Content with an empty body, got \${response.status} \${JSON.stringify(text.slice(0, 200))}\`);
   }
   // 204 carries no body; there is nothing to bind.
   return null;
@@ -1704,13 +1719,13 @@ async function __route(method: string, url: string, body?: unknown): Promise<__W
     headers["content-type"] = "application/json";
     init.body = JSON.stringify(body);
   }
-  const r = await fetch(url, init);
-  const text = await r.text();
-  if (!r.ok) throw new Error(\`\${method} \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
+  const response = await fetch(url, init);
+  const text = await response.text();
+  if (!response.ok) throw new Error(\`\${method} \${url} → \${response.status} \${response.statusText}\${text ? ": " + text : ""}\`);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(\`\${method} \${url} → \${r.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
+    throw new Error(\`\${method} \${url} → \${response.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
   }
 }`,
   },
@@ -1766,15 +1781,15 @@ async function __boundRoute(
     init.body = JSON.stringify(body.json);
   }
   init.redirect = "manual";
-  const r = await fetch(url, init);
-  const text = await r.text();
-  if (!r.ok && !(reply && r.status >= 300 && r.status < 400))
-    throw new Error(\`\${method} \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
-  if (reply) return __replied(r, text, reply, url);
+  const response = await fetch(url, init);
+  const text = await response.text();
+  if (!response.ok && !(reply && response.status >= 300 && response.status < 400))
+    throw new Error(\`\${method} \${url} → \${response.status} \${response.statusText}\${text ? ": " + text : ""}\`);
+  if (reply) return __replied(response, text, reply, url);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(\`\${method} \${url} → \${r.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
+    throw new Error(\`\${method} \${url} → \${response.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
   }
 }
 
@@ -1788,12 +1803,12 @@ type __ReplySpec = {
 // The result record a reply route laid on the response, read back: its JSON
 // fields, the raw body's text, each header (as its field's type reads), and
 // the attachment's file name.
-function __replied(r: Response, text: string, spec: __ReplySpec, url: string): __WireBody {
+function __replied(response: Response, text: string, spec: __ReplySpec, url: string): __WireBody {
   // A redirect's Location is a same-origin path, the server's own origin or
   // one the deployable declares: anything else is an open redirect, which
   // fails the run whatever stack answered it.
-  if (spec.redirect && r.status >= 300 && r.status < 400) {
-    const target = r.headers.get("location") ?? "";
+  if (spec.redirect && response.status >= 300 && response.status < 400) {
+    const target = response.headers.get("location") ?? "";
     const own = new URL(url).origin;
     const sameOrigin = target.startsWith("/") && !target.startsWith("//") && !target.startsWith("/\\\\");
     let origin = "";
@@ -1801,17 +1816,17 @@ function __replied(r: Response, text: string, spec: __ReplySpec, url: string): _
       origin = new URL(target).origin;
     } catch {}
     if (!sameOrigin && origin !== own && !spec.redirect.includes(origin))
-      throw new Error(\`open redirect: \${url} → \${r.status} Location \${target}\`);
+      throw new Error(\`open redirect: \${url} → \${response.status} Location \${target}\`);
   }
   const record: Record<string, unknown> =
-    spec.raw === undefined && text && (r.headers.get("content-type") ?? "").includes("json") ? JSON.parse(text) : {};
+    spec.raw === undefined && text && (response.headers.get("content-type") ?? "").includes("json") ? JSON.parse(text) : {};
   if (spec.raw !== undefined) record[spec.raw] = text;
   for (const [field, header, kind] of spec.headers) {
-    const v = r.headers.get(header);
+    const v = response.headers.get(header);
     record[field] = v === null ? null : kind === "number" ? Number(v) : kind === "bool" ? v === "true" : v;
   }
   if (spec.attachment !== undefined) {
-    const cd = r.headers.get("content-disposition") ?? "";
+    const cd = response.headers.get("content-disposition") ?? "";
     const star = /filename\\*=UTF-8''([^;]+)/.exec(cd);
     const plain = /filename="([^"]*)"/.exec(cd);
     record[spec.attachment] = star ? decodeURIComponent(star[1]) : plain ? plain[1] : null;
@@ -1826,11 +1841,11 @@ function __replied(r: Response, text: string, spec: __ReplySpec, url: string): _
     name: "__qs",
     src: `// Append query params to a URL (the paged-run routed handler's non-path args).
 function __qs(url: string, params: Record<string, unknown>): string {
-  const qs = new URLSearchParams();
+  const search = new URLSearchParams();
   for (const [k, v] of Object.entries(params ?? {})) {
-    if (v != null) qs.set(k, String(v));
+    if (v != null) search.set(k, String(v));
   }
-  return qs.toString().length > 0 ? \`\${url}?\${qs}\` : url;
+  return search.toString().length > 0 ? \`\${url}?\${search}\` : url;
 }`,
   },
 ];
@@ -1880,13 +1895,13 @@ async function __hook(path: string, what: string, body: unknown): Promise<unknow
         \`\${what} needs the test hook at \${url}: start the backend with ${TEST_RESET_ENV}=1 ${TEST_RESET_TOKEN_ENV}=<secret> and run this suite with ${TEST_RESET_TOKEN_ENV}=<secret> against a loopback address\`,
       );
     }
-    const r = await fetch(url, {
+    const response = await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json", "${TEST_RESET_HEADER}": token },
       body: JSON.stringify(body),
     });
-    if (!r.ok) throw new Error(\`POST \${url} → \${r.status}: \${what} failed\`);
-    answers.push(await r.json());
+    if (!response.ok) throw new Error(\`POST \${url} → \${response.status}: \${what} failed\`);
+    answers.push(await response.json());
   }
   return answers;
 }`;
@@ -2099,21 +2114,21 @@ async function __mintToken(username: string, password: string): Promise<string> 
   let last = "";
   for (let attempt = 0; attempt < 8; attempt++) {
     try {
-      const r = await fetch(__DEV_IDP_TOKEN_URL, {
+      const response = await fetch(__DEV_IDP_TOKEN_URL, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body,
       });
-      const text = await r.text();
-      if (r.ok) {
+      const text = await response.text();
+      if (response.ok) {
         const token = (JSON.parse(text) as { access_token?: string }).access_token;
         if (token) return token;
         last = "the token response carried no access_token";
         break;
       }
-      last = \`\${r.status} \${text.slice(0, 200)}\`;
+      last = \`\${response.status} \${text.slice(0, 200)}\`;
       // A 4xx other than 404 is a wrong client/user, not a realm still loading.
-      if (r.status !== 404 && r.status < 500) break;
+      if (response.status !== 404 && response.status < 500) break;
     } catch (err) {
       last = err instanceof Error ? err.message : String(err);
     }
@@ -2149,13 +2164,13 @@ async function __ensureBearer(): Promise<void> {
   let last = "";
   for (let attempt = 0; attempt < 8; attempt++) {
     try {
-      const r = await fetch(__DEV_IDP_TOKEN_URL, {
+      const response = await fetch(__DEV_IDP_TOKEN_URL, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body,
       });
-      const text = await r.text();
-      if (r.ok) {
+      const text = await response.text();
+      if (response.ok) {
         const token = (JSON.parse(text) as { access_token?: string }).access_token;
         if (token) {
           __devIdpBearer = token;
@@ -2164,9 +2179,9 @@ async function __ensureBearer(): Promise<void> {
         last = "the token response carried no access_token";
         break;
       }
-      last = \`\${r.status} \${text.slice(0, 200)}\`;
+      last = \`\${response.status} \${text.slice(0, 200)}\`;
       // A 4xx other than 404 is a wrong client/user, not a realm still loading.
-      if (r.status !== 404 && r.status < 500) break;
+      if (response.status !== 404 && response.status < 500) break;
     } catch (err) {
       last = err instanceof Error ? err.message : String(err);
     }
@@ -2353,9 +2368,9 @@ async function __resetState(base: string): Promise<void> {
   }
   __resetOnce.add(base);
   const url = \`\${base}\${__RESET_PATH}\`;
-  let r: Response;
+  let response: Response;
   try {
-    r = await fetch(url, {
+    response = await fetch(url, {
       method: "POST",
       headers: { ...__authHeaders(), [__RESET_HEADER]: token },
     });
@@ -2363,9 +2378,9 @@ async function __resetState(base: string): Promise<void> {
     const message = err instanceof Error ? err.message : String(err);
     throw new Error(\`E2E state reset could not reach \${url}: \${message}\`);
   }
-  if (r.ok) return;
-  const detail = await r.text().catch(() => "");
-  if (r.status === 404) {
+  if (response.ok) return;
+  const detail = await response.text().catch(() => "");
+  if (response.status === 404) {
     // NOT fatal: the suite holds a token but this backend was not started with
     // the reset switched on (it answers 404 having touched nothing).  Degrade
     // to shared state and SAY SO once, rather than surfacing it later as a
@@ -2390,9 +2405,9 @@ async function __resetState(base: string): Promise<void> {
   // a proxy in the way — and silently carrying on would hide it.
   throw new Error(
     [
-      \`E2E state reset failed: POST \${url} → \${r.status}\${detail ? ": " + detail.slice(0, 200) : ""}\`,
+      \`E2E state reset failed: POST \${url} → \${response.status}\${detail ? ": " + detail.slice(0, 200) : ""}\`,
       "",
-      r.status === 403
+      response.status === 403
         ? "The backend refused the token: ${TEST_RESET_TOKEN_ENV} here must equal the one the backend was started with."
         : "",
       "Without it this suite is NOT idempotent — it passes on a fresh database",
@@ -2407,42 +2422,54 @@ async function __resetState(base: string): Promise<void> {
       .join("\\n"),
   );
 }
+`;
 
-async function __post(url: string, body: unknown): Promise<__WireBody> {
-  const r = await fetch(url, {
+/** The request helpers most test calls go through.  A suite carries the ones its
+ *  tests call, so an emitted helper is never dead code.  In dependency order from
+ *  the end: `__getQuery` calls `__get`. */
+const E2E_REQUEST_HELPERS: ReadonlyArray<{ name: string; src: string }> = [
+  {
+    name: "__post",
+    src: `async function __post(url: string, body: unknown): Promise<__WireBody> {
+  const response = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json", ...__authHeaders() },
     body: JSON.stringify(body ?? {}),
   });
-  const text = await r.text();
+  const text = await response.text();
   // Check the status BEFORE parsing: a 404 (or any error) often carries a
   // non-JSON body (e.g. Hono's "404 Not Found"), and parsing it first would
   // mask the real status behind an opaque "JSON Parse error".
-  if (!r.ok) throw new Error(\`POST \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
+  if (!response.ok) throw new Error(\`POST \${url} → \${response.status} \${response.statusText}\${text ? ": " + text : ""}\`);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(\`POST \${url} → \${r.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
+    throw new Error(\`POST \${url} → \${response.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
   }
-}
-
-async function __get(url: string): Promise<__WireBody> {
-  const r = await fetch(url, { headers: __authHeaders() });
-  const text = await r.text();
-  if (!r.ok) throw new Error(\`GET \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
+}`,
+  },
+  {
+    name: "__get",
+    src: `async function __get(url: string): Promise<__WireBody> {
+  const response = await fetch(url, { headers: __authHeaders() });
+  const text = await response.text();
+  if (!response.ok) throw new Error(\`GET \${url} → \${response.status} \${response.statusText}\${text ? ": " + text : ""}\`);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(\`GET \${url} → \${r.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
+    throw new Error(\`GET \${url} → \${response.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
   }
-}
-
-async function __getQuery(url: string, params: Record<string, unknown>): Promise<__WireBody> {
-  const qs = new URLSearchParams();
+}`,
+  },
+  {
+    name: "__getQuery",
+    src: `async function __getQuery(url: string, params: Record<string, unknown>): Promise<__WireBody> {
+  const search = new URLSearchParams();
   for (const [k, v] of Object.entries(params ?? {})) {
-    if (v != null) qs.set(k, String(v));
+    if (v != null) search.set(k, String(v));
   }
-  const full = qs.toString().length > 0 ? \`\${url}?\${qs}\` : url;
+  const full = search.toString().length > 0 ? \`\${url}?\${search}\` : url;
   return __get(full);
-}
-`;
+}`,
+  },
+];

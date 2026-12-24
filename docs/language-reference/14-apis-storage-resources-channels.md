@@ -169,7 +169,7 @@ api SalesApi has routes(of: Sales) {
 // node — http/salesApi-routes.ts
 const cmd = { id: Ids.OrderId(params.id), carrier: body.carrier };
 // …
-const q = { id: Ids.OrderId(params.id), prefix: __query.prefix };
+const q = { id: Ids.OrderId(params.id), prefix: queryParams.prefix };
 ```
 
 The route is refused when:
@@ -198,12 +198,12 @@ api BankApi has routes(of: Bank) { route POST "/tabs" send Ledger.OpenTab }
 ```ts
 // a/routes.ts
 const cmd = { acct: Ids.AccountId(body.acct), n: body.n };
-const __result = await dispatchOpenTab(db, events, cmd);
-return httpCtx.json(__result as unknown, 200);
+const result = await dispatchOpenTab(db, events, cmd);
+return httpCtx.json(result as unknown, 200);
 
 // host/workflows.ts — the create's body, on the caller's handle
-export async function dispatchOpenTab(db: NodePgDatabase<typeof schema>, events: DomainEventDispatcher, __record: { acct: Ids.AccountId; n: number }): Promise<unknown> {
-  const cmd = __record;
+export async function dispatchOpenTab(db: NodePgDatabase<typeof schema>, events: DomainEventDispatcher, record: { acct: Ids.AccountId; n: number }): Promise<unknown> {
+  const cmd = record;
   …
   return workflowResult;
 }
@@ -244,18 +244,18 @@ Each named field must be on the record and bound once; a mismatch is `loom.route
 // <api>/routes.ts
 request: { headers: z.object({ "stripe-signature": z.string() }), body: { content: { "application/octet-stream": { schema: z.string().openapi({ format: "binary" }) } }, required: true } },
 // …
-const __headers = httpCtx.req.valid("header");
-const __rawBody = await readRawBody(httpCtx, 64);
-const cmd = { payload: __rawBody, signature: __headers["stripe-signature"] };
+const headers = httpCtx.req.valid("header");
+const rawBody = await readRawBody(httpCtx, 64);
+const cmd = { payload: rawBody, signature: headers["stripe-signature"] };
 
 // route GET "/lookup/{c}" send Shop.Lookup { code: path "c", lang: query "hl" }
 request: { params: z.object({ c: z.string() }), query: z.object({ hl: z.string() }) },
-const q = { code: params.c, lang: __query.hl };
+const q = { code: params.c, lang: queryParams.hl };
 
 // route POST "/upload" send Crm.Upload { cv: part "cv", caption: form "caption" }
 request: { body: { content: { "multipart/form-data": { schema: z.object({ cv: z.custom<File>((v) => v instanceof File).openapi({ type: "string", format: "binary" }), caption: z.string() }) } }, required: true } },
-const __form = httpCtx.req.valid("form");
-const cmd = { cv: await readPart(__form.cv, 16), caption: __form.caption };
+const form = httpCtx.req.valid("form");
+const cmd = { cv: await readPart(form.cv, 16), caption: form.caption };
 ```
 ::: end
 
@@ -289,8 +289,8 @@ The handler must return a declared `response` or `payload` record; a mismatch is
 // <api>/routes.ts
 responses: { 200: { description: "OK", headers: z.object({ "Content-Disposition": z.string() }), content: { "text/csv": { schema: z.string() } } } },
 // …
-const __result = await dispatchExportOrders(db, events, q);
-return replyWith(httpCtx, __result as unknown as Record<string, unknown>, 200, { raw: { field: "content", mediaType: "text/csv", bytes: false }, headers: [], attachment: "name" }) as never;
+const result = await dispatchExportOrders(db, events, q);
+return replyWith(httpCtx, result as unknown as Record<string, unknown>, 200, { raw: { field: "content", mediaType: "text/csv", bytes: false }, headers: [], attachment: "name" }) as never;
 ```
 ::: end
 
@@ -319,7 +319,7 @@ A Location is allowed when it is a same-origin path (`/landing/abc`, never `//ho
 // <api>/routes.ts
 responses: { 302: { description: "Found", headers: z.object({ "Location": z.string() }) } },
 // …
-return replyWith(httpCtx, __result as unknown as Record<string, unknown>, 302, { headers: [["url", "location"]], redirect: { origins: ["https://shop.example"] } }) as never;
+return replyWith(httpCtx, result as unknown as Record<string, unknown>, 302, { headers: [["url", "location"]], redirect: { origins: ["https://shop.example"] } }) as never;
 ```
 ::: end
 
@@ -358,6 +358,14 @@ A deployable mounts each method and path once. Two routes it serves with the sam
 api A has routes(of: Sales)
 api B has routes(of: Sales)
 deployable ordersSvc { platform: node  contexts: [Ordering]  serves: [A, B]  … }  // loom.serves-route-duplicate
+```
+
+The served document names an operation by the handler its route reaches, so two routes of one deployable at different paths cannot reach the same handler: that is refused with **`loom.route-operation-duplicate`**. A workflow start is exempt. Give the second route its own handler, or keep one of the two:
+
+```ddd
+api OrdersApi has routes(of: Sales) {
+  route POST "/settle/{id}" send Sales.SettleOrderCommand   // loom.route-operation-duplicate
+}
 ```
 
 An `api` that **no** backend deployable lists in `serves:` is dead — nothing mounts its routes or pins its contract — and raises the warning **`loom.api-unserved`** naming the api and the backends that could serve it. It stays quiet for a system with no deployables at all (a domain-only model), and for an api a `resource { kind: api, use: … }` binds, which already fails with `loom.resource-api-unserved`.

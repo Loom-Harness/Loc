@@ -83,7 +83,7 @@ function find(files: Map<string, string>, suffix: string): string {
   throw new Error(`no file ending ${suffix}`);
 }
 
-const PAGE = "web/src/pages/order_console.tsx";
+const PAGE = "web/src/pages/order-console.tsx";
 const BIND = /const currentUser = useSession\(\)\.user as Record<string, any>;/g;
 
 describe("react operation action-button gate", () => {

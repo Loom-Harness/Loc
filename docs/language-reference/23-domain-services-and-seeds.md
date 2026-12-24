@@ -48,7 +48,7 @@ export namespace FeeQuote {
 
 export namespace Registration {                   // reading: the repository port is a parameter
   export async function isHolderFree(accounts: AccountRepositoryPort, holder: string): Promise<boolean> {
-      return ((await accounts.runFindAllByAccountsByHolder(holder))[0] ?? null) === null;
+      return ((await accounts.findByHolder(holder))[0] ?? null) === null;
   }
 }
 ```
@@ -86,7 +86,7 @@ public class Registration {
 
     @Transactional(readOnly = true)
     public boolean isHolderFree(String holder) {
-        return accountsRepository.runFindAllByAccountsByHolder(holder).stream().findFirst().orElse(null) == null;
+        return accountsRepository.findByHolder(holder).stream().findFirst().orElse(null) == null;
     }
 }
 ```
