@@ -120,8 +120,12 @@ const PROSE = [
   [/\bthe organization\b/g, "the tenant"],
   [/\borganizations\b(?!\.)/g, "tenants"],
 ];
-// Words PROSE must not reach into (author-chosen names kept verbatim).
+// Words PROSE must not reach into (author-chosen names kept verbatim, and the
+// `.org` of a web address or the `org.` of a Java package name).
 const PROTECT = [
+  /https?:\/\/[^\s)\]'"`]+/g,
+  /\b(?:apache|fontsource|gradle|nodejs|npmjs|nuget|opensource|rfc-editor)\.org\b/g,
+  /\borg\.(?:apache|flywaydb|jmolecules|jobrunr|objectweb|springframework)\b/g,
   /`?\borgs?(?:Link|Admin|Read|Write|Manage)\w*`?/g,
   /\bapi\.organizations\b/g,
   /\bdeployable orgs\b/g,

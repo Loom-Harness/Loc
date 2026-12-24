@@ -191,7 +191,8 @@ function assocSaveLines(agg: EnrichedAggregateIR, emVar: string, indent: string)
     return [
       `${indent}// Full-list replace of the '${a.fieldName}' reference set.`,
       `${indent}await ${emVar}.nativeDelete(${jc}, { ${oc}: aggregate.id as string });`,
-      `${indent}for (const t of aggregate.${a.fieldName}) {`,
+      // `X id[]` is a set: an id given twice is one join row, as on drizzle.
+      `${indent}for (const t of new globalThis.Set(aggregate.${a.fieldName})) {`,
       `${indent}  await ${emVar}.insert(${jc}, { ${oc}: aggregate.id as string, ${tc}: t as string });`,
       `${indent}}`,
     ];
