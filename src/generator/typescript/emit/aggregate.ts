@@ -10,6 +10,7 @@ import {
 } from "../../../ir/enrich/wire-projection.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
 import { unprintedMembers } from "../../../ir/plan/mask-points.js";
+import { type FoldRowZero, foldStart } from "../../../ir/plan/projection-fold.js";
 import { snapshottedAggregates } from "../../../ir/plan/snapshot.js";
 import type {
   AggregateIR,
@@ -384,6 +385,31 @@ function serverInitSeedExpr(t: TypeIR): string {
       return isGuid(t) ? '""' : "null";
   }
 }
+
+/** What `f` holds before any event assigns it (`foldStart`), or undefined for a
+ *  required field whose type has no start value. */
+function foldStartExpr(f: FieldIR): string | undefined {
+  const start = foldStart(f);
+  switch (start?.kind) {
+    case undefined:
+      return undefined;
+    case "default":
+      return renderTsExpr(start.expr);
+    case "null":
+      return "null";
+    case "zero":
+      return FOLD_ZERO[start.zero]();
+  }
+}
+
+const FOLD_ZERO: Readonly<Record<FoldRowZero, () => string>> = {
+  int: () => "0",
+  decimal: () => "0",
+  money: () => `new ${T.Decimal}(0)`,
+  bool: () => "false",
+  string: () => '""',
+  list: () => "[]",
+};
 
 /** A default the factory can evaluate with no runtime context: a constant, or
  *  a value object / list built from constants. */
@@ -1035,15 +1061,19 @@ function renderEntity(
   // ONCE after `_init` has emitted-and-folded the creation event(s), so they
   // guard the initial folded state — matching the fold-then-check order the
   // Java/Python backends use.
-  // The pre-fold shell carries the id and every collection, empty: an applier's
-  // `+=` pushes onto the field, and no applier is obliged to assign it first.
+  // The pre-fold shell carries the id and what each member starts at
+  // (`foldStart`): no applier is obliged to assign a field before one reads it.
   // Both ways an event-sourced aggregate comes to life (`create` and
   // `_fromEvents`) start from this literal.
   const emptyShell = (id: string): string =>
     `{ ${[
       id,
-      ...e.fields.filter((f) => f.type.kind === "array").map((f) => `${f.name}: []`),
-      ...e.contains.filter((c) => c.collection).map((c) => `${c.name}: []`),
+      ...e.fields.flatMap((f) => {
+        const start = foldStartExpr(f);
+        return start === undefined ? [] : [`${f.name}: ${start}`];
+      }),
+      ...provFields.map((f) => `${f.name}_provenance: null`),
+      ...e.contains.map((c) => `${c.name}: ${c.collection ? "[]" : "null"}`),
     ].join(", ")} } as unknown as ${stateLiteral}`;
   const esCreate = e.creates?.[0];
   const esCreateFactory =

@@ -1,0 +1,8 @@
+{
+  "title": "a field of a `persistedAs: eventLog` aggregate starts at its default, `null` or its type's zero, and an applier's `+=` / `-=` on a number is arithmetic",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "node only: on the frozen backends a field of an event-sourced aggregate is unset until assigned (#7803)"
+}
