@@ -248,6 +248,14 @@ export function validateExposures(
 function reportExposures(found: readonly Exposure[], diags: LoomDiagnostic[]): void {
   for (const e of found) {
     const at = { source: e.source, ...(e.origin ? { origin: e.origin } : {}) };
+    if (e.rows.length > 0) {
+      diags.push({
+        severity: "warning",
+        code: "loom.mask-exposed",
+        message: diagMessage("loom.mask-exposed#rows", { rows: e.rows.join("', '") }),
+        ...at,
+      });
+    }
     if (e.waives.length > 0 || e.asked) {
       diags.push({
         severity: "warning",
@@ -258,7 +266,7 @@ function reportExposures(found: readonly Exposure[], diags: LoomDiagnostic[]): v
             : diagMessage("loom.mask-exposed#asked"),
         ...at,
       });
-    } else {
+    } else if (e.rows.length === 0) {
       diags.push({
         severity: "error",
         code: "loom.mask-exposed-nothing",

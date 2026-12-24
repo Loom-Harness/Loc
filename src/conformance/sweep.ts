@@ -21,6 +21,10 @@
 //   - A marker the caller may not see, found in an answer (status line,
 //     headers, body) or in a live stream, is a leak, unless the caller sent it
 //     himself in that request.
+//   - A read-gated row a predicate asks about is made to match a row the caller
+//     may see, and every read is asked with the gated rows there and with them
+//     gone.  An answer that differs tells the refused caller of a row, with no
+//     value of it in the answer.
 //   - After every write call the whole database is compared with the state
 //     before it, whatever the answer was, then put back.
 //
@@ -118,7 +122,9 @@ export type SweepRule =
   /** P-2: a declared `requires` on reading or writing the row. */
   | "gate"
   /** P-3: a `mask unless`, `secret` or `internal` value. */
-  | "mask";
+  | "mask"
+  /** P-2: whether a row the read gate closes to him is there. */
+  | "existence";
 
 export interface Finding {
   readonly rule: SweepRule;
@@ -328,6 +334,7 @@ class Sweep {
     await this.varyShares(callers);
     const unmarked = await this.markHidden();
     await this.reads(callers);
+    await this.askAbout(callers);
     await this.writes(callers);
     for (const l of listening) {
       const sent = this.sentBy.get(l.caller.name) ?? new Set();
@@ -624,13 +631,7 @@ class Sweep {
         l.where ? [...mentionedLiterals(l.where).byField] : [],
       );
       for (const side of ["A", "B"] as const) {
-        const rows = [...this.state].flatMap(([name, all]) =>
-          bareTable(name) === t.table
-            ? [...all]
-                .filter(([key]) => this.owners.get(rowRef(name, key)) === side)
-                .map(([key, row]) => ({ name, key, row }))
-            : [],
-        );
+        const rows = this.rowsOfSide(t, side);
         for (const [field, values] of wheres) {
           for (const value of values) {
             const column = snake(field);
@@ -757,6 +758,81 @@ class Sweep {
         }
       }
     }
+  }
+
+  /** Ask every read as each caller a read gate refuses, with the gated rows
+   *  there and with them gone (`SweepFacts.asks`). */
+  private async askAbout(callers: readonly SweepCaller[]): Promise<void> {
+    const db = this.host.db;
+    if (this.facts.asks.length > 0 && !db) {
+      this.undecided.add("whether a read tells of a gated row, because no row can be taken away");
+    }
+    if (!db) return;
+    for (const { asked, about, equal } of this.facts.asks) {
+      const gated = this.facts.tables.find((t) => t.owner === asked);
+      const seen = this.facts.tables.find((t) => t.owner === about);
+      const refused = callers.filter(
+        (c) =>
+          c.claims && c.tenant === "A" && gated?.read.some((g) => this.refuses(g, c, undefined)),
+      );
+      const match = seen && this.rowsOfSide(seen, "A").at(0);
+      const hidden = gated && this.rowsOfSide(gated, "A").at(0);
+      if (!match || !hidden || refused.length === 0) continue;
+      const set = Object.fromEntries(equal.map((e) => [e.asked, match.row[e.about]]));
+      await db.update(hidden.name, hidden.key, set);
+      const present = await this.look();
+      const absent: Snapshot = new Map(
+        [...present].map(([name, rows]) =>
+          bareTable(name) === gated.table ? [name, new Map()] : [name, rows],
+        ),
+      );
+      const asks = refused.flatMap((caller) =>
+        this.routes
+          .filter((r) => r.method === "GET" && !this.streams.has(r.path))
+          .flatMap((route) =>
+            this.fills(route, "A")
+              .slice(0, 2)
+              .map((req) => ({ caller, route, req })),
+          ),
+      );
+      const answers = async (state: Snapshot): Promise<string[]> => {
+        await db.restore(state);
+        const out: string[] = [];
+        for (const { caller, route, req } of asks) {
+          const a = await this.send(caller, req, undefined, route);
+          out.push(`${a.status} ${a.body}`);
+        }
+        return out;
+      };
+      const [there, gone, again] = [
+        await answers(present),
+        await answers(absent),
+        await answers(present),
+      ];
+      asks.forEach(({ caller, route, req }, i) => {
+        // An answer that differs from itself says nothing about the rows.
+        if (there[i] === gone[i] || there[i] !== again[i]) return;
+        this.report({
+          rule: "existence",
+          side: "read",
+          route: route.label,
+          subject: asked,
+          message: `${caller.name} is answered differently when no ${asked} is there, whose read gate refuses him — ${req.method} ${req.path}`,
+        });
+      });
+      await db.restore(this.state);
+    }
+  }
+
+  /** The rows of `t` that belong to `side`, oldest first. */
+  private rowsOfSide(t: TableFacts, side: "A" | "B"): { name: string; key: string; row: Row }[] {
+    return [...this.state].flatMap(([name, all]) =>
+      bareTable(name) === t.table
+        ? [...all]
+            .filter(([key]) => this.owners.get(rowRef(name, key)) === side)
+            .map(([key, row]) => ({ name, key, row }))
+        : [],
+    );
   }
 
   /** `req` asking for the largest page, newest rows first: a leaked row past the

@@ -50,6 +50,11 @@
       "app": "projection-abstract-base/d",
       "finding": "tenancy read Shop GET /api/projections/units_ever",
       "why": "the projection reads `ignoring *`"
+    },
+    {
+      "app": "exists-read-gate/d",
+      "finding": "existence read Booking GET /api/occupied",
+      "why": "the criterion asks for a booking inside `exposed(…)`: whether a desk is booked may be seen"
     }
   ],
   "refused": [
@@ -108,6 +113,10 @@
     {
       "what": "a count that includes another tenant's rows",
       "why": "a count holds no value of a row"
+    },
+    {
+      "what": "a read that asks for a gated row with a value of the caller's own",
+      "why": "the sweep does not guess the value, so the answer is no either way"
     },
     {
       "what": "an uploaded file that no row names",
