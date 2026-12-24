@@ -60,6 +60,7 @@ import type {
   ExprIR,
   ParamIR,
   StmtIR,
+  TypeIR,
   UiApiParamIR,
 } from "../../ir/types/loom-ir.js";
 import { collectionOpSite, isCollectionReceiver } from "../../ir/util/collection-op-site.js";
@@ -496,6 +497,8 @@ export function walkBody(
   /** The menu-link gates by route (`navLinkGates`): a `NavLink` to a gated
    *  page renders only while the gate passes.  Empty off `auth: ui`. */
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
+  /** See `WalkEnv.storeReserved`. */
+  storeReserved: ReadonlySet<string> | undefined = undefined,
 ): WalkResult {
   const apiParamNames = new Map<string, string>();
   for (const p of apiParams) apiParamNames.set(p.name, p.apiName);
@@ -504,6 +507,7 @@ export function walkBody(
     imports: new Map(),
     pack,
     ...(routeBase !== undefined ? { routeBase } : {}),
+    ...(storeReserved !== undefined ? { storeReserved } : {}),
     paramNames,
     paramTypes,
     pageRoutes,
@@ -628,6 +632,13 @@ export interface WalkEnv {
    *  instead of hardcoding TSX forms.  `walkBodyToTsx` threads
    *  `tsxTarget`; the Svelte walker threads `svelteTarget`. */
   target: WalkerTarget;
+  /** The TypeScript type of an action's payload, for a shell that spells every
+   *  type; unset, a handler types only a scalar payload. */
+  payloadType?: (t: TypeIR) => string;
+  /** The names a store member's local stays clear of, where the shell plans them
+   *  for the whole file (`storeReservedNames`); unset, the page's own state,
+   *  parameters and derived values. */
+  storeReserved?: ReadonlySet<string>;
   pack: LoadedPack;
   /** The base path the bundle is served under (`/kiosk`), for a target whose
    *  router does not prefix it onto a root-relative link (SvelteKit): every
@@ -1411,12 +1422,29 @@ export function storeActionLocalUseSite(
 /** The shell-bound local name for a store member referenced from this body
  *  (Stage 5).  Bare member name in the common case; store-qualified
  *  (`cartLines`) when it collides with a page-level binding (state / param /
- *  derived) to avoid a duplicate declaration.  The page/component shell's
+ *  derived, and every other name of the file where the shell plans them) to
+ *  avoid a duplicate declaration.  The page/component shell's
  *  `renderStoreWiring` computes the same name from the same reserved set, so the
  *  binding and the use-site always agree. */
 export function storeLocalFor(ctx: WalkContext, storeName: string, member: string): string {
-  const reserved = new Set<string>([...ctx.stateNames, ...ctx.paramNames, ...ctx.derivedNames]);
+  const reserved =
+    ctx.storeReserved ??
+    new Set<string>([...ctx.stateNames, ...ctx.paramNames, ...ctx.derivedNames]);
   return storeMemberLocal(storeName, member, reserved);
+}
+
+/** The shell-bound handler a slot's action reference names, recorded so the
+ *  shell binds it: the page's own action, or a store's. */
+export function handlerLocal(
+  ref: Extract<ExprIR, { kind: "action-ref" }>,
+  ctx: WalkContext,
+): string {
+  if (ref.storeName !== undefined) {
+    recordStoreUse(ctx, ref.storeName, ref.actionName);
+    return storeActionLocalUseSite(ctx, ref.storeName, ref.actionName);
+  }
+  ctx.usedActions?.add(ref.actionName);
+  return targetIdent(ctx, ref.actionName);
 }
 
 /** Extend the WalkContext.lambdaParams map with a new
@@ -1471,6 +1499,18 @@ export function closeUsedActions(
   return closed;
 }
 
+/** `x == null` / `x != null`, either way round. */
+function isNullTest(e: Extract<ExprIR, { kind: "binary" }>): boolean {
+  const isNull = (x: ExprIR): boolean => x.kind === "literal" && x.lit === "null";
+  return (e.op === "==" || e.op === "!=") && isNull(e.left) !== isNull(e.right);
+}
+
+/** One argument of a call, or a prop: see `WalkerTarget.renderArgument`. */
+export function emitArgument(e: ExprIR, ctx: WalkContext): string {
+  const value = emitExpr(e, ctx);
+  return ctx.target.renderArgument?.(value, e, ctx) ?? value;
+}
+
 /** The TypeScript spelling of an action's payload the client already holds as text or a number. */
 function wireTsOfActionParam(action: ActionIR): string | undefined {
   const t = action.params[0]?.type;
@@ -1519,7 +1559,13 @@ export function renderActionHandlers(
     const isAsync = action.body.some(stmtIsAwaited);
     const asyncKw = isAsync ? "async " : "";
     // A strict TypeScript handler types its payload: an `X id` is the wire string.
-    const paramTs = baseCtx.target.framework === "react" ? wireTsOfActionParam(action) : undefined;
+    const payload = action.params[0]?.type;
+    const paramTs =
+      payload && baseCtx.payloadType
+        ? baseCtx.payloadType(payload)
+        : baseCtx.target.framework === "react"
+          ? wireTsOfActionParam(action)
+          : undefined;
     out.push(
       baseCtx.target.renderNamedHandler?.(action.name, param, bodyStmts, { async: isAsync }) ??
         `const ${action.name} = ${asyncKw}(${param ?? ""}${param && paramTs ? `: ${paramTs}` : ""}) => { ${bodyStmts.join(" ")} };`,
@@ -1918,6 +1964,10 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
         const valueEq = ctx.target.exprValueEquality?.(left, right, expr);
         if (valueEq !== undefined && valueEq !== null) return valueEq;
       }
+      if (isNullTest(expr)) {
+        const test = ctx.target.exprNullTest?.(left, right, expr, ctx);
+        if (test !== undefined && test !== null) return test;
+      }
       // Datetime-involving `+`/`-` next: `until + days(7)` is a method call on
       // a target whose datetime is not numeric-ish (`.Add` on F#, `.add` on
       // Dart), and a plain operator everywhere else.  The seam returns null —
@@ -2048,7 +2098,7 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
           );
         }
         recordStoreUse(ctx, expr.storeAction.store, expr.storeAction.action);
-        const callArgs = expr.args.map((a) => emitExpr(a, ctx)).join(", ");
+        const callArgs = expr.args.map((a) => emitArgument(a, ctx)).join(", ");
         // The use-site call form is per-frontend: React references the
         // shell-bound local (`clear(args)`); Angular calls the injected store
         // member (`this.cart.clear(args)`).  The seam owns the divergence.
@@ -2091,7 +2141,7 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
         return `(${ctx.target.exprObject(fields)})`;
       }
       if (ctx.externFunctions?.has(expr.name)) ctx.usedExternFunctions?.add(expr.name);
-      const args = expr.args.map((a) => emitExpr(a, ctx)).join(", ");
+      const args = expr.args.map((a) => emitArgument(a, ctx)).join(", ");
       return `${expr.name}(${args})`;
     }
     case "member": {
@@ -2468,7 +2518,7 @@ export function emitStmt(stmt: StmtIR, ctx: WalkContext): string {
           );
         }
         recordStoreUse(ctx, stmt.store, stmt.name);
-        const callArgs = stmt.args.map((a) => emitExpr(a, ctx)).join(", ");
+        const callArgs = stmt.args.map((a) => emitArgument(a, ctx)).join(", ");
         // Use-site call form is per-frontend (see the expr-position twin
         // above): React → bound local `clear(args)`; Angular → injected member
         // `this.cart.clear(args)`.
@@ -2494,7 +2544,7 @@ export function emitStmt(stmt: StmtIR, ctx: WalkContext): string {
         const nav = tryRenderNavigateCall(stmt.name, stmt.args, ctx);
         if (nav !== undefined) return `${nav};`;
       }
-      const args = stmt.args.map((a) => emitExpr(a, ctx)).join(", ");
+      const args = stmt.args.map((a) => emitArgument(a, ctx)).join(", ");
       // The callee is a MODEL name (a sibling `action`, an extern ui function),
       // so it takes the target's identifier spelling — the same one the binding
       // site gets from `renderNamedHandler` (F-022).

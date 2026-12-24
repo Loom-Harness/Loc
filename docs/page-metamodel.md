@@ -925,6 +925,23 @@ const ship = async (id: string) => { const result = await orderShipAt.mutateAsyn
 write a page calls with an explicit `id:`. An argument count that differs from the action's parameters,
 or arguments in another slot, is `loom.action-payload-mismatch`.
 
+A store's action follows the same rule, called or by name:
+
+```ddd
+Button { "Add", onClick: Cart.add(o.id) }
+Button { "Clear", onClick: Cart.clear }
+```
+
+```tsx
+<Button onClick={() => add(o.id)}>Add</Button>
+<Button onClick={clear}>Clear</Button>
+```
+
+The page binds a store member under its own name, or under the store's (`cartAdd`) where the page
+already uses that name: for a state cell or its setter, a parameter, a derived value, an action, a
+lambda's row, or a member of a second store. An action the store does not declare is
+`loom.unresolved-action-ref`.
+
 A write that carries a `when` has a permission probe. `can SalesApi.shipOrder("o-1")` asks it, and a
 trigger gates on it explicitly:
 
