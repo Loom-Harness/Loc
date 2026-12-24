@@ -82,6 +82,7 @@ const TS_SYM = {
   isNull: tsNamed("drizzle-orm", "isNull"),
   and: tsNamed("drizzle-orm", "and"),
   AsyncLocalStorage: tsNamed("node:async_hooks", "AsyncLocalStorage"),
+  MikroLockMode: tsNamed("@mikro-orm/core", "LockMode"),
   MikroTransactionContext: tsNamed(
     "@mikro-orm/core",
     "TransactionContext",

@@ -155,7 +155,11 @@ import {
   referencedDeleteAnswer,
   workflowsReachDelete,
 } from "../../../ir/plan/referenced-delete.js";
-import { mergePatchArgs, patchGatePresenceArg } from "../../../ir/plan/request-slot.js";
+import {
+  mergePatchArgs,
+  patchGateNeverRuns,
+  patchGatePresenceArg,
+} from "../../../ir/plan/request-slot.js";
 import {
   INSTANCE_NO_TENANT,
   INSTANCE_UNKNOWN_TENANT,
@@ -4585,19 +4589,24 @@ export function honoWorkflowStmtTarget(
     receiver: string,
     paramExpr?: (name: string) => string | undefined,
   ): string[] =>
-    gates.atCall(st).map((g) => gateLine(g, indent, receiver, paramExpr, presentKey(st, g)));
+    gates
+      .atCall(st)
+      .filter((g) => !(st.kind === "op-call" && patchGateNeverRuns(ctx, st, g)))
+      .map((g) => gateLine(g, indent, receiver, paramExpr, presentKey(st, g)));
   // An op-call's arguments as the call passes them.  A merge patch (RS-47)
   // passes the stored value for a field the request leaves out (`undefined`).
   const opCallArgs = (st: Extract<WorkflowStmtIR, { kind: "op-call" }>): string[] => {
     const patch = mergePatchArgs(ctx, st);
     return st.args.map((a, i) => {
       const rendered = renderArg(a);
-      const field = patch?.[i]?.field;
+      const field = patch?.[i]?.unsent ? undefined : patch?.[i]?.field;
       return field === undefined
         ? rendered
         : `(${rendered} === undefined ? ${DOMAIN_NAMES.ts.binding(st.target)}.${DOMAIN_NAMES.ts.field(field)} : ${rendered})`;
     });
   };
+  const runs = (h: HoistedGate): boolean =>
+    !(h.call.kind === "op-call" && patchGateNeverRuns(ctx, h.call, h.gate));
   // A gate the plan runs next to a by-id load, bound as its call binds it.
   const hoistedGateLine = (h: HoistedGate, indent: string): string => {
     const call = h.call;
@@ -4755,9 +4764,15 @@ export function honoWorkflowStmtTarget(
       // (`gates`), as the derived route's ladder does.
       return [
         ...gates.beforeRead(st).map((g) => gateLine(g, indent, "this", undefined, undefined, true)),
-        ...gates.beforeLoad(st).map((h) => hoistedGateLine(h, indent)),
+        ...gates
+          .beforeLoad(st)
+          .filter(runs)
+          .map((h) => hoistedGateLine(h, indent)),
         ...load,
-        ...gates.afterLoad(st).map((h) => hoistedGateLine(h, indent)),
+        ...gates
+          .afterLoad(st)
+          .filter(runs)
+          .map((h) => hoistedGateLine(h, indent)),
       ];
     },
     opCall: (st, indent) => {

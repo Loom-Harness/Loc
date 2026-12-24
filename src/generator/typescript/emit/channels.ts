@@ -1013,7 +1013,7 @@ export function renderChannelsModule(
       hasKafka
         ? // Kafka consumption always rides the deployable's group (design
           // §4: per-deployable groups realise broadcast across deployables).
-          '      await t.subscribe(b.address, b.queue || b.transport === "kafka" ? b.group : null, async (envelope) => {'
+          '      await t.subscribe(b.address, b.queue || (b.transport as string) === "kafka" ? b.group : null, async (envelope) => {'
         : "      await t.subscribe(b.address, b.queue ? b.group : null, async (envelope) => {",
       '        const bare = envelope.type.includes(".") ? envelope.type.slice(envelope.type.indexOf(".") + 1) : envelope.type;',
       "        // Typed decode, not a cast: `envelope.data` is JSON and the",

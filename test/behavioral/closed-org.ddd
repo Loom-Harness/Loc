@@ -38,6 +38,11 @@ system ClosedOrg {
       aggregate Member is tenantOwned, optimisticallyConcurrent { }
       aggregate Partner is tenantOwned, optimisticallyConcurrent { }
       event AccountTold is tenantOwned { label: string }
+      event AccountSettled is tenantOwned { account: Account id }
+      workflow settling {
+        account: Account id
+        create(e: AccountSettled) by e.account { send ChargeAccountCommand { id: e.account, n: 7 } }
+      }
       // Every way a table names its tenant: a column, a document, a part of a part,
       // a reference list, a value list, and rows that refer to each other.  `changeAudited` adds the audit store.
       aggregate Folder is tenantOwned, optimisticallyConcurrent has crud { title: string  parent: Folder id? }
@@ -54,6 +59,11 @@ system ClosedOrg {
       aggregate Draft is tenantOwned, optimisticallyConcurrent has crud { body: string  scan: File? }
       aggregate Account is tenantOwned, optimisticallyConcurrent has crud {
         label: string
+        total: int provenanced = 0
+        // Lineage written by a handler of the api's, and, through `settle`, by one
+        // a workflow sends to.
+        operation charge(n: int) { total := total + n }
+        operation settle() { emit AccountSettled { account: this.id } }
         operation tell(to: Org id) {
           with currentTenant = to { emit AccountTold { label: this.label } }
         }
@@ -121,6 +131,7 @@ language Domain {
   term Account { plural: Accounts }
   term Listing { plural: Listings }
   term Notice { plural: Notices }
+  term settling { plural: settlings }
   term notify { plural: notifies }
   term ClosedOrgs { plural: ClosedOrgses }
   term MemberErasure { plural: MemberErasures }
