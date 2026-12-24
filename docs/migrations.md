@@ -219,6 +219,10 @@ column's: it says nothing about rows that already hold NULL.
     Order -> PurchaseOrder
   }
   ```
+  An entity part, and a list field with a table of its own (`Tax[]`, `X id[]`),
+  are renamed on their aggregate: `Shopper.Note -> Memo`, `Basket.friends ->
+  buddies`. Two fields that trade names in one block (`Shopper.first -> last
+  Shopper.last -> first`) have their values exchanged.
   The old table name is read from the chain, so the old name needs no term.
   A [changed plural](language-reference/24-language-dictionary.md#renaming-and-changing-a-plural)
   is a table rename too, derived with no step.

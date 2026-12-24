@@ -266,7 +266,7 @@ export const messages = {
     `    Repair or delete them ahead of the key, in this same entry (it still needs the flag):\n` +
     `      migration "fix-…" { sql before "UPDATE ${p.table} SET ${p.column} = … WHERE ${p.column} NOT IN (SELECT id FROM ${p.target})" }`,
   "loom.migration-destructive#table-dropped":
-    'A dropped table whose aggregate, workflow or projection was renamed or moved to another context keeps its rows with a migration-block table step: migration "…" { <Old> -> <New> } for a rename, migration "…" { <OldContext>.<Old> -> <NewContext>.<New> } for a move.',
+    'A dropped table whose aggregate, workflow or projection was renamed or moved to another context keeps its rows with a migration-block table step: migration "…" { <Old> -> <New> } for a rename, migration "…" { <OldContext>.<Old> -> <NewContext>.<New> } for a move. So does the table of an entity part or of a list field: migration "…" { <Aggregate>.<Old> -> <New> }.',
   /** A dropped table and a created one that differ only in plural. */
   "loom.migration-destructive#plural-changed": (p: {
     from: string;

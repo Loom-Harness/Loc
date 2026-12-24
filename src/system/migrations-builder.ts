@@ -3766,7 +3766,13 @@ export function buildMigrations(
     // column renames join the column-rename list; the table renames feed
     // `diffSchema` so a renamed or moved table pairs with its new self.
     const tableRenamePlan = tableStepPlans.get(key)!;
-    const allRenames = [...renames, ...tableRenamePlan.columnRenames];
+    const partRenames = partRenamePlan(
+      m,
+      options.renameIntents ?? [],
+      schemaOf,
+      tableStepEnv.recorded,
+    );
+    const allRenames = [...renames, ...tableRenamePlan.columnRenames, ...partRenames.columnRenames];
     // Backfills (M-T2.3): woven into the policy pass so a NOT-NULL add /
     // flip with a declared backfill is the safe sequence, not a gate trip.
     const backfills = resolveBackfills(m, options.backfillIntents ?? [], schemaOf);
@@ -3837,6 +3843,8 @@ export function buildMigrations(
     // the generation's structural steps, in declaration order.  A
     // `sql before "…"` step (B-20) is emitted AHEAD of the structural steps
     // instead — the dedupe a new `unique (…)` index needs to run first.  On a
+        ...listFieldTableRenames(m, options.renameIntents ?? [], schemaOf),
+        ...partRenames.tableRenames,
     // module's Initial generation there is nothing to precede (none of its
     // tables exist yet), so `before` keeps the trailing position there — one
     // rule for every backend, including Ecto's per-table initial layout.
@@ -3916,6 +3924,7 @@ export function buildMigrations(
     const remapsBySql = sqlForModule.some((st) => !applied.has(`${st.migration}#${st.index}`));
     const memberChanges = uncheckedEnumChanges(baseline, next);
     const uncovered = remapsBySql
+      ...swappedFieldFixups(m, options.renameIntents ?? [], baseline, next, schemaOf),
       ? []
       : [
           ...enumNarrowings(structuralSteps, baseline, next),
@@ -4456,6 +4465,121 @@ function resolveTableRenames(
       continue;
     }
 
+      fromField: ri.from,
+      toField: ri.to,
+    });
+  }
+  return out;
+}
+
+/** The table renames of declared field renames whose field has a table of its
+ *  own: a value-object list's child table and an `X id[]` join table are named
+ *  `<owner>_<field>`. */
+function listFieldTableRenames(
+  module: EnrichedSubdomainIR,
+  intents: readonly RenameIntentIR[],
+  schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
+): ResolvedTableRename[] {
+  return intents.flatMap((ri) => {
+    const ctx = module.contexts.find((c) => c.name === ri.context);
+    const agg = ctx?.aggregates.find((a) => a.name === ri.aggregate);
+    if (!ctx || !agg) return [];
+    const tables = [
+      ...valueCollectionsFor(agg).map((vc) => ({ field: vc.fieldName, table: vc.childTable })),
+      ...agg.associations.map((a) => ({ field: a.fieldName, table: a.joinTable })),
+    ];
+    const suffix = `_${snake(ri.to)}`;
+    return tables
+      .filter((t) => t.field === ri.to && t.table.endsWith(suffix))
+      .map((t) => ({
+        from: `${t.table.slice(0, -suffix.length)}_${snake(ri.from)}`,
+        to: t.table,
+        schema: schemaOf(agg, ctx),
+      }));
+  });
+}
+
+/** A renamed entity part (`Shopper.Note -> Memo`): its table, the tables of its
+ *  value-object lists, and the owner key every table below it carries. */
+function partRenamePlan(
+  module: EnrichedSubdomainIR,
+  intents: readonly RenameIntentIR[],
+  schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
+  recorded: TableStepEnv["recorded"],
+): { tableRenames: ResolvedTableRename[]; columnRenames: TableColumnRename[] } {
+  const tableRenames: ResolvedTableRename[] = [];
+  const columnRenames: TableColumnRename[] = [];
+  for (const ri of intents) {
+    const ctx = module.contexts.find((c) => c.name === ri.context);
+    const agg = ctx?.aggregates.find((a) => a.name === ri.aggregate);
+    const part = agg?.parts.find((p) => p.name === ri.to);
+    if (!ctx || !agg || !part || agg.parts.some((p) => p.name === ri.from)) continue;
+    const schema = schemaOf(agg, ctx);
+    const [oldStem, newStem] = [snake(ri.from), snake(ri.to)];
+    tableRenames.push({
+      from: recorded(ri.from, oldSpellings(ri.from)),
+      to: partTableName(part),
+      schema,
+    });
+    const ownerKey = { from: `${oldStem}_id`, to: `${newStem}_id` };
+    for (const vc of valueCollectionsFor(part)) {
+      if (!vc.childTable.startsWith(`${newStem}_`)) continue;
+      tableRenames.push({
+        from: oldStem + vc.childTable.slice(newStem.length),
+        to: vc.childTable,
+        schema,
+      });
+      columnRenames.push({ table: vc.childTable, schema, ...ownerKey });
+    }
+    for (const child of agg.parts) {
+      if (child !== part) columnRenames.push({ table: partTableName(child), schema, ...ownerKey });
+    }
+  }
+  return { tableRenames, columnRenames };
+}
+
+/** Two fields that trade names in one block (`A.x -> y  A.y -> x`): both
+ *  columns exist before and after, so no diff shows it, and the values change
+ *  places instead.  Ledgered — nothing in the schema says it has run. */
+function swappedFieldFixups(
+  module: EnrichedSubdomainIR,
+  intents: readonly RenameIntentIR[],
+  baseline: SchemaSnapshot | null,
+  next: SchemaSnapshot,
+  schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
+): { key: string; sql: string }[] {
+  const out: { key: string; sql: string }[] = [];
+  for (const [i, a] of intents.entries()) {
+    const back = intents
+      .slice(i + 1)
+      .find(
+        (b) =>
+          b.migration === a.migration &&
+          b.context === a.context &&
+          b.aggregate === a.aggregate &&
+          b.from === a.to &&
+          b.to === a.from,
+      );
+    if (!back) continue;
+    const [r] = resolveRenames(module, [a], schemaOf);
+    if (!r) continue;
+    const column = (s: SchemaSnapshot | null, name: string): ColumnShape | undefined =>
+      s?.tables
+        .find((t) => t.name === r.table && t.schema === r.schema)
+        ?.columns.find((c) => c.name === name);
+    const [x, y] = [column(baseline, r.from), column(baseline, r.to)];
+    const trades =
+      x !== undefined &&
+      y !== undefined &&
+      columnTypeEqual(x.type, y.type) &&
+      x.nullable === y.nullable &&
+      column(next, r.from) !== undefined &&
+      column(next, r.to) !== undefined;
+    if (baseline !== null && !trades) continue;
+    const [from, to] = [quoteIdent(r.from), quoteIdent(r.to)];
+    out.push({
+      key: `${a.migration}#swap:${a.aggregate}.${a.from}<->${a.to}`,
+      sql: `UPDATE ${qualifiedSql(r.schema, r.table)} SET ${from} = ${to}, ${to} = ${from}`,
     // Event-sourced (`persistedAs: eventLog`): no owned table — its stream
     // lives in the per-context `<ctx>_events` log.
     if (agg.persistedAs === "eventLog") {
