@@ -80,6 +80,7 @@ import {
   buildBaseReaderFile,
   buildBaseRoutesFile,
   buildBaseUnionFile,
+  buildBaseWireFile,
   buildMikroBaseReaderFile,
   buildTpcBaseReaderFile,
 } from "../../../generator/typescript/base-reader-builder.js";
@@ -2295,8 +2296,16 @@ export function generateTypeScriptForContexts(
         "drizzle-repository",
         base.name,
         usingMikro
-          ? buildMikroBaseReaderFile(base, concretes, ctx, read, masked)
-          : buildBaseReaderFile(base, concretes, ctx, read, masked, databaseOfContext(ctx.name)),
+          ? buildMikroBaseReaderFile(base, concretes, ctx, read)
+          : buildBaseReaderFile(base, concretes, ctx, read, databaseOfContext(ctx.name)),
+        base.origin,
+        baseConstruct,
+      );
+      place(
+        ctx.name,
+        "aggregate-wire",
+        base.name,
+        buildBaseWireFile(base, read, masked),
         base.origin,
         baseConstruct,
       );
@@ -2335,14 +2344,15 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "drizzle-repository",
         base.name,
-        buildTpcBaseReaderFile(
-          base,
-          concretes,
-          ctx,
-          read,
-          masked,
-          usingMikro ? "mikroorm" : "drizzle",
-        ),
+        buildTpcBaseReaderFile(base, concretes, ctx, usingMikro ? "mikroorm" : "drizzle"),
+        base.origin,
+        baseConstruct,
+      );
+      place(
+        ctx.name,
+        "aggregate-wire",
+        base.name,
+        buildBaseWireFile(base, read, masked),
         base.origin,
         baseConstruct,
       );
