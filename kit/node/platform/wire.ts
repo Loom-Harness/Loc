@@ -99,6 +99,12 @@ export function wireUnit<const K extends string>(type: K): Wire<{ type: K }> {
   return wire({ type });
 }
 
+/** Refuse to serialize a row that holds no value where the answer declares one:
+ *  the response has no way to say so, and a guess would be a wrong answer. */
+export function noValue(member: string): never {
+  throw new Error(`cannot answer '${member}': it is required, and the stored row holds no value`);
+}
+
 /** What a problem body may carry: scalars, and plain records and lists of them.
  *  A class instance (an aggregate, a `Decimal`, a `Date`) is none of these. */
 export type ProblemValue =

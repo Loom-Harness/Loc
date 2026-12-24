@@ -84,6 +84,7 @@ import {
   buildBaseReaderFile,
   buildBaseRoutesFile,
   buildBaseUnionFile,
+  buildBaseWireFile,
   buildMikroBaseReaderFile,
   buildTpcBaseReaderFile,
 } from "../../../generator/typescript/base-reader-builder.js";
@@ -129,6 +130,7 @@ import {
   renderTestsFile,
   renderVoTestsFile,
 } from "../../../generator/typescript/emit.js";
+import { buildEventStreamWireFile } from "../../../generator/typescript/event-stream-read.js";
 import {
   buildExternSubclassFile,
   externReexportFile,
@@ -1824,23 +1826,24 @@ export function generateTypeScriptForContexts(
         noticed,
       }),
     );
-    out.set(
-      NODE_FILES.projections,
-      buildProjectionsFile(
-        merged,
-        chPlan.receivesDurable,
-        system.sys,
-        delivery,
-        chPlan.runsBrokerConsumer,
-        !!system.sys &&
-          tenantContextPlan(
-            system.sys,
-            system.deployable.contextNames,
-            tenantSourceOf(system.sys, system.deployable),
-          ).gate,
-        noticed,
-      ),
+    const folds = buildProjectionsFile(
+      merged,
+      chPlan.receivesDurable,
+      system.sys,
+      delivery,
+      chPlan.runsBrokerConsumer,
+      !!system.sys &&
+        tenantContextPlan(
+          system.sys,
+          system.deployable.contextNames,
+          tenantSourceOf(system.sys, system.deployable),
+        ).gate,
+      noticed,
     );
+    if (folds) {
+      out.set(NODE_FILES.projections, folds.routes);
+      out.set(NODE_FILES.projectionWires, folds.wires);
+    }
   }
   // The consumer inbox's retention purge, wherever the deployable carries it.
   if (inboxPurge) {
@@ -1872,16 +1875,15 @@ export function generateTypeScriptForContexts(
           })
         : [];
     };
-    out.set(
-      NODE_FILES.queryProjections,
-      buildQueryProjectionsFile(
-        merged,
-        usingMikro,
-        readsOf,
-        (p) => databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
-        portSources,
-      ),
+    const built = buildQueryProjectionsFile(
+      merged,
+      usingMikro,
+      readsOf,
+      (p) => databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
+      portSources,
     );
+    if (built) out.set(NODE_FILES.queryProjections, built.readers);
+    if (built?.wires) out.set(NODE_FILES.queryProjectionWires, built.wires);
   }
   // Explicit transport layer (unfoldable-api-derivation.md, A2): one router
   // file per served api whose `route <M> <p> -> <Ctx>.<Handler>` list resolves
@@ -2265,6 +2267,9 @@ export function generateTypeScriptForContexts(
         agg.origin,
         construct,
       );
+      const eventStreamWire = buildEventStreamWireFile(agg, ctx);
+      if (eventStreamWire)
+        place(ctx.name, "event-stream-wire", agg.name, eventStreamWire, agg.origin, construct);
       place(
         ctx.name,
         "aggregate-gates",
@@ -2438,8 +2443,16 @@ export function generateTypeScriptForContexts(
         "drizzle-repository",
         base.name,
         usingMikro
-          ? buildMikroBaseReaderFile(base, concretes, ctx, read, masked)
-          : buildBaseReaderFile(base, concretes, ctx, read, masked, databaseOfContext(ctx.name)),
+          ? buildMikroBaseReaderFile(base, concretes, ctx, read)
+          : buildBaseReaderFile(base, concretes, ctx, read, databaseOfContext(ctx.name)),
+        base.origin,
+        baseConstruct,
+      );
+      place(
+        ctx.name,
+        "aggregate-wire",
+        base.name,
+        buildBaseWireFile(base, read, masked),
         base.origin,
         baseConstruct,
       );
@@ -2478,14 +2491,15 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "drizzle-repository",
         base.name,
-        buildTpcBaseReaderFile(
-          base,
-          concretes,
-          ctx,
-          read,
-          masked,
-          usingMikro ? "mikroorm" : "drizzle",
-        ),
+        buildTpcBaseReaderFile(base, concretes, ctx, usingMikro ? "mikroorm" : "drizzle"),
+        base.origin,
+        baseConstruct,
+      );
+      place(
+        ctx.name,
+        "aggregate-wire",
+        base.name,
+        buildBaseWireFile(base, read, masked),
         base.origin,
         baseConstruct,
       );

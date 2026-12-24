@@ -70,7 +70,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
     const wire = [...files].find(([p]) => p.endsWith("/cart.wire.ts"))![1];
     expect(wire).toContain("export function cartWire(cart: Cart)");
     expect(wire).toContain(
-      "total: { amount: cart.total.amount.toFixed(4, Decimal.ROUND_HALF_EVEN), currency: cart.total.currency as string }",
+      "total: { amount: cart.total.amount.toFixed(4, Decimal.ROUND_HALF_EVEN), currency: cart.total.currency }",
     );
   });
 

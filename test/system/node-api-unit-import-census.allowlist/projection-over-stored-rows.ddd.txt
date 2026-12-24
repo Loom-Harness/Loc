@@ -1,0 +1,3 @@
+projection-over-stored-rows.ddd d/shop-api/product.routes.ts repository shop/product.repository
+projection-over-stored-rows.ddd d/shop-api/routes.ts host-schema host/schema
+projection-over-stored-rows.ddd d/shop-api/routes.ts repository shop/product.repository

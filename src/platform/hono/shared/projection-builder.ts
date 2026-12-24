@@ -9,18 +9,9 @@ import {
   opProjectionList,
   SCHEMA_NAMES,
 } from "../../../generator/_symbols/plan.js";
+import { storedWire } from "../../../generator/typescript/instance-wire.js";
 import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
-import {
-  needsWireProjection,
-  RAW_INSTANT_FN,
-  rawDecimalFields,
-  rawFileFields,
-  rawInstantFields,
-  rawRowWireExpr,
-  rawRowWireObject,
-  renderRawInstantHelper,
-} from "../../../generator/typescript/raw-row-wire.js";
 import type { TsRenderContext } from "../../../generator/typescript/render-expr.js";
 import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
 import { T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -54,7 +45,6 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
-import { isNeverRead } from "../../../ir/util/wire-access.js";
 import {
   reasonPhrase,
   wireCode,
@@ -98,8 +88,9 @@ const N = DOMAIN_NAMES.ts;
 // every contributing event arrives), so the allocate literal is just the key.
 // ---------------------------------------------------------------------------
 
-/** Emit `http/projections.ts` for a context that declares ≥1 projection.
- *  Empty string when none (the file is then not written).
+/** Emit `host/projections.ts` for a context that declares ≥1 projection, and
+ *  the serializers of the rows it answers, `host/projections.wire.ts`.  Null
+ *  when it declares none.
  *
  *  The rows are the store's (`projection-store-builder.ts`): a fold here works
  *  out the key, the starting row and the assignments, and a route the gate and
@@ -125,13 +116,13 @@ export function buildProjectionsFile(
   /** Projections whose completion notice a ui listens to (`readModelNotices`):
    *  their folds answer the row they wrote and the tee announces it. */
   noticed: ReadonlySet<string> = new Set(),
-): string {
+): { routes: string; wires: string } | null {
   // FOLDED (materialized) projections only — the event-folded read model with a
   // physical row table + by-key routes.  Query-time projections
   // (read-path-architecture.md rev.13) have no folds / table and are emitted by
   // `buildQueryProjectionsFile` (http/query-projections.ts) instead.
   const folded = ctx.projections.filter(isMaterializedProjection);
-  if (folded.length === 0) return "";
+  if (folded.length === 0) return null;
 
   // EVERY declared fold is emitted and routed, carried by a `channel` or not
   // (**D-PROJECTION-IMPLICIT-SUB**): `on(e: E)` IS the subscription, and a
@@ -170,8 +161,8 @@ export function buildProjectionsFile(
   body.push(...emitProjectionRoutes(folded, ctx, operatingScope));
   const enums = enumPool(ctx);
   const valueObjects = valueObjectPool(ctx);
-  return (
-    [
+  return {
+    routes: `${[
       "// Auto-generated.",
       'import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";',
       tsImportSlot(NODE_MODULES.realtime),
@@ -190,10 +181,14 @@ export function buildProjectionsFile(
       "",
       tsDeclSlot(enumSchemaDecls(enums), [""]),
       tsDeclSlot(valueObjectSchemaDecls(valueObjects), [""]),
-      tsDeclSlot([{ name: RAW_INSTANT_FN, lines: renderRawInstantHelper() }], [""]),
       ...body,
-    ].join("\n") + "\n"
-  );
+    ].join("\n")}\n`,
+    wires: [
+      "// Auto-generated.  Do not edit by hand.",
+      "",
+      ...folded.flatMap((p) => [...rowSerializer(p, ctx), ""]),
+    ].join("\n"),
+  };
 }
 
 /** The response DTO (one row) + its list carrier, over the projection's wire
@@ -568,27 +563,13 @@ function gateLines(p: ProjectionIR, pad: string): string[] {
 
 /** What a handler body reads a folded projection through (`P.all()` /
  *  `P.get(k)`), and the row's wire object. */
-function emitProjectionReaders(
-  p: ProjectionIR,
-  ctx: EnrichedBoundedContextIR,
-  operatingScope: boolean,
-): string[] {
+function emitProjectionReaders(p: ProjectionIR, operatingScope: boolean): string[] {
   const db = TT.Db;
   const rowType = storedProjectionRow(p);
-  const instants = rawInstantFields(p.wireShape);
-  const decimals = rawDecimalFields(p.wireShape);
-  const nest = answersNamedColumns(p, ctx);
   // The principal is read once: whoever the frame runs as.
   const scoped = foldTenancyFor(p) !== undefined;
   const principal = scoped ? [`  const user = ${TS.requireCurrentUser}();`] : [];
   const store = openProjectionStore(p, "db", "user", operatingScope);
-  const masks = projectionRowMasks(p);
-  // A masked row is copied before it is redacted, never nulled in place.
-  const wire = nest
-    ? rawRowWireObject("row", p.wireShape ?? [], ctx)
-    : masks.length > 0 && instants.length === 0 && decimals.length === 0
-      ? "{ ...row }"
-      : rawRowWireExpr("row", instants, decimals, rawFileFields(p.wireShape));
   return [
     `export async function ${projectionRowsReaderName(p)}(db: ${db}): Promise<${rowType}[]> {`,
     ...principal,
@@ -600,33 +581,43 @@ function emitProjectionReaders(
     `  return ${store}.get(key);`,
     "}",
     "",
-    `export function ${projectionWireName(p)}(row: ${rowType}): unknown {`,
-    ...(masks.length === 0
-      ? [`  return ${wire};`]
-      : [
-          // The one place a row leaves by (the read routes and every handler
-          // answer through this): a masked column is null unless the caller
-          // satisfies its predicate.
-          `  const currentUser = ${TS.requireCurrentUser}();`,
-          `  const wire: Record<string, unknown> = ${wire};`,
-          ...masks.map(
-            (m) =>
-              `  if (!(${renderTsExpr(m.pred, { thisName: "this", principalExpr: "currentUser" })})) wire.${m.name} = null;`,
-          ),
-          "  return wire;",
-        ]),
+    // The one place a row leaves by: the read routes and every handler answer
+    // through it, as the caller.
+    `export function ${projectionWireName(p)}(row: ${rowType}) {`,
+    `  return ${ref(tsNamed(NODE_MODULES.projectionWires, rowSerializerName(p)))}(row${projectionRowMasks(p).length > 0 ? `, ${TS.requireCurrentUser}()` : ""});`,
     "}",
     "",
   ];
 }
 
-/** Whether a stored row holds more than the projection serves, or in another
- *  form (a tenant column, a flattened value object, a column no read
- *  discloses): each served column is then named. */
-const answersNamedColumns = (p: ProjectionIR, ctx: EnrichedBoundedContextIR): boolean =>
-  needsWireProjection(p.wireShape, ctx) ||
-  foldTenancyFor(p) !== undefined ||
-  p.stateFields.some(isNeverRead);
+/** `orderBoardRowWire`. */
+const rowSerializerName = (p: { name: string }): string => `${N.stem(p.name)}RowWire`;
+
+/** The serializer of one stored row: the declared fields and no column beside
+ *  them.  A masked one is null unless the caller satisfies its predicate. */
+function rowSerializer(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[] {
+  const masks = new Map(projectionRowMasks(p).map((m) => [m.name, m.pred] as const));
+  const fields = (p.wireShape ?? []).map((f) => {
+    if (f.source === "id") return `${f.name}: r.${f.name}`;
+    // Every column is nullable: a row folded before the field was added holds
+    // NULL in it, and the response declares each field so.
+    const value = storedWire(f.name, f.type, true, false, ctx);
+    const mask = masks.get(f.name);
+    if (!mask) return `${f.name}: ${value}`;
+    const sees = renderTsExpr(mask, { thisName: "this", principalExpr: "currentUser" });
+    return `${f.name}: ${sees} ? ${value} : null`;
+  });
+  return [
+    `export function ${rowSerializerName(p)}(`,
+    `  r: ${storedProjectionRow(p)},`,
+    ...(masks.size > 0 ? [`  currentUser: ${TT.User},`] : []),
+    ") {",
+    `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({`,
+    ...fields.map((f) => `    ${f},`),
+    "  });",
+    "}",
+  ];
+}
 
 /** `read<P>Rows` — every row of a folded projection, under its read scope. */
 export function projectionRowsReaderName(p: { name: string }): string {
@@ -655,9 +646,10 @@ function emitProjectionRoutes(
   // absence is the domain `NotFound` rung and follows a `httpStatus NotFound ->
   // <code>` override — declaration and `onError` arm off the same resolved value.
   const notFoundStatus = wireStatus("not-found", ctx.structuralErrorStatuses);
+  const answer = ref(tsNamed(NODE_MODULES.wire, "answer"));
   const anyGate = projections.some((p) => ladderPredicates(projectionLadder(p)).length > 0);
   const out = [
-    ...projections.flatMap((p) => emitProjectionReaders(p, ctx, operatingScope)),
+    ...projections.flatMap((p) => emitProjectionReaders(p, operatingScope)),
     `export function projectionsRoutes(db: ${TT.Db}): ${TS.OpenAPIHono} {`,
     `  const app = new ${TS.OpenAPIHono}();`,
     "",
@@ -667,11 +659,6 @@ function emitProjectionRoutes(
     const slug = snake(p.name);
     const statuses = projectionRouteStatuses(p, ctx);
     const gated = statuses.list.length > 0;
-    // A row needs the wire step (`<p>Wire`) when it carries a `datetime` (a JS
-    // `Date` canonicalised on the way out), a flattened value object, or a
-    // scoped fold's tenant columns; otherwise the rows go out as they are.
-    const instants = rawInstantFields(p.wireShape);
-    const nest = answersNamedColumns(p, ctx);
     const problemLine = (status: number): string =>
       `        ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
     // A read is mounted only where the deployable serves it
@@ -704,20 +691,8 @@ function emitProjectionRoutes(
     out.push(`    async (__c) => {`);
     out.push(...gateLines(p, "      "));
     out.push(`      const rows = await ${projectionRowsReaderName(p)}(db);`);
-    // RS-4 — the rows go out RAW (no repository `toWire` on this path), so a
-    // `datetime` column would reach `JSON.stringify` as a `Date` and serialise
-    // through `toJSON`'s padded `.000` fraction.  A datetime-free projection
-    // keeps the verbatim `rows` expression.
-    const rowsExpr =
-      nest ||
-      instants.length > 0 ||
-      rawDecimalFields(p.wireShape).length > 0 ||
-      rawFileFields(p.wireShape).length > 0 ||
-      projectionRowMasks(p).length > 0
-        ? `rows.map(${projectionWireName(p)})`
-        : "rows";
     out.push(
-      `      return __c.json(${rowsExpr} as unknown as z.infer<typeof ${SCHEMA_NAMES.listResponse(p.name)}>, 200);`,
+      `      return ${answer}(__c, ${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(rows.map(${projectionWireName(p)})), 200);`,
     );
     out.push(`    },`);
     out.push(`  );`);
@@ -747,9 +722,7 @@ function emitProjectionRoutes(
     // RS-27 extends here — a projection row read by its correlation KEY is a
     // by-id read.
     out.push(`      if (!row) ${tsNotFoundThrow(T, "key")}`);
-    out.push(
-      `      return __c.json(${projectionWireName(p)}(row) as unknown as z.infer<typeof ${T}Response>, 200);`,
-    );
+    out.push(`      return ${answer}(__c, ${projectionWireName(p)}(row), 200);`);
     out.push(`    },`);
     out.push(`  );`);
     if (!servesDerivedRoute(ctx, "get", `${base}/{key}`)) out.splice(byKeyAt);

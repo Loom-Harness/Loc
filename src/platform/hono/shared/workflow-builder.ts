@@ -1590,7 +1590,6 @@ function emitWorkflowRoute(
     rawRowWireExpr(
       "state",
       rawInstantFields(wf.instanceWireShape),
-      [],
       rawFileFields(wf.instanceWireShape),
     ),
     (wf.stateFields ?? []).filter(isNeverRead).map((f) => f.name),
@@ -2136,7 +2135,7 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
       ]
     : [];
   const wireRow = (row: string): string => {
-    const expr = rawRowWireExpr(row, instants, [], rawFileFields(wf.instanceWireShape));
+    const expr = rawRowWireExpr(row, instants, rawFileFields(wf.instanceWireShape));
     const left = [
       ...(scope && !wf.eventSourced ? [scope.field] : []),
       ...wf.stateFields.filter(isNeverRead).map((f) => f.name),

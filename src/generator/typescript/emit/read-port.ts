@@ -200,7 +200,7 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
 function rowsLines(a: ReadPortRows<EnrichedAggregateIR>, e: PortEmission): string[] {
   const agg = a.aggregate;
   const gate = a.gate ? asCaller(a.gate) : undefined;
-  const masks = a.masks.map((m) => ({ key: hiddenKey(m), sees: asCaller(m.maskUnless) }));
+  const masks = a.masks.map((m) => ({ key: hiddenKey(m), sees: asCaller(m.seenWhen) }));
   const usesCaller = [gate ?? "", ...masks.map((m) => m.sees)].some((t) =>
     /\bcurrentUser\b/.test(t),
   );
