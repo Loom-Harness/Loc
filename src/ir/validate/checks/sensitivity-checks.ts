@@ -43,65 +43,88 @@ export function validateSensitiveServed(loom: EnrichedLoomModel, diags: LoomDiag
   ];
   for (const { prefix, ctx, contexts } of scoped) {
     for (const row of servedRows(ctx, contexts)) {
+      const at = `${prefix}${ctx.name}/${row.name}`;
       for (const p of sensitivePaths(row, ctx)) {
         // Never served on a read, or redacted at the response boundary for every
         // caller the mask does not admit (authorization.md 5): the tagged field
         // itself, or one that holds it.
         if (p.readers.some((f) => isNeverRead(f) || f.maskUnless !== undefined)) continue;
-        const field = sensitivePathName(p);
-        diags.push({
-          severity: "error",
-          ...servedInClear(row, p),
-          source: `${prefix}${ctx.name}/${row.name}.${field}`,
-          origin: p.field.origin,
-        });
+        diags.push(servedInClear(row, p, at));
       }
     }
   }
 }
 
-/** What to do about the tagged value at `p`, which `row` serves in clear.  The
- *  answer differs by row: a workflow's reads and a push apply no mask, and a
- *  record is answered as declared. */
-function servedInClear(row: ServedRow, p: SensitivePath): Pick<LoomDiagnostic, "code" | "message"> {
+/** The refusal of the tagged value at `p`, which `row` serves in clear.  What to
+ *  do about it differs by row: a workflow's reads and a push apply no mask, and
+ *  a record is answered as declared. */
+function servedInClear(row: ServedRow, p: SensitivePath, source: string): LoomDiagnostic {
+  const field = sensitivePathName(p);
+  const tags = p.field.sensitivity!.join(", ");
+  const vo = p.owner?.kind === "valueobject" ? p.owner : undefined;
+  const holder = vo?.holder ?? p.field.name;
   const at = {
-    field: sensitivePathName(p),
-    row: row.name,
-    tags: p.field.sensitivity!.join(", "),
-    holder: p.owner?.kind === "valueobject" ? p.owner.holder : p.field.name,
+    severity: "error" as const,
+    source: `${source}.${field}`,
+    origin: p.field.origin,
   };
   switch (row.kind) {
     case "event":
       return {
+        ...at,
         code: "loom.sensitive-served-unmasked",
-        message: diagMessage("loom.sensitive-served-unmasked#event", at),
+        message: diagMessage("loom.sensitive-served-unmasked#event", {
+          row: row.name,
+          field,
+          tags,
+          holder,
+        }),
       };
     case "workflow":
       return {
+        ...at,
         code: "loom.sensitive-served-unmasked",
-        message: diagMessage("loom.sensitive-served-unmasked#workflow-state", at),
+        message: diagMessage("loom.sensitive-served-unmasked#workflow-state", {
+          row: row.name,
+          field,
+          tags,
+          holder,
+        }),
       };
     case "record":
       return {
+        ...at,
         code: "loom.sensitive-served-unmasked",
-        message: diagMessage("loom.sensitive-served-unmasked#record", at),
+        message: diagMessage("loom.sensitive-served-unmasked#record", {
+          row: row.name,
+          field,
+          tags,
+        }),
       };
     case "queryProjection":
       return {
+        ...at,
         code: "loom.sensitive-served-unmasked",
-        message: diagMessage("loom.sensitive-served-unmasked#query-projection", at),
+        message: diagMessage("loom.sensitive-served-unmasked#query-projection", {
+          row: row.name,
+          field,
+          tags,
+        }),
       };
     case "aggregate":
     case "projection":
       return {
+        ...at,
         code: "loom.sensitive-served-unmasked",
-        message:
-          p.owner?.kind === "valueobject"
-            ? diagMessage("loom.sensitive-served-unmasked#value-object", {
-                ...at,
-                valueObject: p.owner.name,
-              })
-            : diagMessage("loom.sensitive-served-unmasked", at),
+        message: vo
+          ? diagMessage("loom.sensitive-served-unmasked#value-object", {
+              row: row.name,
+              field,
+              tags,
+              holder,
+              valueObject: vo.name,
+            })
+          : diagMessage("loom.sensitive-served-unmasked", { row: row.name, field, tags }),
       };
   }
 }
