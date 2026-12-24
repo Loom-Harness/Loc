@@ -34,6 +34,9 @@ export interface Delivery {
    *  its caller is not told: this logs, and the events after it still go out.  Only
    *  the relay's throws on, because it runs the whole delivery again. */
   failed(raised: Raised, error: unknown): void;
+  /** A write apart (`Work.apart`) threw, and an earlier error is already the
+   *  answer, so this reports the record that is missing. */
+  unwritten(caller: SystemScope, error: unknown): void;
 }
 
 /** The connection of each database, by name.  An app with one passes it alone. */
@@ -54,6 +57,13 @@ interface Unit {
   busy: boolean;
   readonly calls: Set<Promise<unknown>>;
   readonly raised: Raised[];
+  /** Writes apart, held until the outermost transaction has settled. */
+  readonly apart: Apart[];
+}
+
+interface Apart {
+  readonly caller: SystemScope;
+  readonly write: () => Promise<void>;
 }
 
 const unit = (database: string | undefined, level?: string | null, beside?: Unit): Unit => ({
@@ -65,6 +75,7 @@ const unit = (database: string | undefined, level?: string | null, beside?: Unit
   busy: false,
   calls: new Set(),
   raised: [],
+  apart: [],
 });
 
 /** A `work` as hand-written code holds it: something to pass to the generated
@@ -122,7 +133,7 @@ class Work<out Caller> extends Handed<Caller> {
     if (nested && level !== undefined && level !== outer.level)
       throw new Error(`a transaction at ${level} cannot open inside one at ${outer.level ?? "the default level"}`);
     const inner = unit(outer.database, nested ? outer.level : (level ?? null), outer.beside);
-    const value = await this.run((db) => {
+    const running = this.run((db) => {
       outer.busy = true;
       return begin(db, nested ? undefined : level, async (tx) => {
         let answer: T;
@@ -140,8 +151,23 @@ class Work<out Caller> extends Handed<Caller> {
         outer.busy = false;
       });
     });
-    if (nested) outer.raised.push(...inner.raised);
-    else await this.#deliver(inner.raised);
+    let value: T;
+    try {
+      value = await running;
+    } catch (err) {
+      if (nested) outer.apart.push(...inner.apart);
+      else await this.#writeApart(inner.apart, true);
+      throw err;
+    }
+    if (nested) {
+      outer.apart.push(...inner.apart);
+      outer.raised.push(...inner.raised);
+      return value;
+    }
+    const lost = await this.#writeApart(inner.apart, false);
+    // The work is stored, so its events go out whatever became of the write apart.
+    await this.#deliver(inner.raised);
+    if (lost !== undefined) throw lost.error;
     return value;
   }
 
@@ -151,6 +177,23 @@ class Work<out Caller> extends Handed<Caller> {
     const rest = await this.run((db) => this.#delivery.record(raised, db));
     if (this.#unit.level !== undefined) this.#unit.raised.push(...rest);
     else await this.#deliver(rest);
+  }
+
+  /** Run every held write; answers the first failure, unless an error is already the
+   *  `answered` one.  The others are reported. */
+  async #writeApart(
+    held: readonly Apart[],
+    answered: boolean,
+  ): Promise<{ readonly error: unknown } | undefined> {
+    let lost: { readonly error: unknown } | undefined;
+    for (const { caller, write } of held)
+      try {
+        await write();
+      } catch (error) {
+        if (answered || lost !== undefined) this.#delivery.unwritten(caller, error);
+        else lost = { error };
+      }
+    return lost;
   }
 
   async #deliver(raised: readonly Raised[]): Promise<void> {
@@ -183,19 +226,40 @@ class Work<out Caller> extends Handed<Caller> {
     return new Work(this.#connections, db, this.caller, this.#delivery, there);
   }
 
-  /** Work outside the open transaction, for a platform row that must stay when the
-   *  request is rolled back.  It is the one way around all-or-nothing, so it takes a
-   *  system caller, whose reason names the use.  It needs a second connection while
-   *  the transaction holds the first. */
-  apart(caller: SystemScope): Work<SystemScope> {
-    const { database } = this.#unit;
+  /** Write a platform row that must stay when the request is rolled back.  It is
+   *  the one way around all-or-nothing, so it takes a system caller, whose reason
+   *  names the use.
+   *
+   *  Inside a transaction `body` runs once the outermost one has settled, committed
+   *  or not: a second connection asked for while the first is held hangs a pool whose
+   *  requests all do so.  When it fails after a commit, the caller gets its error
+   *  although the work is stored; after a rollback the first error stays the answer.
+   *  A process that dies in between loses the row.  Outside a transaction it runs
+   *  now, and its error is the caller's.
+   *
+   *  Users: the access record of a tenant entered by header or switch, and the
+   *  `override` audit entry of a `with currentTenant` block. */
+  async apart(
+    caller: SystemScope,
+    body: (work: Work<SystemScope>) => Promise<void>,
+  ): Promise<void> {
+    const within = this.#unit;
+    const { database } = within;
     const db =
       this.#connections instanceof Map
-        ? database === undefined
-          ? undefined
-          : this.#connections.get(database)
+        ? this.#connections.get(database ?? "")
         : (this.#connections as Db);
-    return new Work(this.#connections, db, caller, this.#delivery, unit(database, undefined, this.#unit));
+    const write = async (): Promise<void> => {
+      const own = unit(database);
+      try {
+        await body(new Work(this.#connections, db, caller, this.#delivery, own));
+      } finally {
+        own.ended = true;
+      }
+    };
+    if (within.level === undefined) return write();
+    if (within.ended) throw new Error("a store was used after the work it was opened for ended");
+    within.apart.push({ caller, write });
   }
 }
 

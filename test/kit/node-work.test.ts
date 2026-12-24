@@ -52,6 +52,9 @@ function delivery(log: string[], over: Partial<Delivery> = {}): Delivery {
     failed: ({ event: { type } }, error) => {
       log.push(`failed ${type}: ${(error as Error).message}`);
     },
+    unwritten: ({ why }, error) => {
+      log.push(`unwritten ${why}: ${(error as Error).message}`);
+    },
     ...over,
   };
 }
@@ -196,26 +199,92 @@ describe("raised events", () => {
   });
 });
 
-describe("work apart", () => {
-  it("stays when the transaction rolls back", async () => {
+describe("a write apart", () => {
+  const record = (work: Work<unknown>, text = "record") =>
+    work.apart(systemScope("access record"), (apart) =>
+      apart.transaction((apart) => sql(apart, text)),
+    );
+
+  it("waits for the transaction, and stays when it rolls back", async () => {
     const log: string[] = [];
     await expect(
       withWork(fake(log), ann, quiet, (work) =>
         work.transaction(async (work) => {
+          await record(work);
           await sql(work, "row");
-          await work
-            .apart(systemScope("access record"))
-            .transaction((apart) => sql(apart, "record"));
           throw new Error("no");
         }),
       ),
     ).rejects.toThrow("no");
-    expect(log).toEqual(["1:begin", "1:row", "1:begin", "1:record", "1:commit", "1:rollback"]);
+    // One connection is enough: the second `begin` comes after the rollback.
+    expect(log).toEqual(["1:begin", "1:row", "1:rollback", "1:begin", "1:record", "1:commit"]);
+  });
+
+  it("stays when only its savepoint rolls back, after the outermost commit", async () => {
+    const log: string[] = [];
+    await withWork(fake(log), ann, quiet, (work) =>
+      work.transaction(async (work) => {
+        await expect(
+          work.transaction(async (work) => {
+            await record(work);
+            throw new Error("no");
+          }),
+        ).rejects.toThrow("no");
+      }),
+    );
+    expect(log.slice(-4)).toEqual(["1:commit", "1:begin", "1:record", "1:commit"]);
+  });
+
+  const full = () => Promise.reject(new Error("full"));
+
+  it("is the caller's error when it fails after the commit, and the events go out", async () => {
+    const log: string[] = [];
+    await expect(
+      withWork(fake(log), ann, delivery(log), (work) =>
+        work.transaction(async (work) => {
+          await work.apart(systemScope("audit"), full);
+          await record(work);
+          await work.raise([event("Stored")]);
+        }),
+      ),
+    ).rejects.toThrow("full");
+    expect(log).toEqual([
+      "1:begin",
+      "1:commit",
+      "1:begin",
+      "1:record",
+      "1:commit",
+      "deliver Stored",
+    ]);
+  });
+
+  it("is reported when it fails after a rollback, whose error stays the answer", async () => {
+    const log: string[] = [];
+    await expect(
+      withWork(fake(log), ann, delivery(log), (work) =>
+        work.transaction(async (work) => {
+          await work.apart(systemScope("audit"), full);
+          throw new Error("422");
+        }),
+      ),
+    ).rejects.toThrow("422");
+    expect(log).toEqual(["1:begin", "1:rollback", "unwritten audit: full"]);
+  });
+
+  it("runs at once outside a transaction, and its error is the caller's", async () => {
+    const log: string[] = [];
+    await withWork(fake(log), ann, quiet, async (work) => {
+      await record(work);
+      expect(log).toEqual(["1:begin", "1:record", "1:commit"]);
+      await expect(
+        work.apart(systemScope("audit"), () => Promise.reject(new Error("full"))),
+      ).rejects.toThrow("full");
+    });
   });
 
   it("takes a system caller only", () => {
     // @ts-expect-error a user's rows are never written past their transaction
-    const refused = (work: Work<unknown>) => work.apart(ann);
+    const refused = (work: Work<unknown>) => work.apart(ann, async () => {});
     expect(refused).toBeTypeOf("function");
   });
 });
