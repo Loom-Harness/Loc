@@ -63,7 +63,10 @@ const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
     { call: "snake(wf.name)", count: 2, standing: "route segment of the workflow's endpoints" },
   ],
   "src/platform/hono/shared/workflow-eventsourced-builder.ts": [],
-  "src/platform/hono/shared/explicit-handlers-builder.ts": [
+  "src/platform/hono/shared/explicit-handlers-builder.ts": [],
+  "src/platform/hono/shared/explicit-handlers/dispatch.ts": [],
+  "src/platform/hono/shared/explicit-handlers/route.ts": [],
+  "src/platform/hono/shared/explicit-handlers/shared.ts": [
     { call: "snake(stem)", count: 1, standing: "file stem of the extern handler module" },
   ],
   // node: repository / query / projection emitters
@@ -198,6 +201,23 @@ describe("symbol-plan census: the use-site emitters spell names through the plan
       expect(PLAN_READ.test(stripComments(src)), `${rel} never reads the symbol plan`).toBe(true);
     });
   }
+
+  it("a file of the handler emitter that spells no name is not listed, and cases none", () => {
+    const dir = "src/platform/hono/shared/explicit-handlers";
+    const unlisted = fs
+      .readdirSync(path.join(ROOT, dir))
+      .map((f) => `${dir}/${f}`)
+      .filter((rel) => !Object.hasOwn(USE_SITE_EMITTERS, rel));
+    const offenders = unlisted.filter((rel) => {
+      const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
+      return (
+        rawFunnelCalls(src).length > 0 ||
+        casingCalls(src).length > 0 ||
+        PLAN_READ.test(stripComments(src))
+      );
+    });
+    expect(offenders, "list each in USE_SITE_EMITTERS").toEqual([]);
+  });
 
   it("scans every listed use-site emitter", () => {
     const present = Object.keys(USE_SITE_EMITTERS).filter((rel) =>

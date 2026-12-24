@@ -53,7 +53,7 @@ const BY_AGGREGATE_LOOKUP_READERS = new Set(["src/platform/hono/shared/emit.ts"]
 
 /** The handler-route emitters of the live targets: each reads the handler
  *  decision. */
-const HANDLER_ROUTE_EMITTERS = ["src/platform/hono/shared/explicit-handlers-builder.ts"] as const;
+const HANDLER_ROUTE_EMITTERS = ["src/platform/hono/shared/explicit-handlers/route.ts"] as const;
 
 const BY_AGGREGATE_LOOKUP = /\b(cachedByIdRead|cachePlanFor)\(/;
 
