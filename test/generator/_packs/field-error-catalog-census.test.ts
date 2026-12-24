@@ -1,6 +1,6 @@
 // A design pack's field template shows a field's error through the form's
 // catalog lookup (`errorExpr` → `fieldErrorText(errors.<path>)`), which
-// localizes it by its `loomCode` — never as react-hook-form's raw
+// localizes it by its `messageCode` — never as react-hook-form's raw
 // `fieldState.error.message`, which is zod's untranslated English and differs
 // from the server's sentence for the same wire code.
 //

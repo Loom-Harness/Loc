@@ -1440,8 +1440,8 @@ the conforming backends, and the fix that established it.
 - **Per-backend shape.** .NET: `customerById.TryGetValue(d.CustomerId, out var
   __j0) ? __j0.Name : default!` — one `out var` PER joined select, all in one
   lambda scope (distinct temp names, `CS0128`-safe), the wire coercion sitting
-  INSIDE the guarded arm. Node: `const __j0 = customerById.get(r.customerId as
-  string); … __j0 === undefined ? null : __j0.name` — one binding per row
+  INSIDE the guarded arm. Node: `const customer = customerById.get(r.customerId as
+  string); … customer === undefined ? null : customer.name` — one binding per row
   per join alias, reused across every select reading that alias. Python: a
   walrus-bound guard inline per select, `(__j0.name if (__j0 :=
   customer_by_id.get(str(r.customer_id))) is not None else None)`. Elixir: a

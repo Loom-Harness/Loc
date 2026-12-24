@@ -244,8 +244,8 @@ export function scaffoldOperations(
       {
         name: "onResult",
         value: lambda(
-          "r",
-          variantMatch(nameRefExpr("r"), [
+          "result",
+          variantMatch(nameRefExpr("result"), [
             arm(ret, `${human} succeeded`),
             ...ret.alternatives.map((alt) =>
               arm(alt, `${human} failed: ${humanize(variantName(alt))}`),
@@ -591,11 +591,11 @@ export function scaffoldInstanceList(wf: Workflow, api?: string): Expression {
     {
       name: "rowTestid",
       value: lambda(
-        "r",
+        "row",
         binaryExpr(
           stringLit(`${slug}-instances-row-`),
           "+",
-          memberAccess(nameRefExpr("r"), corrName),
+          memberAccess(nameRefExpr("row"), corrName),
         ),
       ),
     },
@@ -1724,15 +1724,15 @@ export function scaffoldList(
             },
             {
               value: lambda(
-                "o",
+                "row",
                 callExpr("Anchor", [
-                  { value: memberAccess(nameRefExpr("o"), label.name) },
+                  { value: memberAccess(nameRefExpr("row"), label.name) },
                   {
                     name: "to",
                     value: binaryExpr(
                       stringLit(`/${slug}/`),
                       "+",
-                      memberAccess(nameRefExpr("o"), "id"),
+                      memberAccess(nameRefExpr("row"), "id"),
                     ),
                   },
                 ]),
@@ -1751,9 +1751,9 @@ export function scaffoldList(
             { value: stringLit("ID") },
             {
               value: lambda(
-                "o",
+                "row",
                 callExpr("IdLink", [
-                  { value: memberAccess(nameRefExpr("o"), "id") },
+                  { value: memberAccess(nameRefExpr("row"), "id") },
                   { name: "of", value: nameRefExpr(aggName) },
                 ]),
               ),
@@ -1767,7 +1767,7 @@ export function scaffoldList(
     ...columns.map((c) => ({
       value: callExpr("Column", [
         { value: labelOf(aggName, c.name) },
-        { value: lambda("o", columnAccessor(c.name, c.kind, "o", c.provenanced)) },
+        { value: lambda("row", columnAccessor(c.name, c.kind, "row", c.provenanced)) },
         ...(!serverPaged || c.serverSortable
           ? [
               { name: "sortable", value: boolLit(true) },
@@ -1807,8 +1807,8 @@ export function scaffoldList(
       {
         name: "rowTestid",
         value: lambda(
-          "r",
-          binaryExpr(stringLit(`${slug}-row-`), "+", memberAccess(nameRefExpr("r"), "id")),
+          "row",
+          binaryExpr(stringLit(`${slug}-row-`), "+", memberAccess(nameRefExpr("row"), "id")),
         ),
       },
     ]);

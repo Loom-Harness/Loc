@@ -1907,7 +1907,7 @@ function loadPathSegments(p: LoadPath): LoadSegmentIR[] {
  *  distinct shapes over one criterion get distinct retrievals while identical
  *  shapes dedupe.  Readable ON PURPOSE (S8, `generated-code-ddd-review-2026-07`):
  *  this name becomes a PUBLIC domain-surface method on every backend
- *  (`runFindAllByActiveNamedBySequenceDesc` on Hono, the `…Spec` in the .NET
+ *  (`findActiveNamedBySequenceDesc` on Hono, the `…Spec` in the .NET
  *  Domain namespace, the snake_cased Phoenix context fn), so the previous
  *  structural hash (`Shaped1g7wy98`) leaked compiler internals into the
  *  ubiquitous language.  The rendering is a canonical function of the shape

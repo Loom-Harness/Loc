@@ -186,7 +186,7 @@ export function buildWorkflowsApiModule(
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { z } from "zod";`);
   lines.push(`import { ${hooks.join(", ")} } from "${queryPackage}";`);
-  lines.push(`import { api, seg } from "./client";`);
+  lines.push(`import { api, pathSegment } from "./client";`);
   if (scope.usesMoney) {
     lines.push(`import { moneySchema } from "../lib/schemas";`);
   }
@@ -242,8 +242,8 @@ export function buildWorkflowsApiModule(
 /** Read-only instance query hooks for an observable workflow
  *  (workflow-instance-visibility.md): the `<Wf>InstanceResponse` /
  *  `<Wf>InstanceListResponse` Zod schemas (the React mirror of the Hono DTOs)
- *  plus `useAll<Wf>Instances()` / `use<Wf>InstanceById(id)` — the same
- *  react-query shape as an aggregate's `useAll<Agg>` / `use<Agg>ById`. */
+ *  plus `use<Wf>InstanceList()` / `use<Wf>InstanceById(id)` — the same
+ *  react-query shape as an aggregate's `use<Agg>List` / `use<Agg>ById`. */
 function emitInstanceHooks(wf: ContractWorkflow): string[] {
   const T = upperFirst(wf.name);
   const slug = snake(wf.name);
@@ -261,12 +261,12 @@ function emitInstanceHooks(wf: ContractWorkflow): string[] {
     `export const ${SCHEMA_NAMES.instanceListResponse(wf.name)} = z.array(${SCHEMA_NAMES.instanceResponse(wf.name)});`,
   );
   lines.push("");
-  lines.push(`export function useAll${T}Instances() {`);
+  lines.push(`export function use${T}InstanceList() {`);
   lines.push(`  return useQuery({`);
   lines.push(`    queryKey: ${key},`);
   lines.push(`    queryFn: async () => {`);
-  lines.push(`      const r = await api.get(\`/workflows/${slug}/instances\`);`);
-  lines.push(`      return ${SCHEMA_NAMES.instanceListResponse(wf.name)}.parse(r);`);
+  lines.push(`      const response = await api.get(\`/workflows/${slug}/instances\`);`);
+  lines.push(`      return ${SCHEMA_NAMES.instanceListResponse(wf.name)}.parse(response);`);
   lines.push(`    },`);
   lines.push(`  });`);
   lines.push(`}`);
@@ -276,8 +276,10 @@ function emitInstanceHooks(wf: ContractWorkflow): string[] {
   lines.push(`    queryKey: [...${key}, id],`);
   lines.push(`    enabled: !!id,`);
   lines.push(`    queryFn: async () => {`);
-  lines.push(`      const r = await api.get(\`/workflows/${slug}/instances/\${seg(id)}\`);`);
-  lines.push(`      return ${SCHEMA_NAMES.instanceResponse(wf.name)}.parse(r);`);
+  lines.push(
+    `      const response = await api.get(\`/workflows/${slug}/instances/\${pathSegment(id)}\`);`,
+  );
+  lines.push(`      return ${SCHEMA_NAMES.instanceResponse(wf.name)}.parse(response);`);
   lines.push(`    },`);
   lines.push(`  });`);
   lines.push(`}`);
@@ -481,14 +483,17 @@ function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
   }
 }
 
-/** Drop the `seg` specifier when the module emitted no path interpolation —
+/** Drop the `pathSegment` specifier when the module emitted no path interpolation —
  *  a workflow module with no instance-by-id read, say.  Same deferred-import
  *  shape the Hono route builder uses for `./problem-details`: emit the wide
  *  import, then narrow it once the body is known.  Without this the generated
  *  file carries an unused import, which `test:biome-gen` flags (and which the
  *  generated projects' own Biome config would too). */
 function narrowSegImport(src: string): string {
-  return /\$\{seg\(/.test(src)
+  return /\$\{pathSegment\(/.test(src)
     ? src
-    : src.replace('import { api, seg } from "./client";', 'import { api } from "./client";');
+    : src.replace(
+        'import { api, pathSegment } from "./client";',
+        'import { api } from "./client";',
+      );
 }

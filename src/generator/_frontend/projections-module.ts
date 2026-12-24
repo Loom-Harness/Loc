@@ -168,8 +168,8 @@ export function buildProjectionsApiModule(
     lines.push(`  return ${queryFactory}(${openOptions}`);
     lines.push(`    queryKey: ["projections", "${slug}"],`);
     lines.push(`    queryFn: async () => {`);
-    lines.push(`      const r = await api.get(\`/projections/${slug}\`);`);
-    lines.push(`      return ${T}Response.parse(r);`);
+    lines.push(`      const response = await api.get(\`/projections/${slug}\`);`);
+    lines.push(`      return ${T}Response.parse(response);`);
     lines.push(`    },`);
     lines.push(`  ${closeOptions}`);
     lines.push(`}`);

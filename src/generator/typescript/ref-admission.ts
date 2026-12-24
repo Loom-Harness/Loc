@@ -61,7 +61,7 @@ export interface ForeignProbe {
 
 /** The name of the module-level helper a repository with admitted references
  *  declares. */
-const REFUSE = "referenceNotAdmitted";
+const REFUSE = "danglingReferenceError";
 
 /** True when `agg`'s save probes at least one reference. */
 export function hasAdmittedReferences(
@@ -115,7 +115,7 @@ export function refAdmissionLines(
   const out: string[] = [];
   refs.forEach((r, i) => {
     const target = ctx.aggregates.find((a) => a.name === r.target)!;
-    const values = `admit${i}`;
+    const values = referencedIdsLocal(r.field, i);
     if (throughRepository(target)) {
       out.push(...repositoryProbe(target, "tx", values, valuesExpr(r), [], "      "));
       return;
@@ -130,7 +130,7 @@ export function refAdmissionLines(
     );
   });
   probedHere(foreign).forEach(({ ref, target, producer }, i) => {
-    const values = `admitForeign${i}`;
+    const values = referencedIdsLocal(ref.field, i, true);
     if (throughRepository(target)) {
       const gate = foreignGateLines(ref, target, "        ");
       out.push(...repositoryProbe(target, "tx", values, valuesExpr(ref), gate, "      "));
@@ -203,6 +203,14 @@ function foreignGateLines(ref: ForeignReference, target: AggregateIR, pad: strin
   return [`${pad}if (!(${gate})) throw ${REFUSE}();`];
 }
 
+/** The local holding the ids a save probes, after the field that carries them
+ *  (`customerId`, `customerIds` → `customerIds`).  Reserved spelling, numbered
+ *  by probe: two parts may each carry a `productId`. */
+function referencedIdsLocal(field: string, probe: number, foreign = false): string {
+  // `__00`, `__01`: a foreign probe's number is never an own one's.
+  return `__${field.replace(/Ids?$/, "")}Ids__${foreign ? "0" : ""}${probe}`;
+}
+
 /** The reference values the row holds, as a `string[]` with absent ones
  *  dropped. */
 function valuesExpr(r: Omit<ScopedReference, "scope">): string {
@@ -234,7 +242,7 @@ export function mikroRefAdmissionLines(
 ): string[] {
   const out: string[] = [];
   admittedReferences(agg, ctx.aggregates).forEach((r, i) => {
-    const values = `admit${i}`;
+    const values = referencedIdsLocal(r.field, i);
     const own = ctx.aggregates.find((a) => a.name === r.target)!;
     if (throughRepository(own)) {
       out.push(...repositoryProbe(own, "em", values, valuesExpr(r), [], "    "));
@@ -249,7 +257,7 @@ export function mikroRefAdmissionLines(
     );
   });
   probedHere(foreign).forEach(({ ref, target }, i) => {
-    const values = `admitForeign${i}`;
+    const values = referencedIdsLocal(ref.field, i, true);
     if (throughRepository(target)) {
       const gate = foreignGateLines(ref, target, "      ");
       out.push(...repositoryProbe(target, "em", values, valuesExpr(ref), gate, "    "));

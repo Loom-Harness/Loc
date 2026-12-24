@@ -44,7 +44,7 @@ import { durationCtorOperand } from "../../ir/util/temporal.js";
 import { guidFromStringSelfScope } from "../../ir/util/tenant-stance.js";
 import { runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util/intrinsics.js";
-import { plural } from "../../util/naming.js";
+import { nestedKey, plural } from "../../util/naming.js";
 import { DURATION_UNIT_MS, type DurationUnit } from "../../util/temporal.js";
 import { pgRoundHalfEven } from "../_expr/pg-intrinsics.js";
 import { renderPrincipalTest } from "../_expr/principal-term.js";
@@ -626,16 +626,16 @@ export function lowerToDrizzle(
       e.receiver.receiver.refKind === "row"
     ) {
       const t = rows.get(e.receiver.receiver.name);
-      return t ? `schema.${t}.${e.receiver.member}_${e.member}` : null;
+      return t ? `schema.${t}.${nestedKey(e.receiver.member, e.member)}` : null;
     }
     // `this.field.subField` (value-object member access).  Schema
-    // flattens VO fields into `<field>_<subField>` columns.
+    // flattens VO fields into `<field><SubField>` keys.
     if (
       e.kind === "member" &&
       e.receiver.kind === "member" &&
       e.receiver.receiver.kind === "this"
     ) {
-      return `schema.${tableName}.${e.receiver.member}_${e.member}`;
+      return `schema.${tableName}.${nestedKey(e.receiver.member, e.member)}`;
     }
     // Bare-identifier reference to a `this` property (the validator
     // resolves these to `this-prop`).

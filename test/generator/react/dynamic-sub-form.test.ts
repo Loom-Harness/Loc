@@ -44,7 +44,7 @@ system Shop {
 
 async function pageTsx(design: string): Promise<string> {
   const files = await generateSystemFiles(withPlurals(SRC(design)));
-  return files.get("web/src/pages/new_order.tsx")!;
+  return files.get("web/src/pages/new-order.tsx")!;
 }
 
 // mantine / mui / chakra destructure `control` off `useForm` (object shorthand);
@@ -106,7 +106,7 @@ system S {
   deployable web { platform: web targets: api ui: W { Shop: api } port: 3005 design: ${design} }
 }`;
     const files = await generateSystemFiles(withPlurals(scalar));
-    const tsx = files.get("web/src/pages/new_widget.tsx")!;
+    const tsx = files.get("web/src/pages/new-widget.tsx")!;
     expect(tsx).not.toContain("useFieldArray");
   });
 });
@@ -150,7 +150,7 @@ system Shop {
 
   it("hoists useFieldArray for an array-of-VO op parameter", async () => {
     const files = await generateSystemFiles(withPlurals(OP_SRC));
-    const tsx = files.get("web/src/pages/order_detail.tsx")!;
+    const tsx = files.get("web/src/pages/order-detail.tsx")!;
     expect(tsx).toContain(
       'const { fields: moreFields, append: appendMore, remove: removeMore } = useFieldArray({ control, name: "more" });',
     );
