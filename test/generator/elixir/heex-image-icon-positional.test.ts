@@ -73,6 +73,6 @@ describe("HEEx `Icon` — the builtin-registry lookup (F22)", () => {
   it("still gives up when nothing is named at all", async () => {
     const { live } = await rendered(`Icon { }`);
     expect(live).toContain("Icon needs name: or svg:");
-    expect(live).toContain("loom.page-primitive-arg-missing");
+    expect(live).toContain("[page-primitive-arg-missing]");
   });
 });
