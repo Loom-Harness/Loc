@@ -235,6 +235,7 @@ describe("resource index: on an aggregate that shares or has no table", () => {
     ["", "Log.note"],
     ["inheritanceUsing: { Ghost: ownTable },", "Ghost.label"],
     ["", "Rel.size"],
+    ["shape: { Rel: embedded },", "Rel.size"],
     ["", "Rel.sizes"],
     ["", "Rel.tags"],
   ])("refuses an entry no column can carry (%s %s)", async (layout, index) => {
@@ -245,7 +246,7 @@ describe("resource index: on an aggregate that shares or has no table", () => {
 
   it("accepts the fields that do have a column", async () => {
     expect(await diags(hierarchy("shape: { Doc: embedded },", "Doc.title, Rel.words"))).toEqual([]);
-    expect(await diags(hierarchy("shape: { Rel: embedded },", "Rel.size, Rel.tags"))).toEqual([]);
+    expect(await diags(hierarchy("shape: { Rel: embedded },", "Rel.tags"))).toEqual([]);
   });
 });
 
