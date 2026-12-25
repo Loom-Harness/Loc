@@ -52,6 +52,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
+import { exprUsesCurrentUser } from "../../../../ir/types/loom-ir.js";
 import { commandBodyOptional } from "../../../../ir/util/command-body.js";
 import { bodyCreatesNeedCurrentUser } from "../../../../ir/util/op-gates.js";
 import { workflowEmits } from "../../../../ir/util/walk.js";
@@ -390,6 +391,7 @@ function routeEntry(r: RouteFacts): string[] {
   if (
     limitReadsUser(wf) ||
     workflowNeedsCurrentUser(wf, ctx) ||
+    exprUsesCurrentUser(result?.value) ||
     bodyCallGatesUseCurrentUser(wf.statements, ctx, "start") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
     sendsNeedUser(wf.statements, records)

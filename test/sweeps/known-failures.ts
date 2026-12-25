@@ -36,13 +36,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["return/{workflow,startedWorkflow}.aggregateOrError"],
   },
 
-  // ── Node: `currentUser` ─────────────────────────────────────────────────
-  {
-    issue: "#7864",
-    what: "a workflow that reads it only in an argument or its answer",
-    error: /host\/workflows\.ts:\d+ TS2304 Cannot find name 'currentUser'/,
-    cells: ["currentUser/workflowReturn"],
-  },
 
   // ── Node: an author's name an emitter's own local takes ─────────────────
   {

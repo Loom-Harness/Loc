@@ -252,6 +252,22 @@
     },
     {
       "seq": 17,
+      "method": "POST",
+      "path": "/api/workflows/whoami",
+      "status": 200,
+      "body": "agent"
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/products",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 19,
       "method": "GET",
       "path": "/api/catalog/manager/{id}",
       "status": 403,
@@ -265,7 +281,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 20,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -300,7 +316,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 21,
       "method": "GET",
       "path": "/api/sales/secret/{id}",
       "status": 403,
@@ -314,7 +330,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 22,
       "method": "POST",
       "path": "/api/sales/peek",
       "status": 403,
@@ -328,7 +344,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 23,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -363,7 +379,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 24,
       "method": "POST",
       "path": "/api/products",
       "status": 201,
@@ -372,14 +388,14 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 25,
       "method": "POST",
       "path": "/api/products/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 24,
+      "seq": 26,
       "method": "GET",
       "path": "/api/products/{id}",
       "status": 200,
@@ -393,7 +409,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 27,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -402,14 +418,14 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 28,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 27,
+      "seq": 29,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -422,14 +438,14 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 30,
       "method": "DELETE",
       "path": "/api/orders/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 29,
+      "seq": 31,
       "method": "POST",
       "path": "/api/products",
       "status": 201,
@@ -438,14 +454,14 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 32,
       "method": "DELETE",
       "path": "/api/products/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 31,
+      "seq": 33,
       "method": "GET",
       "path": "/api/products",
       "status": 200,
@@ -495,6 +511,14 @@
             "cost": null,
             "id": "<volatile:key>",
             "listed": null,
+            "name": "Tea",
+            "price": 7,
+            "rowVersion": 1
+          },
+          {
+            "cost": null,
+            "id": "<volatile:key>",
+            "listed": null,
             "name": "Cup",
             "price": 9,
             "rowVersion": 2
@@ -502,12 +526,12 @@
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 6,
+        "total": 7,
         "totalPages": 1
       }
     },
     {
-      "seq": 32,
+      "seq": 34,
       "method": "PATCH",
       "path": "/api/products",
       "status": 405,
@@ -521,7 +545,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 35,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -535,7 +559,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 36,
       "method": "POST",
       "path": "/api/products",
       "status": 400,
@@ -549,7 +573,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 37,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -560,7 +584,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 38,
       "method": "POST",
       "path": "/api/products/{id}/update",
       "status": 404,
@@ -577,7 +601,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 39,
       "method": "POST",
       "path": "/api/products",
       "status": 201,
@@ -586,35 +610,35 @@
       }
     },
     {
-      "seq": 38,
-      "method": "GET",
-      "path": "/api/catalog/manager/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/catalog/manager/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 39,
-      "method": "GET",
-      "path": "/api/catalog/manager/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/catalog/manager/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 40,
+      "method": "GET",
+      "path": "/api/catalog/manager/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/catalog/manager/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/catalog/manager/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/catalog/manager/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
       "method": "POST",
       "path": "/api/products/{id}/update",
       "status": 403,
@@ -628,7 +652,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 43,
       "method": "POST",
       "path": "/api/products/{id}/update",
       "status": 403,

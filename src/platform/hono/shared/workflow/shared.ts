@@ -35,6 +35,7 @@ import {
 } from "../../../../ir/types/loom-ir.js";
 import { bodyCreatesNeedCurrentUser } from "../../../../ir/util/op-gates.js";
 import { reactorNeedsPrincipal } from "../../../../ir/util/system-principal.js";
+import { commandCreateResult } from "../../../../ir/util/workflow-command-route.js";
 import { facadeCreate } from "../../../../ir/util/workflow-own-state.js";
 import { noticeType } from "../../../../util/read-model-notice.js";
 import { pgIsolationLevel } from "../command-entry.js";
@@ -110,6 +111,7 @@ export function startUsesUser(
   return (
     limitReadsUser(wf) ||
     workflowNeedsCurrentUser(wf, ctx) ||
+    exprUsesCurrentUser(commandCreateResult(wf)?.value) ||
     bodyCallGatesUseCurrentUser(wf.statements, ctx, "start") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
     sendsNeedUser(wf.statements, records)
