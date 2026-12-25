@@ -78,6 +78,8 @@ export const NODE_FILES = {
   fileAddress: "platform/file-address.ts",
   wire: "platform/wire.ts",
   writeOnly: "platform/write-only.ts",
+  reply: "platform/reply.ts",
+  route: "platform/route.ts",
   probeWires: "platform/probes.wire.ts",
   store: "platform/store.ts",
   settledWrites: "platform/settled-writes.ts",

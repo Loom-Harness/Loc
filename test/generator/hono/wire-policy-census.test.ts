@@ -68,7 +68,7 @@ const FORBIDDEN: { what: string; re: RegExp }[] = [
   {
     what: "a status literal where a refusal is answered",
     re: new RegExp(
-      String.raw`(problem|HTTPException|frameworkProblem|frameworkProblemBody)\(\s*(c,\s*)?${S}|status:\s*${S}|status as ${S}|c\.(json|body)\([^;]*,\s*${S}\s*[,)]|^\s*[\`'"]?\s*${S}:\s*\{\s*description|new Set<number>\(\[[^\]]*${S}|^\s*${S},\s*$`,
+      String.raw`(problem|HTTPException|frameworkProblem|answerProblem)\(\s*(c,\s*)?${S}|status:\s*${S}|status as ${S}|c\.(json|body)\([^;]*,\s*${S}\s*[,)]|^\s*[\`'"]?\s*${S}:\s*\{\s*description|new Set<number>\(\[[^\]]*${S}|^\s*${S},\s*$`,
       "m",
     ),
   },

@@ -66,6 +66,8 @@ const KINDS = {
   tables: (path) => ["read-scopes.ts", "schema.ts", "entities.ts"].includes(base(path)),
   /** Opens the connection, or writes before anyone can call. */
   wiring: (path) => WIRING.has(path),
+  /** The request-key middleware, which replays a stored answer. */
+  idempotency: (path) => path === NODE_FILES.idempotency,
   /** The sign-in modules: they redirect, and refuse with a plain body. */
   auth: (path) => path.startsWith(authFile("x").slice(0, -"x.ts".length)),
   /** The host app: its probes, metrics and test hooks answer for no context. */
@@ -78,6 +80,8 @@ const KINDS = {
   entry: (path) => ENTRIES.has(path),
   /** Says who a request, a reaction or a `with` block runs as. */
   callers: (path) => path === authFile("callers"),
+  /** The store of the request keys, which reads a stored answer. */
+  idempotencyStore: (path) => path === NODE_FILES.idempotencyStore,
   /** Opens a `work` for code that is not handed one yet. */
   bridge: (path) => path === NODE_FILES.ambientWork,
   /** The generated project's own tests. */
@@ -151,6 +155,20 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["answerText"],
     only: ["hostApp"],
     why: "only the host app (`host/app.ts`, the metrics exposition) answers text: it takes any string",
+  },
+  {
+    // It takes a stored body as a string, past the door.
+    from: kit("wire"),
+    names: ["answerReplay"],
+    only: ["idempotency"],
+    why: "only the request-key middleware replays a stored answer",
+  },
+  {
+    // Whoever can mark a row can replay anything.
+    from: kit("wire"),
+    names: ["storedAnswer"],
+    only: ["idempotencyStore"],
+    why: "only the request-key store marks a row as a stored answer",
   },
   {
     from: kit("store"),

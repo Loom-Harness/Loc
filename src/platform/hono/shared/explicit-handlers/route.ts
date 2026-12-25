@@ -1,4 +1,4 @@
-// The `app.openapi(createRoute(…))` registration of one routed handler.
+// The `serve(app, createRoute(…))` registration of one routed handler.
 
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
@@ -23,6 +23,7 @@ import {
   recordsRow,
   servedArg,
 } from "../../../../generator/typescript/read-record.js";
+import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
 import { requiresSignIn } from "../../../../ir/plan/entry-surface.js";
 import { bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
@@ -87,7 +88,7 @@ function pagedRunFind(
     ?.finds.find((f) => f.name === pagedRunFindName(run));
 }
 
-/** Emit the `app.openapi(...)` block for a paged-run queryHandler (`queryHandler
+/** Emit the `serve(app, …)` block for a paged-run queryHandler (`queryHandler
  *  H(...): <Agg> paged { let r = Repo.run(<Criterion>(args)); return r }`).  A
  *  paged read is a GET: the handler's own params become QUERY params (path
  *  tokens stay path params) joined by the `page`/`pageSize`/`sort`/`dir`
@@ -124,7 +125,7 @@ function emitPagedRunHandler(
   // `query` (a `query` record param), so the two never share a declaration.
   const wireVar = h.params.some((p) => p.name === "query") ? "__query" : "query";
   const out: string[] = [];
-  out.push(`app.openapi(`);
+  out.push(`${T.serve}(app,`);
   out.push(`  createRoute({`);
   out.push(`    method: "${method}",`);
   out.push(`    path: "${route.path}",`);
@@ -298,7 +299,7 @@ function emitPagedRunHandler(
 }
 
 /** One explicit route.  A route with a `reply { … }` block answers through
- *  `replyWith`, which lays the result record on the response by the route's
+ *  the kit's reply writers, which lay the result record on the response by the route's
  *  reply plan (`routeReplyPlan`), and declares the plan's success response. */
 export function emitRouteHandler(
   api: Pick<ApiIR, "name" | "routeStatuses">,

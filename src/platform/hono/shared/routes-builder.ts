@@ -170,7 +170,7 @@ function emitHistoryRoute(
   const out: string[] = [];
   const findGate = ladderPredicates(findLadder(find))[0];
   const aggSlug = routeSegmentFor(agg.name);
-  out.push(`app.openapi(`);
+  out.push(`${T.serve}(app,`);
   out.push(`  createRoute({`);
   out.push(`    method: "get",`);
   out.push(`    path: "/{id}/history",`);
