@@ -22,6 +22,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
 import { applyMigrationsStmt, databasesOfDeployable, MIGRATOR_IMPORT } from "./emitted-schema.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -126,7 +127,7 @@ async function runCase(c) {
   try {
     const src = join(genDir, `${c.fixture}.ddd`);
     const model = readFileSync(join(REPO, "test/fixtures/corpus", `${c.fixture}.ddd`), "utf8");
-    writeFileSync(src, model.replaceAll("__PLATFORM__", "node"));
+    writeFileSync(src, withAuthBlock(model.replaceAll("__PLATFORM__", "node")));
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
