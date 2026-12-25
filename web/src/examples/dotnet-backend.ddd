@@ -77,7 +77,7 @@ system SalesBackend {
           let customer = Customer.get(customerId)
           let product = Product.get(productId)
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
-          send AddLine { id: order, productId: productId, qty: quantity }
+          send AddLineOrder { id: order, productId: productId, qty: quantity }
           send ConfirmOrder { id: order }
         }
       }

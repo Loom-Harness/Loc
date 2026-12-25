@@ -94,7 +94,7 @@ const WRITE = (subject: string, route = "/orders/:id", state = "") =>
 
 describe("a page write through an api operation", () => {
   it("renders the awaited operation as the aggregate-shaped one does", async () => {
-    const viaApi = (await generateSystemFiles(WRITE("SalesApi.placeOrder(id: id)"))).get(
+    const viaApi = (await generateSystemFiles(WRITE("SalesApi.placeOrderOrder(id: id)"))).get(
       "web/src/pages/order-detail.tsx",
     );
     expect(viaApi).toBeDefined();
@@ -109,7 +109,7 @@ describe("a page write through an api operation", () => {
 
   it("binds the instance the call names, not the page's route id", async () => {
     const files = await generateSystemFiles(
-      WRITE("SalesApi.placeOrder(id: chosen)", "/orders", "  chosen: Order id?"),
+      WRITE("SalesApi.placeOrderOrder(id: chosen)", "/orders", "  chosen: Order id?"),
     );
     const page = files.get("web/src/pages/order-detail.tsx") ?? "";
     // Absence: a page with no route id reads no `useParams`, and the hook is bound to the state field.

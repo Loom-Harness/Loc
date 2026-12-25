@@ -646,7 +646,7 @@ language Domain { term Order { plural: Orders } }
     expect(orderRoutes).toMatch(/createRoute\(\{/);
     expect(orderRoutes).toMatch(/operationId: "createOrder"/);
     expect(orderRoutes).toMatch(/operationId: "getOrderById"/);
-    expect(orderRoutes).toMatch(/operationId: "addLine"/);
+    expect(orderRoutes).toMatch(/operationId: "addLineOrder"/);
     const httpIndex = files.get("host/app.ts")!;
     expect(httpIndex).toMatch(/app\.doc31\("\/openapi\.json"/);
     expect(httpIndex).toMatch(/openapi: "3\.1\.0"/);
@@ -922,7 +922,7 @@ language Domain { term Order { plural: Orders } }
         workflow placeOrder {
       create(customerId: Customer id, amount: decimal, placedAt: datetime) {
           precondition amount > 0
-          send DeductCredit { id: customerId, amount: amount }
+          send DeductCreditCustomer { id: customerId, amount: amount }
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }
           emit OrderPlaced { order: order, at: placedAt }
         }
@@ -968,7 +968,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
         workflow topUp transactional {
       create(customerId: Customer id, amount: decimal) {
           precondition amount > 0
-          send AddCredit { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
       }
@@ -1066,27 +1066,27 @@ language Domain { term Account { plural: Accounts } }
         }
         workflow ser transactional(serializable) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCredit { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow rr transactional(repeatableRead) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCredit { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow ru transactional(readUncommitted) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCredit { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow rc transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCredit { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow plain transactional {
       create(customerId: Customer id, amount: decimal) {
-          send AddCredit { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
       }
@@ -1625,7 +1625,7 @@ language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
         // declared bound: `qty > 0` is tighter than the int4 FLOOR, so only the
         // floor is dropped; the int4 ceiling stays (a one-sided bound must not
         // lose the other side, F11).
-        /AddLineRequest = z\.object\(\{[\s\S]*qty: z\.number\(\)\.int\(\)\.max\(2147483647, "Integer out of range"\)\.openapi\(\{ format: "int32" \}\)\.refine\(\(v: any\) => v >= 1, \{ message: "Qty must be at least 1", params: \{ code: "field\.min", values: \{"min":1\} \} \}\)\.openapi\(\{ minimum: 1 \}\)/,
+        /AddLineOrderRequest = z\.object\(\{[\s\S]*qty: z\.number\(\)\.int\(\)\.max\(2147483647, "Integer out of range"\)\.openapi\(\{ format: "int32" \}\)\.refine\(\(v: any\) => v >= 1, \{ message: "Qty must be at least 1", params: \{ code: "field\.min", values: \{"min":1\} \} \}\)\.openapi\(\{ minimum: 1 \}\)/,
       );
     });
 
@@ -1664,7 +1664,7 @@ language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
       // `this.status` via a helper-fn.  Must NOT appear as a refine
       // on AddLineRequest (and the refine can't read `this`).
       const addLineBlock = orderRoutes.match(
-        /const AddLineRequest = z\.object\(\{[\s\S]*?\n\}\)\.openapi\("AddLineRequest"\)([^;]*);/,
+        /const AddLineOrderRequest = z\.object\(\{[\s\S]*?\n\}\)\.openapi\("AddLineOrderRequest"\)([^;]*);/,
       )!;
       // Only the `qty > 0` precondition is wire-translatable, and it
       // was absorbed into the int chain — so no `.refine(` here.

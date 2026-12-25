@@ -35,12 +35,9 @@ import { buildLoomModel } from "../_helpers/ir.js";
 /** A way the two lists may differ. */
 type Rule =
   /** The list read is `list<Aggs>` routed and `all<Agg>` derived. */
-  | "id: list read"
-  /** An unambiguous multi-word operation is routed under its own name
-   *  (`addLine`), and derived under the qualified one (`addLineOrder`). */
-  | "id: own operation name";
+  "id: list read";
 
-const RULES: readonly Rule[] = ["id: list read", "id: own operation name"];
+const RULES: readonly Rule[] = ["id: list read"];
 
 function fmtType(t: TypeIR | undefined): string {
   if (!t) return "none";
@@ -135,16 +132,7 @@ async function census(): Promise<Census> {
         for (const ctx of contexts) {
           // The route-driven list states the same operations, in the same
           // order, as the derived one: every slot it shapes is the derived one.
-          const named = routedApiOperations(api.routes, ctx);
-          // Put back under the derived id, so the rest of the shape compares.
-          const listed = named.map((o) => {
-            if (o.kind !== "operation" || o.id !== o.operation?.name) return o;
-            used.add("id: own operation name");
-            const long = deriveContextOperations(ctx).find(
-              (d) => routeSlot(d.method, d.path) === routeSlot(o.method, o.path),
-            )!;
-            return { ...o, id: long.id, idTokens: long.idTokens };
-          });
+          const listed = routedApiOperations(api.routes, ctx);
           const taken = new Set(authored);
           const expected = deriveContextOperations(ctx).filter(
             (d) => !taken.has(routeSlot(d.method, d.path)),
@@ -185,8 +173,6 @@ async function census(): Promise<Census> {
                 r.id === `list${plural(d.aggregate)}`
               )
                 used.add("id: list read");
-              else if (d.kind === "operation" && r.id === d.operation?.name)
-                used.add("id: own operation name");
               else problems.push(`${at}: id ${d.id} / ${r.id}`);
             }
             const params = fmtParams(r.params);

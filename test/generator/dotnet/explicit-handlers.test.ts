@@ -106,7 +106,7 @@ system Shop {
     httpStatus CreateOrder -> 201
     route GET "/orders/{id}" send Ordering.GetOrderById
     route POST "/orders" send Ordering.CreateOrder
-    route POST "/orders/{id}/set_note" send Ordering.SetNote
+    route POST "/orders/{id}/set_note" send Ordering.SetNoteOrder
     route GET "/orders" -> Ordering.ListOrders
   }
   storage pg { type: postgres }
@@ -128,7 +128,7 @@ describe("dotnet — scaffolded handlers consume command/query record params", (
     const createH = fileEndingWith(files, "Application/Orders/Commands/CreateOrderHandler.cs");
     expect(createH).toContain("Order.Create(code: command.Code, status: command.Status)");
     // Operation: id stays a path param, the op's params ride the record → command.<Field>.
-    const setNoteH = fileEndingWith(files, "Application/Orders/Commands/SetNoteHandler.cs");
+    const setNoteH = fileEndingWith(files, "Application/Orders/Commands/SetNoteOrderHandler.cs");
     expect(setNoteH).toContain("order.SetNote(command.Note)");
     // getById: the path id is the record's one field; the handler returns the
     // ENTITY and the route projects to OrderResponse.  The derived by-id read
@@ -144,7 +144,7 @@ describe("dotnet — scaffolded handlers consume command/query record params", (
     // derived route's.
     expect(ctrl).toContain("[FromBody] CreateOrderRequest request");
     expect(ctrl).toContain("new CreateOrderCommand(request.Code, request.Status)");
-    expect(ctrl).toContain("new SetNoteCommand(new OrderId(id), request.Note)");
+    expect(ctrl).toContain("new SetNoteOrderCommand(new OrderId(id), request.Note)");
   });
 });
 

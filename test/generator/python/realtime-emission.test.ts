@@ -42,7 +42,7 @@ ${channel}
         emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
       }
       on(s: ShipmentRequested) by s.order {
-        send MarkTracked { id: s.shipment }
+        send MarkTrackedShipment { id: s.shipment }
       }
     }
   }

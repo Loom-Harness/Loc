@@ -128,7 +128,7 @@ system StorefrontPhoenix {
         create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
           precondition quantityMustBePositive: qty > 0
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
-          send AddLine { id: order, productId: productId, unitPrice: unitPrice, qty: qty }
+          send AddLineOrder { id: order, productId: productId, unitPrice: unitPrice, qty: qty }
           send ConfirmOrder { id: order }
           send DebitWallet { id: walletId, amount: Money { amount: unitPrice.amount * qty, currency: unitPrice.currency } }
         }

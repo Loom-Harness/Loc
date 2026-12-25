@@ -19,14 +19,14 @@ system NamedStarts {
       channel Arrivals { carries: Arrived  delivery: broadcast  retention: ephemeral }
       workflow Restock {
         create(itemId: Item id) {
-          send SetQty { id: itemId, to: 1 }
+          send SetQtyItem { id: itemId, to: 1 }
         }
         create restock(itemId: Item id, amount: Amount, why: Reason) {
           precondition why == Reason.Manual
-          send SetQty { id: itemId, to: amount.units }
+          send SetQtyItem { id: itemId, to: amount.units }
         }
         create fill(itemId: Item id, to: int): int or TooMany {
-          send SetQty { id: itemId, to: to }
+          send SetQtyItem { id: itemId, to: to }
           if to > 100 { fail TooMany { limit: 100 } }
           return to
         }
@@ -51,7 +51,7 @@ system NamedStarts {
       workflow Watch {
         item: Item id
         create(a: Arrived) by a.item { let i = Item.get(a.item) }
-        create poke(item: Item id) { send SetQty { id: item, to: 9 } }
+        create poke(item: Item id) { send SetQtyItem { id: item, to: 9 } }
       }
     }
   }

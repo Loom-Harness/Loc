@@ -31,17 +31,17 @@ system WorkflowSaveOnceRelations {
           send TagPost { id: p, t: a }
           send TagPost { id: p, t: b }
           send UntagPost { id: p, t: a }
-          send AddNote { id: p, s: "first" }
-          send AddNote { id: p, s: "second" }
-          send DropNote { id: p, s: "first" }
+          send AddNotePost { id: p, s: "first" }
+          send AddNotePost { id: p, s: "second" }
+          send DropNotePost { id: p, s: "first" }
         }
       }
 
       workflow prune {
         create(p: Post id, b: Tag id) {
           send UntagPost { id: p, t: b }
-          send DropNote { id: p, s: "second" }
-          send AddNote { id: p, s: "third" }
+          send DropNotePost { id: p, s: "second" }
+          send AddNotePost { id: p, s: "third" }
         }
       }
     }

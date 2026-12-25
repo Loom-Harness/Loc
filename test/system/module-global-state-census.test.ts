@@ -156,11 +156,6 @@ const PINNED: Record<string, Pin> = {
     reason:
       "WeakMap keyed by a parsed AST root, bound to its workspace's import-closure lookup at the Parsed build phase; a lookup only answers for a root its workspace still holds.",
   },
-  "src/macros/stdlib/scaffold/_operation-names.ts:projectRoots": {
-    discipline: "keyed-cache",
-    reason:
-      "WeakMap keyed by a parsed AST root, set again on every expansion of its document; dies with that root.",
-  },
   "src/ir/lower/lower-expr.ts:lowerExprObserver": {
     discipline: "scoped-restore",
     reason:
