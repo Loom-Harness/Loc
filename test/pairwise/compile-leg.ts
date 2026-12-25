@@ -36,6 +36,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { limiter } from "../e2e/support/parallel.js";
 import { caseId, type PairwiseCase, type Persistence } from "./axes.js";
 import { pairwiseCover } from "./cases.js";
 import { runPipeline } from "./harness.js";
@@ -70,7 +71,13 @@ export interface CompileRecipe {
    * which is the correct outcome for "the toolchain itself is broken" but the
    * wrong one for "the emitted code is bad".
    */
-  readonly compile: (proj: string, kase: PairwiseCase) => string | undefined;
+  readonly compile: (
+    proj: string,
+    kase: PairwiseCase,
+  ) => string | undefined | Promise<string | undefined>;
+  /** Cases compiled at a time; one unless the recipe says otherwise.  Only an
+   *  asynchronous `compile` gains from more. */
+  readonly parallel?: number;
   /** Per-case timeout; toolchains differ by an order of magnitude. */
   readonly timeoutMs: number;
 }
@@ -249,6 +256,10 @@ export function describeCompileLeg(recipe: CompileRecipe): void {
   const only = process.env.LOOM_PAIRWISE_COMPILE_CASE;
   const selected = cases.filter((c) => !only || caseId(c) === only);
   const scratch: string[] = [];
+  const parallel = recipe.parallel ?? 1;
+  const compiling = limiter(parallel);
+  // The pipeline keeps state in its modules, so one case is generated at a time.
+  const generating = limiter(1);
 
   describe.skipIf(!recipe.enabled)(
     `pairwise corpus — the emitted ${recipe.label} project compiles`,
@@ -264,10 +275,10 @@ export function describeCompileLeg(recipe: CompileRecipe): void {
         ).toBeGreaterThan(0);
       });
 
-      it.each(selected.map((c) => [caseId(c), c] as const))(
+      (parallel > 1 ? it.concurrent : it).each(selected.map((c) => [caseId(c), c] as const))(
         "%s",
         async (_id, kase: PairwiseCase) => {
-          const out = await runPipeline(kase, recipe.platform);
+          const out = await generating(() => runPipeline(kase, recipe.platform));
 
           if (out.verdict === "rejected") {
             // A named `loom.*` refusal is a legitimate answer and there is no
@@ -304,7 +315,7 @@ export function describeCompileLeg(recipe: CompileRecipe): void {
               `${caseId(kase)}: ${recipe.label} project emitted at ${path.relative(outDir, proj)}`,
             ).toBe(true);
 
-            const failureFull = recipe.compile(proj, kase);
+            const failureFull = await compiling(async () => recipe.compile(proj, kase));
             // Classify on the FULL text — an infra signature at the end must
             // still match (see `trimForMessage`).
             const failure = failureFull === undefined ? undefined : trimForMessage(failureFull);

@@ -22,13 +22,14 @@ test("the Detail page renders the history its route answers", async ({ page }) =
 
   const asked: string[] = [];
   page.on("request", (r) => {
-    if (/\/history$/.test(r.url())) asked.push(r.url());
+    const { pathname } = new URL(r.url());
+    if (pathname.endsWith("/history")) asked.push(pathname);
   });
   await page.goto(`/tickets/${id}`);
   await expect(page.getByTestId("tickets-detail-history-timeline")).toBeVisible();
   // The page reads the route at its path, once the id is known.
   expect(asked.length).toBeGreaterThan(0);
-  expect(asked.every((u) => u.includes(`/tickets/${id}/history`))).toBe(true);
+  expect(asked.every((p) => p.endsWith(`/tickets/${id}/history`))).toBe(true);
 });
 
 test("an operation on the page refetches the history it reads from a route", async ({ page }) => {
