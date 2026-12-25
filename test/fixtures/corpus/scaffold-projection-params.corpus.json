@@ -9,33 +9,35 @@
     "xfail": {
       "dotnet": {
         "issue": "#7243",
-        "expect": "error",
-        "match": "loom\\.unresolved-type",
-        "reason": "a frozen backend renders no paged projection read, so the page the e2e reads has no type and the model is refused at generate time"
+        "expect": "wire",
+        "reason": "the frozen .NET backend serves the scaffolded projection read but words a bad enum parameter's refusal with its own code and message (`field.rule`, `The value 'bronze' is not valid.`)"
       },
       "dapper": {
         "issue": "#7243",
-        "expect": "error",
-        "match": "loom\\.unresolved-type",
-        "reason": "a frozen backend renders no paged projection read, so the page the e2e reads has no type and the model is refused at generate time"
+        "expect": "wire",
+        "reason": "the frozen .NET backend serves the scaffolded projection read but words a bad enum parameter's refusal with its own code and message (`field.rule`, `The value 'bronze' is not valid.`)"
       },
       "java": {
         "issue": "#7243",
-        "expect": "error",
-        "match": "loom\\.unresolved-type",
-        "reason": "a frozen backend renders no paged projection read, so the page the e2e reads has no type and the model is refused at generate time"
+        "expect": "fail",
+        "tests": {
+          "declared params filter every arm, and are checked like inputs": "projections/by_tier\\?tier=gold → 4"
+        },
+        "reason": "a frozen backend requires an optional parameter of a projection read: the request that leaves `note` out is refused"
       },
       "python": {
         "issue": "#7243",
-        "expect": "error",
-        "match": "loom\\.unresolved-type",
-        "reason": "a frozen backend renders no paged projection read, so the page the e2e reads has no type and the model is refused at generate time"
+        "expect": "fail",
+        "tests": {
+          "declared params filter every arm, and are checked like inputs": "projections/by_tier\\?tier=gold → 4"
+        },
+        "reason": "a frozen backend requires an optional parameter of a projection read: the request that leaves `note` out is refused"
       },
       "elixir": {
         "issue": "#7243",
         "expect": "error",
-        "match": "loom\\.unresolved-type",
-        "reason": "a frozen backend renders no paged projection read, so the page the e2e reads has no type and the model is refused at generate time"
+        "match": "Command failed: mix compile --warnings-as-errors",
+        "reason": "the Phoenix emitter renders the scaffolded projection read with unused parameters, which fails `mix compile --warnings-as-errors`"
       }
     }
   }
