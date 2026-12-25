@@ -48,6 +48,7 @@ const ENTRIES: ReadonlySet<string> = new Set([
   NODE_FILES.scheduler,
   NODE_FILES.sendOnce,
   NODE_FILES.sendResultPurge,
+  NODE_FILES.uploadCleanup,
 ]);
 
 const base = (path: string): string => path.slice(path.lastIndexOf("/") + 1);

@@ -456,7 +456,7 @@ reason (`x-access-reason`) and a link can't send one.
 |---|---|
 | download a key a row holds | the caller can read that row: its read scope and `policy { read … requires }`, with the `File` field visible under `mask unless` |
 | download a key no row holds | the caller uploaded it, in the same tenant |
-| save a row naming a new key | the key is from the caller's tenant, the caller could download it now, and the object exists (else 422) |
+| save a row naming a new key | the key is from the caller's tenant, the caller could download it now, and the object exists (else 422); an upload nothing holds is taken for one day ([below](#how-long-an-unused-upload-is-kept)) |
 
 Any other download answers 404, also where the row itself would answer 403: several
 rows can hold one key, and a 404 tells nothing about any of them.
@@ -495,10 +495,44 @@ and size from the upload, or from the row that already holds it, and ignores
 what the client sends for them. An answer derives the address from the key, so a
 row stored with another address still answers the right one.
 
+A `File` an operation puts only into an event is checked in the same way, by the
+save that sends the event. The event may also name a file its row holds or held
+until this save. An event a workflow or a handler emits itself isn't checked.
+
 Every refused download is the same 404 as an unknown key. The server mints the
 key as `<tenant digest>~<uploader digest>~<uuid>`, so whoever can read a row
 sees two digests and no id. A key of another shape (one stored by an older
 build) is readable through the row that holds it and cannot be put on a new row.
+
+### How long an unused upload is kept
+
+`POST /files` stores the bytes before any row names them. The server records each
+upload in `"<deployable>".__upload`, so one that is never used does not stay:
+
+| Age of an upload nothing holds | What happens |
+|---|---|
+| up to 24 hours | a save takes it |
+| over 24 hours | a save is refused: 422, `field.upload-expired` on the `File` field, "This file was uploaded too long ago. Upload it again." |
+| over 48 hours | the hourly cleanup marks it, and a look at least one hour later deletes the file and its record |
+
+- *Holds* covers every place a file can be, in every database of the deployable:
+  an aggregate's fields, lists, value objects, parts, document and recorded
+  events, soft-deleted rows included; a workflow's state or stream; a folded
+  projection; and an event not yet delivered. A change history, an audit entry or
+  a stored request answer that repeats a key does not hold the file.
+- Once the cleanup finds a file held, it never looks at it again. A file whose row
+  drops it later stays until its tenant is purged
+  ([`tenancy.md`](tenancy.md#purging-a-closed-tenant)). One dropped within its
+  first two days is deleted like an unused upload.
+- When a database cannot be read, the cleanup deletes nothing.
+- An upload from before the table existed has no record: it can still be taken,
+  and it is never deleted.
+- Where two deployables keep files in one storage, neither can see the other's
+  rows. Their uploads are not recorded, never deleted, and have no time limit.
+  The build warns (`loom.storage-files-shared`): give each deployable its own
+  `storage` for files.
+
+A frozen backend records no uploads and keeps every one.
 
 ## The by-id read cache — `kind: cache`
 

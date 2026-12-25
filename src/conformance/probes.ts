@@ -276,6 +276,7 @@ export const ENTRY_KIND_PROBES = {
   brokerConsumer: { none: "not reachable over HTTP; needs a broker drive (#6379)" },
   outboxRelay: { none: "not reachable over HTTP; needs settle and fault injection (#6379)" },
   inboxPurge: { none: "not reachable over HTTP; needs a test clock (#6379)" },
+  uploadCleanup: { none: "not reachable over HTTP; needs a test clock (#6379)" },
 } as const satisfies Record<EntryKind, Decision>;
 
 /** Entry kinds whose answer no probe reads for a masked value, because the

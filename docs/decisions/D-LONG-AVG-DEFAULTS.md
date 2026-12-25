@@ -1,5 +1,7 @@
 # D-LONG-AVG-DEFAULTS — `long` gets a declared 2^53 ceiling; projection `avg` over money is typed `money`
 
+**Reference:** [ch 04 § Numeric representation rules](../language-reference/04-type-system.md#numeric-representation-rules)
+
 **Status:** applied — the proposed default took effect 2026-09-13 (merged to `main` 2026-09-11 in #2863; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 
 **Question.** Two numeric rows whose proposed defaults were recorded but never
