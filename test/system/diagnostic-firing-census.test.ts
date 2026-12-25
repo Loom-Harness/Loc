@@ -7188,6 +7188,10 @@ const LATENT_GATES: ReadonlyArray<{
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const DRIVEN_ELSEWHERE: Record<string, string> = {
+  // What a hand-written file of the generated project does, which no model says:
+  // the pointed-at file judges such files against a generated project.
+  "loom.handwritten-import-refused": "test/generator/typescript/hand-written-check.test.ts",
+  "loom.handwritten-cast-refused": "test/generator/typescript/hand-written-check.test.ts",
   // Root-ness is a workspace fact (no other file imports this one), and the
   // missing-line check is switched on by a flag; the pointed-at file loads a
   // two-file project and drives the check with the flag set.
