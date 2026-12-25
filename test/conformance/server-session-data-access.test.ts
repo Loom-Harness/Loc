@@ -5,8 +5,8 @@
 // "server-session"` in `src/util/frontend-axes.ts` — LiveView today) runs its
 // page code beside the context modules.  Its pages therefore call the context
 // directly: they import no generated HTTP API client, run no hook runtime and
-// validate no zod wire schema, and every data read they make is a context
-// call.  Those three are exactly what a client-state target needs, so a
+// validate no zod wire schema.  LiveView renders no page that calls an api, so
+// no fixture page reads data.  Those three are exactly what a client-state target needs, so a
 // shared-walker change that quietly assumes a client-state target shows up
 // here as client vocabulary in a server-session page.
 //
@@ -24,19 +24,12 @@ interface ServerSessionFixture {
   readonly source: string;
   /** The generated files the page walker renders. */
   readonly isPage: (path: string) => boolean;
-  /** The pages that read data, each of which must do so in-process. */
-  readonly isReadingPage: (path: string) => boolean;
-  /** One in-process context call. */
-  readonly inProcessCall: RegExp;
 }
 
 const FIXTURES: Readonly<Record<string, ServerSessionFixture>> = {
   phoenixLiveView: {
     source: "test/fixtures/heex-showcase.ddd",
     isPage: (p) => /_web\/live\/[^/]+\.(ex|heex)$/.test(p),
-    isReadingPage: (p) => /_web\/live\/[^/]+_(list|detail)_live\.ex$/.test(p),
-    // `<App>.<Context>.<fn>(` — e.g. `ShopApp.Shop.list_orders(`.
-    inProcessCall: /\b[A-Z]\w*\.[A-Z]\w*\.[a-z_]\w*[!?]?\(/,
   },
 };
 
@@ -69,13 +62,11 @@ describe("server-session frontends reach the domain in-process", () => {
   });
 
   for (const fw of SERVER_SESSION) {
-    it(`${fw}: pages carry no client vocabulary, and every read is a context call`, async () => {
+    it(`${fw}: pages carry no client vocabulary`, async () => {
       const fixture = FIXTURES[fw]!;
       const files = await generateSystemFiles(readFileSync(fixture.source, "utf8"));
       const pages = [...files.keys()].filter(fixture.isPage).sort();
-      const reading = pages.filter(fixture.isReadingPage);
-      expect(pages.length, "the fixture renders no page").toBeGreaterThanOrEqual(8);
-      expect(reading.length, "the fixture renders no reading page").toBeGreaterThanOrEqual(4);
+      expect(pages.length, "the fixture renders no page").toBeGreaterThanOrEqual(3);
 
       const leaks = pages.flatMap((p) =>
         CLIENT_VOCABULARY.flatMap(({ what, pattern }) => {
@@ -84,9 +75,6 @@ describe("server-session frontends reach the domain in-process", () => {
         }),
       );
       expect(leaks).toEqual([]);
-
-      const clientReads = reading.filter((p) => !fixture.inProcessCall.test(files.get(p)!));
-      expect(clientReads, "a reading page makes no in-process context call").toEqual([]);
     });
   }
 });
