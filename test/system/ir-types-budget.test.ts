@@ -30,10 +30,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: a save-time precondition's `capabilityOrigin` is absent on a
   // hand-written one (only a capability splice has an origin), the `builtin`
   // mark, absent on every aggregate a model declares, and an aggregate's
-  // `derivedSurface`, absent outside a deployable's view of it.  An aggregate's
-  // `observers` are absent when it declares none (every builtin and test-built
-  // aggregate), an observer's `guard` without a `when`, and its
-  // `capabilityOrigin` on a hand-written one, as for a precondition, and an
+  // `derivedSurface`, absent outside a deployable's view of it.  An
+  // observer's `guard` is absent without a `when`, its `capabilityOrigin` on a
+  // hand-written one, as for a precondition, and an
   // `in { … }` test line's `tenant` and `reason` (each absent when the line omits it).
   // A `fail send` test line's `context` is absent when the author writes the
   // record unqualified.  An aggregate's `readObservers` are absent when it
