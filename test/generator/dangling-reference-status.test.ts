@@ -138,7 +138,7 @@ describe("the still-referenced arm reads a DELETE's foreign-key violation, the d
     expect(routes).toContain(`throw new ReferencedInUseError("Customer")`);
   });
 
-  it("java's app-global ReferencedInUse arm takes 23503 only on a DELETE, so a write's 23503 stays the dangling case", async () => {
+  it("java's app-global Referenced arm takes 23503 only on a DELETE, so a write's 23503 stays the dangling case", async () => {
     // Postgres raises 23503 for a DELETE refused by ON DELETE RESTRICT, not
     // 23001 (`src/generator/_persistence/pg-sqlstate.ts`).
     const advice = await file(src("java"), "/ApiExceptionAdvice.java");

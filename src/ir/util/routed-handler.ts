@@ -406,7 +406,7 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *     `requires`, its call-site gates, a query's by-id read deny);
  *   - 409 where the route reads `If-Match` (`routeConcurrency`) and where an
  *     operation's `when` refuses;
- *   - the context's `ReferencedInUse` status where the body reaches a delete
+ *   - the context's `Referenced` status where the body reaches a delete
  *     of a row another row can still name, itself or through a `send`
  *     (`referenced-delete.ts`);
  *   - the context's `UniquenessConflict` status where the body writes a row
