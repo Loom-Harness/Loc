@@ -527,6 +527,13 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  14 -> 15: `loom.observe-read-unsupported` joined.  `observe onRead` and
  *  `onDisclose` are checked, and the node response that would run them does not
  *  render yet, so it refuses them (#7283).
+ *
+ *  15 -> 14: `loom.observe-read-unsupported` left.  The node response records
+ *  what it serves (#7283).
+ *
+ *  14 -> 15: `loom.disclosure-dead-letter-unsupported` joined.  A dead letter's
+ *  `payload` shows a stored event, and its read is not recorded; where that
+ *  would hide a disclosure the model is refused (#8376).
  */
 const MAX_OPEN_GAPS = 14;
 

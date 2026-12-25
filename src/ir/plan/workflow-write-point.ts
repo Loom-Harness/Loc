@@ -9,16 +9,19 @@
 // Three modes reach that one write.  The keyword `transactional` picks the
 // last one; without it the body picks:
 //
-//   - `end` (a body that sends no command into its database): the body holds no
-//     transaction while it reads and decides.  The write point opens one short
-//     transaction for the state row and the outbox rows, and commits.
+//   - `end` (a body that keeps no instance and sends no command into its database):
+//     the body holds no transaction while it reads and decides.  The write point
+//     opens one short transaction for the outbox rows, and commits.
 //   - `from-send` (a body that sends such a command): the sent handler writes
 //     where the body reaches the send, so the transaction opens there, at the
 //     first top-level statement that holds one, and the rest of the body runs
 //     in it.  The reads before it hold nothing.
-//   - `held` (a `transactional` workflow): the transaction is held from the
-//     body's first read, at the workflow's isolation level, and the write
-//     point is its commit.
+//   - `held` (a `transactional` workflow, and one whose body loads the instance it
+//     keeps): the transaction is held from the body's first read, at a
+//     `transactional` workflow's isolation level, and the write point is its
+//     commit.  A body with a state row computes from the row it loads and writes
+//     it whole, so two requests for one instance must take turns: the load waits
+//     for the instance and the transaction keeps it.
 //
 // Either way the operations' events are buffered while the transaction is
 // open and dispatched once it has committed, and the workflow's non-durable
@@ -27,7 +30,7 @@
 import type { BoundedContextIR, IsolationLevel, SystemIR, WorkflowIR } from "../types/loom-ir.js";
 import { type PostBodyStep, postBodySteps } from "./workflow-post-body.js";
 import { type SendIR, sendsIn } from "./workflow-sends.js";
-import { bodyIsolation, sendsQuery } from "./workflow-transaction.js";
+import { bodyIsolation, createHoldsTransaction, sendsQuery } from "./workflow-transaction.js";
 
 /** The one point where a workflow's command body writes. */
 export interface WritePoint {
@@ -46,8 +49,9 @@ export interface WritePoint {
   readonly steps: readonly PostBodyStep[];
 }
 
-/** The kinds of step that write inside the write point's transaction. */
-const WRITES = new Set<PostBodyStep["kind"]>(["state-row-save", "durable-capture"]);
+/** The one step an `end` body can write with: a body that saves a state row
+ *  loads its instance first, and so holds its transaction (`held`). */
+const END_WRITE: PostBodyStep["kind"] = "durable-capture";
 
 /** The write point of the workflow's command body.  `ctx` is its owning
  *  context; `sys` resolves a `held` transaction's level from the context's
@@ -66,14 +70,15 @@ export function workflowWritePoint(
   const opensAt = wf.statements.findIndex((st) =>
     sendsIn([st]).some((send) => !sendsQuery(send, ctx) && joins(send)),
   );
-  if (!wf.transactional && opensAt >= 0) {
+  const held = createHoldsTransaction(wf);
+  if (!held && opensAt >= 0) {
     return {
       transaction: "from-send",
       opensAt,
       steps: postBodySteps(wf, ctx, true, durable, true),
     };
   }
-  if (wf.transactional) {
+  if (held) {
     const level = bodyIsolation({ kind: "workflow", wf }, ctx, sys).level;
     return {
       transaction: "held",
@@ -82,7 +87,7 @@ export function workflowWritePoint(
     };
   }
   const after = postBodySteps(wf, ctx, true, durable, true);
-  const writes = after.some((st) => WRITES.has(st.kind));
+  const writes = after.some((st) => st.kind === END_WRITE);
   const steps = after.filter(
     (st) => writes || (st.kind !== "commit" && st.kind !== "aggregate-events-flush"),
   );

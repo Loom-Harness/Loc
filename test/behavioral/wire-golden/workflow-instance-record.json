@@ -1,0 +1,137 @@
+{
+  "case": "workflow-instance-record",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/shipments",
+      "status": 200,
+      "body": {
+        "crates": 2,
+        "order": "<uuid>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/shipments/{id}",
+      "status": 200,
+      "body": {
+        "crates": 2,
+        "order": "<uuid>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/shipments",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "crates": 2,
+            "order": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/shipments/{id}/remark",
+      "status": 200,
+      "body": "fragile"
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/weights",
+      "status": 200,
+      "body": {
+        "grams": 750
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/weights/{id}",
+      "status": 200,
+      "body": {
+        "grams": 750
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/weights",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "grams": 750
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "PATCH",
+      "path": "/api/orders",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/orders",
+        "instance": "/api/orders",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/orders",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

@@ -196,7 +196,7 @@ export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
 };
 
 /** The audit store: one row per audit line — a change to a row, a read of one,
- *  a disclosure of one — in the context's own `audit_entries` table.  Rows are
+ *  a disclosure of one, an entry into another tenant — in the context's own `audit_entries` table.  Rows are
  *  written once (`appendOnly`) and by the machinery only.  `before`, `after`
  *  and `actor` are the wire JSON the line recorded; `fields` is the list of
  *  changed field names. */
@@ -220,7 +220,7 @@ export const AUDIT_STORE: BuiltinAggregate = {
       enumName: AUDIT_KIND,
       optional: false,
       column: "kind",
-      doc: "what the line records: a change, a read or a disclosure",
+      doc: "what the line records: a change, a read, a disclosure or an override",
     },
     {
       name: "targetType",

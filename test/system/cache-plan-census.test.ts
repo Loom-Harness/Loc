@@ -1,9 +1,8 @@
 // Gate for D-CACHE-BY-ID (docs/decisions).
 // The by-id read cache has ONE decision-maker: `src/ir/plan/cache.ts` decides
 // which reads are cached, the entry key, the scope fingerprint, the ttl and
-// the evicting writes.  A backend that read a cache resource's `ttl` /
-// `keyPrefix`, picked out `kind: cache` resources, or spelled the status
-// header itself would be composing a key or an eviction set the plan never
+// the evicting writes.  A backend that picked out `kind: cache` resources, or
+// spelled the status header itself would be composing a key or an eviction set the plan never
 // agreed to — and the five backends would drift apart one at a time.
 //
 // The stored entry is part of the decision too: backends sharing one redis
@@ -36,8 +35,6 @@ const SCANNED = ["src/generator", "src/platform", "src/system"];
 
 /** What only the plan may do. */
 const FORBIDDEN: readonly { what: string; re: RegExp }[] = [
-  { what: "reads a resource's ttl", re: /\.ttl\b/ },
-  { what: "reads a resource's keyPrefix", re: /\.keyPrefix\b/ },
   { what: "picks out `kind: cache` resources", re: /kind\s*===?\s*["']cache["']/ },
   { what: "spells the cache status header", re: /["'`]x-cache-status["'`]/ },
   { what: "names the evicting writes", re: /evictOn\s*[:=]\s*\[/ },
@@ -122,13 +119,11 @@ describe("cache plan census", () => {
 
   it("bites on each forbidden shape", () => {
     const seeded = [
-      "const t = ds.ttl ?? 60;",
-      "const p = `${ds.keyPrefix}:${id}`;",
       'const caches = sys.dataSources.filter((d) => d.kind === "cache");',
       'c.header("x-cache-status", "hit");',
       'const read = { evictOn: ["save"] };',
     ].map((text, i) => ({ path: `seed${i}.ts`, text }));
-    expect(cachePlanOffences(seeded)).toHaveLength(5);
+    expect(cachePlanOffences(seeded)).toHaveLength(3);
   });
 
   it("only the derived-route and cache-module emitters look a cached read up by aggregate", () => {

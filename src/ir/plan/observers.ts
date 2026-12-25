@@ -23,6 +23,7 @@ import type {
   StmtIR,
 } from "../types/loom-ir.js";
 import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
+import { recordsOverrides } from "./override-record.js";
 
 /** Every `observe` member of `agg`, in run order. */
 export function observersOf(agg: AggregateIR): readonly ObserverIR[] {
@@ -75,11 +76,12 @@ export function observersRead(agg: AggregateIR, ambient: "command" | "principal-
   });
 }
 
-/** True when an observer in `ctx` reads `command`: every entry of `ctx` that
+/** True when an observer in `ctx` reads `command`, or an entry it records names
+ *  one (`recordsOverrides`): every entry of `ctx` that
  *  writes rows then runs its work inside the command `entryCommand` names
  *  (`src/ir/plan/entry-surface.ts`). */
 export function contextReadsCommand(ctx: BoundedContextIR): boolean {
-  return ctx.aggregates.some((a) => observersRead(a, "command"));
+  return ctx.aggregates.some((a) => observersRead(a, "command")) || recordsOverrides(ctx);
 }
 
 /** An `append` statement of an observer body. */

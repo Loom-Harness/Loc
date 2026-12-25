@@ -3,6 +3,7 @@ import { assertNoMarkers } from "../_imports/symbol.js";
 import { assertNoSlots, finalizeTsModule } from "../_imports/ts.js";
 import { respell, type Spelling } from "../_symbols/ts-locals.js";
 import { isModelModule } from "./layout.js";
+import { assertNoRawWriter } from "./raw-writers.js";
 import { assertAllowedImports } from "./restricted-imports.js";
 
 type Resolve = (module: string, path: string | undefined) => string;
@@ -34,13 +35,13 @@ export class TsOutputMap extends EmissionSink {
 
   private finalize(path: string, content: string): string {
     if (!/\.tsx?$/.test(path)) return content;
-    const spelling = respell(
-      finalizeTsModule(content, {
-        path,
-        isModelModule,
-        ...(this.resolve ? { resolve: this.resolve } : {}),
-      }),
-    );
+    const resolved = finalizeTsModule(content, {
+      path,
+      isModelModule,
+      ...(this.resolve ? { resolve: this.resolve } : {}),
+    });
+    assertNoRawWriter(path, resolved);
+    const spelling = respell(resolved);
     this.spellings.set(path, spelling);
     const { text } = spelling;
     assertAllowedImports(path, text);

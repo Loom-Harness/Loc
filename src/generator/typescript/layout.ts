@@ -49,6 +49,7 @@ export const NODE_FILES = {
   workflowStore: "host/workflows.store.ts",
   idempotency: "host/idempotency.ts",
   requestTransaction: "platform/request-transaction.ts",
+  recordingReads: "platform/recording-reads.ts",
   projections: "host/projections.ts",
   projectionWires: "host/projections.wire.ts",
   workflowWires: "host/workflows.wire.ts",
@@ -63,6 +64,7 @@ export const NODE_FILES = {
   closedOrgDelivery: "host/closed-orgs.ts",
   seed: "host/seed.ts",
   filesStore: "host/files.store.ts",
+  filesWire: "host/files.wire.ts",
   seedCli: "host/seed-cli.ts",
   hostIds: "host/ids.ts",
   hostValueObjects: "host/value-objects.ts",
@@ -76,11 +78,16 @@ export const NODE_FILES = {
   fileAddress: "platform/file-address.ts",
   wire: "platform/wire.ts",
   writeOnly: "platform/write-only.ts",
+  reply: "platform/reply.ts",
+  route: "platform/route.ts",
   probeWires: "platform/probes.wire.ts",
   store: "platform/store.ts",
+  settledWrites: "platform/settled-writes.ts",
   row: "platform/row.ts",
   gate: "platform/gate.ts",
   work: "platform/work.ts",
+  callerFilters: "platform/caller-filters.ts",
+  ambientWork: "platform/ambient-work.ts",
   idempotencyStore: "platform/idempotency.store.ts",
   rateLimit: "platform/rate-limit.ts",
   rateLimitStore: "platform/rate-limit.store.ts",
@@ -98,9 +105,11 @@ export const NODE_FILES = {
   platformEntities: "platform/entities.ts",
   inboxPurge: "platform/inbox-purge.ts",
   inboxStore: "platform/inbox.store.ts",
+  claimDelivery: "platform/claim-delivery.ts",
   uploadStore: "platform/uploads.store.ts",
   uploadCleanup: "host/upload-cleanup.ts",
   outboxStore: "platform/outbox.store.ts",
+  sendOnce: "platform/send-once.ts",
   effectKeys: "platform/effect-keys.ts",
   sendResultPurge: "platform/send-results-purge.ts",
   sendResultStore: "platform/send-results.store.ts",
@@ -111,6 +120,7 @@ export const NODE_FILES = {
   libSchemas: "platform/lib/schemas.ts",
   decimalSetup: "platform/lib/decimal-setup.ts",
   errors: "kernel/errors.ts",
+  problemParamsType: "kernel/problem-params.ts",
   kernelEvents: "kernel/events.ts",
   kernelIds: "kernel/ids.ts",
   kernelValueObjects: "kernel/value-objects.ts",
@@ -179,6 +189,8 @@ export const contextFiles = (context: string) => {
     eventStreamWire: (a: string) => agg(a, `.events${SERIALIZER_SUFFIX}`),
     aggregateGates: (a: string) => agg(a, GATES_SUFFIX),
     recordWires: `${dir}/${RECORD_WIRES}`,
+    /** What the context's read observers record of a served row. */
+    readRecorder: `${dir}/read-recorder.ts`,
     handlerImpl: (slug: string) => `${dir}/${slug}-handler-impl.ts`,
     /** The generated types of the handler's hand-written body. */
     handlerContract: (slug: string) => `${dir}/${slug}-handler-contract.ts`,
@@ -215,6 +227,7 @@ export const contextModules = (context: string) => {
     historyQuery: (a: string) => mod(f.historyQuery(a)),
     eventStreamWire: (a: string) => mod(f.eventStreamWire(a)),
     recordWires: mod(f.recordWires),
+    readRecorder: mod(f.readRecorder),
     handlerImpl: (slug: string) => mod(f.handlerImpl(slug)),
     handlerContract: (slug: string) => mod(f.handlerContract(slug)),
     recordTypes: mod(f.recordTypes),
@@ -346,6 +359,11 @@ export const contextLayoutAdapter = {
 //   `~@aggregate/<Name>`, `~@repository/<Name>`
 //       the class / repository module of an aggregate or entity part, in
 //       the context declaring it.
+//   `~@resource/<name>`
+//       the module holding a resource's client helpers (`<name>$<verb>`).  The
+//       helpers of every resource kept in one type of storage share a module,
+//       `platform/resources/<storage type>`; `storageOf` answers the type.  A
+//       name no resource has stops generation: no import is written for it.
 //   `~@history-store/<Context>`, `~@dispatch/<Context>`, `~@bus/<Context>`
 //       a context's history store, command dispatch and bus.
 // ---------------------------------------------------------------------------
@@ -394,6 +412,8 @@ export const routesModule = (name: string): string => `~@routes/${name}`;
 /** The virtual module of `context`'s extern handler implementation `slug`. */
 export const handlerImplModule = (context: string, slug: string): string =>
   `~@handler-impl/${context}/${slug}`;
+/** The virtual module of resource `name`'s client helpers. */
+export const resourceClientModule = (name: string): string => `~@resource/${name}`;
 /** The virtual module of `context`'s history store. */
 export const historyStoreModule = (context: string): string => `~@history-store/${context}`;
 /** The virtual module of `context`'s command dispatch. */
@@ -427,6 +447,8 @@ export function nodeModuleResolver(
   }[],
   /** The api unit serving a context's derived routes. */
   routesApi: (context: string) => string = () => IMPLICIT_API,
+  /** The storage type a resource is kept in, which names its client module. */
+  storageOf: (resource: string) => string | undefined = () => undefined,
 ): (module: string, fromFile: string | undefined) => string {
   const ownerOf = new Map<string, string>();
   const folders = new Map<string, string>();
@@ -449,6 +471,11 @@ export function nodeModuleResolver(
     switch (kind) {
       case "routes": {
         return apiModules(routesApi(owner(name!))).aggregateRoutes(name!);
+      }
+      case "resource": {
+        const type = storageOf(name!);
+        if (type === undefined) throw new Error(`context layout: resource '${name}' has no client`);
+        return resourceModule(type);
       }
       case "handler-impl": {
         const [ctx, slug] = name!.split("/");

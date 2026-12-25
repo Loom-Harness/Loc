@@ -10,11 +10,17 @@
 
 import { AUDIT_KIND } from "../../util/builtin-type-names.js";
 import { withBuiltinsWhereLive } from "../enrich/builtin-hosting.js";
-import type { AggregateIR, BoundedContextIR, ObserverIR } from "../types/loom-ir.js";
+import type { AggregateIR, BoundedContextIR, ObserverIR, OperationIR } from "../types/loom-ir.js";
+import type { LoweredOperationIR } from "../types/lowered.js";
 import { isChangeAudited, recordsChangeOf } from "./change-audit.js";
 
 const recordsOnlyChanges = (agg: AggregateIR, o: ObserverIR): boolean =>
   o.body.length > 0 && o.body.every((st) => st.kind === "append" && recordsChangeOf(agg, st));
+
+function auditedOp(op: OperationIR): OperationIR {
+  const audited: LoweredOperationIR = { ...op, audited: true };
+  return audited;
+}
 
 function asAudited<A extends AggregateIR>(agg: A): A {
   if (agg.builtin || !isChangeAudited(agg)) return agg;
@@ -23,11 +29,9 @@ function asAudited<A extends AggregateIR>(agg: A): A {
   return {
     ...rest,
     ...(kept.length > 0 ? { observers: kept } : {}),
-    operations: agg.operations.map((op) =>
-      op.visibility === "public" ? { ...op, audited: true } : op,
-    ),
-    creates: agg.creates?.map((c) => ({ ...c, audited: true })),
-    destroys: agg.destroys?.map((d) => ({ ...d, audited: true })),
+    operations: agg.operations.map((op) => (op.visibility === "public" ? auditedOp(op) : op)),
+    creates: agg.creates?.map(auditedOp),
+    destroys: agg.destroys?.map(auditedOp),
   } as A;
 }
 

@@ -46,14 +46,13 @@ import type {
   FunctionBodyIR,
   FunctionIR,
   InvariantIR,
-  OperationIR,
   OperationKind,
   SensitivityTags,
   StmtIR,
   TypeIR,
-  UniqueKeyIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import type { LoweredFieldIR, LoweredOperationIR, LoweredUniqueKeyIR } from "../types/lowered.js";
 import { isGuardedCall } from "../util/effects.js";
 import { blockAlwaysReturns, normalizeEarlyReturns } from "../util/if-normal-form.js";
 import { walkWorkflowStmtChildren } from "../util/walk.js";
@@ -144,7 +143,7 @@ export function lowerEntityPart(part: EntityPart, agg: Aggregate, outer: Env): E
 // Member lowerings
 // ---------------------------------------------------------------------------
 
-export function lowerField(p: Property, env?: Env): FieldIR {
+export function lowerField(p: Property, env?: Env): LoweredFieldIR {
   const sensitivity = fieldSensitivity(p);
   // Pass `env` so an unresolved id ref (a capability `Self id` rewritten to
   // `<Host> id`, whose plain ref the Linker skips) recovers the target's
@@ -274,7 +273,7 @@ export function lowerInvariant(i: Invariant, outer: Env): InvariantIR {
  *  Pure structural copy — the enforcement (DB unique index + 23505 → 409
  *  mapping) is derived downstream (migrations builder + backends), never
  *  here (uniqueness-and-indexes.md, D-UNIQUE-DOMAIN). */
-export function lowerUnique(u: Unique): UniqueKeyIR {
+export function lowerUnique(u: Unique): LoweredUniqueKeyIR {
   const source = `unique (${u.columns.join(", ")})${u.ignoring ? ` ignoring ${u.ignoring}` : ""}`;
   return { columns: [...u.columns], source, ...(u.ignoring ? { ignoring: u.ignoring } : {}) };
 }
@@ -335,7 +334,7 @@ export function lowerFunction(f: FunctionDecl, outer: Env): FunctionIR {
   };
 }
 
-export function lowerOperation(op: Operation, outer: Env): OperationIR {
+export function lowerOperation(op: Operation, outer: Env): LoweredOperationIR {
   const env = domainBodyEnv(outer);
   const ir = lowerActionBody(
     {
@@ -407,7 +406,7 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
 // collection URL.  create / destroy are never `private` / `extern`, so
 // those default off; `audited` is set by the frozen targets' audit plan
 // (`ir/plan/frozen-change-audit.ts`), never from source.
-export function lowerCreate(c: Create, env: Env): OperationIR {
+export function lowerCreate(c: Create, env: Env): LoweredOperationIR {
   const ir = lowerActionBody(
     {
       kind: "create",
@@ -425,7 +424,7 @@ export function lowerCreate(c: Create, env: Env): OperationIR {
   return ir;
 }
 
-export function lowerDestroy(d: Destroy, env: Env): OperationIR {
+export function lowerDestroy(d: Destroy, env: Env): LoweredOperationIR {
   const ir = lowerActionBody(
     {
       kind: "destroy",
@@ -479,7 +478,7 @@ function fallThroughReturn(spec: ActionSpec, stmts: readonly StmtIR[]): StmtIR |
   return { kind: "return", value: { kind: "this" }, ...tag };
 }
 
-function lowerActionBody(spec: ActionSpec, env: Env): OperationIR {
+function lowerActionBody(spec: ActionSpec, env: Env): LoweredOperationIR {
   // Operation / create / destroy: defaults ARE lowered, against the
   // surrounding `this`-carrying env — see `lowerCallableParams`.
   const bound = lowerCallableParams(spec.params, env, { defaults: true });

@@ -58,12 +58,14 @@ import {
   type WorkflowStmtIR,
   workflowEmitsCommandRoute,
 } from "../../types/loom-ir.js";
+import { loweredUniqueKey } from "../../types/lowered.js";
 import type { OriginRef } from "../../types/origin.js";
 import { apiSubdomains } from "../../util/api-scope.js";
 import { bodyUsesChart } from "../../util/chart.js";
 import { dataGridHosts } from "../../util/data-grid.js";
 import { entityHistoryReadHosts } from "../../util/entity-history-read.js";
 import { aggregatesWithTuple } from "../../util/feature-atoms.js";
+import { fieldMask } from "../../util/mask-of.js";
 import { bodyUsesMoneyLocaleFormat } from "../../util/money-locale-format.js";
 import { findValueObjectInScope } from "../../util/reachable-types.js";
 import {
@@ -656,9 +658,11 @@ function maskedEventUses(ctx: BoundedContextIR): ConstructUse[] {
 
 function maskedUniqueUses(ctx: BoundedContextIR): ConstructUse[] {
   return ctx.aggregates.flatMap((agg) => {
-    const masked = new Set(agg.fields.filter((f) => f.maskUnless).map((f) => f.name));
+    const masked = new Set(agg.fields.filter(fieldMask).map((f) => f.name));
     const cols = new Set(
-      (agg.uniqueKeys ?? []).flatMap((uk) => uk.columns).filter((c) => masked.has(c)),
+      (agg.uniqueKeys ?? [])
+        .flatMap((uk) => loweredUniqueKey(uk).columns)
+        .filter((c) => masked.has(c)),
     );
     return [...cols].map((col) => ({
       what: `unique key over masked field '${agg.name}.${col}'`,

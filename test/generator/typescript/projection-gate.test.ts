@@ -39,11 +39,11 @@ async function routes(): Promise<string> {
 }
 
 function handlerBody(src: string, projName: string): string {
-  // Each route is `app.openapi(createRoute({ … operationId: "list<Name>" …`.
+  // Each route is `serve(app, createRoute({ … operationId: "list<Name>" …`.
   const marker = `operationId: "list${projName}"`;
   const start = src.indexOf(marker);
   expect(start, `route ${projName} not found`).toBeGreaterThanOrEqual(0);
-  const next = src.indexOf("app.openapi(", start + 1);
+  const next = src.indexOf("serve(app,", start + 1);
   return src.slice(start, next === -1 ? undefined : next);
 }
 

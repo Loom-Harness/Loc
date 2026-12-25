@@ -59,7 +59,7 @@ describe("node document capability filter (DEBT-02 slice 1)", () => {
 // DEBT-02 Slice B — a PRINCIPAL-referencing capability filter
 // (`filter this.tenantId == currentUser.tenantId`) on a `shape: document`
 // node aggregate.  The principal can't be a static predicate, so each in-app
-// document read binds `const currentUser = requireCurrentUser();` (fail-closed
+// document read binds `const currentUser = userOf(this.work.caller);` (fail-closed
 // — throws when unauthenticated) and AND-s the principal predicate over the
 // rehydrated aggregate.  Requires `auth: required` + a system `user {}` block.
 // ---------------------------------------------------------------------------
@@ -96,15 +96,15 @@ async function principalRepo(): Promise<string> {
 }
 
 describe("node document principal capability filter (DEBT-02 Slice B)", () => {
-  it("imports requireCurrentUser from the auth middleware", async () => {
-    expect(await principalRepo()).toContain(
-      'import { requireCurrentUser } from "../platform/auth/middleware";',
-    );
+  it("reads the user off its own caller, never the ambient one", async () => {
+    const r = await principalRepo();
+    expect(r).toMatch(/\buserOf\b[^}]*\} from "\.\.\/platform\/auth\/callers";/);
+    expect(r).not.toContain("requireCurrentUser");
   });
 
   it("binds the fail-closed principal in findById and gates the rehydrated aggregate", async () => {
     const r = await principalRepo();
-    expect(r).toContain("const currentUser = requireCurrentUser();");
+    expect(r).toContain("const currentUser = userOf(this.work.caller);");
     expect(r).toContain("const rec = orderFromDoc(row.data as OrderDoc, row.rowVersion);");
     expect(r).toContain("if (!((rec.tenantId === currentUser.tenantId))) return null;");
   });
@@ -130,7 +130,7 @@ describe("node document principal capability filter (DEBT-02 Slice B)", () => {
     const start = r.indexOf("async findOrdersByCode(");
     expect(start).toBeGreaterThanOrEqual(0);
     const body = r.slice(start, r.indexOf("\n  async ", start + 1));
-    expect(body).toContain("const currentUser = requireCurrentUser();");
+    expect(body).toContain("const currentUser = userOf(this.work.caller);");
     expect(body).toMatch(/x\.tenantId === currentUser\.tenantId[\s\S]*x\.code === c/);
   });
 });
