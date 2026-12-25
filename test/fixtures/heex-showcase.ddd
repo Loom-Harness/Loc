@@ -29,6 +29,8 @@ system HeexShowcase {
   subdomain Shop {
     context Shop has handlers {
 
+      valueObject Line { name: string  qty: int  customer: Customer id }
+
       enum Stage { Draft, Placed, Shipped }
 
       error OrderMissing { code: string }
@@ -134,6 +136,10 @@ system HeexShowcase {
       }
     }
 
+    component OrderFacts(order: Order) {
+      body: ProvenanceInfo(of: order, field: "weight")
+    }
+
     // A stateless component, so it may render more than once on one page.
     component Note(text: string) {
       body: Alert { text }
@@ -149,6 +155,38 @@ system HeexShowcase {
         OrderDesk { label: "Only", Text { "inside the desk" } },
         Note { text: "first" },
         Note { text: "second" }
+      }
+    }
+
+    // Rows held in page state: sorted, filtered and paged in the template.
+    page Gallery {
+      route: "/gallery"
+      title: "Gallery"
+      state {
+        lines: Line[]
+        sortKey: string = ""
+        sortDir: string = "asc"
+        pageNum: int = 1
+        q: string = ""
+      }
+      body: Stack {
+        DateDisplay { "2026-01-01" },
+        EnumBadge { "Draft" },
+        Empty { "Nothing here" },
+        Skeleton { count: 2 },
+        Alert { "Careful", color: "yellow" },
+        For { each: lines, line => Text { line.name } },
+        Table {
+          rows: lines,
+          sortKey: sortKey,
+          sortDir: sortDir,
+          page: pageNum,
+          pageSize: 3,
+          filter: q,
+          Column { "Name", line => Text { line.name }, sortable: true, field: "name" },
+          Column { "Qty", line => line.qty, sortable: true },
+          Column { "Customer", line => IdLink { line.customer, of: Customer } }
+        }
       }
     }
 

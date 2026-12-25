@@ -4,65 +4,116 @@ import { useProductOptions } from "../../api/product";
 import { PlaceOrderRequest, type PlaceOrderFormState, usePlaceOrderWorkflow } from "../../api/workflows";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
-import { fieldErrorText } from "../../lib/field-error";
 import { FormFailure } from "../../lib/form-failure";
 import { zodResolver } from "../../lib/zod-resolver";
-import { Anchor, Breadcrumbs, Button, Card, Group, Select, Stack, Text, TextInput, Title } from "@mantine/core";
-import { notifications } from "@mantine/notifications";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Controller, useForm } from "react-hook-form";
+import { toast as sonnerToast } from "sonner";
 
 export default function PlaceOrderWorkflow() {
   const navigate = useNavigate();
   const run = usePlaceOrderWorkflow();
   const products = useProductOptions();
-  const { register, handleSubmit, setError, control, formState: { errors } } = useForm<PlaceOrderFormState, unknown, PlaceOrderRequest>({
+  const form = useForm<PlaceOrderFormState, unknown, PlaceOrderRequest>({
     resolver: zodResolver(PlaceOrderRequest),
     defaultValues: { customerId: "", productId: "", quantity: 0 },
   });
   return (
-    <Stack gap="md" data-testid="workflow-place_order-page">
-      <Breadcrumbs>
-        <Anchor component={RouterLink} to="/">{t("WebApp.page.PlaceOrderWorkflow.anchor.n0mxf2", "Home")}</Anchor>
-        <Anchor component={RouterLink} to="/workflows">{t("WebApp.page.PlaceOrderWorkflow.anchor.qrue75", "Workflows")}</Anchor>
-        <Text>{t("Orders.placeOrder.name.one", "Place Order")}</Text>
-      </Breadcrumbs>
-      <Title order={2}>{t("Orders.placeOrder.name.one", "Place Order")}</Title>
-      <Card withBorder padding="md">
-        <form onSubmit={handleSubmit(async (values) => {
+    <div className="flex flex-col gap-4" data-testid="workflow-place_order-page">
+      <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
+        <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.PlaceOrderWorkflow.anchor.n0mxf2", "Home")}</RouterLink>
+    
+        <RouterLink to="/workflows" className="text-primary hover:underline">{t("WebApp.page.PlaceOrderWorkflow.anchor.qrue75", "Workflows")}</RouterLink>
+    
+        <p className="text-sm leading-relaxed">{t("Orders.placeOrder.name.one", "Place Order")}</p>
+      </nav>
+      <h2 className="text-2xl font-semibold tracking-tight">{t("Orders.placeOrder.name.one", "Place Order")}</h2>
+      <Card>
+        <CardContent><Form {...form}>
+          <form onSubmit={form.handleSubmit(async (values) => {
                   try {
                     await run.mutateAsync(values);
-                    notifications.show({ color: "green", message: t("chrome.completed.placeOrder", "Place Order completed") });
+                    sonnerToast.success(t("chrome.completed.placeOrder", "Place Order completed"));
                     navigate("/workflows");
                   } catch (e) {
-                    applyServerErrors({ error: e, setError, fieldMap: {} as const });
+                    applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
                   }
                 })} data-testid="workflow-place_order">
-          <Stack gap="md">
-            <TextInput label={ t("Orders.placeOrder.field.customerId", "Customer Id") } {...register("customerId")} data-testid="workflow-place_order-input-customerId" error={fieldErrorText(errors.customerId)} />
+            <div className="flex flex-col gap-4">
+              <FormField
+              control={form.control}
+              name="customerId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{ t("Orders.placeOrder.field.customerId", "Customer Id") }</FormLabel>
+                  <FormControl>
+                    <Input data-testid="workflow-place_order-input-customerId" {...field} value={(field.value as string) ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
     
-            <Controller
-              control={control}
+              <FormField
+              control={form.control}
               name="productId"
               render={({ field }) => (
-                <Select label={ t("Orders.placeOrder.field.productId", "Product Id") } data-testid="workflow-place_order-input-productId" placeholder={t("chrome.selectPlaceholder", "Select…")} searchable data={(products.data ?? []).map((option) => ({ value: option.id, label: option.display }))} renderOption={({ option }) => <div data-testid={`workflow-place_order-input-productId-option-${option.value}`}>{option.label}</div>} allowDeselect={false} value={field.value as string} onChange={(v) => field.onChange(v ?? "")} error={fieldErrorText(errors.productId)} />
+                <FormItem>
+                  <FormLabel>{ t("Orders.placeOrder.picker.productId", "Product") }</FormLabel>
+                  <Select onValueChange={field.onChange} value={(field.value as string) ?? ""}>
+                    <FormControl>
+                      <SelectTrigger data-testid="workflow-place_order-input-productId">
+                        <SelectValue placeholder={t("chrome.selectPlaceholder", "Select…")} />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {(products.data ?? []).map((option) => (
+                        <SelectItem key={option.id} value={option.id} data-testid={`workflow-place_order-input-productId-option-${option.id}`}>
+                          {option.display }
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
               )}
             />
     
-            <Controller
-              control={control}
+              <FormField
+              control={form.control}
               name="quantity"
               render={({ field }) => (
-                <TextInput label={ t("Orders.placeOrder.field.quantity", "Quantity") } data-testid="workflow-place_order-input-quantity" inputMode="numeric" value={field.value == null ? "" : String(field.value)} onChange={(e) => field.onChange(e.currentTarget.value)} onBlur={field.onBlur} error={fieldErrorText(errors.quantity)} />
+                <FormItem>
+                  <FormLabel>{ t("Orders.placeOrder.field.quantity", "Quantity") }</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="text"
+                      inputMode="numeric"
+                      data-testid="workflow-place_order-input-quantity"
+                      value={field.value == null ? "" : String(field.value)}
+                      onChange={(e) => field.onChange(e.target.value)}
+                      onBlur={field.onBlur}
+                      ref={field.ref}
+                      name={field.name}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
               )}
             />
     
-            <FormFailure error={errors.root?.submit} testid="workflow-place_order-error" />
-            <Group justify="flex-end" gap="xs" mt="md">
-              <Button type="submit" loading={ run.isPending } data-testid="workflow-place_order-submit">{t("Orders.placeOrder.op.run", "Run")}</Button>
-            </Group>
-          </Stack>
-        </form>
+              <FormFailure error={form.formState.errors.root?.submit} testid="workflow-place_order-error" />
+              <div className="mt-4 flex justify-end gap-2">
+                <Button type="submit" disabled={ run.isPending } data-testid="workflow-place_order-submit">{t("Orders.placeOrder.op.run", "Run")}</Button>
+              </div>
+            </div>
+          </form>
+        </Form></CardContent>
       </Card>
-    </Stack>
+    </div>
   );
 }

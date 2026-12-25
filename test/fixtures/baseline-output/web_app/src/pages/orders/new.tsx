@@ -3,58 +3,105 @@ import { useNavigate, Link as RouterLink } from "react-router";
 import { CreateOrderRequest, useCreateOrder } from "../../api/order";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
-import { fieldErrorText } from "../../lib/field-error";
 import { FormFailure } from "../../lib/form-failure";
 import { zodResolver } from "../../lib/zod-resolver";
-import { Anchor, Breadcrumbs, Button, Card, Group, Select, Stack, Text, TextInput, Title } from "@mantine/core";
-import { notifications } from "@mantine/notifications";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DateTimeInput } from "@/components/ui/datetime-input";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Controller, useForm } from "react-hook-form";
+import { toast as sonnerToast } from "sonner";
 
 export default function OrderNew() {
   const navigate = useNavigate();
   const create = useCreateOrder();
-  const { register, handleSubmit, setError, control, formState: { errors } } = useForm<CreateOrderRequest>({
+  const form = useForm<CreateOrderRequest>({
     resolver: zodResolver(CreateOrderRequest),
-    defaultValues: { customerId: "", status: "Draft", placedAt: "" },
+    defaultValues: { customerId: "", status: undefined!, placedAt: "" },
   });
   return (
-    <Stack gap="md" data-testid="orders-new-page">
-      <Breadcrumbs>
-        <Anchor component={RouterLink} to="/">{t("WebApp.page.New.anchor.n0mxf2", "Home")}</Anchor>
-        <Anchor component={RouterLink} to="/orders">{t("Orders.Order.name.other", "Orders")}</Anchor>
-        <Text>{t("WebApp.page.New.text.2ludo1", "New")}</Text>
-      </Breadcrumbs>
-      <Title order={2}>{t("WebApp.page.New.heading.9g1249", "Create order")}</Title>
-      <Card withBorder padding="md">
-        <form onSubmit={handleSubmit(async (values) => {
+    <div className="flex flex-col gap-4" data-testid="orders-new-page">
+      <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
+        <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.New.anchor.n0mxf2", "Home")}</RouterLink>
+    
+        <RouterLink to="/orders" className="text-primary hover:underline">{t("Orders.Order.name.other", "Orders")}</RouterLink>
+    
+        <p className="text-sm leading-relaxed">{t("WebApp.page.New.text.2ludo1", "New")}</p>
+      </nav>
+      <h2 className="text-2xl font-semibold tracking-tight">{t("WebApp.page.New.heading.9g1249", "Create order")}</h2>
+      <Card>
+        <CardContent><Form {...form}>
+          <form onSubmit={form.handleSubmit(async (values) => {
                   try {
                     const created = await create.mutateAsync(values);
-                    notifications.show({ color: "green", message: t("chrome.created.Order", "Order created") });
+                    sonnerToast.success(t("chrome.created.Order", "Order created"));
                     navigate(`/orders/${created.id}`);
                   } catch (e) {
-                    applyServerErrors({ error: e, setError, fieldMap: {} as const });
+                    applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
                   }
                 })} data-testid="orders-new">
-          <Stack gap="md">
-            <TextInput label={ t("Orders.Order.field.customerId", "Customer Id") } {...register("customerId")} data-testid="orders-new-input-customerId" error={fieldErrorText(errors.customerId)} />
-    
-            <Controller
-              control={control}
-              name="status"
+            <div className="flex flex-col gap-4">
+              <FormField
+              control={form.control}
+              name="customerId"
               render={({ field }) => (
-                <Select label={ t("Orders.Order.field.status", "Status") } data-testid="orders-new-input-status" data={ (["Draft","Confirmed","Shipped","Cancelled"]).map((v) => ({ value: v, label: (((v: string | null | undefined): string => v == null ? "" : ({ "Draft": t("Orders.OrderStatus.value.Draft", "Draft"), "Confirmed": t("Orders.OrderStatus.value.Confirmed", "Confirmed"), "Shipped": t("Orders.OrderStatus.value.Shipped", "Shipped"), "Cancelled": t("Orders.OrderStatus.value.Cancelled", "Cancelled") } as Record<string, string>)[v] ?? v))(v) })) } allowDeselect={false} value={field.value as string} onChange={(v) => field.onChange(v)} error={fieldErrorText(errors.status)} />
+                <FormItem>
+                  <FormLabel>{ t("Orders.Order.field.customerId", "Customer Id") }</FormLabel>
+                  <FormControl>
+                    <Input data-testid="orders-new-input-customerId" {...field} value={(field.value as string) ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
               )}
             />
     
-            <TextInput label={ t("Orders.Order.field.placedAt", "Placed At") } {...register("placedAt")} data-testid="orders-new-input-placedAt" type="datetime-local" error={fieldErrorText(errors.placedAt)} />
+              <FormField
+              control={form.control}
+              name="status"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{ t("Orders.Order.field.status", "Status") }</FormLabel>
+                  <Select onValueChange={field.onChange} value={(field.value as string) ?? ""}>
+                    <FormControl>
+                      <SelectTrigger data-testid="orders-new-input-status">
+                        <SelectValue placeholder={t("chrome.selectPlaceholder", "Select…")} />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {(["Draft","Confirmed","Shipped","Cancelled"]).map((value: string) => (
+                        <SelectItem key={value} value={value}>{ (((v: string | null | undefined): string => v == null ? "" : ({ "Draft": t("Orders.OrderStatus.value.Draft", "Draft"), "Confirmed": t("Orders.OrderStatus.value.Confirmed", "Confirmed"), "Shipped": t("Orders.OrderStatus.value.Shipped", "Shipped"), "Cancelled": t("Orders.OrderStatus.value.Cancelled", "Cancelled") } as Record<string, string>)[v] ?? v))(value) }</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
     
-            <FormFailure error={errors.root?.submit} testid="orders-new-error" />
-            <Group justify="flex-end" gap="xs" mt="md">
-              <Button type="submit" loading={ create.isPending } data-testid="orders-new-submit">{t("Orders.Order.op.create", "Create")}</Button>
-            </Group>
-          </Stack>
-        </form>
+              <FormField
+              control={form.control}
+              name="placedAt"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{ t("Orders.Order.field.placedAt", "Placed At") }</FormLabel>
+                  <FormControl>
+                    <DateTimeInput data-testid="orders-new-input-placedAt" {...field} value={(field.value as string) ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+    
+              <FormFailure error={form.formState.errors.root?.submit} testid="orders-new-error" />
+              <div className="mt-4 flex justify-end gap-2">
+                <Button type="submit" disabled={ create.isPending } data-testid="orders-new-submit">{t("Orders.Order.op.create", "Create")}</Button>
+              </div>
+            </div>
+          </form>
+        </Form></CardContent>
       </Card>
-    </Stack>
+    </div>
   );
 }

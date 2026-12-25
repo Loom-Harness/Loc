@@ -62,7 +62,8 @@ describe("validator: web deployable", () => {
     );
     expect(
       errors.some(
-        (e) => /Web deployable 'web' must declare a 'ui:' binding/.test(e) && /has pages\(of: /.test(e),
+        (e) =>
+          /Web deployable 'web' must declare a 'ui:' binding/.test(e) && /has pages\(of: /.test(e),
       ),
       errors.join("\n"),
     ).toBe(true);

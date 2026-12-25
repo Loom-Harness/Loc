@@ -2898,10 +2898,10 @@ system P {
         for t in ts { t.close() }
       }
     }`),
-  "loom.macro-arg-duplicate": uiWith("pages(of: [], of: [])"),
+  "loom.macro-arg-duplicate": uiWith("pages(of: [ThingApi], of: [ThingApi])"),
   "loom.macro-arg-kind-mismatch": uiWith(`pages(of: "Thing")`),
 
-  "loom.macro-arg-missing": uiWith("pages()"),
+  "loom.macro-arg-missing": systemScope("  api ThingApi has routes()"),
   "loom.macro-positional-arg":
     "system S { subdomain M { context C has handlers {\n  aggregate Order has softDelete(Org) { code: string }\n} } }",
   // `crud` is a macro: `is` names capabilities, so the wrong word is refused.

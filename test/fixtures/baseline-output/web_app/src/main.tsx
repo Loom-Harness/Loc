@@ -5,24 +5,14 @@ import "@fontsource/inter/600.css";
 import "@fontsource/inter/700.css";
 import React from "react";
 // Named import — React 19's react-dom no longer re-exports the
-// client APIs through its namespace, so the v7 idiom
-// `import ReactDOM from "react-dom/client"; ReactDOM.createRoot(...)`
-// resolves `createRoot` to `undefined` under React 19 (`TypeError:
-// ReactDOM.createRoot is not a function`).  The named-import form
-// works in both React 18 and 19 — it's the canonical idiom across
-// the React 18+ docs.
+// client APIs through its default namespace.
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
-import { MantineProvider } from "@mantine/core";
-import { Notifications } from "@mantine/notifications";
-import { ModalsProvider } from "@mantine/modals";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import "@mantine/core/styles.css";
-import "@mantine/notifications/styles.css";
-import "@mantine/dates/styles.css";
+import { Toaster } from "sonner";
+import "./globals.css";
 import App from "./App";
 import { ErrorBoundary } from "./ErrorBoundary";
-import { theme } from "./theme";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 5_000, retry: 1 } },
@@ -43,14 +33,10 @@ createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
-      <MantineProvider theme={theme} defaultColorScheme="light">
-        <ModalsProvider>
-          <Notifications position="top-right" />
-          <BrowserRouter basename={basename}>
-            <App />
-          </BrowserRouter>
-        </ModalsProvider>
-      </MantineProvider>
+      <Toaster position="top-right" richColors />
+      <BrowserRouter basename={basename}>
+        <App />
+      </BrowserRouter>
     </QueryClientProvider>
     </ErrorBoundary>
   </React.StrictMode>,

@@ -83,6 +83,10 @@ export function valueObjectIndexOfContract(
       if (vo.context === ctx && !out.has(vo.name)) out.set(vo.name, vo);
     }
   }
+  // One declared outside every context names no owner.
+  for (const vo of contract.wire.valueObjects) {
+    if (vo.context === undefined && !out.has(vo.name)) out.set(vo.name, vo);
+  }
   return out;
 }
 

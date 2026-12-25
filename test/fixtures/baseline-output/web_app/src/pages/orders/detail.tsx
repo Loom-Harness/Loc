@@ -1,227 +1,326 @@
 // Auto-generated.  Do not edit by hand.
-import { useParams, Link as RouterLink } from "react-router";
+import { useState } from "react";
+import { useParams, useNavigate, Link as RouterLink } from "react-router";
 import { AddLineOrderRequest, ConfirmOrderRequest, OrderResponse, UpdateOrderRequest, type AddLineOrderFormState, useAddLineOrder, useConfirmOrder, useUpdateOrder } from "../../api/order";
 import { useProductOptions } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
-import { fieldErrorText } from "../../lib/field-error";
 import { FormFailure } from "../../lib/form-failure";
 import { DateTimeValue, IdValue, KeyValueRow } from "../../lib/format";
 import { RefLabel } from "../../lib/ref-label";
+import { showRefusalToast } from "../../lib/refusal-toast";
 import { zodResolver } from "../../lib/zod-resolver";
-import { Alert, Anchor, Badge, Breadcrumbs, Button, Card, Group, Select, Skeleton, Stack, Table, Text, TextInput, Title } from "@mantine/core";
-import { modals } from "@mantine/modals";
-import { notifications } from "@mantine/notifications";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DateTimeInput } from "@/components/ui/datetime-input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Controller, useForm } from "react-hook-form";
+import { toast as sonnerToast } from "sonner";
 import { useOrderById } from "../../api/order";
-function openAddLineModal(mut: ReturnType<typeof useAddLineOrder>): void {
-  modals.open({
-    title: t("Orders.Order.op.addLine", "Add Line"),
-    closeButtonProps: { "aria-label": t("chrome.close", "Close") },
-    children: <AddLineForm mut={mut} onClose={() => modals.closeAll()} />,
-  });
-}
-
-function AddLineForm({ mut, onClose }: { mut: ReturnType<typeof useAddLineOrder>; onClose: () => void }) {
+import { useDeleteOrder } from "../../api/order";
+function AddLineOrderDialog({ mutation }: { mutation: ReturnType<typeof useAddLineOrder> }) {
+  const [open, setOpen] = useState(false);
   const products = useProductOptions();
-  const { handleSubmit, setError, control, formState: { errors } } = useForm<AddLineOrderFormState, unknown, AddLineOrderRequest>({
+  const form = useForm<AddLineOrderFormState, unknown, AddLineOrderRequest>({
     resolver: zodResolver(AddLineOrderRequest),
     defaultValues: { productId: "", qty: 0 },
   });
   return (
-    <form
-      data-testid="orders-op-addLine-form"
-      onSubmit={handleSubmit(async (values) => {
-        try {
-          await mut.mutateAsync(values);
-          notifications.show({ color: "green", message: t("chrome.operationSucceeded.addLine", "Add Line succeeded") });
-          onClose();
-        } catch (e) {
-          applyServerErrors({ error: e, setError, fieldMap: {} as const });
-        }
-      })}
-    >
-      <Stack>
-        <Controller
-          control={control}
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="default" data-testid="orders-op-addLine">{t("Orders.Order.op.addLine", "Add Line")}</Button>
+      </DialogTrigger>
+      <DialogContent data-testid="orders-op-addLine-form" closeLabel={ t("chrome.close", "Close") }>
+        <DialogHeader>
+          <DialogTitle>{t("Orders.Order.op.addLine", "Add Line")}</DialogTitle>
+        </DialogHeader>
+        <Form {...form}>
+          <form
+            onSubmit={form.handleSubmit(async (values) => {
+              try {
+                await mutation.mutateAsync(values);
+                sonnerToast.success(t("chrome.operationDone", "Done"));
+                setOpen(false);
+              } catch (e) {
+                applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
+              }
+            })}
+          >
+            <div className="flex flex-col gap-4">
+              <FormField
+          control={form.control}
           name="productId"
           render={({ field }) => (
-            <Select label="Product Id" data-testid="orders-op-addLine-input-productId" placeholder={t("chrome.selectPlaceholder", "Select…")} searchable data={(products.data ?? []).map((option) => ({ value: option.id, label: option.display }))} renderOption={({ option }) => <div data-testid={`orders-op-addLine-input-productId-option-${option.value}`}>{option.label}</div>} allowDeselect={false} value={field.value as string} onChange={(v) => field.onChange(v ?? "")} error={fieldErrorText(errors.productId)} />
+            <FormItem>
+              <FormLabel>Product</FormLabel>
+              <Select onValueChange={field.onChange} value={(field.value as string) ?? ""}>
+                <FormControl>
+                  <SelectTrigger data-testid="orders-op-addLine-input-productId">
+                    <SelectValue placeholder={t("chrome.selectPlaceholder", "Select…")} />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {(products.data ?? []).map((option) => (
+                    <SelectItem key={option.id} value={option.id} data-testid={`orders-op-addLine-input-productId-option-${option.id}`}>
+                      {option.display }
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
           )}
         />
 
-        <Controller
-          control={control}
+              <FormField
+          control={form.control}
           name="qty"
           render={({ field }) => (
-            <TextInput label="Qty" data-testid="orders-op-addLine-input-qty" inputMode="numeric" value={field.value == null ? "" : String(field.value)} onChange={(e) => field.onChange(e.currentTarget.value)} onBlur={field.onBlur} error={fieldErrorText(errors.qty)} />
+            <FormItem>
+              <FormLabel>Qty</FormLabel>
+              <FormControl>
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  data-testid="orders-op-addLine-input-qty"
+                  value={field.value == null ? "" : String(field.value)}
+                  onChange={(e) => field.onChange(e.target.value)}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                  name={field.name}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
           )}
         />
 
-        <FormFailure error={errors.root?.submit} testid="orders-op-addLine-error" />
-        <Group justify="flex-end" gap="xs" mt="md">
-          <Button variant="default" onClick={onClose}>{t("chrome.cancel", "Cancel")}</Button>
-          <Button type="submit" loading={mut.isPending} data-testid="orders-op-addLine-submit">{t("Orders.Order.op.addLine", "Add Line")}</Button>
-        </Group>
-      </Stack>
-    </form>
+              <FormFailure error={form.formState.errors.root?.submit} testid="orders-op-addLine-error" />
+              <div className="mt-4 flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("chrome.cancel", "Cancel")}</Button>
+                <Button type="submit" disabled={mutation.isPending} data-testid="orders-op-addLine-submit">{t("Orders.Order.op.addLine", "Add Line")}</Button>
+              </div>
+            </div>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
   );
 }
-function openConfirmModal(mut: ReturnType<typeof useConfirmOrder>): void {
-  modals.open({
-    title: t("Orders.Order.op.confirm", "Confirm"),
-    closeButtonProps: { "aria-label": t("chrome.close", "Close") },
-    children: <ConfirmForm mut={mut} onClose={() => modals.closeAll()} />,
-  });
-}
-
-function ConfirmForm({ mut, onClose }: { mut: ReturnType<typeof useConfirmOrder>; onClose: () => void }) {
-  const { handleSubmit, setError, formState: { errors } } = useForm<ConfirmOrderRequest>({
+function ConfirmOrderDialog({ mutation }: { mutation: ReturnType<typeof useConfirmOrder> }) {
+  const [open, setOpen] = useState(false);
+  const form = useForm<ConfirmOrderRequest>({
     resolver: zodResolver(ConfirmOrderRequest),
     defaultValues: {  },
   });
   return (
-    <form
-      data-testid="orders-op-confirm-form"
-      onSubmit={handleSubmit(async (values) => {
-        try {
-          await mut.mutateAsync(values);
-          notifications.show({ color: "green", message: t("chrome.operationSucceeded.confirm", "Confirm succeeded") });
-          onClose();
-        } catch (e) {
-          applyServerErrors({ error: e, setError, fieldMap: {} as const });
-        }
-      })}
-    >
-      <Stack>
-        <Text c="dimmed">{t("pack.mantine.noParameters.usdpad", "This operation has no parameters.")}</Text>
-        <FormFailure error={errors.root?.submit} testid="orders-op-confirm-error" />
-        <Group justify="flex-end" gap="xs" mt="md">
-          <Button variant="default" onClick={onClose}>{t("chrome.cancel", "Cancel")}</Button>
-          <Button type="submit" loading={mut.isPending} data-testid="orders-op-confirm-submit">{t("Orders.Order.op.confirm", "Confirm")}</Button>
-        </Group>
-      </Stack>
-    </form>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="secondary" data-testid="orders-op-confirm">{t("Orders.Order.op.confirm", "Confirm")}</Button>
+      </DialogTrigger>
+      <DialogContent data-testid="orders-op-confirm-form" closeLabel={ t("chrome.close", "Close") }>
+        <DialogHeader>
+          <DialogTitle>{t("Orders.Order.op.confirm", "Confirm")}</DialogTitle>
+        </DialogHeader>
+        <Form {...form}>
+          <form
+            onSubmit={form.handleSubmit(async (values) => {
+              try {
+                await mutation.mutateAsync(values);
+                sonnerToast.success(t("chrome.operationDone", "Done"));
+                setOpen(false);
+              } catch (e) {
+                applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
+              }
+            })}
+          >
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-muted-foreground">{t("pack.shadcn.noParameters.usdpad", "This operation has no parameters.")}</p>
+              <FormFailure error={form.formState.errors.root?.submit} testid="orders-op-confirm-error" />
+              <div className="mt-4 flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("chrome.cancel", "Cancel")}</Button>
+                <Button type="submit" disabled={mutation.isPending} data-testid="orders-op-confirm-submit">{t("Orders.Order.op.confirm", "Confirm")}</Button>
+              </div>
+            </div>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
   );
 }
-function openUpdateModal(mut: ReturnType<typeof useUpdateOrder>, record: OrderResponse): void {
-  modals.open({
-    title: t("Orders.Order.op.update", "Update"),
-    closeButtonProps: { "aria-label": t("chrome.close", "Close") },
-    children: <UpdateForm mut={mut} record={record} onClose={() => modals.closeAll()} />,
-  });
-}
-
-function UpdateForm({ mut, record, onClose }: { mut: ReturnType<typeof useUpdateOrder>; record: OrderResponse; onClose: () => void }) {
-  const { register, handleSubmit, setError, control, formState: { errors } } = useForm<UpdateOrderRequest>({
+function UpdateOrderDialog({ mutation, record }: { mutation: ReturnType<typeof useUpdateOrder>; record: OrderResponse }) {
+  const [open, setOpen] = useState(false);
+  const form = useForm<UpdateOrderRequest>({
     resolver: zodResolver(UpdateOrderRequest),
     defaultValues: { customerId: record.customerId, status: record.status, placedAt: record.placedAt.slice(0, 16) },
   });
   return (
-    <form
-      data-testid="orders-op-update-form"
-      onSubmit={handleSubmit(async (values) => {
-        try {
-          await mut.mutateAsync(values);
-          notifications.show({ color: "green", message: t("chrome.operationSucceeded.update", "Update succeeded") });
-          onClose();
-        } catch (e) {
-          applyServerErrors({ error: e, setError, fieldMap: {} as const });
-        }
-      })}
-    >
-      <Stack>
-        <TextInput label={ t("Orders.Order.field.customerId", "Customer Id") } {...register("customerId")} data-testid="orders-op-update-input-customerId" error={fieldErrorText(errors.customerId)} />
-
-        <Controller
-          control={control}
-          name="status"
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="secondary" data-testid="orders-op-update">{t("Orders.Order.op.update", "Update")}</Button>
+      </DialogTrigger>
+      <DialogContent data-testid="orders-op-update-form" closeLabel={ t("chrome.close", "Close") }>
+        <DialogHeader>
+          <DialogTitle>{t("Orders.Order.op.update", "Update")}</DialogTitle>
+        </DialogHeader>
+        <Form {...form}>
+          <form
+            onSubmit={form.handleSubmit(async (values) => {
+              try {
+                await mutation.mutateAsync(values);
+                sonnerToast.success(t("chrome.operationDone", "Done"));
+                setOpen(false);
+              } catch (e) {
+                applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
+              }
+            })}
+          >
+            <div className="flex flex-col gap-4">
+              <FormField
+          control={form.control}
+          name="customerId"
           render={({ field }) => (
-            <Select label={ t("Orders.Order.field.status", "Status") } data-testid="orders-op-update-input-status" data={ (["Draft","Confirmed","Shipped","Cancelled"]).map((v) => ({ value: v, label: (((v: string | null | undefined): string => v == null ? "" : ({ "Draft": t("Orders.OrderStatus.value.Draft", "Draft"), "Confirmed": t("Orders.OrderStatus.value.Confirmed", "Confirmed"), "Shipped": t("Orders.OrderStatus.value.Shipped", "Shipped"), "Cancelled": t("Orders.OrderStatus.value.Cancelled", "Cancelled") } as Record<string, string>)[v] ?? v))(v) })) } allowDeselect={false} value={field.value as string} onChange={(v) => field.onChange(v)} error={fieldErrorText(errors.status)} />
+            <FormItem>
+              <FormLabel>{ t("Orders.Order.field.customerId", "Customer Id") }</FormLabel>
+              <FormControl>
+                <Input data-testid="orders-op-update-input-customerId" {...field} value={(field.value as string) ?? ""} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
           )}
         />
 
-        <TextInput label={ t("Orders.Order.field.placedAt", "Placed At") } {...register("placedAt")} data-testid="orders-op-update-input-placedAt" type="datetime-local" error={fieldErrorText(errors.placedAt)} />
+              <FormField
+          control={form.control}
+          name="status"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{ t("Orders.Order.field.status", "Status") }</FormLabel>
+              <Select onValueChange={field.onChange} value={(field.value as string) ?? ""}>
+                <FormControl>
+                  <SelectTrigger data-testid="orders-op-update-input-status">
+                    <SelectValue placeholder={t("chrome.selectPlaceholder", "Select…")} />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {(["Draft","Confirmed","Shipped","Cancelled"]).map((value: string) => (
+                    <SelectItem key={value} value={value}>{ (((v: string | null | undefined): string => v == null ? "" : ({ "Draft": t("Orders.OrderStatus.value.Draft", "Draft"), "Confirmed": t("Orders.OrderStatus.value.Confirmed", "Confirmed"), "Shipped": t("Orders.OrderStatus.value.Shipped", "Shipped"), "Cancelled": t("Orders.OrderStatus.value.Cancelled", "Cancelled") } as Record<string, string>)[v] ?? v))(value) }</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
-        <FormFailure error={errors.root?.submit} testid="orders-op-update-error" />
-        <Group justify="flex-end" gap="xs" mt="md">
-          <Button variant="default" onClick={onClose}>{t("chrome.cancel", "Cancel")}</Button>
-          <Button type="submit" loading={mut.isPending} data-testid="orders-op-update-submit">{t("Orders.Order.op.update", "Update")}</Button>
-        </Group>
-      </Stack>
-    </form>
+              <FormField
+          control={form.control}
+          name="placedAt"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{ t("Orders.Order.field.placedAt", "Placed At") }</FormLabel>
+              <FormControl>
+                <DateTimeInput data-testid="orders-op-update-input-placedAt" {...field} value={(field.value as string) ?? ""} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+              <FormFailure error={form.formState.errors.root?.submit} testid="orders-op-update-error" />
+              <div className="mt-4 flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("chrome.cancel", "Cancel")}</Button>
+                <Button type="submit" disabled={mutation.isPending} data-testid="orders-op-update-submit">{t("Orders.Order.op.update", "Update")}</Button>
+              </div>
+            </div>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 export default function OrderDetail() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const order = useOrderById(id);
+  const deleteOrder = useDeleteOrder();
   const addLine = useAddLineOrder(id ?? "");
   const confirm = useConfirmOrder(id ?? "");
   const update = useUpdateOrder(id ?? "");
   return (
-    <Stack gap="md" data-testid="orders-detail">
-      <Breadcrumbs>
-        <Anchor component={RouterLink} to="/">{t("WebApp.page.Detail.anchor.n0mxf2", "Home")}</Anchor>
-        <Anchor component={RouterLink} to="/orders">{t("Orders.Order.name.other", "Orders")}</Anchor>
-        <Text>{t("WebApp.page.Detail.text.ei31dg", "Detail")}</Text>
-      </Breadcrumbs>
-      <Title order={2}>{t("WebApp.page.Detail.heading.90lkpw", "Order detail")}</Title>
+    <div className="flex flex-col gap-4" data-testid="orders-detail">
+      <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
+        <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.Detail.anchor.n0mxf2", "Home")}</RouterLink>
+    
+        <RouterLink to="/orders" className="text-primary hover:underline">{t("Orders.Order.name.other", "Orders")}</RouterLink>
+    
+        <p className="text-sm leading-relaxed">{t("WebApp.page.Detail.text.ei31dg", "Detail")}</p>
+      </nav>
+      <h2 className="text-2xl font-semibold tracking-tight">{t("WebApp.page.Detail.heading.90lkpw", "Order detail")}</h2>
       <>
         { order.isLoading && (
-          <Stack gap="xs" aria-hidden="true">
+          <div className="flex flex-col gap-2" aria-hidden="true">
     { Array.from({ length: 3 }).map((_, i) => (
-    <Skeleton key={i} height={ 28 } radius="sm" />
+    <Skeleton key={i} className="h-7 rounded-sm" />
     )) }
-    </Stack>
+    </div>
         ) }
         { order.isError && (
-          <Alert color="red" variant="light">{t("WebApp.page.Detail.alert.4exfgx", "Couldn't load order")}</Alert>
+          <Alert variant="destructive"><AlertDescription>{t("WebApp.page.Detail.alert.4exfgx", "Couldn't load order")}</AlertDescription></Alert>
         ) }
         { !order.isLoading && !order.isError && !order.data && (
-          <Alert color="yellow" variant="light">{t("WebApp.page.Detail.alert.fobqop", "No order matches that id.")}</Alert>
+          <Alert variant="default"><AlertDescription>{t("WebApp.page.Detail.alert.fobqop", "No order matches that id.")}</AlertDescription></Alert>
         ) }
         { order.data && (
-          <Stack gap="md">
-            <Card withBorder padding="md">
-              <Stack gap="md">
-                <KeyValueRow label={t("Orders.Order.field.customerId", "Customer Id")} data-testid="orders-detail-customerId"><Text>{order.data.customerId}</Text></KeyValueRow>
-                <KeyValueRow label={t("Orders.Order.field.status", "Status")} data-testid="orders-detail-status"><Badge tt="none">{ ((v: string | null | undefined): string => v == null ? "" : ({ "Draft": t("Orders.OrderStatus.value.Draft", "Draft"), "Confirmed": t("Orders.OrderStatus.value.Confirmed", "Confirmed"), "Shipped": t("Orders.OrderStatus.value.Shipped", "Shipped"), "Cancelled": t("Orders.OrderStatus.value.Cancelled", "Cancelled") } as Record<string, string>)[v] ?? v)(order.data.status) }</Badge></KeyValueRow>
+          <div className="flex flex-col gap-4">
+            <Card>
+              <CardContent><div className="flex flex-col gap-4">
+                <KeyValueRow label={t("Orders.Order.field.customerId", "Customer Id")} data-testid="orders-detail-customerId"><p className="text-sm leading-relaxed">{order.data.customerId}</p></KeyValueRow>
+                <KeyValueRow label={t("Orders.Order.field.status", "Status")} data-testid="orders-detail-status"><Badge>{ ((v: string | null | undefined): string => v == null ? "" : ({ "Draft": t("Orders.OrderStatus.value.Draft", "Draft"), "Confirmed": t("Orders.OrderStatus.value.Confirmed", "Confirmed"), "Shipped": t("Orders.OrderStatus.value.Shipped", "Shipped"), "Cancelled": t("Orders.OrderStatus.value.Cancelled", "Cancelled") } as Record<string, string>)[v] ?? v)(order.data.status) }</Badge></KeyValueRow>
                 <KeyValueRow label={t("Orders.Order.field.placedAt", "Placed At")} data-testid="orders-detail-placedAt"><DateTimeValue iso={ order.data.placedAt } /></KeyValueRow>
-              </Stack>
+              </div></CardContent>
             </Card>
-            <Card withBorder padding="md" data-testid="orders-detail-lines">
-              <Stack gap="md">
-                <Title order={4}>{t("Orders.Order.field.lines", "Lines")}</Title>
-                <div className="app-table-scroll" style={{ width: "100%", overflowX: "auto" }}><Table striped highlightOnHover>
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>{t("Orders.OrderLine.field.productId", "Product Id")}</Table.Th>
-                      <Table.Th>{t("Orders.OrderLine.field.quantity", "Quantity")}</Table.Th>
-                    </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
+            <Card data-testid="orders-detail-lines">
+              <CardContent><div className="flex flex-col gap-4">
+                <h4 className="text-lg font-medium">{t("Orders.Order.field.lines", "Lines")}</h4>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("Orders.OrderLine.field.productId", "Product Id")}</TableHead>
+                      <TableHead>{t("Orders.OrderLine.field.quantity", "Quantity")}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     { order.data.lines.map((row, idx) => (
-                      <Table.Tr key={ idx }>
-                        <Table.Td><RouterLink to={`/products/${ row.productId }`}><RefLabel path="/products/" id={ row.productId }><IdValue id={ row.productId } /></RefLabel></RouterLink></Table.Td>
-                        <Table.Td><Text>{row.quantity}</Text></Table.Td>
-                      </Table.Tr>
+                      <TableRow key={ idx }>
+                        <TableCell><RouterLink to={`/products/${ row.productId }`}><RefLabel path="/products/" id={ row.productId }><IdValue id={ row.productId } /></RefLabel></RouterLink></TableCell>
+                        <TableCell><p className="text-sm leading-relaxed">{row.quantity}</p></TableCell>
+                      </TableRow>
                     )) }
-                  </Table.Tbody>
-                </Table></div>
-              </Stack>
+                  </TableBody>
+                </Table>
+              </div></CardContent>
             </Card>
-            <Group gap="xs">
-              <Button variant="filled" onClick={() => openAddLineModal(addLine)} data-testid="orders-op-addLine">{t("Orders.Order.op.addLine", "Add Line")}</Button>
+            <div className="flex flex-row items-center gap-2">
+              <AddLineOrderDialog mutation={ addLine } />
     
-              <Button variant="light" onClick={() => openConfirmModal(confirm)} data-testid="orders-op-confirm">{t("Orders.Order.op.confirm", "Confirm")}</Button>
+              <ConfirmOrderDialog mutation={ confirm } />
     
-              <Button variant="light" onClick={() => openUpdateModal(update, order.data!)} data-testid="orders-op-update">{t("Orders.Order.op.update", "Update")}</Button>
+              <UpdateOrderDialog mutation={ update } record={ order.data! } />
     
-            </Group>
-          </Stack>
+            </div>
+            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Order", "Delete this order?"))) void deleteOrder.mutateAsync(id ?? "").then(() => { navigate("/orders"); }, showRefusalToast); }} data-testid="orders-destroy">{t("chrome.deleteEntity.Order", "Delete Order")}</Button>
+          </div>
         ) }
       </>
-    </Stack>
+    </div>
   );
 }
