@@ -4,7 +4,8 @@
 // body.  The record keeps its own field names; the wire keeps the one a
 // foreign client dictates (a legacy search URL, a legacy form post).  The
 // hand-written `Upload` body (hatches/route-sources/node/) answers the size of
-// the uploaded part and its caption.
+// the uploaded part and its caption.  A list on a GET's query string is one
+// repeated key, whether a handler's parameter or a record's field.
 system RouteSources {
   subdomain Legacy {
     context Legacy has handlers {
@@ -25,6 +26,19 @@ system RouteSources {
       queryHandler Lookup(q: Lookup): string {
         return q.lang
       }
+      enum Tone { Dry, Warm }
+      response Tally { ids: int  total: int  tones: int  firstDay: date?  amount: money }
+      queryHandler Tallied(ids: Note id[], sizes: int[], tones: Tone[]?, days: date[], amounts: money[]): Tally {
+        return Tally {
+          ids: ids.length,
+          total: sizes.sum(s => s),
+          tones: tones == null ? -1 : tones.length,
+          firstDay: days.first(),
+          amount: amounts.sum(a => a)
+        }
+      }
+      query Tagged { tags: string[] }
+      queryHandler Tagged(q: Tagged): string { return q.tags.first() }
       command Signup {
         email: string
         age: int
@@ -42,6 +56,8 @@ system RouteSources {
   api LegacyApi has routes(of: Legacy) {
     route GET "/search" send Legacy.Search { text: query "q", page: query "p" }
     route GET "/lookup/{c}" send Legacy.Lookup { code: path "c", lang: query "hl" }
+    route GET "/tallied" -> Legacy.Tallied
+    route GET "/tagged" send Legacy.Tagged
     route POST "/signup" send Legacy.Signup { email: form "e_mail", age: form "age" }
     route POST "/upload" send Legacy.Upload { cv: part "cv", caption: form "caption" }
   }
@@ -63,6 +79,28 @@ system RouteSources {
   test e2e "query and path bindings read their wire names" against d {
     expect(LegacyApi.search(text: "boots", page: 2)).toBe("boots")
     expect(LegacyApi.lookup(code: "x1", lang: "et")).toBe("et")
+  }
+
+  test e2e "a list on the query string is one repeated key" against d {
+    let some = LegacyApi.tallied(
+      ids: ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"],
+      sizes: [2, 3], tones: [Dry, Warm], days: ["2026-01-02", "2026-01-01"], amounts: ["1.50", "2.25"])
+    expect(some.ids).toBe(2)
+    expect(some.total).toBe(5)
+    expect(some.tones).toBe(2)
+    expect(some.firstDay).toBe("2026-01-02")
+    expect(some.amount).toBe("3.7500")
+
+    // One value is a list of one, and an optional list may be left out.
+    let one = LegacyApi.tallied(ids: ["00000000-0000-4000-8000-000000000001"], sizes: [7], days: ["2026-01-02"], amounts: ["1.50"])
+    expect(one.total).toBe(7)
+    expect(one.tones).toBe(-1)
+    expect(LegacyApi.tagged(tags: ["late"])).toBe("late")
+    expect(LegacyApi.tagged(tags: ["red", "blue"])).toBe("red")
+
+    // Every element is checked, and a required list has to be sent.
+    expect(LegacyApi.tallied(ids: ["nope"], sizes: [1], days: ["2026-01-02"], amounts: ["1"])).toThrow(422)
+    expect(LegacyApi.tagged(tags: [])).toThrow(422)
   }
 
   test e2e "a form binding reads a urlencoded body" against d {

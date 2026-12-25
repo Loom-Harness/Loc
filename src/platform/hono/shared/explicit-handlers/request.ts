@@ -16,7 +16,13 @@ export function pathParamZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   return requiredParam(paramParse(t, ctx), t);
 }
 
+/** A list off the query string: one repeated key, so a lone value is a list of
+ *  one. */
+const repeatedKey = (element: string): string =>
+  `z.preprocess((v) => (typeof v === "string" ? [v] : v), z.array(${element}))`;
+
 function paramParse(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
+  if (t.kind === "array") return repeatedKey(paramParse(t.element, ctx));
   if (t.kind === "id") return T.UuidString;
   if (t.kind === "primitive") {
     switch (t.name) {
@@ -41,15 +47,11 @@ function paramParse(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   return "z.string()";
 }
 
-/** The query-string parse of a paged route's parameter.  A list arrives as one
- *  repeated key, so a lone value is a list of one.  An enum, alone or in a
+/** The query-string parse of a paged route's parameter.  An enum, alone or in a
  *  list, is validated inline: this router declares no `<E>Schema` for it. */
 export function pagedQueryParse(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   if (t.kind === "optional") return `${pagedQueryParse(t.inner, ctx)}.optional()`;
-  if (t.kind === "array") {
-    const list = `z.array(${pagedQueryParse(t.element, ctx)})`;
-    return `z.preprocess((v) => (typeof v === "string" ? [v] : v), ${list})`;
-  }
+  if (t.kind === "array") return repeatedKey(pagedQueryParse(t.element, ctx));
   return t.kind === "enum" ? paramParse(t, ctx) : zodFor(t, "query");
 }
 
