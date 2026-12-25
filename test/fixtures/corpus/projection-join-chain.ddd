@@ -55,73 +55,73 @@ system ProjectionJoinChainSys {
   }
 
   test e2e "each join answers its own row, and a chained join follows the row before it" against d {
-    let north = api.regions.create({ title: "North" })
-    let south = api.regions.create({ title: "South" })
-    let ada = api.persons.create({ name: "Ada", region: north.id })
-    let ben = api.persons.create({ name: "Ben", region: south.id })
-    let cy = api.persons.create({ name: "Cy" })
-    let o1 = api.orders.create({ code: "O-1", buyer: ada.id, seller: ben.id })
-    let o2 = api.orders.create({ code: "O-2", buyer: ben.id, seller: ada.id })
-    let o3 = api.orders.create({ code: "O-3", buyer: ada.id, seller: cy.id })
-    let o4 = api.orders.create({ code: "O-4", buyer: cy.id })
+    let north = OrdersApi.createRegion(title: "North")
+    let south = OrdersApi.createRegion(title: "South")
+    let ada = OrdersApi.createPerson(name: "Ada", region: north.id)
+    let ben = OrdersApi.createPerson(name: "Ben", region: south.id)
+    let cy = OrdersApi.createPerson(name: "Cy")
+    let o1 = OrdersApi.createOrder(code: "O-1", buyer: ada.id, seller: ben.id)
+    let o2 = OrdersApi.createOrder(code: "O-2", buyer: ben.id, seller: ada.id)
+    let o3 = OrdersApi.createOrder(code: "O-3", buyer: ada.id, seller: cy.id)
+    let o4 = OrdersApi.createOrder(code: "O-4", buyer: cy.id)
 
-    let rows = api.orderCard.list()
-    expect(rows.count()).toBe(4)
+    let rows = OrdersApi.listOrderCard()
+    expect(rows.items.count()).toBe(4)
 
     // The two sides differ, and the region is the seller's, not the buyer's.
-    let first = rows.where(r => r.code == "O-1").first()
+    let first = rows.items.where(r => r.code == "O-1").first()
     expect(first.buyerName).toBe("Ada")
     expect(first.sellerName).toBe("Ben")
     expect(first.sellerRegion).toBe("South")
-    let second = rows.where(r => r.code == "O-2").first()
+    let second = rows.items.where(r => r.code == "O-2").first()
     expect(second.buyerName).toBe("Ben")
     expect(second.sellerName).toBe("Ada")
     expect(second.sellerRegion).toBe("North")
 
     // The seller is there and has no region.
-    let third = rows.where(r => r.code == "O-3").first()
+    let third = rows.items.where(r => r.code == "O-3").first()
     expect(third.sellerName).toBe("Cy")
     expect(third.sellerRegion).toBe(null)
 
     // No seller, so nothing to follow to a region either.
-    let fourth = rows.where(r => r.code == "O-4").first()
+    let fourth = rows.items.where(r => r.code == "O-4").first()
     expect(fourth.buyerName).toBe("Cy")
     expect(fourth.sellerName).toBe(null)
     expect(fourth.sellerRegion).toBe(null)
 
     // The chained join follows the seller's current region.
-    api.persons.update(ben, { name: "Ben", region: north.id })
-    let moved = api.orderCard.list().where(r => r.code == "O-1").first()
+    OrdersApi.updatePerson(id: ben.id, name: "Ben", region: north.id)
+    let moved = OrdersApi.listOrderCard().items.where(r => r.code == "O-1").first()
     expect(moved.sellerRegion).toBe("North")
 
     // An order that gains a seller gains both joins behind it.  It is the last
     // row, so the update leaves the order of an unordered read alone.
-    api.orders.update(o4, { code: "O-4", buyer: cy.id, seller: ben.id })
-    let sold = api.orderCard.list().where(r => r.code == "O-4").first()
+    OrdersApi.updateOrder(id: o4.id, code: "O-4", buyer: cy.id, seller: ben.id)
+    let sold = OrdersApi.listOrderCard().items.where(r => r.code == "O-4").first()
     expect(sold.buyerName).toBe("Cy")
     expect(sold.sellerName).toBe("Ben")
     expect(sold.sellerRegion).toBe("North")
 
     // The region's own row is read, not a copy taken with the join.
-    api.regions.update(north, { title: "Far North" })
-    let renamed = api.orderCard.list().where(r => r.code == "O-2").first()
+    OrdersApi.updateRegion(id: north.id, title: "Far North")
+    let renamed = OrdersApi.listOrderCard().items.where(r => r.code == "O-2").first()
     expect(renamed.sellerRegion).toBe("Far North")
 
     // The aggregates' own routes beside the read model.
-    expect(api.orders.getById(o2).code).toBe("O-2")
-    expect(api.persons.getById(ada).name).toBe("Ada")
-    expect(api.regions.getById(south).title).toBe("South")
-    expect(api.orders.all().total).toBe(4)
-    expect(api.persons.all().total).toBe(3)
-    expect(api.regions.all().total).toBe(2)
-    api.orders.destroy(o1)
-    api.orders.destroy(o2)
-    api.orders.destroy(o3)
-    api.orders.destroy(o4)
-    api.persons.destroy(ada)
-    api.regions.destroy(south)
-    let left = api.orderCard.list()
-    expect(left.count()).toBe(0)
+    expect(OrdersApi.getOrderById(id: o2.id).code).toBe("O-2")
+    expect(OrdersApi.getPersonById(id: ada.id).name).toBe("Ada")
+    expect(OrdersApi.getRegionById(id: south.id).title).toBe("South")
+    expect(OrdersApi.listOrders().total).toBe(4)
+    expect(OrdersApi.listPersons().total).toBe(3)
+    expect(OrdersApi.listRegions().total).toBe(2)
+    OrdersApi.destroyOrder(id: o1.id)
+    OrdersApi.destroyOrder(id: o2.id)
+    OrdersApi.destroyOrder(id: o3.id)
+    OrdersApi.destroyOrder(id: o4.id)
+    OrdersApi.destroyPerson(id: ada.id)
+    OrdersApi.destroyRegion(id: south.id)
+    let left = OrdersApi.listOrderCard()
+    expect(left.items.count()).toBe(0)
   }
 }
 

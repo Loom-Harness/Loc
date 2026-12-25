@@ -59,48 +59,48 @@ system HatchResultValues {
 
   test e2e "a hand-written handler's values leave encoded" against d {
     as { id: "s", role: "staff" }
-    let q = api.ledger.quoted(2)
+    let q = MoneyApi.quoted(n: 2)
     expect(q.total).toBe("2.5000")
     expect(q.at).toBe("2026-01-02T03:04:05Z")
     expect(q.fee.amount).toBe("0.5000")
     expect(q.note).toBe(null)
-    expect(api.ledger.quotes(2).first().total).toBe("2.5000")
-    expect(api.ledger.maybeQuote(0)).toBe(null)
-    expect(api.ledger.maybeQuote(2).total).toBe("2.5000")
-    expect(api.ledger.quotePage(2).items.first().fee.since).toBe("2026-01-02T03:04:05Z")
-    expect(api.ledger.priced(2)).toBe("2.5000")
-    expect(api.ledger.dated(2)).toBe("2026-01-02T03:04:05Z")
-    expect(api.ledger.fees(2).first().amount).toBe("0.5000")
-    expect(api.ledger.quoteOr(2).total).toBe("2.5000")
-    expect(api.ledger.quoteOr(0)).toThrow(409)
-    expect(api.ledger.amountOr(2).value).toBe("2.5000")
-    expect(api.ledger.amountOr(0)).toThrow(409)
+    expect(MoneyApi.quotes(n: 2).first().total).toBe("2.5000")
+    expect(MoneyApi.maybeQuote(n: 0)).toBe(null)
+    expect(MoneyApi.maybeQuote(n: 2).total).toBe("2.5000")
+    expect(MoneyApi.quotePage(n: 2).items.first().fee.since).toBe("2026-01-02T03:04:05Z")
+    expect(MoneyApi.priced(n: 2)).toBe("2.5000")
+    expect(MoneyApi.dated(n: 2)).toBe("2026-01-02T03:04:05Z")
+    expect(MoneyApi.fees(n: 2).first().amount).toBe("0.5000")
+    expect(MoneyApi.quoteOr(n: 2).total).toBe("2.5000")
+    expect(MoneyApi.quoteOr(n: 0)).toThrow(409)
+    expect(MoneyApi.amountOr(n: 2).value).toBe("2.5000")
+    expect(MoneyApi.amountOr(n: 0)).toThrow(409)
   }
 
   test e2e "a projection row a hand-written handler builds is masked for its caller" against d {
     as { id: "h", role: "hr" }
-    let a = api.accounts.create({ owner: "Ada" })
-    expect(api.ledger.payingRow(a).paid).toBe("2.5000")
+    let a = MoneyApi.createAccount(owner: "Ada")
+    expect(MoneyApi.payingRow(account: a.id).paid).toBe("2.5000")
     as { id: "s", role: "staff" }
-    expect(api.ledger.payingRow(a).paid).toBe(null)
+    expect(MoneyApi.payingRow(account: a.id).paid).toBe(null)
   }
 
   test e2e "a body that returns nothing where it promised a row fails, and keeps nothing" against d {
     as { id: "h", role: "hr" }
-    let before = api.accounts.all().total
-    expect(api.ledger.forgets("Lost")).toThrow(500)
-    expect(api.accounts.all().total).toBe(before)
+    let before = MoneyApi.listAccounts().total
+    expect(MoneyApi.forgets(owner: "Lost")).toThrow(500)
+    expect(MoneyApi.listAccounts().total).toBe(before)
   }
 
   test e2e "the aggregate and the projection beside them answer as before" against d {
     as { id: "h", role: "hr" }
-    let a = api.accounts.create({ owner: "Bob" })
-    api.accounts.update(a, { owner: "Bob B." })
-    expect(api.accounts.getById(a).owner).toBe("Bob B.")
-    expect(api.accounts.all().total).toBeGreaterThanOrEqual(1)
-    expect(api.paying.list().count).toBe(0)
-    expect(api.paying.byKey(a)).toThrow(404)
-    api.accounts.destroy(a)
+    let a = MoneyApi.createAccount(owner: "Bob")
+    MoneyApi.updateAccount(id: a.id, owner: "Bob B.")
+    expect(MoneyApi.getAccountById(id: a.id).owner).toBe("Bob B.")
+    expect(MoneyApi.listAccounts().total).toBeGreaterThanOrEqual(1)
+    expect(MoneyApi.listPaying().items.count).toBe(0)
+    expect(MoneyApi.getPaying(key: a.id)).toThrow(404)
+    MoneyApi.destroyAccount(id: a.id)
   }
 }
 

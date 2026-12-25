@@ -26,7 +26,7 @@ ${opts.e2e ?? ""}
 }
 language D { term Note { plural: Notes } }`;
 
-const E2E = `  test e2e "t" against d { advance 31d  let n = api.notes.create({ text: "a" }) }`;
+const E2E = `  test e2e "t" against d { advance 31d  let n = A.createNote(text: "a") }`;
 
 async function codesOf(src: string): Promise<string[]> {
   const r = await validate(src);
@@ -58,7 +58,7 @@ describe("advance: where it is written", () => {
 
   it("refuses another word before a duration", async () => {
     const codes = await codesOf(
-      sys({ e2e: `  test e2e "t" against d { wait 1d  let n = api.notes.create({ text: "a" }) }` }),
+      sys({ e2e: `  test e2e "t" against d { wait 1d  let n = A.createNote(text: "a") }` }),
     );
     expect(codes).toContain("loom.test-duration-verb");
   });
@@ -76,7 +76,7 @@ describe("advance: what a model carries", () => {
   // Absence and verbatim shipping: nothing a booted tier can observe.
   it("emits the clock only when a test moves time, byte for byte from the kit", async () => {
     const still = await generateSystemFiles(
-      sys({ e2e: `  test e2e "t" against d { let n = api.notes.create({ text: "a" }) }` }),
+      sys({ e2e: `  test e2e "t" against d { let n = A.createNote(text: "a") }` }),
     );
     const all = [...still.values()].join("\n");
     expect([...still.keys()].filter((k) => k.endsWith("test-clock.ts"))).toEqual([]);

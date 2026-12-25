@@ -28,6 +28,7 @@
 // and applies every concrete's guarded filter.
 
 import type { PolymorphicRead } from "../../ir/enrich/read-scope.js";
+import { servesDerivedRoute } from "../../ir/plan/derived-surface.js";
 import { findLadder, ladderPredicates } from "../../ir/plan/gate-ladder.js";
 import {
   type PolymorphicReadGate,
@@ -36,7 +37,6 @@ import {
   readLadderGates,
 } from "../../ir/plan/index.js";
 import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
-import { routeSlot } from "../../ir/util/api-surface.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
 import { isValueCollectionType } from "../../ir/util/value-collections.js";
 import { reasonPhrase, wireStatus } from "../../ir/util/wire-policy.js";
@@ -569,12 +569,10 @@ export function buildBaseRoutesFile(
         ]
       : [];
   const wireArgs = masked.size > 0 ? ", currentUser" : "";
-  // An explicit route on a base read's slot is mounted first and answers it, so
-  // the base router leaves the slot alone: registering it too would overwrite
-  // the route's entry in the served OpenAPI document (D-EXPLICIT-ROUTE-WINS).
-  const routed = new Set(ctx.explicitRouteSlots);
+  // A base read is served where the api writes it (`plan/base-reads.ts`); any
+  // other explicit route on its slot is mounted first and answers it.
   const mounts = (kind: "find" | "getById"): boolean =>
-    ops.some((o) => o.kind === kind && !routed.has(routeSlot(o.method, o.path)));
+    ops.some((o) => o.kind === kind && servesDerivedRoute(ctx, o.method, o.path));
   const members = read.variants.map(
     (v) =>
       `${SCHEMA_NAMES.response(v.aggregate)}.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,

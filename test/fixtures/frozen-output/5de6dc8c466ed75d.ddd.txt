@@ -85,39 +85,6 @@ system PagedNonRelational {
     serves: LedgerApi
     port: 4000
   }
-
-  test e2e "a paged find over a document and an event-log carrier pages the filtered set" against d {
-    let i1 = api.invoices.create({ region: "EU", total: 30 })
-    api.invoices.create({ region: "EU", total: 10 })
-    api.invoices.create({ region: "EU", total: 20 })
-    api.invoices.create({ region: "NA", total: 5 })
-
-    // The routed paged handler takes its criterion args only; the paging
-    // window (`page` / `pageSize` / `sort` / `dir`) has no spelling in the
-    // routed-handler call form, so this reads the default first page.
-    let eu = api.ledger.listInvoicesInRegion("EU")
-    expect(eu.items.length).toBe(3)
-    expect(eu.total).toBe(3)
-    expect(eu.totalPages).toBe(1)
-
-    // The derived document routes.
-    api.invoices.update(i1, { region: "NA", total: 31 })
-    expect(api.invoices.getById(i1).total).toBe(31)
-    expect(api.ledger.listInvoicesInRegion("EU").total).toBe(2)
-    expect(api.invoices.all().length).toBe(4)
-    api.invoices.destroy(i1)
-    expect(api.invoices.getById(i1)).toThrow(404)
-
-    let ada = api.accounts.create({ owner: "Ada" })
-    api.accounts.create({ owner: "Bob" })
-    let mine = api.ledger.listAccountsByOwner("Ada")
-    expect(mine.items.length).toBe(1)
-    expect(mine.total).toBe(1)
-    expect(mine.items.first().owner).toBe("Ada")
-    expect(api.accounts.getById(ada).balance).toBe(0)
-    expect(api.ledger.listAccountsByOwner("Cy").total).toBe(0)
-    expect(api.accounts.all().length).toBe(2)
-  }
 }
 language Domain {
   term Invoice { plural: Invoices }

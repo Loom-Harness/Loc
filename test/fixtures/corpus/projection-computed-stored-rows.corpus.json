@@ -4,12 +4,6 @@
   "backends": [
     "node"
   ],
-  "apiCaller": {
-    "unattributed": [
-      "api.quotes.list (no such aggregate)",
-      "api.bills.list (no such aggregate)"
-    ]
-  },
   "note": "Node only: the frozen backends do not compile or answer a projection over a stored row (#8135).",
   "typing": {
     "ir-differs": {

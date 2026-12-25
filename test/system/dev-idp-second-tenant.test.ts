@@ -23,7 +23,7 @@ system Shop {
   deployable api { platform: ${platform} contexts: [Accounts, Sales] dataSources: [a, s] serves: CoreApi auth: required tenant: user.tenantId port: 3000 }
   test e2e "reads as another tenant" against api {
     as ${claims}
-    expect(api.orders.all().total).toBe(0)
+    expect(CoreApi.listOrders().total).toBe(0)
   }
 }
 language D { term Organization { plural: Organizations } term Order { plural: Orders } }

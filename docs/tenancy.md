@@ -1045,8 +1045,8 @@ subdomain Labs {
     seed default raw { Lab delta { id: "00000000-0000-4000-8000-00000000ab01", name: "Delta" } }
   }
 }
-test e2e "a visit" against clinics { in { tenant: north }  let v = api.visits.create({ patient: "Eve" }) }
-test e2e "a sample" against labs { in { tenant: delta }  let s = api.samples.create({ code: "S-9" }) }
+test e2e "a visit" against clinics { in { tenant: north }  let v = ClinicApi.createVisit(patient: "Eve") }
+test e2e "a sample" against labs { in { tenant: delta }  let s = LabApi.createSample(code: "S-9") }
 ```
 ```ts
 // e2e/Health.e2e.test.ts

@@ -376,7 +376,8 @@ export function pageForWorkflow(wf: Workflow, ui: Ui, routed?: string): Page {
   // The form writes through the api's start route (`routes(of:)` writes one per
   // workflow with a command create), named by the record it sends.
   const ctx = wf.$container as BoundedContext | undefined;
-  const record = ctx && workflowStartTargets(ctx).find((t) => t.workflow === wf)?.record;
+  const record =
+    ctx && workflowStartTargets(ctx).find((t) => t.workflow === wf && t.primary)?.record;
   const start = routed && record ? { api: routed, call: camelId(opHandler(record)) } : undefined;
   return page({
     name: `${upperFirst(wf.name)}Workflow`,

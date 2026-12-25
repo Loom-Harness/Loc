@@ -20,20 +20,12 @@ import type {
 import { consumedEventNames, raisedEventNames } from "../../util/channel-consumption.js";
 import { testView } from "../../util/tenancy-view.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-import { validateE2ERouteContract } from "./e2e-route-checks.js";
 import { validateE2ETest } from "./test-checks.js";
 
 export function validateSystem(declared: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const t of declared.e2eTests) {
     const sys = testView(declared, t);
-    const modulesByName = new Map(sys.subdomains.map((m) => [m.name, m]));
-    validateE2ETest(t, sys, modulesByName, diags);
-    // …and then the ROUTE-CONTRACT half: `validateE2ETest` resolves each verb
-    // NAME against the model, this resolves it against the routes the same
-    // compilation emits (`deriveAggregateOperations`).  Two questions, two
-    // checks — `api.products.create(…)` passed the first and shipped a POST to
-    // a route no backend mounts.
-    validateE2ERouteContract(t, sys, modulesByName, diags);
+    validateE2ETest(t, sys, diags);
   }
 }
 

@@ -43,18 +43,18 @@ system HandlerPartAnswer {
 
   test e2e "a part answered by itself is encoded, and masked for the caller" against d {
     as { id: "m", role: "manager" }
-    let o = api.orders.create({ code: "A-1" })
-    api.orders.add(o, { sku: "tea", price: "4.5", cost: "3" })
-    api.orders.add(o, { sku: "mug", price: "9", cost: "6" })
-    let first = api.sales.firstLine(o)
+    let o = ShopApi.createOrder(code: "A-1")
+    ShopApi.addOrder(id: o.id, sku: "tea", price: "4.5", cost: "3")
+    ShopApi.addOrder(id: o.id, sku: "mug", price: "9", cost: "6")
+    let first = ShopApi.firstLine(order: o.id)
     expect(first.sku).toBe("tea")
     expect(first.price).toBe("4.5000")
     expect(first.cost).toBe("3.0000")
-    expect(api.orders.getById(o).lines.first().price).toBe("4.5000")
-    expect(api.orders.all().total).toBeGreaterThanOrEqual(1)
+    expect(ShopApi.getOrderById(id: o.id).lines.first().price).toBe("4.5000")
+    expect(ShopApi.listOrders().total).toBeGreaterThanOrEqual(1)
     as { id: "c", role: "clerk" }
-    expect(api.sales.firstLine(o).cost).toBe(null)
-    let lines = api.sales.lines(o)
+    expect(ShopApi.firstLine(order: o.id).cost).toBe(null)
+    let lines = ShopApi.lines(order: o.id)
     expect(lines.first().price).toBe("4.5000")
     expect(lines.first().cost).toBe(null)
   }
