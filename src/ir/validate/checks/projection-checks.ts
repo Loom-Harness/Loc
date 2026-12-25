@@ -38,6 +38,7 @@ import {
   isShorthandProjection,
 } from "../../types/loom-ir.js";
 
+import { loweredProjection } from "../../types/lowered.js";
 import type { SystemIR } from "../../types/system.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { joinReadFieldNames } from "../../util/join-read.js";
@@ -139,7 +140,7 @@ export function validateProjections(
 /** A projection is read over a query string, which carries a scalar, an id, an
  *  enum value or a list of them. */
 function validateParams(ctx: BoundedContextIR, proj: ProjectionIR, diags: LoomDiagnostic[]): void {
-  for (const p of proj.params) {
+  for (const p of loweredProjection(proj).params) {
     if (isQueryStringType(p.type)) continue;
     diags.push({
       severity: "error",
