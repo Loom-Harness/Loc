@@ -10,20 +10,20 @@
 // `Contact` has a create whose body reads `currentUser`: a seeded one is made by the
 // system principal.  The deployable platform is substituted per leg.
 system SeedGated {
-  roles { admin clerk }
+  roles { agent clerk }
   user { id: string  role: string  email: string? }
 
   subdomain Core {
     context Desk has handlers {
       aggregate Rule is optimisticallyConcurrent {
         name: string
-        create(name: string) requires currentUser.role == admin {
+        create(name: string) requires currentUser.role == agent {
           name := name
         }
       }
       aggregate Badge is optimisticallyConcurrent {
         name: string
-        create(name: string) requires currentUser.isSystem || currentUser.role == admin {
+        create(name: string) requires currentUser.isSystem || currentUser.role == agent {
           name := name
         }
       }
@@ -89,13 +89,13 @@ system SeedGated {
     expect(api.rules.all().total).toBe(0)
     expect(api.badges.all().total).toBe(1)
 
-    as { id: "alice", role: "admin", email: "alice@acme.test" }
+    as { id: "alice", role: "agent", email: "alice@acme.test" }
     let r = api.rules.create({ name: "hers" })
     expect(api.rules.getById(r).name).toBe("hers")
   }
 
   test e2e "a reaction is judged too, and passes only a gate that says isSystem" against d {
-    as { id: "alice", role: "admin", email: "alice@acme.test" }
+    as { id: "alice", role: "agent", email: "alice@acme.test" }
     let c = api.cards.create({ title: "from a card" })
     api.cards.file(c)
     expect(api.rules.all().items.where(r => r.name == "from a card").count).toBe(0)
