@@ -58,7 +58,7 @@ async function dispatchOf(record: string): Promise<string> {
 }
 
 const FLUSH =
-  "const changedO = await repriceOrder\\(work, o, cmd\\.price\\);\\s*await orders\\.save\\(changedO\\);\\s*await openOrderHistory\\(tx\\)\\.lineage\\(o\\);";
+  "const changedO = await repriceOrder\\(work, o, cmd\\.price\\);\\s*await orders\\.save\\(changedO\\);\\s*await work\\.run\\(\\(db\\) => openOrderHistory\\(db\\)\\.lineage\\(o\\)\\);";
 
 describe("node command handler — provenance flush for a save inside a block", () => {
   it.each([
