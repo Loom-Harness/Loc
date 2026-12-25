@@ -64,7 +64,7 @@ import {
   originOf,
   stringLit,
 } from "../../api/index.js";
-import { contextHeading, uiHosts, uiReadsThroughApis } from "./_pages.js";
+import { contextHeading, menuSection, uiHosts, uiReadsThroughApis } from "./_pages.js";
 
 const SESSION_MENU = "SessionMenu";
 
@@ -284,6 +284,8 @@ function navSections(ui: Ui, pages: readonly SitePage[]): Expression[] {
   const flows = declared.filter(
     (n): n is Workflow => isWorkflow(n) && isBoundedContext(n.$container),
   );
+  // The declaration a context's heading is written from.
+  const headed = new Map([...listed, ...flows].map((n) => [contextHeading(n), n]));
   const headings = new Set(flows.map(contextHeading));
   put(
     headings.size === 1 ? [...headings][0]! : "Workflows",
@@ -314,7 +316,10 @@ function navSections(ui: Ui, pages: readonly SitePage[]): Expression[] {
     );
   put("Pages", own);
   return [...sections].map(([label, links]) =>
-    builderCall("NavSection", [{ value: stringLit(label) }, ...links.map(child)]),
+    builderCall("NavSection", [
+      { value: headed.has(label) ? menuSection(headed.get(label)!) : stringLit(label) },
+      ...links.map(child),
+    ]),
   );
 }
 

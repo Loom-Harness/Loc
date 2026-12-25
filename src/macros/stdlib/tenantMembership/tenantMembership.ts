@@ -353,12 +353,12 @@ export default defineMacro({
       field("user", userType(uid, true)),
       field("role", primType("string")),
       field("name", primType("string"), {
-        sensitive: ["pii"],
+        sensitive: { tags: ["pii"], of: "this" },
         maskUnless: mask(),
         default: stringLit(""),
       }),
       field("email", primType("string", { optional: true }), {
-        sensitive: ["pii"],
+        sensitive: { tags: ["pii"], of: "this" },
         maskUnless: mask(),
       }),
       field("invitedAt", primType("datetime", { optional: true }), {
@@ -444,7 +444,7 @@ export default defineMacro({
         n.invited,
         [
           field("member", idRef(host.name)),
-          field("email", primType("string"), { sensitive: ["pii"] }),
+          field("email", primType("string"), { sensitive: { tags: ["pii"], of: "member" } }),
           field("role", primType("string")),
         ],
         { is: ["tenantOwned"], published: true },

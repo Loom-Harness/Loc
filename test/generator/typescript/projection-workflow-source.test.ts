@@ -57,7 +57,9 @@ describe("node/Hono projection `from <Workflow>` emission", () => {
   });
 
   it("projects instance fields off each row", async () => {
-    const r = await routes();
+    await routes();
+    const r = [...cache!].find(([k]) => k.endsWith("host/query-projections.wire.ts"))![1];
+    expect(r).toContain("r: typeof schema.fulfils.$inferSelect");
     expect(r).toContain("orderId: r.orderId");
     expect(r).toContain("attempts: r.attempts");
   });

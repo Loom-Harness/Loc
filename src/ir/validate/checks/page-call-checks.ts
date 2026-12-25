@@ -23,7 +23,7 @@ import {
 } from "../../plan/page-calls.js";
 import type { DeclaredSystemIR, ExprIR } from "../../types/loom-ir.js";
 import { listReadCallName } from "../../util/api-surface.js";
-import { routeOperationsOf } from "../../util/route-operations.js";
+import { pageRouteOperationsOf } from "../../util/route-operations.js";
 import { apisServedBy } from "../../util/routed-handler.js";
 import { walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -180,7 +180,7 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
         // field off a header (or anything else) cannot be reached by one.
         const api = sys.apis.find((a) => a.name === c.api);
         const route = api
-          ? routeOperationsOf(
+          ? pageRouteOperationsOf(
               api.routes,
               sys.subdomains.flatMap((sd) => sd.contexts),
             ).find((r) => r.id === op.operationId)

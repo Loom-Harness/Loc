@@ -205,6 +205,18 @@ export const messages = {
     `projection '${p.name}' select '${p.field}' is a 'duration' (a 'datetime - datetime' ` +
     `span), and a duration is expression-only: it has no column and no wire form on any ` +
     `backend.  Select the two datetimes instead and compute the span where it is read.`,
+  "loom.projection-select-optional": (p: { name: unknown; field: unknown; type: unknown }) =>
+    `projection '${p.name}': 'select ${p.field} = …' can be absent, but the row declares ` +
+    `'${p.field}: ${p.type}' required, so a source row without a value has no answer. Give it a ` +
+    `fallback ('select ${p.field} = … ?? <value>'), or declare '${p.field}: ${p.type}?'.`,
+  "loom.projection-select-optional#group-key": (p: {
+    name: unknown;
+    field: unknown;
+    type: unknown;
+  }) =>
+    `projection '${p.name}': 'select ${p.field} = …' is a grouping key that can be absent, but the ` +
+    `row declares '${p.field}: ${p.type}' required, so the group of rows without a value has no ` +
+    `answer. Declare '${p.field}: ${p.type}?'.`,
   "loom.projection-aggregate-arity#count": (p: { name: unknown; field: unknown }) =>
     `projection '${p.name}': 'select ${p.field} = count(…)' passes a column to 'count', which ` +
     `takes none — 'count()' counts the rows (per group under 'group by'), never the values of ` +
@@ -225,10 +237,6 @@ export const messages = {
   }) =>
     `projection '${p.name}': 'select ${p.field} = …' fills no declared field, so the value is ` +
     `never read and the declared row is left unfilled. Declared fields: ${p.declared}.`,
-  "loom.projection-select-optional": (p: { name: unknown; field: unknown; type: unknown }) =>
-    `projection '${p.name}': 'select ${p.field} = …' may be absent, but '${p.field}: ${p.type}' is ` +
-    `required, so a row without the value would answer null against its own schema. Declare ` +
-    `'${p.field}: ${p.type}?', or give the select a fallback (\`… ?? <value>\`).`,
   "loom.projection-select-unresolved": (p: {
     name: unknown;
     field: unknown;

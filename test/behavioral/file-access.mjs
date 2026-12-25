@@ -4,14 +4,18 @@
 //   holder       a file is found held wherever the row stores it: a column, a
 //                list, a value object, a part, a part of a part, one JSON
 //                document, a JSON column of parts, an event
+//   not-held     a key written into a text field holds nothing
 //   facts        a file's address, type and size are the server's, whatever the
 //                client sends, in every place a row keeps one
 //   attach       every storage shape refuses a key the writer may not read,
 //                and stores nothing
+//   transaction  the lookup sees the rows its own transaction saved
 //   kept         a row keeps the key it holds through an update by someone else
 //   answer       a download carries the stored bytes under the stored type, opens in
 //                place only what a browser shows as it is, and is not kept.  Checked
 //                on both kinds of object store: a local disk and S3
+//   index        the lookup's own queries read an index in every table that can
+//                have one, and no file index goes unread
 //
 //   node file-access.mjs              (from test/behavioral, after `npm ci`)
 //   node file-access.mjs --mikroorm   the MikroORM build, over DATABASE_URL
@@ -76,7 +80,7 @@ async function answerChecks({ call, check }) {
 
 /** The checks, against a booted app: `call` sends it a request, `query` runs SQL
  *  on its database. */
-async function fileAccessChecks({ call, query, persistence }) {
+async function fileAccessChecks({ call, query, persistence, lookups }) {
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
   try {
@@ -143,6 +147,17 @@ async function fileAccessChecks({ call, query, persistence }) {
     await holds("a creating event", (f) => create(ann, "/api/leds", { title: "l", proof: f }));
     await holds("a later event", (f) => act("/api/leds/" + led + "/swap", { other: f }));
 
+    for (const [shape, path, body] of [
+      ["table", "/api/rels", (t) => ({ title: t, many: [], atts: [] })],
+      ["document", "/api/docs", (t) => ({ title: t })],
+      ["embedded", "/api/embs", (t) => ({ title: t })],
+      ["event", "/api/leds", (t) => ({ title: t, proof: spare })],
+    ]) {
+      const file = await upload(ann);
+      await create(ann, path, body("see " + file.key));
+      const staff = await download(annStaff, file);
+      check("not-held: a key in a " + shape + " row's text", staff === 200, { staff });
+    }
     // What bo, another user of the tenant, is told about a file ann saved with
     // an address, a type and a size of her own.
     const forged = (f) => ({ ...f, url: "https://evil.example/x", contentType: "text/fake", size: 999999 });
@@ -211,12 +226,53 @@ async function fileAccessChecks({ call, query, persistence }) {
         answers.every((s) => s >= 400 && s < 500) && before === after, { answers });
     }
 
+    const twice = async (user) => (await send(user, "POST", "/api/workflows/hold_twice", { f: await upload(ann) })).status;
+    const cleared = await twice(ann);
+    const embs = async () => (await query("select count(*)::int as n from work.embs")).rows[0].n;
+    const before = await embs();
+    const uncleared = await twice(annStaff);
+    check("transaction: a row saved in it holds its key before it commits",
+      cleared < 300 && uncleared >= 400 && uncleared < 500 && (await embs()) === before, { cleared, uncleared });
+
     const kept = await upload(bo);
     const row = await create(bo, "/api/rels", { title: "k", many: [], atts: [], main: kept });
     const update = await send(ann, "POST", "/api/rels/" + row + "/update", { title: "k2", many: [], atts: [], main: kept });
     const gone = await send(ann, "GET", "/api/rels/" + row);
     check("kept: another writer's update keeps the row's key",
       update.status === 204 && gone.body?.title === "k2" && gone.body?.main?.key === kept.key, { update, gone });
+
+    // With table scans priced out, the plan shows what an index can answer,
+    // whatever the size of the tables.  `rels` holds a list of files, stored as
+    // `jsonb[]`: no index answers for it, so its table is read whole and its
+    // other file columns have no index either.
+    // The event log is given rows, because on a short one its primary key, which
+    // leads with the stream type, is the cheaper way in.
+    await query(`insert into work.work_events (stream_type, stream_id, version, type, data)
+      select 'Led', gen_random_uuid(), 1, 'Opened', jsonb_build_object('proof', jsonb_build_object('key', 'other-' || i))
+      from generate_series(1, 5000) i`);
+    await query("vacuum analyze work.work_events");
+    const read = new Set();
+    const whole = [];
+    await query("set enable_seqscan = off");
+    for (const lookup of lookups) {
+      const plan = (await query("explain " + lookup)).rows.map((r) => r["QUERY PLAN"]).join("\n");
+      for (const [name] of plan.matchAll(/\w+_file_idx\b/g)) read.add(name);
+      // Read whole: every row passes the filter, by whichever scan reaches them.
+      for (const node of plan.split("->")) {
+        const table = /Scan (?:using \w+ )?on (\w+)/.exec(node)?.[1];
+        if (table && /Filter: .*'key'/.test(node) && !/(Index|Recheck) Cond:/.test(node)) whole.push(table);
+      }
+    }
+    await query("reset enable_seqscan");
+    const exist = (await query("select indexname from pg_indexes where indexname like '%\\_file\\_idx'")).rows.map((r) => r.indexname);
+    const want = [
+      "docs_data_file_idx", "embs_body_file_idx", "embs_pages_file_idx", "notes_body_file_idx",
+      "pages_att_file_file_idx", "pages_scan_file_idx", "rel_atts_file_file_idx", "work_events_data_file_idx",
+    ];
+    check("index: the lookup reads one in every table but the one with a list of files",
+      J([...read].sort()) === J(want), { read: [...read].sort() });
+    check("index: the table with a list of files is the one read whole", J(whole) === J(["rels"]), { whole });
+    check("index: none goes unread", J(exist.sort()) === J(want), { exist });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   }
@@ -256,6 +312,15 @@ function generate(genDir, persistence, store = "localDisk") {
   return join(genDir, "api");
 }
 
+/** The queries the emitted file store finds a key's holders with, a literal in
+ *  place of the key. */
+function lookupsOf(dir) {
+  const store = readFileSync(join(dir, "host/files.store.ts"), "utf8");
+  const drizzle = [...store.matchAll(/execute\(sql`([^`]+)`\)/g)].map((m) => m[1].replaceAll("${key}", "'k'"));
+  const mikro = [...store.matchAll(/execute\(("(?:[^"\\]|\\.)*")/g)].map((m) => JSON.parse(m[1]).replaceAll("?::text", "'k'::text"));
+  return [...drizzle, ...mikro];
+}
+
 /** The checks on the drizzle build, in process over PGlite: all of them on a local
  *  disk, then what a download answers on S3. */
 export async function runFileAccessChecks() {
@@ -289,12 +354,14 @@ async function onDrizzle(store, body) {
   try {
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
-    writeFileSync(entry, entrySource(generate(genDir, "drizzle", store)));
+    const dir = generate(genDir, "drizzle", store);
+    writeFileSync(entry, entrySource(dir));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     const booted = await (await import(pathToFileURL(bundle).href)).boot();
     db = booted.db;
     stop = booted.stop;
     return await body({
+      lookups: lookupsOf(dir),
       call: (path, init) => booted.app.fetch(new Request(`http://x${path}`, init)),
       query: (text, params) => db.query(text, params),
     });
@@ -333,6 +400,7 @@ export async function runFileAccessChecksOnMikroorm({ databaseUrl, port }) {
     await client.connect();
     return await fileAccessChecks({
       persistence: "mikroorm",
+      lookups: lookupsOf(dir),
       call: (path, init) => fetch(`http://127.0.0.1:${port}${path}`, init),
       query: (text, params) => client.query(text, params),
     });

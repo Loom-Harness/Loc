@@ -43,9 +43,10 @@ import { reasonPhrase, wireStatus } from "../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { lines } from "../../util/code-builder.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
-import { spellMarkers } from "../_imports/symbol.js";
-import { jsGlobal, tsImportSlot } from "../_imports/ts.js";
+import { ref, spellMarkers } from "../_imports/symbol.js";
+import { jsGlobal, refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { camelId, DOMAIN_NAMES, opGetById, opList, SCHEMA_NAMES } from "../_symbols/plan.js";
+import { aggregateWireName, aggregateWireRef } from "./aggregate-wire-names.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
 import { instanceLocal } from "./instance-names.js";
@@ -57,6 +58,7 @@ import {
   repositoryModule,
   routesModule,
 } from "./layout.js";
+import { openRepository } from "./open-repository.js";
 import { ownHandle } from "./own-handle.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { renderTsExpr } from "./render-expr.js";
@@ -72,6 +74,7 @@ import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
+const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
 
 /** The `<Base> = Concrete | …` discriminated-union type (TS structural union
  *  of the concrete domain classes). Lives in `domain/<base>.ts`.  `layout`
@@ -186,7 +189,6 @@ export function buildBaseReaderFile(
   concretes: EnrichedAggregateIR[],
   ctx: EnrichedBoundedContextIR,
   read: PolymorphicRead,
-  masked: ReadonlySet<string>,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
 ): string {
@@ -229,7 +231,9 @@ export function buildBaseReaderFile(
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
     `  constructor(db: ${DB}, events: ${TT.DomainEventDispatcher}) {`,
     `    this.db = ${ownHandle(database)};`,
-    ...concretes.map((c) => `    this.${repoField(c.name)} = new ${repoCtor(c.name)}(db, events);`),
+    ...concretes.map(
+      (c) => `    this.${repoField(c.name)} = ${openRepository(repoCtor(c.name), "db", "events")};`,
+    ),
     `  }`,
     "",
     `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${base.name} | null> {`,
@@ -252,7 +256,6 @@ export function buildBaseReaderFile(
     `  }`,
     "",
     ...mergedReadLines(base, concretes, projectionFindNames(base, ctx)),
-    ...toWireLines(base, read, masked),
     "",
     `  private async hydrate(rows: (typeof schema.${table}.$inferSelect)[]): Promise<${base.name}[]> {`,
     ...childLoaded.flatMap((c) => [
@@ -307,30 +310,35 @@ export function buildBaseReaderFile(
   );
 }
 
-/** `toWire(<base>)` — the row's tagged wire body: `{ type: "<Concrete>", …the
- *  concrete's own wire fields }`, the tagged-union shape (docs/payloads.md).
- *  A concrete in `masked` serializes through its own `toWireMasked` under the
- *  caller's principal, so the base read redacts exactly what that concrete's
- *  own read does. */
-function toWireLines(
+/** `<base>.wire.ts` — the serializer of a polymorphic row: the concrete's own
+ *  wire under its tag, the tagged-union shape (docs/payloads.md).
+ *
+ *    export function vehicleWire(root: Vehicle) {
+ *      if (root instanceof Car) return wireArm("Car", carWire(root));
+ *      …
+ *    }
+ *
+ *  A concrete in `masked` redacts under the caller's principal, so the base read
+ *  hides exactly what that concrete's own read does. */
+export function buildBaseWireFile(
   base: EnrichedAggregateIR,
   read: PolymorphicRead,
   masked: ReadonlySet<string>,
-): string[] {
-  const param = masked.size > 0 ? `, currentUser: ${TT.User} | null = null` : "";
+): string {
+  const param = masked.size > 0 ? `, currentUser: ${TT.User} | null` : "";
+  const arm = ref(tsNamed(NODE_MODULES.wire, "wireArm"));
   const instance = instanceLocal(base);
-  return [
-    `  toWire(${instance}: ${base.name}${param}): unknown {`,
+  return lines(
+    "// Auto-generated.  Do not edit by hand.",
+    `export function ${aggregateWireName(base.name)}(${instance}: ${refType(tsNamed(aggregateModule(base.name), base.name))}${param}) {`,
     ...read.variants.map((v) => {
-      const repo = `this.${repoField(v.aggregate)}`;
-      const wire = masked.has(v.aggregate)
-        ? `${repo}.toWireMasked(${instance}, currentUser)`
-        : `${repo}.toWire(${instance})`;
-      return `    if (${instance} instanceof ${v.aggregate}) return { type: ${JSON.stringify(v.tag)}, ...(${wire} as object) };`;
+      const wire = `${aggregateWireRef(v.aggregate)}(${instance}${masked.has(v.aggregate) ? ", currentUser" : ""})`;
+      return `  if (${instance} instanceof ${ref(tsNamed(aggregateModule(v.aggregate), v.aggregate))}) return ${arm}(${JSON.stringify(v.tag)}, ${wire});`;
     }),
-    `    throw new Error("unknown ${base.name} subtype");`,
-    `  }`,
-  ];
+    `  throw new Error("unknown ${base.name} subtype");`,
+    "}",
+    "",
+  );
 }
 
 /** The read-only `<Base>Repository` for a TPC (`ownTable`) hierarchy.
@@ -344,8 +352,6 @@ export function buildTpcBaseReaderFile(
   base: EnrichedAggregateIR,
   concretes: EnrichedAggregateIR[],
   ctx: EnrichedBoundedContextIR,
-  read: PolymorphicRead,
-  masked: ReadonlySet<string>,
   persistence: "drizzle" | "mikroorm" = "drizzle",
 ): string {
   const mikro = persistence === "mikroorm";
@@ -360,7 +366,9 @@ export function buildTpcBaseReaderFile(
     `export class ${base.name}Repository {`,
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
     `  constructor(db: ${DB}, events: ${TT.DomainEventDispatcher}) {`,
-    ...concretes.map((c) => `    this.${repoField(c.name)} = new ${repoCtor(c.name)}(db, events);`),
+    ...concretes.map(
+      (c) => `    this.${repoField(c.name)} = ${openRepository(repoCtor(c.name), "db", "events")};`,
+    ),
     `  }`,
     "",
     `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${base.name} | null> {`,
@@ -388,7 +396,6 @@ export function buildTpcBaseReaderFile(
     `  }`,
     "",
     ...mergedReadLines(base, concretes, projectionFindNames(base, ctx)),
-    ...toWireLines(base, read, masked),
     `}`,
   );
   return lines(
@@ -425,7 +432,6 @@ export function buildMikroBaseReaderFile(
   concretes: EnrichedAggregateIR[],
   ctx: EnrichedBoundedContextIR,
   read: PolymorphicRead,
-  masked: ReadonlySet<string>,
 ): string {
   const rootRow = rowClassOf(base.name);
   const orderBy = `{ ${read.order.map((t) => `${t.field}: ${JSON.stringify(t.direction)}`).join(", ")} }`;
@@ -461,7 +467,9 @@ export function buildMikroBaseReaderFile(
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
     `  constructor(em: ${TT.EntityManager}, events: ${TT.DomainEventDispatcher}) {`,
     `    this.em = em;`,
-    ...concretes.map((c) => `    this.${repoField(c.name)} = new ${repoCtor(c.name)}(em, events);`),
+    ...concretes.map(
+      (c) => `    this.${repoField(c.name)} = ${openRepository(repoCtor(c.name), "em", "events")};`,
+    ),
     `  }`,
     "",
     `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${base.name} | null> {`,
@@ -485,7 +493,6 @@ export function buildMikroBaseReaderFile(
     `  }`,
     "",
     ...mergedReadLines(base, concretes, projectionFindNames(base, ctx)),
-    ...toWireLines(base, read, masked),
     "",
     `  private async hydrate(rows: ${rootRow}[]): Promise<${base.name}[]> {`,
     ...childLoaded.flatMap((c) => [
@@ -602,7 +609,7 @@ export function buildBaseRoutesFile(
           ...handlerHead,
           `      const params = c.req.valid("query");`,
           `      const result = await repo.findPage(params.page, params.pageSize);`,
-          `      return c.json({ ...result, items: result.items.map((r) => repo.toWire(r${wireArgs})) } as z.infer<typeof ${SCHEMA_NAMES.paged(base.name)}>, 200);`,
+          `      return ${kit("answer")}(c, ${kit("wirePage")}(result, (r) => ${aggregateWireRef(B)}(r${wireArgs})), 200);`,
           `    },`,
           `  );`,
           "",
@@ -689,7 +696,7 @@ function byIdRouteLines(
     `      const { id } = c.req.valid("param");`,
     `      const found = await repo.findById(${T.Ids}.${B}Id(id));`,
     `      if (!found) ${tsNotFoundThrow(B, "id")}`,
-    `      return c.json(repo.toWire(found${wireArgs}) as z.infer<typeof ${SCHEMA_NAMES.response(B)}>, 200);`,
+    `      return ${kit("answer")}(c, ${aggregateWireRef(B)}(found${wireArgs}), 200);`,
     `    },`,
     `  );`,
     "",
@@ -698,5 +705,5 @@ function byIdRouteLines(
 
 /** The `createApp` mount line for a routed polymorphic read. */
 export function baseRoutesMount(base: EnrichedAggregateIR): string {
-  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${N.stem(base.name)}Routes(new ${base.name}Repository(db, events)));`;
+  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${N.stem(base.name)}Routes(${openRepository(`${base.name}Repository`, "db", "events")}));`;
 }

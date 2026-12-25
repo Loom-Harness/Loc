@@ -268,7 +268,9 @@ function adoptPageMenuMeta(defaults: readonly NavSectionVM[], ui: UiIR): NavSect
       }
       target.entries.push(keyed);
       if (page && metaSection && target.label === metaSection && !target.labelKey) {
-        target.labelKey = messageKey(pageKeyPrefix(ui, page), "menu.section", metaSection);
+        target.labelKey =
+          menuMetaIdentityKey(page, "section") ??
+          messageKey(pageKeyPrefix(ui, page), "menu.section", metaSection);
       }
     }
   }

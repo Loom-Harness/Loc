@@ -10,6 +10,8 @@
 //
 //   loom.history-read-placement — the read stands outside a queryHandler
 //       `let`.
+//   loom.history-read-unpaged   — a handler answers a whole trail where live
+//       targets alone serve it.
 //   loom.history-not-audited    — the aggregate keeps no trail: it has no
 //       change trail, or its response record leaves no field to diff.
 //   loom.audit-history-closed   — a context keeps a trail, and no `policy`
@@ -25,9 +27,13 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { backendPlatformNames } from "../../../platform/metadata.js";
+import { servedByLiveTargets } from "../../../platform/reads-through-apis.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
+import { pagedReturn } from "../../stdlib/generics.js";
 import type {
   BoundedContextIR,
+  DeclaredSystemIR,
   ProjectionIR,
   TypeIR,
   WorkflowStmtIR,
@@ -41,6 +47,7 @@ import { forEachContextExpr } from "../../util/model-exprs.js";
 import { wholeTableAggregates } from "../../util/projection-aggregate.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+import { mountedUis } from "./ui-framework-checks.js";
 
 /** The primitives a query string carries as one scalar — the set the derived
  *  projection route checks. */
@@ -95,6 +102,46 @@ function projectionReadMisfit(
   return undefined;
 }
 
+/** `loom.history-read-unpaged`: a queryHandler that answers a whole audit trail
+ *  in a context live targets alone serve.  A trail grows with every command, so
+ *  it is read a page at a time; a frozen backend or ui keeps the list it was
+ *  frozen with (`servedByLiveTargets`, which the `handlers` macro asks too). */
+export function validateUnpagedHistoryReads(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+  for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
+    const lists = (ctx.queryHandlers ?? []).filter(
+      (h) =>
+        h.returnType?.kind === "array" &&
+        h.returnType.element.kind === "primitive" &&
+        h.returnType.element.name === "AuditEntry",
+    );
+    if (lists.length === 0) continue;
+    const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx.name));
+    const backends = hosts.filter((d) => backendPlatformNames().includes(d.platform));
+    const readers = sys.deployables.filter(
+      (d) => backends.includes(d) || backends.some((b) => b.name === d.targetName),
+    );
+    const live = servedByLiveTargets({
+      backends: backends.map((d) => d.platform),
+      uis: readers.flatMap((d) =>
+        mountedUis(sys, d).map(({ ui }) => ({
+          platform: d.platform,
+          framework: ui.framework,
+          design: d.design,
+        })),
+      ),
+    });
+    if (!live) continue;
+    for (const h of lists)
+      diags.push({
+        severity: "error",
+        code: "loom.history-read-unpaged",
+        message: diagMessage("loom.history-read-unpaged", { handler: h.name }),
+        source: `${ctx.name}/${h.name}`,
+        origin: ctx.origin,
+      });
+  }
+}
+
 /** A trail is recorded that nobody can read: closed is the safe default, but a
  *  history route that refuses every caller is rarely meant. */
 export function validateTrailReadable(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
@@ -127,17 +174,13 @@ export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnosti
     for (const top of body) walkWorkflowStmtsDeep(top, visit);
   };
 
-  // An `AuditEntry[]` return needs the entry record, which a backend emits
+  // An `AuditEntry` return needs the entry record, which a backend emits
   // beside the history route of a change-audited aggregate in this context.
   const keepsTrail = ctx.repositories.some((r) => r.historyFind);
   for (const h of ctx.queryHandlers ?? []) {
     const rt = h.returnType;
-    if (
-      !keepsTrail &&
-      rt?.kind === "array" &&
-      rt.element.kind === "primitive" &&
-      rt.element.name === "AuditEntry"
-    )
+    const row = rt?.kind === "array" ? rt.element : rt ? pagedReturn(rt)?.arg : undefined;
+    if (!keepsTrail && row?.kind === "primitive" && row.name === "AuditEntry")
       diags.push({
         severity: "error",
         code: "loom.audit-entry-position",
