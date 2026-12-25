@@ -34,7 +34,7 @@ system AuthSys {
 
       workflow CancelOrderRequest {
         create(order: Order id) requires currentUser.role == admin {
-          send CancelOrderCommand { id: order }
+          send CancelOrder { id: order }
         }
       }
     }

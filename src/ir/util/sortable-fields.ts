@@ -14,8 +14,8 @@
 //
 // Shared across every backend's route/repo emitter, so the accepted sort keys
 // agree across backends.  The scaffolded SERVER-paged list page marks only these
-// columns `sortable:` — the macro runs on the AST, so it carries an AST-side twin
-// (`serverSortable` in src/macros/stdlib/scaffold/_body-builders.ts), pinned
+// columns `sortable:` — the macro runs on the AST, so it reads an AST-side twin
+// (`serverSortable` in src/language/server-sortable.ts), pinned
 // equal to this list by test/macro/scaffold-sortable-allowlist.test.ts.  Change
 // one, change both; never widen this list to match a frontend — that is the leak.
 

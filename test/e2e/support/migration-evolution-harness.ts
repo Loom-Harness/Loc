@@ -84,6 +84,7 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 // names locally, so the `hasDocker()` call below was an unresolved identifier
 // (TS2304, and a ReferenceError on the docker-absent path).
 import { hasDocker, requireDocker } from "./docker-probe.js";
+import { listedRows } from "./listed-rows.js";
 
 export { hasDocker, requireDocker };
 
@@ -2508,7 +2509,7 @@ export async function runProjectionFillEvolutionGate(
     const read = async (): Promise<unknown> => {
       const r = await fetch(`${base}/api/projections/order_board`);
       expect(r.status, `board: ${await r.clone().text()}`).toBe(200);
-      return r.json();
+      return listedRows(await r.json());
     };
     const board = await read();
     await app?.stop();

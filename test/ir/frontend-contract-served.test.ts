@@ -24,9 +24,7 @@ async function ids(api: string): Promise<string[]> {
 
 describe("frontend contract operations", () => {
   it("leaves out what a hand-written api does not route", async () => {
-    expect(await ids(`{ route GET "/flow/{id}" send Flows.GetFlowByIdQuery }`)).toEqual([
-      "getFlowById",
-    ]);
+    expect(await ids(`{ route GET "/flow/{id}" send Flows.GetFlowById }`)).toEqual(["getFlowById"]);
   });
 
   it("keeps the list read a written route names at its own path", async () => {

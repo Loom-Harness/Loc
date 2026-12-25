@@ -44,7 +44,7 @@ describe("loom.workflow-param-unused", () => {
     const msgs = await unused(`
     workflow file {
       create(reference: string, notes: string) {
-        send CreateClaimCommand { reference: reference, note: "n" }
+        send CreateClaim { reference: reference, note: "n" }
       }
     }`);
     expect(msgs).toHaveLength(1);
@@ -60,7 +60,7 @@ describe("loom.workflow-param-unused", () => {
       await unused(`
     workflow file {
       create(reference: string, note: string) {
-        send CreateClaimCommand { reference: reference, note: note }
+        send CreateClaim { reference: reference, note: note }
       }
     }`),
     ).toEqual([]);
@@ -73,7 +73,7 @@ describe("loom.workflow-param-unused", () => {
     payload Receipt { note: string }
     workflow file {
       create(reference: string, note: string): Receipt {
-        send CreateClaimCommand { reference: reference, note: "n" }
+        send CreateClaim { reference: reference, note: "n" }
         return Receipt { note: note }
       }
     }`),
@@ -90,7 +90,7 @@ describe("loom.workflow-param-unused", () => {
     workflow file {
       create(reference: string) {
         if let c = Claim.find(Open) {
-          send RetagClaimCommand { id: c.id, r: reference }
+          send RetagClaim { id: c.id, r: reference }
         }
       }
     }`),

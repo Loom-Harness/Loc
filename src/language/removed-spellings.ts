@@ -66,6 +66,11 @@ const SPELLINGS: readonly Spelling[] = [
     message: () => diagMessage("loom.removed-menu", {}),
   },
   {
+    code: "loom.removed-ui-api-param",
+    pattern: /\b(?<word>api)\s+(?<name>\w+)\s*:\s*(?<api>\w+)/dg,
+    message: (g) => diagMessage("loom.removed-ui-api-param", { name: g.name, api: g.api }),
+  },
+  {
     code: "loom.removed-ui-channel",
     pattern: /\b(?<word>channel)\s+(?<name>\w+)\s*:\s*(?<ctx>\w+)\s*\.\s*\w+/dg,
     message: (g) => diagMessage("loom.removed-ui-channel", { name: g.name, ctx: g.ctx }),

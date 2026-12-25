@@ -348,24 +348,30 @@
       "method": "GET",
       "path": "/api/projections/trail",
       "status": 200,
-      "body": [
-        {
-          "changes": 2,
-          "lastAfter": 6,
-          "lastBefore": 5,
-          "lastRevision": 4,
-          "opened": 1,
-          "order": "<uuid>"
-        },
-        {
-          "changes": 1,
-          "lastAfter": 1,
-          "lastBefore": 1,
-          "lastRevision": 1,
-          "opened": 1,
-          "order": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "changes": 2,
+            "lastAfter": 6,
+            "lastBefore": 5,
+            "lastRevision": 4,
+            "opened": 1,
+            "order": "<uuid>"
+          },
+          {
+            "changes": 1,
+            "lastAfter": 1,
+            "lastBefore": 1,
+            "lastRevision": 1,
+            "opened": 1,
+            "order": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 27,

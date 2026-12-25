@@ -16,10 +16,12 @@
 
 import { describe, expect, it } from "vitest";
 import { plural, snake } from "../../src/util/naming.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
-const DDD = (agg: string, field: string) => `
+const DDD = (agg: string, field: string) =>
+  bindUiApis(`
   system Demo {
     subdomain Sales {
       context Store has handlers {
@@ -27,9 +29,7 @@ const DDD = (agg: string, field: string) => `
       }
     }
     api StoreApi has routes(of: Sales)
-    ui App has scaffold(aggregates: [${agg}], api: [StoreApi]) {
-      api Store: StoreApi
-    }
+    ui App has scaffold(aggregates: [${agg}], api: [StoreApi]) { }
     deployable api {
       platform: node
       contexts: [Store]
@@ -40,11 +40,11 @@ const DDD = (agg: string, field: string) => `
       platform: web
       design: mantine
       targets: api
-      ui: App { Store: api }
+      ui: App
       port: 3001
     }
   }
-`;
+`);
 
 async function areaOfList(agg: string, field: string): Promise<string[]> {
   const loom = await buildLoomModel(withPlurals(DDD(agg, field)));

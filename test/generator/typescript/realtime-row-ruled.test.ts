@@ -6,12 +6,14 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModelUnchecked } from "../../_helpers/ir.js";
 
 const model = (
   opts: { rule?: boolean; toast?: string; projection?: string; platform?: string } = {},
-) => `
+) =>
+  bindUiApis(`
 system Shop {
   roles { customer }
   user { id: string  tenantId: string  role: string  customerId: string }
@@ -51,7 +53,7 @@ system Shop {
     auth: required
   }
   deployable web { platform: web design: shadcn  targets: api  ui: Web  port: 3001 }
-}`;
+}`);
 
 /** The frame the generated stream writes for `event`, run from the emitted
  *  `http/realtime.ts` (its SSE route cut off: the frame is the subject). */

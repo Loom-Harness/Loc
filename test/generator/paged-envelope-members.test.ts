@@ -19,6 +19,7 @@
 // is that they AGREE, and a per-frontend copy is exactly how they drift.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
@@ -28,11 +29,13 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 const hostFor = (framework: string): string =>
   framework === "feliz" || framework === "flutter" ? framework : "web";
 
-/** A list page reading `rows.total` beside a `Table` over the same binding.
+/** A list page reading `rows.total` beside its rows, over the same binding.
  *  `explicitPaged` picks the two modes apart: with the flag the binding is the
  *  envelope (the scaffold's shape, `rows: rows.items`); without it the binding
- *  is auto-unwrapped to the row array (the hand-written shape, `rows: rows`). */
-const sys = (framework: string, explicitPaged: boolean): string => `
+ *  is unwrapped to the row array, which a `For` iterates (a `Table` declares its
+ *  pager, so it binds the envelope). */
+const sys = (framework: string, explicitPaged: boolean): string =>
+  bindUiApis(`
 system S {
   subdomain Sales {
     context Orders has handlers {
@@ -43,24 +46,27 @@ system S {
   storage pg { type: postgres }
   ui WebApp {
     framework: ${framework}
-    api Sales: SalesApi
     page ProductList {
       route: "/products"
       body: QueryView {
-        of: Sales.Product.all,${explicitPaged ? "\n        paged: true," : ""}
+        of: SalesApi.Product.all,${explicitPaged ? "\n        paged: true," : ""}
         data: rows => Stack {
           Text { rows.page }, Text { rows.pageSize },
           Text { rows.total }, Text { rows.totalPages },
-          Table { rows: rows${explicitPaged ? ".items" : ""}, Column { "Name", o => Text { o.name } } }
+          ${
+            explicitPaged
+              ? 'Table { rows: rows.items, Column { "Name", o => Text { o.name } } }'
+              : "For { each: rows, o => Text { o.name } }"
+          }
         }
       }
     }
   }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-  deployable web { platform: ${hostFor(framework)}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api } }
+  deployable web { platform: ${hostFor(framework)}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp }
 }
-`;
+`);
 
 /** The emitted page source for `framework`.  Located by CONTENT rather than by
  *  path: the six frontends disagree about where a page lands (`pages/x.tsx`, a

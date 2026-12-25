@@ -417,13 +417,20 @@ export const messages = {
     `argument silently DROPPED: no search box, no narrowing, and the bound state field left ` +
     `unread.  Remove the \`filter:\` on this frontend, or render the ui through one of the ` +
     `frameworks that supports it (react / vue / svelte / angular / feliz / flutter).`,
+  // src/language/validators/builder-call.ts
+  "loom.table-paged-read": (p: { read: unknown; rows: unknown }) =>
+    `\`${p.read}\` answers one page of rows, and this \`Table\` has no pager, so the rows after ` +
+    `the first page cannot be reached.  Write the paged form: declare page state, pass it to the ` +
+    `read, add \`paged: true\` to the \`QueryView\`, and give the table ` +
+    `\`rows: ${p.rows}.items, page: pageNum, serverPaged: true, totalPages: ${p.rows}.totalPages\`.`,
+  "loom.table-paged-read#filter": (p: { read: unknown }) =>
+    `\`${p.read}\` answers one page of rows, so \`filter:\` would search that page only, and the ` +
+    `rows after it cannot be reached.  Drop \`filter:\` and page the table (\`serverPaged: true\`), ` +
+    `or read a query that takes the search text as a parameter.`,
   "loom.table-filter-server-paged": (p: { where: unknown; filter: unknown }) =>
     `\`Table { filter: ${p.filter} }\` is a CLIENT-side filter, but this table is server-paged ` +
-    `(\`serverPaged: true\`) — its rows are one page the server already chose, so filtering them ` +
-    `in the browser would narrow that page rather than the result set.  The walker drops the ` +
-    `argument rather than lie about it.  Note that the simplest hand-written paged table becomes ` +
-    `server-paged automatically (the auto-paged rewrite), so \`filter:\` needs an explicitly ` +
-    `client-paged table — or a find parameter the read passes to the server.`,
+    `(\`serverPaged: true\`): it would search one page, not the result set.  Drop \`filter:\`, or ` +
+    `read a query that takes the search text as a parameter.`,
   "loom.modal-controlled-op-form-unsupported": (p: {
     where: unknown;
     framework: unknown;

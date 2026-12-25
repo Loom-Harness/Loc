@@ -29,7 +29,7 @@ system Acme {
       }
       workflow shipOrder {
         create(orderId: Order id) {
-          send ShipOrderCommand { id: orderId }
+          send ShipOrder { id: orderId }
         }
       }
     }

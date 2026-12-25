@@ -29,7 +29,7 @@ const src = (platform: string) => `
 system X {
   user { id: string  technicianId: Technician id?  boss: Technician id }
   auth { enforcement: opt, oidc { issuer: env("I") clientId: env("C") } }
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     valueObject Price { amount: decimal  currency: string }
     aggregate Technician has crud { fullName: string  derived display: string = fullName }
     aggregate WorkOrder has crud { technicianId: Technician id?  priority: int  cost: Price  derived display: string = "wo" }

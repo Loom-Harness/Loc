@@ -94,7 +94,13 @@
       "method": "GET",
       "path": "/api/workflows/remind/instances",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 7,

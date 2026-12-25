@@ -6,9 +6,11 @@
 // `.value`.  Without `auth: ui` (or without a gate) the page is byte-identical.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const SYS = (opts: { authUi: boolean; gate: string }) => `
+const SYS = (opts: { authUi: boolean; gate: string }) =>
+  bindUiApis(`
 system Helpdesk {
   roles { agent }
   user { id: string role: string }
@@ -35,7 +37,7 @@ system Helpdesk {
   }
   deployable web { platform: web design: vuetify targets: api ui: WebApp port: 3001${opts.authUi ? " auth: ui" : ""} }
 }
-`;
+`);
 
 describe("vue page requires gate", () => {
   it("rejects a currentUser gate when the frontend has no auth: ui (the silent drop is closed)", async () => {

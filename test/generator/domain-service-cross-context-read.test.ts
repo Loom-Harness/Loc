@@ -40,10 +40,10 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SRC = (platform: string) => `
 system Shop {
   subdomain Sales {
-    context Billing {
+    context Billing has handlers {
       aggregate Customer { name: string  unique (name) }
     }
-    context Ordering {
+    context Ordering has handlers {
       aggregate Order { ref: string }
       domainService Naming {
         operation isFree(r: string): bool {

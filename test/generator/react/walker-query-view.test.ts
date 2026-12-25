@@ -8,7 +8,7 @@
 //
 // What this test pins:
 //   1. The `of:` query expression flows through the walker's hook
-//      detection so `Sales.Order.all` lifts to a `useAllOrders()`
+//      detection so `SalesApi.Order.all` lifts to a `useAllOrders()`
 //      hook decl + import and the four branches reference the
 //      hook variable.
 //   2. Each branch (loading / error / empty / data) walks
@@ -20,6 +20,7 @@
 //   4. Plain (non-lambda) `data:` bodies render unchanged.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import {
   generateSystemFiles,
   generateSystemFilesUnchecked,
@@ -28,7 +29,8 @@ import {
 
 const buildAndGenerate = generateSystemFiles;
 
-const ordersListBody = (queryViewBody: string) => `
+const ordersListBody = (queryViewBody: string) =>
+  bindUiApis(`
   system S {
     api SalesApi has routes(of: Sales)
     subdomain Sales {
@@ -41,37 +43,33 @@ const ordersListBody = (queryViewBody: string) => `
       }
     }
     ui WebApp {
-      api Sales: SalesApi
       page OrdersList { route: "/orders"  body: ${queryViewBody} }
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: SalesApi, port: 3000 }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+    deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
 
 language Domain { term Order { plural: Orders } }
-`;
+`);
 
 describe("QueryView macro", () => {
   it("auto-injects the hook for `of:` and references it in all four branches", async () => {
     const files = await buildAndGenerate(
       ordersListBody(`QueryView {
-        of:      Sales.Order.all,
+        of:      SalesApi.Order.all,
+        paged:   true,
         loading: Skeleton { count: 5 },
         error:   Alert { "Couldn't load" },
         empty:   Empty { "No orders yet." },
-        data:    rows => Table { rows: rows, Column { "ID", o => o.id } }
+        data:    rows => Table { rows: rows.items, Column { "ID", o => o.id } }
       }`),
     );
     const tsx = files.get("web/src/pages/orders-list.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/import \{ useOrderList \} from "\.\.\/api\/order"/);
-    // `.all` is paged, and a bare `Table` over a paged read is auto-upgraded to
-    // server paging — so the hook carries the page/sort bag the pager drives.
-    expect(tsx).toMatch(
-      /const orders = useOrderList\(\{ page: pageNum, pageSize: \d+, sort: sortKey, dir: sortDir \}\)/,
-    );
+    expect(tsx).toContain("const orders = useOrderList()");
     expect(tsx).toMatch(/\{ orders\.isLoading && \(/);
     expect(tsx).toMatch(/\{ orders\.isError && \(/);
     expect(tsx).toMatch(/\{ orders\.data && orders\.data\.items\.length === 0 && \(/);
@@ -81,7 +79,7 @@ describe("QueryView macro", () => {
   it("loading branch renders the supplied loading body (Skeleton)", async () => {
     const files = await buildAndGenerate(
       ordersListBody(`QueryView {
-        of:      Sales.Order.all,
+        of:      SalesApi.Order.all,
         loading: Skeleton { count: 5 },
         error:   Alert { "err" },
         empty:   Empty { "none" },
@@ -97,19 +95,20 @@ describe("QueryView macro", () => {
   it("data: lambda rebinds its param to the query's `.data` inside the branch", async () => {
     const files = await buildAndGenerate(
       ordersListBody(`QueryView {
-        of:      Sales.Order.all,
+        of:      SalesApi.Order.all,
+        paged:   true,
         loading: Skeleton {},
         error:   Alert { "err" },
         empty:   Empty { "none" },
         data:    rows => Table {
-          rows: rows,
+          rows: rows.items,
           Column { "ID",     o => o.id },
           Column { "Status", o => Badge { o.status } }
         }
       }`),
     );
     const tsx = files.get("web/src/pages/orders-list.tsx")!;
-    // `rows` in `Table { rows: rows, ... }` resolves to `orders.data`.
+    // `rows` in `Table { rows: rows.items, ... }` resolves to `orders.data`.
     expect(tsx).toMatch(
       /orders\.data && orders\.data\.items\.length > 0 && \([\s\S]*orders\.data\.items\.map\(\(row\) => \(/,
     );
@@ -124,7 +123,7 @@ describe("QueryView macro", () => {
       ordersListBody(`Stack {
         Heading { "Orders" },
         QueryView {
-          of:      Sales.Order.all,
+          of:      SalesApi.Order.all,
           loading: Skeleton {},
           error:   Alert { "err" },
           empty:   Empty { "none" },
@@ -143,20 +142,20 @@ describe("QueryView macro", () => {
   // `.all` is `paged<T>` by default (M-T2.6), so its `.data` is the envelope
   // `{items, page, pageSize, total, totalPages}`.  A hand-written QueryView is
   // AUTO-paged: the `data:` binding unwraps to `.items` so the body's
-  // `Table { rows: rows }` keeps iterating records — which used to put every
+  // `For { each: rows }` keeps iterating records — which used to put every
   // metadata member one level too deep (`.data.items.total`: `undefined` at
   // runtime, TS2339 at build).  The rows and the metadata come off different
   // levels of the same envelope, and both have to be right at once.
   it("auto-paged: `rows.total` resolves against the ENVELOPE while the rows stay the array", async () => {
     const files = await buildAndGenerate(
       ordersListBody(`QueryView {
-        of:      Sales.Order.all,
+        of:      SalesApi.Order.all,
         loading: Skeleton {},
         error:   Alert { "err" },
         empty:   Empty { "none" },
         data:    rows => Stack {
           Text { rows.total },
-          Table { rows: rows, Column { "ID", o => o.id } }
+          For { each: rows, o => Text { o.id } }
         }
       }`),
     );
@@ -164,7 +163,7 @@ describe("QueryView macro", () => {
     expect(tsx).toContain("{orders.data.total}");
     expect(tsx).not.toContain("orders.data.items.total");
     // The unwrap the metadata read is threading around is still in force.
-    expect(tsx).toMatch(/orders\.data\.items\.map\(\(row\) => \(/);
+    expect(tsx).toMatch(/orders\.data\.items\.map\(\(o, oIdx\) => \(/);
   });
 
   // `rows.page` is absent on purpose: `page` is a reserved keyword, so the
@@ -174,7 +173,7 @@ describe("QueryView macro", () => {
   it("auto-paged: every spellable metadata member re-roots, `items` does NOT", async () => {
     const files = await buildAndGenerate(
       ordersListBody(`QueryView {
-        of:      Sales.Order.all,
+        of:      SalesApi.Order.all,
         loading: Skeleton {},
         error:   Alert { "err" },
         empty:   Empty { "none" },
@@ -196,7 +195,7 @@ describe("QueryView macro", () => {
   it("auto-paged: `rows.items` is refused — the binding is already the row array", async () => {
     const { errors } = await parseString(
       ordersListBody(`QueryView {
-        of:      Sales.Order.all,
+        of:      SalesApi.Order.all,
         loading: Skeleton {},
         error:   Alert { "err" },
         empty:   Empty { "none" },
@@ -209,7 +208,7 @@ describe("QueryView macro", () => {
   it("explicit `paged: true`: the binding is already the envelope, so metadata reads pass straight through", async () => {
     const files = await buildAndGenerate(
       ordersListBody(`QueryView {
-        of:      Sales.Order.all,
+        of:      SalesApi.Order.all,
         paged:   true,
         loading: Skeleton {},
         error:   Alert { "err" },
@@ -232,14 +231,14 @@ describe("QueryView macro", () => {
   it("a nested QueryView reusing the param name shadows the outer paged binding", async () => {
     const files = await buildAndGenerate(
       ordersListBody(`QueryView {
-        of:      Sales.Order.all,
+        of:      SalesApi.Order.all,
         loading: Skeleton {},
         error:   Alert { "err" },
         empty:   Empty { "none" },
         data:    rows => Stack {
           Text { rows.total },
           QueryView {
-            of:      Sales.Order.byId(id),
+            of:      SalesApi.Order.byId(id),
             single:  true,
             loading: Skeleton {},
             error:   Alert { "err" },
@@ -265,7 +264,7 @@ describe("QueryView macro", () => {
   it("a byId query takes single-record semantics without a `single:` flag", async () => {
     const files = await buildAndGenerate(
       ordersListBody(`QueryView {
-        of:      Sales.Order.byId(id),
+        of:      SalesApi.Order.byId(id),
         loading: Skeleton {},
         error:   Alert { "err" },
         empty:   Empty { "none" },

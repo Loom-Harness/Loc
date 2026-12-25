@@ -4,10 +4,12 @@
 // frontends read.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 // A frozen pack's page names the aggregate; a page no frozen pack renders calls the api.
-const system = (designs: string[]) => `
+const system = (designs: string[]) =>
+  bindUiApis(`
 system S {
   subdomain D { context C has handlers {
     valueObject Row { customerId: Customer id  qty: int }
@@ -32,7 +34,7 @@ system S {
 language Domain {
   term Order { plural: Orders }
   term Customer { plural: Customers }
-}`;
+}`);
 
 /** The entries that label a reference field, of the system or one app. */
 async function labels(designs: string[], file = "contracts/messages.en.json") {

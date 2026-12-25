@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
@@ -46,10 +47,10 @@ system Sales {
   resource cState { for: C, kind: state, use: loomDb, shape: { Order: document } }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: SalesApi,
-    ui: SalesUi, port: 4000
+    ui: SalesUi { SalesApi: phoenixApp }, port: 4000
   }
   deployable web {
-    platform: web design: mantine, targets: phoenixApp, ui: SalesWeb, port: 3000
+    platform: web design: mantine, targets: phoenixApp, ui: SalesWeb { SalesApi: phoenixApp }, port: 3000
   }
 }
 `;
@@ -60,7 +61,6 @@ const filterUi = (name: string): string => `  ui ${name} {
     // nothing, and loom.ui-read-unresolved refuses the model — before that
     // gate this fixture emitted undefined into the page while
     // ddd generate system reported success.
-    api ShopApi: ShopApi
     page Listing {
       route: "/listing"
       state { q: string = "" }
@@ -77,10 +77,9 @@ const filterUi = (name: string): string => `  ui ${name} {
   }
 `;
 
-/** A hand-written page with `Table { filter: q }` over a plain-array read —
- *  the shape `auto-paged-table.ts` leaves alone (it upgrades a table over a
- *  PAGED read, not over an array), so the filter reaches the walker. */
-const FILTER_SRC = `
+/** A hand-written page with `Table { filter: q }` over a plain-array read:
+ *  a client-side table, so the filter reaches the walker. */
+const FILTER_SRC = bindUiApis(`
 system Shop {
   subdomain M {
     context C has handlers {
@@ -96,13 +95,13 @@ ${filterUi("ShopUi")}${filterUi("ShopWeb")}  storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb, shape: { Product: document } }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: ShopApi,
-    ui: ShopUi { ShopApi: phoenixApp }, port: 4000
+    ui: ShopUi, port: 4000
   }
   deployable web {
-    platform: web design: mantine, targets: phoenixApp, ui: ShopWeb { ShopApi: phoenixApp }, port: 3000
+    platform: web design: mantine, targets: phoenixApp, ui: ShopWeb, port: 3000
   }
 }
-`;
+`);
 
 /** Scaffolded list over a PAGED `all` — the server leg, unchanged. */
 const SERVER_SRC = `
@@ -121,7 +120,7 @@ system Depot {
   resource cState { for: C, kind: state, use: loomDb }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DepotApi,
-    ui: DepotUi, port: 4000
+    ui: DepotUi { DepotApi: phoenixApp }, port: 4000
   }
 }
 `;

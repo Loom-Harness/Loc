@@ -10,9 +10,11 @@
 // the control nor its import.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const SYSTEM = (framework: string, design: string, authUi: boolean) => `
+const SYSTEM = (framework: string, design: string, authUi: boolean) =>
+  bindUiApis(`
 system Helpdesk {
   user { id: string role: string }
   auth {
@@ -32,7 +34,7 @@ system Helpdesk {
   ui WebApp has scaffold(subdomains: [Support], api: [SupportApi]) { framework: ${framework} }
   deployable web { platform: web targets: api ui: WebApp port: 3001 design: "${design}"${authUi ? " auth: ui" : ""} }
 }
-`;
+`);
 
 interface Case {
   framework: string;

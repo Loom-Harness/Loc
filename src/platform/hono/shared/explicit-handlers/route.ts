@@ -41,10 +41,12 @@ import {
   pagedRunSortColumns,
   pagedRunSortDefault,
   requirePagedRunStmt,
+  returnedListRead,
 } from "../../../../ir/util/paged-run.js";
 import { type RoutedParamSource, routedParamBindings } from "../../../../ir/util/routed-handler.js";
 import { commandMiddlewareLines } from "../command-entry.js";
 import { answeredPage, answerLines, answerSchema } from "../handler-answer.js";
+import { pagedListCall, pagedListSchema } from "../paged-list-route.js";
 import {
   requiredParam,
   SORT_DIR_ZOD,
@@ -87,7 +89,8 @@ function emitPagedRunHandler(
   // (synthCriterion) statement — the shape enrich synthesized the paged FIND
   // for.  Locate it to recover the repo/aggregate + the paged find method name
   // (`retrievalName` = `findAllBy<Criterion>`) + the criterion args.
-  const run = stream ? undefined : requirePagedRunStmt(h, ctx.name);
+  const list = returnedListRead(h);
+  const run = stream || list ? undefined : requirePagedRunStmt(h, ctx.name);
   // Each param's wire slots, from the shared binding: path tokens stay path
   // params; every other slot (a flat param, or a field of a `query` record
   // param) rides the query string beside the pagination controls.
@@ -137,7 +140,7 @@ function emitPagedRunHandler(
       ? ref(tsNamed(NODE_MODULES.entityHistory, HISTORY_PAGE_SCHEMA))
       : undefined;
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()")} } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (list && pagedListSchema(list, h.returnType, ctx)) ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()")} } } },`,
   );
   out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);
@@ -205,6 +208,13 @@ function emitPagedRunHandler(
       `  },`,
       `);`,
     );
+    return out;
+  }
+  if (list) {
+    const call = pagedListCall(list, h.returnType, ctx, wireVar, (e) =>
+      renderExprWithParams(e, paramExprs, "this"),
+    );
+    out.push(`    const result = ${call};`, ...answerLines("result", 200), `  },`, `);`);
     return out;
   }
   if (stream) {

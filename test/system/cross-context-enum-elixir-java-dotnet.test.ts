@@ -24,11 +24,11 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string): string => `
 system R {
   subdomain S {
-    context A {
+    context A has handlers {
       published enum Kind { Fire, Theft }
       aggregate Pol has crud { name: string derived display: string = name }
     }
-    context B {
+    context B has handlers {
       aggregate Clm has crud {
         kind: A.Kind
         title: string

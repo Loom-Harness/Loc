@@ -438,8 +438,24 @@ export const messages = {
   // express the statement.  Before this they were bare `TODO(flutter
   // full-parity)` comments with no code and no sentinel.
   // ----------------------------------------------------------------------
+  "loom.instance-read-unpaged": (p: { handler: unknown; workflow: unknown; row: unknown }) =>
+    `queryHandler '${p.handler}' answers every instance of workflow '${p.workflow}' at once, a list that grows with every start. Declare it \`: ${p.row} paged\`: the body stays as it is, and its route answers \`{ items, page, pageSize, total, totalPages }\`.`,
+  "loom.projection-read-unpaged": (p: { handler: unknown; projection: unknown; row: unknown }) =>
+    `queryHandler '${p.handler}' answers every row of projection '${p.projection}' at once, a list that grows with its source. Declare it \`: ${p.row} paged\`: the body stays as it is, and its route answers \`{ items, page, pageSize, total, totalPages }\`.`,
+  "loom.instance-read-unpaged#computed": (p: { handler: unknown; workflow: unknown }) =>
+    `queryHandler '${p.handler}' loads every instance of workflow '${p.workflow}' to compute its answer, and their number grows with every start. For one instance read \`${p.workflow}.instance(key)\`; for a count or a sum declare a projection that computes it in the database (\`from ${p.workflow} as w select total = count()\`) and read that with \`get()\`.`,
+  "loom.projection-read-unpaged#computed": (p: {
+    handler: unknown;
+    projection: unknown;
+    folded: boolean;
+  }) =>
+    `queryHandler '${p.handler}' loads every row of projection '${p.projection}' to compute its answer, and their number grows with its source. ${
+      p.folded
+        ? `For one row read \`${p.projection}.get(key)\``
+        : "For one row load the aggregate it comes from"
+    }; for a count or a sum declare a projection that computes it in the database (\`select total = count()\`) and read that with \`get()\`.`,
   "loom.paged-query-handler-shape": (p: { name: unknown; hint: unknown }) =>
-    `queryHandler '${p.name}' returns a \`paged\` envelope, but its body is not a supported paged shape (\`let r = <Aggregate>.all(<Criterion | Retrieval>(args)); return r\`, or \`let r = <Aggregate>.all(); return r\` for every row), so no backend can generate it. ${p.hint}`,
+    `queryHandler '${p.name}' returns a \`paged\` envelope, but its body is not a supported paged shape (\`let r = <Aggregate>.all(<Criterion | Retrieval>(args)); return r\`, \`let r = <Aggregate>.all(); return r\` for every row, or a \`<Projection>.all()\` or \`<Workflow>.instances()\` returned the same way), so no backend can generate it. ${p.hint}`,
   "loom.paged-list-unsupported": (p: { name: unknown; aggName: unknown }) =>
     `queryHandler '${p.name}' pages every '${p.aggName}' with \`<Aggregate>.all()\`, but '${p.aggName}' is not a single-table relational aggregate, so its list read is not paged in SQL. Page a criterion or a named retrieval instead.`,
   "loom.paged-query-handler-shape#sorted-retrieval-shape": (p: {

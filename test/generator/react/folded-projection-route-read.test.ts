@@ -21,7 +21,7 @@ system P {
         placed: int
         on(e: OrderPlaced) { placed := placed + 1 }
       }
-      queryHandler boardRows(): OrderBoard[] {
+      queryHandler boardRows(): OrderBoard paged {
         let rows = OrderBoard.all()
         return rows
       }
@@ -33,7 +33,6 @@ system P {
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   ui Web {
-    api Sales: SalesApi
     page Board {
       route: "/board"
       use rows = SalesApi.boardRows()
@@ -41,7 +40,7 @@ system P {
     }
   }
   deployable d { platform: node contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 }
-  deployable web { platform: web design: shadcn targets: d ui: Web { Sales: d } port: 3001 }
+  deployable web { platform: web design: shadcn targets: d ui: Web { SalesApi: d } port: 3001 }
 }
 `;
 
@@ -53,6 +52,6 @@ describe("a route read of a folded projection on React", () => {
     expect(projections).not.toContain("useOrderBoard");
     const routes = files.get("web/src/api/routes.ts")!;
     expect(routes).toContain('import { OrderBoardResponse } from "./projections";');
-    expect(routes).toContain("z.array(OrderBoardResponse).parse(response)");
+    expect(routes).toContain("items: z.array(OrderBoardResponse)");
   });
 });

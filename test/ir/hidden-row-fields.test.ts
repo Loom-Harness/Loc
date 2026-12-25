@@ -80,6 +80,7 @@ describe("a field no read answers", () => {
   it("cannot be named by the record an instance is answered as", async () => {
     const context = `workflow Watch { noteId: Note id  heard: string secret  loud: int internal
         create(r: Rung) by r.note { heard := r.tone  loud := 1 } }
+      response NoteResponse { text: string }
       response WatchInstance { noteId: Note id  heard: string  loud: int }
       queryHandler Q(note: Note id): WatchInstance { let w = Watch.instance(note)  return w }`;
     const { model: ast, errors } = await parseString(

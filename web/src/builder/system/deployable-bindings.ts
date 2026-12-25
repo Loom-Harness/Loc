@@ -1,12 +1,13 @@
 import { AstUtils, CstUtils, GrammarUtils, type AstNode, type CstNode } from "langium";
-import type { Deployable, Model } from "../../../../src/language/generated/ast.js";
+import { isSystem, isUi, type Deployable, type Model } from "../../../../src/language/generated/ast.js";
+import { uiClauseFor } from "../../../../src/language/ui-apis.js";
 import { parseDdd } from "../parse";
-import { applyEdits, ifParses } from "../edit-engine";
+import { applyEdits, ifParses, type TextEdit } from "../edit-engine";
 
 // ---------------------------------------------------------------------------
 // Deployable composition bindings — the multi-valued / single references a
 // deployable carries: `contexts:`, `dataSources:`, `serves:`, `targets:`, and
-// the sugar `ui:`.
+// `ui:`.
 //
 // Each setter is a NARROW SPLICE over the clause it edits: rewrite just the ref
 // tokens, drop just the clause's own line, or append one new clause line before
@@ -15,10 +16,9 @@ import { applyEdits, ifParses } from "../edit-engine";
 // comment handling — so every comment inside the deployable was deleted on any
 // binding edit, and the clause order was re-canonicalised.
 //
-// The advanced `ui: W { … }` compose form stays the text editor's job —
-// `uiKind` reports it so the UI hides the picker — but `setDeployableUi` is now
-// non-destructive if it is called anyway: it retargets the ui NAME in place and
-// leaves the param-binding block alone, and refuses (null) to clear it.
+// A `ui:` clause binds every api the ui names to the backend it is generated
+// against (`ui: Web { SalesApi: api }`), so repointing the ui or the `targets:`
+// writes the whole clause again.
 // ---------------------------------------------------------------------------
 
 function nodeNames(ast: Model, type: string): string[] {
@@ -57,18 +57,11 @@ export function deployableServes(node: AstNode): string[] {
 export function deployableTargets(node: AstNode): string | null {
   return asDeployable(node)?.targets?.$refText ?? null;
 }
-/** "sugar" → editable single ui ref; "compose" → advanced (text-only);
- *  "none" → no ui binding. */
-export function uiKind(node: AstNode): "sugar" | "compose" | "none" {
-  const d = asDeployable(node);
-  if (!d) return "none";
-  if (d.uiCompose) return "compose";
-  return d.uiSugar ? "sugar" : "none";
-}
 export function deployableUi(node: AstNode): string | null {
   // `ref` is absent on a partially-recovered AST (`ui ` with nothing after it),
   // so the whole chain stays optional.
-  return asDeployable(node)?.uiSugar?.ref?.$refText ?? null;
+  const d = asDeployable(node);
+  return (d?.uiSugar ?? d?.uiCompose)?.ref?.$refText ?? null;
 }
 
 // --- mutating ops (parse → locate → narrow splice → re-parse) --------------
@@ -197,6 +190,19 @@ export function setDeployableServes(source: string, name: string, apis: string[]
   return setRefList(source, name, { prop: "serves", keyword: "serves", bracketed: true }, apis);
 }
 
+/** The edit that writes `d`'s `ui:` clause for `ui` over the one it has. */
+function uiClauseEdit(d: Deployable, ui: string, backend?: string): TextEdit | null {
+  const clause = (d.uiSugar ?? d.uiCompose)?.$cstNode;
+  if (!clause) return null;
+  const end = clause.end - (/\s*,$/.exec(clause.text)?.[0].length ?? 0);
+  return { offset: clause.offset, end, newText: uiClause(d, ui, backend) };
+}
+
+function uiClause(d: Deployable, name: string, backend?: string): string {
+  const ui = AstUtils.getContainerOfType(d, isSystem)?.members.filter(isUi).find((u) => u.name === name);
+  return ui ? uiClauseFor(d, ui, backend) : `ui: ${name}`;
+}
+
 export function setDeployableTargets(source: string, name: string, target: string | null): string | null {
   const d = locate(source, name);
   const cst = d?.$cstNode;
@@ -204,7 +210,14 @@ export function setDeployableTargets(source: string, name: string, target: strin
   const node = GrammarUtils.findNodeForProperty(cst, "targets");
   if (target) {
     if (!node) return insertClause(source, cst, `targets: ${target}`);
-    return ifParses(applyEdits(source, [{ offset: node.offset, end: node.end, newText: target }]));
+    const ui = d.uiCompose?.ref?.$refText;
+    const rebound = ui ? uiClauseEdit(d, ui, target) : null;
+    return ifParses(
+      applyEdits(source, [
+        { offset: node.offset, end: node.end, newText: target },
+        ...(rebound ? [rebound] : []),
+      ]),
+    );
   }
   if (!node) return source;
   const kw = keywordBefore(cst, "targets", node.offset);
@@ -220,29 +233,15 @@ export function setDeployableUi(source: string, name: string, ui: string | null)
   const d = locate(source, name);
   const cst = d?.$cstNode;
   if (!d || !cst) return null;
-  // `ui: W { … }` carries per-param bindings the picker cannot express.  It is
-  // retargeted by rewriting the ui NAME only — the block survives — and a
-  // request to CLEAR it is refused rather than silently throwing the bindings
-  // away (the text editor owns that edit).
-  const compose = d.uiCompose?.$cstNode;
-  if (compose) {
-    if (!ui) return null;
-    const node = GrammarUtils.findNodeForProperty(compose, "ref");
-    if (!node) return null;
-    return ifParses(applyEdits(source, [{ offset: node.offset, end: node.end, newText: ui }]));
+  const clause = (d.uiSugar ?? d.uiCompose)?.$cstNode;
+  if (!clause) return ui ? insertClause(source, cst, uiClause(d, ui)) : source;
+  if (!ui) {
+    return ifParses(
+      applyEdits(source, [
+        { offset: swallowLine(source, clause.offset), end: swallowComma(source, clause.end), newText: "" },
+      ]),
+    );
   }
-  const sugar = d.uiSugar?.$cstNode;
-  if (sugar) {
-    if (!ui) {
-      return ifParses(
-        applyEdits(source, [
-          { offset: swallowLine(source, sugar.offset), end: swallowComma(source, sugar.end), newText: "" },
-        ]),
-      );
-    }
-    const node = GrammarUtils.findNodeForProperty(sugar, "ref");
-    if (!node) return null;
-    return ifParses(applyEdits(source, [{ offset: node.offset, end: node.end, newText: ui }]));
-  }
-  return ui ? insertClause(source, cst, `ui: ${ui}`) : source;
+  const edit = uiClauseEdit(d, ui);
+  return edit && ifParses(applyEdits(source, [edit]));
 }

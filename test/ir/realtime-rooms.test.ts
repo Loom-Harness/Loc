@@ -17,6 +17,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { BoundedContextIR, SystemIR } from "../../src/ir/types/loom-ir.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../src/ir/util/realtime-rooms.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { theSystem } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -59,7 +60,6 @@ system RelayGate {
   resource reportsSt { for: Reports, kind: state, use: primary }${channelBinding}
   api ReportsApi has routes(of: Reporting)
   ui WebApp {
-    api Reports: ReportsApi
     on Orders.OrderPlaced(e) { toast("order placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
@@ -70,7 +70,7 @@ system RelayGate {
     serves: ReportsApi
     port: 3000
   }
-  deployable webApp { platform: web design: mantine targets: backend ui: WebApp { Reports: backend } port: 3001 }
+  deployable webApp { platform: web design: mantine targets: backend ui: WebApp port: 3001 }
 }
 `;
 }
@@ -109,7 +109,7 @@ describe("relay obligation gate (`loom.relay-target-not-subscribed`)", () => {
 
 function tenantSys(backendPlatform: string): string {
   const dataSources = backendPlatform === "elixir" ? "" : " dataSources: [coreSt, acctSt]";
-  return `
+  return bindUiApis(`
 system TenantRt {
   user { id: guid  tenantId: string }
   subdomain Core {
@@ -135,7 +135,7 @@ system TenantRt {
     auth: required tenant: user.tenantId
   }
 }
-`;
+`);
 }
 
 describe("realtime rooms parity (`loom.realtime-tenant-broadcast` retired)", () => {

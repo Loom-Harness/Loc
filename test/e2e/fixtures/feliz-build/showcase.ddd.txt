@@ -57,7 +57,7 @@ system Storefront {
       workflow renameProduct {
         create(sku: string, label: string) {
           precondition sku != ""
-          send CreateCategoryCommand { name: label }
+          send CreateCategory { name: label }
         }
       }
       // Realtime toast (channels.md Part I).  Carried here because the
@@ -109,7 +109,6 @@ system Storefront {
   resource catState { for: Cat, kind: state, use: db }
 
   ui WebApp {
-    api Shop: ShopApi
     // Realtime handler — depth-1 and depth-2 member reads plus a
     // refetch, so the emitted subscription carries both the `payload`
     // decode and the `toastField` helper.
@@ -203,7 +202,7 @@ system Storefront {
       body: Stack {
         Heading { "Products", level: 1 },
         QueryView {
-          of:      Shop.Product.all,
+          of:      ShopApi.Product.all,
           loading: Text { "Loading…" },
           error:   Text { "Failed to load" },
           empty:   Text { "No products yet." },
@@ -226,7 +225,7 @@ system Storefront {
       body: Stack {
         Heading { "Product table", level: 1 },
         QueryView {
-          of:      Shop.Product.all,
+          of:      ShopApi.Product.all,
           loading: Text { "Loading…" },
           error:   Text { "Failed to load" },
           empty:   Text { "No products yet." },
@@ -256,7 +255,7 @@ system Storefront {
         // it reads the page `state` field the grid writes.
         Text { `Selected: {selectedIds.length}` },
         QueryView {
-          of:      Shop.Product.all,
+          of:      ShopApi.Product.all,
           loading: Text { "Loading…" },
           error:   Text { "Failed to load" },
           empty:   Text { "No products yet." },
@@ -287,7 +286,7 @@ system Storefront {
       body: Stack {
         Heading { "Insights", level: 1 },
         QueryView {
-          of:      Shop.CatalogSize,
+          of:      ShopApi.CatalogSize,
           loading: Text { "Loading…" },
           error:   Text { "Failed to load" },
           empty:   Text { "No data." },
@@ -304,13 +303,13 @@ system Storefront {
         // accessor's `float` coercion over int vs money).
         Chart {
           kind: "bar",
-          of:   Shop.StockByStatus,
+          of:   ShopApi.StockByStatus,
           x:    r => r.status,
           y:    r => r.stockValue
         },
         Chart {
           kind: "line",
-          of:   Shop.StockByStatus,
+          of:   ShopApi.StockByStatus,
           x:    r => r.status,
           y:    r => r.items
         },
@@ -344,7 +343,7 @@ system Storefront {
       // the non-success outcome (and, with no backend, the thrown/
       // non-2xx path the runtime smoke exercises → "unavailable").
       action reserveNow() {
-        match await Shop.Product.reserve() {
+        match await ShopApi.Product.reserve() {
           Product p => { reserveMsg := p.name }
           else      => { reserveMsg := "unavailable" }
         }
@@ -352,7 +351,7 @@ system Storefront {
       body: Stack {
         Heading { "Product", level: 1 },
         QueryView {
-          of:      Shop.Product.byId(id),
+          of:      ShopApi.Product.byId(id),
           single:  true,
           loading: Text { "Loading…" },
           error:   Text { "Failed to load" },
@@ -371,7 +370,7 @@ system Storefront {
   }
 
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 }
 }
 
 language Domain {

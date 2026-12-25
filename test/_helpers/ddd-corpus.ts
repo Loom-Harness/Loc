@@ -81,10 +81,15 @@ export function inlineDddDocuments(): InlineDoc[] {
     .trim()
     .split("\n")
     .filter(Boolean);
+  return files.flatMap((file) =>
+    inlineDocumentsOf(file, readFileSync(resolve(REPO_ROOT, file), "utf8")),
+  );
+}
+
+/** The whole `.ddd` documents in `src`, the text of the test file `file`. */
+export function inlineDocumentsOf(file: string, src: string): InlineDoc[] {
   const docs: InlineDoc[] = [];
-  for (const file of files) {
-    const src = readFileSync(resolve(REPO_ROOT, file), "utf8");
-    if (!src.includes("`")) continue;
+  if (src.includes("`")) {
     const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true);
     const visit = (node: ts.Node): void => {
       if (ts.isNoSubstitutionTemplateLiteral(node)) {

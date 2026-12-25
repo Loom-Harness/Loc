@@ -783,7 +783,7 @@ user { id: string  tenantId: string  email: string?  emailVerified: bool?  permi
 subdomain People {
   permissions { membersManage }
   tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers) }
-  context People {
+  context People has handlers {
     aggregate Org is optimisticallyConcurrent, has crud { name: string }
     aggregate Member is tenantOwned, optimisticallyConcurrent { }
     // …
@@ -1080,7 +1080,7 @@ aggregate Order is optimisticallyConcurrent {
 workflow closeOrder {
   orderRef: Order id
   create(e: Shipped) by e.order {
-    send FinishOrderCommand { id: e.order }   // its handler's gate runs against the system principal
+    send FinishOrder { id: e.order }   // its handler's gate runs against the system principal
   }
 }
 ```
@@ -1260,7 +1260,7 @@ workflow nightly {
   create(t: NightTick) by t.run {
     let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
-      with currentTenant = o.tenantId { send CreateReminderCommand { invoice: o.number } }
+      with currentTenant = o.tenantId { send CreateReminder { invoice: o.number } }
     }
   }
 }

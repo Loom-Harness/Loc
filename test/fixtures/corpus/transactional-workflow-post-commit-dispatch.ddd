@@ -73,9 +73,9 @@ system TransactionalWorkflowPostCommitDispatch {
       workflow debitOnce transactional {
         create(name: string, dst: Acct id) {
           if let s = Acct.find(Named(name)) {
-            send DebitAcctCommand { id: s.id, amount: 10, peer: dst }
+            send DebitAcct { id: s.id, amount: 10, peer: dst }
           }
-          send CreditAcctCommand { id: dst, amount: 10 }
+          send CreditAcct { id: dst, amount: 10 }
         }
       }
 
@@ -84,9 +84,9 @@ system TransactionalWorkflowPostCommitDispatch {
       workflow debitThenOverdraw transactional {
         create(name: string, dst: Acct id) {
           if let s = Acct.find(Named(name)) {
-            send DebitAcctCommand { id: s.id, amount: 10, peer: dst }
+            send DebitAcct { id: s.id, amount: 10, peer: dst }
           }
-          send DebitAcctCommand { id: dst, amount: 1000, peer: dst }
+          send DebitAcct { id: dst, amount: 1000, peer: dst }
         }
       }
     }

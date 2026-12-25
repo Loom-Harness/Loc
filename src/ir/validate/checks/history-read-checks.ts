@@ -30,11 +30,13 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { backendPlatformNames } from "../../../platform/metadata.js";
 import { servedByLiveTargets } from "../../../platform/reads-through-apis.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
+import { MEMBERSHIP_FEED_HANDLER } from "../../../util/principal.js";
 import { pagedReturn } from "../../stdlib/generics.js";
 import type {
   BoundedContextIR,
   DeclaredSystemIR,
   ProjectionIR,
+  QueryHandlerIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
@@ -44,6 +46,7 @@ import {
   isSingletonProjection,
 } from "../../types/loom-ir.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
+import { returnedListRead } from "../../util/paged-run.js";
 import { wholeTableAggregates } from "../../util/projection-aggregate.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -102,17 +105,76 @@ function projectionReadMisfit(
   return undefined;
 }
 
-/** `loom.history-read-unpaged`: a queryHandler that answers a whole audit trail
- *  in a context live targets alone serve.  A trail grows with every command, so
- *  it is read a page at a time; a frozen backend or ui keeps the list it was
+/** Every statement of a query handler, nested ones included. */
+function eachQueryStmt(h: QueryHandlerIR, visit: (s: WorkflowStmtIR) => void): void {
+  for (const top of h.statements) walkWorkflowStmtsDeep(top, visit);
+}
+
+type Refusal = Pick<LoomDiagnostic, "code" | "message" | "origin">;
+
+/** The refusals of a handler that reads a whole growing list for anything but
+ *  the page it answers: it answers the list, or computes from it. */
+function unpagedLists(h: QueryHandlerIR, ctx: BoundedContextIR): Refusal[] {
+  const rt = h.returnType;
+  // `loom.paged-query-handler-shape` keeps a paged handler to its one read.
+  if (rt && pagedReturn(rt)) return [];
+  // The caller's own memberships: one row per org they belong to, which the
+  // org switch reads whole.
+  if (h.name === MEMBERSHIP_FEED_HANDLER) return [];
+  const element = rt?.kind === "array" ? rt.element : undefined;
+  if (element?.kind === "primitive" && element.name === "AuditEntry")
+    return [
+      {
+        code: "loom.history-read-unpaged",
+        message: diagMessage("loom.history-read-unpaged", { handler: h.name }),
+      },
+    ];
+  const returned = element && returnedListRead(h);
+  const row = element?.kind === "entity" ? element.name : "<Row>";
+  const out: Refusal[] = [];
+  const visit = (s: WorkflowStmtIR): void => {
+    if (s.kind === "instance-let" && s.read.op === "all") {
+      const p = { handler: h.name, workflow: s.workflowName, row };
+      out.push({
+        code: "loom.instance-read-unpaged",
+        message:
+          s === returned
+            ? diagMessage("loom.instance-read-unpaged", p)
+            : diagMessage("loom.instance-read-unpaged#computed", p),
+        origin: s.origin,
+      });
+    }
+    if (s.kind === "projection-let" && s.read.op === "all" && !s.single) {
+      const p = { handler: h.name, projection: s.projectionName, row };
+      out.push({
+        code: "loom.projection-read-unpaged",
+        message:
+          s === returned
+            ? diagMessage("loom.projection-read-unpaged", p)
+            : diagMessage("loom.projection-read-unpaged#computed", {
+                ...p,
+                folded: (ctx.projections ?? []).some(
+                  (x) => x.name === s.projectionName && isMaterializedProjection(x),
+                ),
+              }),
+        origin: s.origin,
+      });
+    }
+  };
+  eachQueryStmt(h, visit);
+  return out;
+}
+
+/** `loom.history-read-unpaged`, `loom.instance-read-unpaged` and
+ *  `loom.projection-read-unpaged`: a queryHandler that answers a whole audit
+ *  trail, every instance of a workflow or every row of a projection, in a context
+ *  live targets alone serve.  Each grows without bound, so it is read a page at a
+ *  time; a frozen backend or ui keeps the list it was
  *  frozen with (`servedByLiveTargets`, which the `handlers` macro asks too). */
-export function validateUnpagedHistoryReads(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+export function validateUnpagedListReads(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
-    const lists = (ctx.queryHandlers ?? []).filter(
-      (h) =>
-        h.returnType?.kind === "array" &&
-        h.returnType.element.kind === "primitive" &&
-        h.returnType.element.name === "AuditEntry",
+    const lists = (ctx.queryHandlers ?? []).flatMap((h) =>
+      h.extern ? [] : unpagedLists(h, ctx).map((found) => ({ h, found })),
     );
     if (lists.length === 0) continue;
     const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx.name));
@@ -131,13 +193,13 @@ export function validateUnpagedHistoryReads(sys: DeclaredSystemIR, diags: LoomDi
       ),
     });
     if (!live) continue;
-    for (const h of lists)
+    for (const { h, found } of lists)
       diags.push({
         severity: "error",
-        code: "loom.history-read-unpaged",
-        message: diagMessage("loom.history-read-unpaged", { handler: h.name }),
+        code: found.code,
+        message: found.message,
         source: `${ctx.name}/${h.name}`,
-        origin: ctx.origin,
+        origin: found.origin ?? ctx.origin,
       });
   }
 }
@@ -193,7 +255,7 @@ export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnosti
       });
   }
   for (const h of ctx.queryHandlers ?? []) {
-    each(h.statements, (s) => {
+    eachQueryStmt(h, (s) => {
       if (s.kind !== "history-let") return;
       const repo = ctx.repositories.find((r) => r.name === s.repoName);
       if (repo?.historyFind) return;
@@ -211,7 +273,7 @@ export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnosti
     });
   }
   for (const h of ctx.queryHandlers ?? []) {
-    each(h.statements, (s) => {
+    eachQueryStmt(h, (s) => {
       if (s.kind !== "instance-let") return;
       const wf = ctx.workflows.find((w) => w.name === s.workflowName);
       if (wf?.instanceWireShape) return;
@@ -228,7 +290,7 @@ export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnosti
     });
   }
   for (const h of ctx.queryHandlers ?? []) {
-    each(h.statements, (s) => {
+    eachQueryStmt(h, (s) => {
       if (s.kind !== "projection-let") return;
       const p = (ctx.projections ?? []).find((x) => x.name === s.projectionName);
       const reason = p ? projectionReadMisfit(p, s) : undefined;

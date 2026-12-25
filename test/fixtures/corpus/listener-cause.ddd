@@ -70,8 +70,8 @@ system ListenerCause {
 
       workflow FileThenLeave {
         create(order: Order id, member: Member id) {
-          send FileOrderCommand { id: order }
-          send LeaveMemberCommand { id: member }
+          send FileOrder { id: order }
+          send LeaveMember { id: member }
         }
       }
 

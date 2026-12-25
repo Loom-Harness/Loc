@@ -20,7 +20,7 @@ system C {
   user { id: string  tenantId: string  role: string }
   subdomain Core {
     tenancy using Org
-    context Main {
+    context Main has handlers {
       aggregate Org is optimisticallyConcurrent, has crud { name: string }
       aggregate Plan is optimisticallyConcurrent, has crud { code: string }
       aggregate Note is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {

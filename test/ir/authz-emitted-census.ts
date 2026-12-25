@@ -1341,6 +1341,10 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
       label === `${n}projection` ||
       label === `${n}qp` ||
       label === `readquery${n}` ||
+      // The same read, one page of it.
+      label === `readquery${n}page` ||
+      label === `${n}page` ||
+      label === `${n}projectionpage` ||
       // A read port runs the `from` query of another database's projection.
       label === `${n}source` ||
       label === `run${n}` ||

@@ -21,7 +21,6 @@ system ProjectionRows {
   }
   api SalesApi has routes(of: Sales)
   ui Web {
-    api Q: SalesApi
     page P {
       route: "/p"
       title: "Refs"
@@ -33,7 +32,7 @@ system ProjectionRows {
   storage db { type: postgres }
   resource state { for: Quoting, kind: state, use: db }
   deployable api { platform: node  contexts: [Quoting]  dataSources: [state]  serves: SalesApi  port: 3000 }
-  deployable web { platform: web  targets: api  ui: Web { Q: api }  port: 3001  design: shadcn }
+  deployable web { platform: web  targets: api  ui: Web { SalesApi: api }  port: 3001  design: shadcn }
 }
 
 language Domain {

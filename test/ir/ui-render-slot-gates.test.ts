@@ -13,10 +13,11 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
 function system(pageBody: string, extra = ""): string {
-  return `
+  return bindUiApis(`
 system Shop {
   subdomain Catalog {
     context Stock has handlers {
@@ -49,7 +50,6 @@ system Shop {
     port: 8080
   }
   ui WebApp {
-    api Catalog: StockApi
     page Browse {
       route: "/browse"
       body: ${pageBody}
@@ -59,11 +59,11 @@ system Shop {
     platform: web
     design: mantine
     targets: api
-    ui: WebApp { Catalog: api }
+    ui: WebApp
     port: 3001
   }
 }
-`;
+`);
 }
 
 async function diags(pageBody: string, extra = ""): Promise<{ code: string; message: string }[]> {
@@ -143,7 +143,7 @@ describe("D4 — a `money` value in a slot that renders it as text", () => {
   // which is the same answer for an aggregate row and an available one here.
   it("rejects a money field off a PROJECTION row, not just an aggregate row", async () => {
     const ds = await diags(
-      `QueryView { of: Catalog.Totals, data: s => Stat { "Gross", s.gross } }`,
+      `QueryView { of: StockApi.Totals, data: s => Stat { "Gross", s.gross } }`,
     );
     expect(ds.map((d) => d.code)).toEqual(["loom.money-in-text-slot"]);
     // Named by the PROJECTION, which is what the author has to go and fix.
@@ -160,7 +160,7 @@ describe("D4 — a `money` value in a slot that renders it as text", () => {
   // into HEEx, for which Phoenix ships no `Phoenix.HTML.Safe` impl.
   //
   // TWO spellings are load-bearing in these two cases and neither is cosmetic:
-  // the `of:` goes through the API HANDLE (`Catalog.Item.all`), because
+  // the `of:` goes through the API HANDLE (`StockApi.Item.all`), because
   // `ofReadResultType` scans the chain's SUFFIXES for the aggregate and a bare
   // `Item.all` carries it as the chain HEAD; and `Items` declares an explicit
   // non-paged `find all(): Item[]`, because the auto-`findAll` is paged and
@@ -170,7 +170,7 @@ describe("D4 — a `money` value in a slot that renders it as text", () => {
 
   it("rejects a money read in a `Column` lambda, which the row scope never bound", async () => {
     const ds = await diags(
-      `QueryView { of: Catalog.Item.all, data: rows => Table { rows: rows, Column { "Price", i => Text { i.price } } } }`,
+      `QueryView { of: StockApi.Item.all, data: rows => Table { rows: rows, Column { "Price", i => Text { i.price } } } }`,
     );
     expect(ds.map((d) => d.code)).toEqual(["loom.money-in-text-slot"]);
     expect(ds[0]!.message).toContain("(`Item.price`)");
@@ -179,7 +179,7 @@ describe("D4 — a `money` value in a slot that renders it as text", () => {
   it("accepts `Money` in that same `Column` slot", async () => {
     expect(
       await diags(
-        `QueryView { of: Catalog.Item.all, data: rows => Table { rows: rows, Column { "Price", i => Money { i.price } } } }`,
+        `QueryView { of: StockApi.Item.all, data: rows => Table { rows: rows, Column { "Price", i => Money { i.price } } } }`,
       ),
     ).toEqual([]);
   });
@@ -188,14 +188,14 @@ describe("D4 — a `money` value in a slot that renders it as text", () => {
     // The control: a gate keyed on "a field off a projection row" rather than
     // on its TYPE would flag `rows: int` too.
     expect(
-      await diags(`QueryView { of: Catalog.Totals, data: s => Stat { "Rows", s.rows } }`),
+      await diags(`QueryView { of: StockApi.Totals, data: s => Stat { "Rows", s.rows } }`),
     ).toEqual([]);
   });
 
   it("accepts the documented fix on a projection row", async () => {
     expect(
       await diags(
-        `QueryView { of: Catalog.Totals, data: s => Stat { "Gross", Money { s.gross } } }`,
+        `QueryView { of: StockApi.Totals, data: s => Stat { "Gross", Money { s.gross } } }`,
       ),
     ).toEqual([]);
   });

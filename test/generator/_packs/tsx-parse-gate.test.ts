@@ -86,19 +86,18 @@ system X {
   api TicketApi has routes(of: S)
   ui Web has scaffold(subdomains: [S], api: [TicketApi]) {
     framework: react
-    api S: TicketApi
     page Dash {
       route: "/dash"
       body: Stack {
-        Chart { of: S.ByStatus, kind: "bar", x: r => r.st, y: r => r.tickets },
-        Chart { of: S.ByStatus, kind: "line", x: r => r.st, y: r => r.tickets }
+        Chart { of: TicketApi.ByStatus, kind: "bar", x: r => r.st, y: r => r.tickets },
+        Chart { of: TicketApi.ByStatus, kind: "line", x: r => r.st, y: r => r.tickets }
       }
     }
   }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
   deployable api { platform: node, contexts: [C], dataSources: [r], serves: TicketApi, port: 3000 }
-  deployable web { platform: web, targets: api, ui: Web { S: api }, design: ${design}, port: 3001 }
+  deployable web { platform: web, targets: api, ui: Web { TicketApi: api }, design: ${design}, port: 3001 }
 }
 `;
 }

@@ -53,8 +53,8 @@ system AllowedPlacement {
       workflow sweep {
         create(code: string) {
           let matched = Order.all(Coded(code), page: { offset: 0, limit: 100 })
-          for o in matched { send ReserveOrderCommand { id: o.id } }
-          if let hit = Order.find(ByCode(code)) { send ReserveOrderCommand { id: hit.id } }
+          for o in matched { send ReserveOrder { id: o.id } }
+          if let hit = Order.find(ByCode(code)) { send ReserveOrder { id: hit.id } }
           let verdict = Vetting.vet(code)
           match verdict {
             string s => { }
@@ -81,13 +81,12 @@ system AllowedPlacement {
   resource st { for: Shop, kind: state, use: primary }
 
   ui Console {
-    api Orders: A
     page OrderPage(id: Order id) {
       route: "/orders/:id"
       state { message: string = "" }
       // The effect form of `match` in its one legal home.
       action place() {
-        match await Orders.Order.place() {
+        match await A.Order.place() {
           Order o => { message := "placed" }
           NotAllowed e => { message := e.reason }
         }
@@ -97,7 +96,7 @@ system AllowedPlacement {
   }
 
   deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 4000 }
-  deployable web { platform: web design: mantine, targets: d, ui: Console { Orders: d }, port: 3000 }
+  deployable web { platform: web design: mantine, targets: d, ui: Console { A: d }, port: 3000 }
 }
 
 language Domain {

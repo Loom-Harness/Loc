@@ -28,11 +28,11 @@ system Sales {
       }
     }
   }
-  ui WebApp has scaffold(subdomains: [Sales]) { framework: angular, api Sales: SalesApi }
+  ui WebApp has scaffold(subdomains: [Sales]) { framework: angular, }
   storage db { type: postgres }
   resource st { for: Sales, kind: state, use: db }
   deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000 }
-  deployable web { platform: web targets: api ui: WebApp { Sales: api } design: spartanNg port: 3005 }
+  deployable web { platform: web targets: api ui: WebApp design: spartanNg port: 3005 }
 }
 
 language Domain {

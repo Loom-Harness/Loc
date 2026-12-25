@@ -46,7 +46,7 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
  *  enum, so it is the module the broken resolver aimed at. */
 const system = (framework: string | null, ownedByAggregate: boolean) => `system ClaimsSys {
   subdomain Claims {
-    context Claims {
+    context Claims has handlers {
       enum ClaimState { Filed, Approved }
       aggregate Agency has crud {
         name: string

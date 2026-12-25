@@ -26,7 +26,7 @@ const CORPUS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..
 const TWO_CONTEXTS = `
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud { status: string }
       published event OrderPlaced { order: Order id }
       published event OrderCancelled { order: Order id }
@@ -37,7 +37,7 @@ system Acme {
         on(e: OrderPlaced) { n += 1 }
       }
     }
-    context Billing {
+    context Billing has handlers {
       aggregate Invoice is optimisticallyConcurrent, has crud { orderRef: Orders.Order id }
       workflow Bill {
         orderId: Orders.Order id
@@ -60,7 +60,7 @@ system Acme {
 const SIBLING_HOST = `
 system SagaRedelivery {
   subdomain Catalog {
-    context Catalog {
+    context Catalog has handlers {
       aggregate Product is optimisticallyConcurrent, has crud {
         sku: string
         operation record() { emit ProductLogged { product: id } }
@@ -70,7 +70,7 @@ system SagaRedelivery {
     }
   }
   subdomain Admin {
-    context AdminFeed {
+    context AdminFeed has handlers {
       aggregate Note is optimisticallyConcurrent, has crud { text: string }
       projection Tally keyed by product {
         product: Catalog.Product id

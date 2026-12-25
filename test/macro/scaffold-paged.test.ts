@@ -59,15 +59,15 @@ const EXPLICIT = `
           status: string
         }
         criterion InRegion(rgn: string) of Order = region == rgn
-        query ListOrderByInRegionQuery { rgn: string }
-        queryHandler ListOrderByInRegion(query: ListOrderByInRegionQuery): Order paged {
+        query ListOrderByInRegion { rgn: string }
+        queryHandler ListOrderByInRegion(query: ListOrderByInRegion): Order paged {
           let r = Order.all(InRegion(query.rgn))
           return r
         }
       }
     }
     api SalesApi has routes(of: Sales) {
-      route GET "/orders/projections/in_region" send Sales.ListOrderByInRegionQuery
+      route GET "/orders/projections/in_region" send Sales.ListOrderByInRegion
     }
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
@@ -112,9 +112,9 @@ describe("pagedHandler — paged criterion read over run(criterion)", () => {
   it("builds the handler body as `let r = <Repo>.run(<Crit>(args))` + `return r`", async () => {
     const ctx = await parsedContext();
     const printed = printStructural(ctx);
-    expect(printed).toContain("query ListOrderByInRegionQuery {");
+    expect(printed).toContain("query ListOrderByInRegion {");
     expect(printed).toContain(
-      "queryHandler ListOrderByInRegion(query: ListOrderByInRegionQuery): Order paged",
+      "queryHandler ListOrderByInRegion(query: ListOrderByInRegion): Order paged",
     );
     expect(printed).toContain("let result = Orders.all(InRegion(query.rgn))");
     expect(printed).toContain("return r");
@@ -127,7 +127,7 @@ describe("pagedHandler — paged criterion read over run(criterion)", () => {
       .find((a) => a.name === "SalesApi") as Api;
     const printed = printStructural(api);
     expect(printed).toContain(
-      'route GET "/orders/projections/in_region" send Sales.ListOrderByInRegionQuery',
+      'route GET "/orders/projections/in_region" send Sales.ListOrderByInRegion',
     );
   });
 
@@ -202,14 +202,14 @@ const HAND_FORM = (platform: string): string =>
     platform,
     "",
     "",
-    `query ListOrderByTopInRegionQuery { rgn: string }
-        queryHandler ListOrderByTopInRegion(query: ListOrderByTopInRegionQuery): Order paged requires Staff() {
+    `query ListOrderByTopInRegion { rgn: string }
+        queryHandler ListOrderByTopInRegion(query: ListOrderByTopInRegion): Order paged requires Staff() {
           let r = Order.all(TopInRegion(query.rgn))
           return r
         }`,
   ).replace(
     "api SalesApi has routes(of: Sales) { }",
-    'api SalesApi has routes(of: Sales) { route GET "/orders/projections/top_in_region" send Sales.ListOrderByTopInRegionQuery }',
+    'api SalesApi has routes(of: Sales) { route GET "/orders/projections/top_in_region" send Sales.ListOrderByTopInRegion }',
   );
 
 const BACKENDS = ["node", "python", "java", "dotnet", "elixir"] as const;
@@ -246,7 +246,7 @@ describe("pagedHandler — over a retrieval, gated by `requires:`", () => {
       .filter(isBoundedContext)
       .find((c) => c.name === "Sales") as BoundedContext;
     expect(printStructural(ctx)).toMatch(
-      /queryHandler ListOrderByTopInRegion\(query: ListOrderByTopInRegionQuery\): Order paged requires Staff\(\) \{\s*let result = Orders\.all\(TopInRegion\(query\.rgn\)\)\s*return result/,
+      /queryHandler ListOrderByTopInRegion\(query: ListOrderByTopInRegion\): Order paged requires Staff\(\) \{\s*let result = Orders\.all\(TopInRegion\(query\.rgn\)\)\s*return result/,
     );
   });
 
@@ -254,7 +254,7 @@ describe("pagedHandler — over a retrieval, gated by `requires:`", () => {
     const { model } = await parseString(MACRO_FORM("node"), { validate: false });
     const api = [...AstUtils.streamAllContents(model)].filter(isApi)[0] as Api;
     expect(printStructural(api)).toContain(
-      'route GET "/orders/projections/top_in_region" send Sales.ListOrderByTopInRegionQuery',
+      'route GET "/orders/projections/top_in_region" send Sales.ListOrderByTopInRegion',
     );
   });
 

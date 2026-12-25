@@ -62,12 +62,18 @@
       "method": "GET",
       "path": "/api/projections/totals",
       "status": 200,
-      "body": [
-        {
-          "account": "<uuid>",
-          "total": "600000000000000.0000"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "account": "<uuid>",
+            "total": "600000000000000.0000"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,

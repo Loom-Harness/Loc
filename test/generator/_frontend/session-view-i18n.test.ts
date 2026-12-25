@@ -4,10 +4,12 @@
 // ships no translation runtime.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-const SYS = (framework: string, auth: string, heading: string) => `
+const SYS = (framework: string, auth: string, heading: string) =>
+  bindUiApis(`
 system Helpdesk {
   user { id: string  role: string }
   auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
@@ -23,14 +25,13 @@ system Helpdesk {
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: ${framework}
-    api Support: SupportApi
     page Home {
       route: "/"
       body: Stack { ${heading} }
     }
   }
-  deployable web { platform: web${designClauseFor(framework)} targets: api ui: WebApp { Support: api } port: 3001 ${auth} }
-}`;
+  deployable web { platform: web${designClauseFor(framework)} targets: api ui: WebApp port: 3001 ${auth} }
+}`);
 
 const TARGETS = [
   { framework: "react", gate: "web/src/auth/AuthGate.tsx", t: 'import { t } from "../i18n";' },
