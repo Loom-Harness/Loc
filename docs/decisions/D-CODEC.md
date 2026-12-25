@@ -1,5 +1,7 @@
 # D-CODEC — how a value is encoded on the wire, in a column, in memory and in a lineage comes from one IR fact
 
+**Reference:** [ch 04 § Numeric representation rules](../language-reference/04-type-system.md#numeric-representation-rules), [ch 04 § `money` — precise column, string on the wire](../language-reference/04-type-system.md#money--precise-column-string-on-the-wire), [ch 04 § `date` — a calendar day](../language-reference/04-type-system.md#date--a-calendar-day)
+
 **Status:** PINNED (encodes RS-4, RS-12, RS-24, RS-37, RS-38, RS-42,
 D-LONG-AVG-DEFAULTS, the owner ruling on #3527 and the four owner rulings on
 #3593; fact landed for #3593 item 5).

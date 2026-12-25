@@ -1,5 +1,7 @@
 # D-EXACT-PINS — generated project manifests pin every dependency to one exact version
 
+**Reference:** none — packaging of generated dependency manifests; nothing a model says or means
+
 **Status:** DECIDED (owner ruling 2026-10-21, M-T7.11); implemented by #3886.
 
 **Problem.** A range in a generated manifest (`^4.12.0`, `>=0.115,<1`, `~> 1.8`,

@@ -369,7 +369,7 @@ The headline references:
 
 | Doc | Contents |
 | --- | --- |
-| [`language.md`](docs/language.md) | Formal language reference &mdash; declarations, types, expressions, statements, validation rules, e2e test syntax. |
+| [`language-reference/`](docs/language-reference/README.md) | The language reference &mdash; every construct, with the code it generates. |
 | [`page-metamodel.md`](docs/page-metamodel.md) | The `ui` / `page` / `component` / `scaffold` surface and the closed walker-stdlib primitive set. |
 | [`architecture.md`](docs/architecture.md) | System-level composition &mdash; `module`, `deployable`, `api`, `storage`, `ui` and how they wire together. |
 | [`generators.md`](docs/generators.md) | Per-platform feature matrix &mdash; what each backend emits, file-by-file. |

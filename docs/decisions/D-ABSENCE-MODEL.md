@@ -1,5 +1,7 @@
 # D-ABSENCE-MODEL — "may be missing" has one type, `T?`; presence is the generated update's rule, not a type
 
+**Reference:** [ch 09 § `T or none` is `T?`](../language-reference/09-payloads-and-unions.md#t-or-none-is-t), [ch 04 § Options — `T?`](../language-reference/04-type-system.md#options--t), [ch 06 § `patch(…)` — a partial update](../language-reference/06-behavior-and-statements.md#patch--a-partial-update)
+
 **Status:** PINNED (owner rulings 2026-10-25 on #4108; parent #4120).
 
 **Question.** Loom had two shapes for one idea. `T?` was nullable, and `T option`

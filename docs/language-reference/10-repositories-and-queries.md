@@ -306,7 +306,7 @@ end
 
 ## The queryable subset
 
-A `criterion` body (and a `retrieval` `where`, a `projection` `where`, a capability `filter`) is **not** a general expression — it must lower to SQL. The oracle `firstNonQueryableNode` admits exactly: comparisons (`== != < <= > >=`), `&& || !`, parenthesised groups, `this.<column>` (or the projection alias `o.<column>`) and one-level `this.<vo>.<sub>` flattened value-object refs (a whole value object — `this.<vo> == v`, `this.<vo> == null`, or one nested in a value object, `this.<vo>.<inner> == v` — is refused: it is stored as its fields, not one column), `currentUser.<field>`, parameter refs, literals and enum values, a named `criterion` reference, membership over a reference collection (`this.<refColl>.contains(x)` — an `EXISTS` subquery), and the bool-returning queryable intrinsics with the **column as receiver** (`this.path.startsWith(p)` → a prefix filter). Everything richer is rejected — lambdas, collection projections (`.count` / `.first`), arithmetic, value-object construction, calls, ternaries, `match`, conversions, and column-vs-column comparisons.
+A `criterion` body (and a `retrieval` `where`, a `projection` `where`, a capability `filter`) is **not** a general expression — it must lower to SQL. The oracle `firstNonQueryableNode` admits exactly: comparisons (`== != < <= > >=`), `&& || !`, parenthesised groups, `this.<column>` (or the projection alias `o.<column>`) and one-level `this.<vo>.<sub>` flattened value-object refs (a whole value object — `this.<vo> == v`, `this.<vo> == null`, or one nested in a value object, `this.<vo>.<inner> == v` — is refused: it is stored as its fields, not one column), `currentUser.<field>`, parameter refs, literals and enum values, a named `criterion` reference, membership over a reference collection (`this.<refColl>.contains(x)` — a subquery on the join table), and the bool-returning queryable intrinsics with the **column as receiver** (`this.path.startsWith(p)` → a prefix filter). Everything richer is rejected — lambdas, collection projections (`.count` / `.first`), arithmetic, value-object construction, calls, ternaries, `match`, conversions, and column-vs-column comparisons.
 
 ```ddd
 // rejected: `.count` on a list is a projection needing a subquery
@@ -324,6 +324,28 @@ parameter refs, literals.
 Sibling codes: `loom.criterion-not-selectable`, the `loom.retrieval-where-*` twins and `loom.projection-where-not-queryable` for the other positions. There is no per-backend escape hatch: rejecting at the IR layer means no backend silently emits broken SQL, and every relational adapter lowers the same subset.
 
 The oracle comes in two halves, because a predicate and a value are different questions. `firstNonQueryableNode` asks "could this node reach SQL at all", which is right for a comparison OPERAND. `firstNonQueryablePredicate` (same file) asks the PREDICATE question: every leaf must TEST a column — a comparison with a column-rooted operand, a bare boolean column (`this.active`, `this.flags.active`), a `.contains(<value>)` membership, a bool-returning queryable intrinsic (`this.path.startsWith(p)`), or an authorization sentinel — combined with `&&` / `||` / `!`. So `where true`, `where f` (a `bool` parameter), `where currentUser.isAdmin` and `where 1 == 1` are refused: every relational lowerer's output vocabulary is `<fn>(<column>, <value>)`, with no bare-value position for them to land in.
+
+A column the queries filter on with no covering index is listed under `Suggestions:` (`loom.index-suggestion`); it never affects the exit code.
+
+### Comparing against a nullable value
+
+A comparison against a nullable value (a `currentUser` claim declared `T?`, or a criterion parameter typed `T?`) is null-aware on every backend. With `v` null, `this.col == v` matches the rows whose `col` is `NULL`, `!=` matches the rows where it is not, and an ordering (`<`, `>`, …) matches no row. An absent principal stays fail-closed.
+
+```ddd
+// matches the unassigned orders for a principal with no technicianId
+criterion Mine of WorkOrder = this.technicianId == currentUser.technicianId
+```
+
+::: tabs backend
+== node
+```ts
+const mineCriterion = () => (requireCurrentUser().technicianId == null ? isNull(schema.orders.technicianId) : eq(schema.orders.technicianId, requireCurrentUser().technicianId!));
+```
+== elixir
+```elixir
+where: ((^(not is_nil(current_user) and is_nil(current_user.technician_id)) and is_nil(record.technician_id)) or record.technician_id == type(^(current_user && current_user.technician_id), record.technician_id))
+```
+::: end
 
 ## `exists` — quantifying over another aggregate
 
@@ -403,6 +425,8 @@ The rules:
 ## Return shapes
 
 A single-row read is `T` (`getById`, `getBy` — a miss answers the standard ProblemDetails 404) or `T?` (`findById`, `findBy`, `find(C)`). A list read is `T[]` (`findAll`, `run`) or the `paged` envelope `{ items, page, pageSize, total, totalPages }` — the implicit `all` of a plain relational aggregate, `run` with `page:`, and a paged `queryHandler`.
+
+The implicit `all` is served at `GET /<slug>`, so every aggregate has a list route and every frontend a list page. It answers a bare array instead of the envelope for an event-sourced aggregate, a `shape: document` or `shape: embedded` aggregate and an `ownTable` (TPC) subtype, whose rows do not page in SQL. A `sharedTable` subtype pages. A `policy { read T requires … }` line [gates it](#gating-a-read--policy--read-x-requires--) like every other read of `T`.
 
 A paged read auto-gains `page`/`pageSize`/`sort`/`dir` parameters and a `total`/`totalPages` count query (the same shape the auto-`findAll` and a paged `queryHandler` use).  Those four names are therefore **reserved** on a paged read: a declared parameter spelled `page`, `pageSize`, `sort` or `dir` — compared in snake form, so `page_size` and `Dir` too — on a paged `queryHandler`, or a criterion a paged `queryHandler` runs is refused (`loom.paged-param-reserved`), since it would be a second value for the same query key and a duplicate parameter in every generated signature. Rename it (`pageNo`, `sortKey`, …):
 
@@ -859,14 +883,17 @@ const repo = new OrderRepository(db, events);
 const rows = await repo.orderWithCustomer();                       // synthesised source find (+ capability filters)
 const customerRepo = new CustomerRepository(db, events);
 const customerById = new Map((await customerRepo.findManyByIds(rows.map((r) => r.customerId))).map((a) => [a.id as string, a]));
-const projected = rows.map((r) => ({ orderId: r.id as string, ref: r.ref, customerName: customerById.get(r.customerId as string)!.name }));
+const projected = rows.map((r) => {
+  const customer = customerById.get(r.customerId as string);
+  return { orderId: r.id as string, ref: r.ref, customerName: customer === undefined ? null : customer.name };
+});
 ```
 == dotnet
 ```csharp
 // <Context>/Application/Projections/OrderWithCustomerQpHandler.cs
 var domain = await _repo.OrderWithCustomer(cancellationToken);
 var customerById = (await _customerRepo.FindManyByIdsAsync(domain.Select(d => d.CustomerId).ToList(), cancellationToken)).ToDictionary(__a => __a.Id);
-return domain.Select(d => new OrderWithCustomerRow(d.Id.Value, d.Ref, customerById[d.CustomerId].Name)).ToList();
+return domain.Select(d => new OrderWithCustomerRow(d.Id.Value, d.Ref, customerById.TryGetValue(d.CustomerId, out var __j0) ? (string?)(__j0.Name) : null)).ToList();
 ```
 == java
 ```java
@@ -874,7 +901,7 @@ return domain.Select(d => new OrderWithCustomerRow(d.Id.Value, d.Ref, customerBy
 public List<OrderWithCustomerRow> orderWithCustomer() {
     var customerById = customersRepository.findAll().stream().collect(Collectors.toMap(__a -> __a.id().value(), __a -> __a));
     return ordersRepository.orderWithCustomer().stream()
-        .map(a -> new OrderWithCustomerRow(a.id().value(), a.ref(), customerById.get(a.customerId().value()).name()))
+        .map(a -> new OrderWithCustomerRow(a.id().value(), a.ref(), customerById.get(a.customerId().value()) == null ? null : customerById.get(a.customerId().value()).name()))
         .toList();
 }
 ```
@@ -883,16 +910,18 @@ public List<OrderWithCustomerRow> orderWithCustomer() {
 # app/host/query_projections_routes.py
 rows = await repo.order_with_customer()
 customer_by_id = {str(a.id): a for a in await customer_repo.find_many_by_ids([r.customer_id for r in rows])}
-return [{"orderId": r.id, "ref": r.ref, "customerName": customer_by_id[str(r.customer_id)].name} for r in rows]
+return [{"orderId": r.id, "ref": r.ref, "customerName": (__j0.name if (__j0 := customer_by_id.get(str(r.customer_id))) is not None else None)} for r in rows]
 ```
 == elixir
 ```elixir
 # lib/d/catalog/query_projections/order_with_customer.ex
 rows = from(record in D.Catalog.Order, where: not record.is_deleted) |> Repo.all()
 customer_by_id = from(row in D.Catalog.Customer, where: row.id in ^Enum.map(rows, fn record -> record.customer_id end)) |> Repo.all() |> Map.new(&{&1.id, &1})
-Enum.map(rows, fn record -> %{orderId: record.id, ref: record.ref, customerName: Map.get(customer_by_id, record.customer_id).name} end)
+Enum.map(rows, fn record -> %{orderId: record.id, ref: record.ref, customerName: __joined(Map.get(customer_by_id, record.customer_id), :name)} end)
 ```
 ::: end
+
+A join target that is absent (filtered out, or gone) answers `null` for every field read from it, on every backend and for every field type ([RS-34](../conformance-semantics.md)).
 
 A `select` that may be absent cannot fill a required field: declare the field `T?` or give the value a fallback, `nick = e.nick ?? ""` (`loom.projection-select-optional`). A grouping key takes no fallback, so its field is declared `T?`. A field read through a `join` is published nullable either way.
 

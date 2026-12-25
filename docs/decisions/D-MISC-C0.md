@@ -1,5 +1,7 @@
 # D-MISC-C0 — four small rulings that needed a name, not a debate
 
+**Reference:** none — small tooling and OpenAPI rulings; the connection: clause it touches is refused today (loom.reserved-not-emitted)
+
 **Status:** applied — the proposed default took effect 2026-09-13 (merged to `main` 2026-09-11 in #2863; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 
 **Question.** Four rows whose proposed answers nobody disputes, but which no tag

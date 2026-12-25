@@ -1,5 +1,7 @@
 # D-READ-GATE-IN-POLICY — who may read an aggregate is `policy { read X requires … }`, not a repository find
 
+**Reference:** [ch 10 § Gating a read — `policy { read X requires … }`](../language-reference/10-repositories-and-queries.md#gating-a-read--policy--read-x-requires--), [ch 17 § `read` — who may read an aggregate](../language-reference/17-auth.md#read--who-may-read-an-aggregate)
+
 **Status:** PINNED (owner ruling, 2026-10-25; parent #3949).
 
 **Question.** Under `denyByDefault` the only way to gate an aggregate's

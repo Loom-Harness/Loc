@@ -1,5 +1,7 @@
 # D-CROSSTENANT-ACK — `policy { deny on X }` is the shared-data acknowledgment; `allow global` stays refused
 
+**Reference:** none — not built (the loom.crosstenant-needs-policy acknowledgement does not exist)
+
 **Status:** applied — the proposed default took effect 2026-09-13 (merged to `main` 2026-09-11 in #2863; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 
 **Question.** What does an author write to acknowledge that a shared

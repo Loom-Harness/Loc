@@ -1,5 +1,7 @@
 # D-HANDLER-TX — a command handler is one transaction
 
+**Reference:** [ch 13 § `transactional` & isolation](../language-reference/13-workflows.md#transactional--isolation)
+
 **Status:** decided by the owner, 2026-11-16.
 
 **Question.** A `commandHandler` fails part-way through its body, after it has

@@ -1,5 +1,7 @@
 # D-TARGET-MATRIX-FROZEN — no new backends or frontends: the target set is five backends and six frontends
 
+**Reference:** none — project scope rule: no new backends or frontends
+
 **Status:** owner ruling, 2026-07-17.
 
 **Decision.** The target matrix is closed: the five backends (node, dotnet,

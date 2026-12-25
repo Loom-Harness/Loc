@@ -1,5 +1,7 @@
 # D-NO-PAGE-ARCHETYPES
 
+**Reference:** [ch 16 § The inventory](../language-reference/16-ui-walker-primitives.md#the-inventory), [ch 22 § `scaffold` family — UI](../language-reference/22-macros.md#scaffold-family--ui)
+
 **Status:** PINNED.
 
 **Problem.** The page DSL shipped three "archetype" builder-call names —

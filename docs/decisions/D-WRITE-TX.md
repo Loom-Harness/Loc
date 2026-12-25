@@ -1,5 +1,7 @@
 # D-WRITE-TX — one write transaction: state + outbox + audit + provenance; dispatch after commit
 
+**Reference:** [ch 06 § `operation`](../language-reference/06-behavior-and-statements.md#operation--a-mutating-method)
+
 **Status:** applied — the proposed default took effect 2026-09-13 (merged to `main` 2026-09-11 in #2863; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 
 **Question.** Which writes and which emits share a transaction, and what does a

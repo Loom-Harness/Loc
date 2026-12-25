@@ -1,5 +1,7 @@
 # D-HATCH-CONTRACT — a hand-written handler is `(record, ctx)` inside a generated wrapper
 
+**Reference:** [ch 21 § `extern` commandHandler / queryHandler](../language-reference/21-externs.md#extern-commandhandler--queryhandler)
+
 **Status:** decided by the owner, 2026-11-22.
 
 **Question.** What does a hand-written (`extern`) command or query handler

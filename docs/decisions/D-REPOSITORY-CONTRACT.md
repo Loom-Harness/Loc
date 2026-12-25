@@ -1,5 +1,7 @@
 # D-REPOSITORY-CONTRACT — a repository is a body-less declaration whose surface is one declared verb contract
 
+**Reference:** [ch 10 § Reads go through the aggregate](../language-reference/10-repositories-and-queries.md#reads-go-through-the-aggregate), [ch 10 § The repository verbs](../language-reference/10-repositories-and-queries.md#the-repository-verbs)
+
 **Status:** PINNED (owner ruling, 2026-10-25). The foundation — the contract
 table and the canonical repository op on the IR — has landed; the surface
 changes below land in later slices.

@@ -1,5 +1,7 @@
 # D-SEED-IDEMPOTENCY — v1 is ship-once via a dataset marker
 
+**Reference:** [ch 23 § `seed` — declarative first-boot data](../language-reference/23-domain-services-and-seeds.md#seed--declarative-first-boot-data)
+
 **Status:** PINNED.
 
 **Problem.** Re-running a seed must not duplicate rows. Two mechanisms

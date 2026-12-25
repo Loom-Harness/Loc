@@ -1,5 +1,7 @@
 # D-AUTH-OIDC — turnkey auth delegates to OIDC; Loom does not build an auth runtime
 
+**Reference:** [ch 17 § `auth { … }` — OIDC config](../language-reference/17-auth.md#auth-----oidc-config)
+
 **Status:** PINNED.
 
 **Problem.** `quickstart-and-day-one-batteries.md` §4 ("turnkey auth") sketched

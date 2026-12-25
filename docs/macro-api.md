@@ -199,7 +199,7 @@ Used by the context- and api-target scaffold macros.
 | Helper | Returns |
 |---|---|
 | `targetFields(agg)` | Plain `Property[]` on the aggregate (excludes containments, derived, operations, entity parts, tests). |
-| `writableUpdateFields(agg)` | Subset of `targetFields` suitable for `update(...)` operation parameters — applies the access-modifier matrix (excludes `immutable` / `managed` / `token` / `internal`; keeps `secret`).  See [`language.md`](language.md#field-access-modifiers). |
+| `writableUpdateFields(agg)` | Subset of `targetFields` suitable for `update(...)` operation parameters — applies the access-modifier matrix (excludes `immutable` / `managed` / `token` / `internal`; keeps `secret`).  See [domain modeling § Access modifiers](language-reference/03-domain-modeling.md#access-modifiers). |
 | `writableCreateFields(agg)` | Subset suitable for `create(...)` — keeps `immutable`, excludes `managed` / `token` / `internal`. |
 | `createInputProperties(agg)` | The properties a create's input record carries (narrowed the way the IR narrows a declared factory). |
 | `entityPartNames(agg)` / `containmentOf(member, partNames)` | The aggregate's entity-part names / the containment a member declares. |

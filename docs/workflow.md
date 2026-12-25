@@ -1043,7 +1043,7 @@ expression (`paid.amount == "x"` is a type error).  These transport
 types are in scope **only** in `create` parameter positions (and a
 `commandHandler` / `queryHandler` contract) —
 elsewhere a bare event/payload name stays unresolved.  See the
-[language reference](language.md#type-references).
+[language reference](language-reference/04-type-system.md#named-types).
 
 ### There is no `handle`
 

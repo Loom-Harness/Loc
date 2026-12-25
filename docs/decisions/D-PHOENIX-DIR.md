@@ -1,5 +1,7 @@
 # D-PHOENIX-DIR — generator directory + platform module + CI workflow renames
 
+**Reference:** none — internal directory and CI workflow renames
+
 **Status:** PINNED. (Mechanical completion of the D-ELIXIR-PLATFORM rename;
 spec in `proposals/elixir-platform-rename.md`.)
 

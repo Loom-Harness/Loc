@@ -1,5 +1,7 @@
 # D-DOCUMENT-AXIS — document storage as two orthogonal header axes
 
+**Reference:** [ch 14 § Per-aggregate layout: `shape` and `inheritanceUsing`](../language-reference/14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing), [ch 03 § `aggregate`](../language-reference/03-domain-modeling.md#aggregate)
+
 **Status:** PINNED (core axes, syntax, validation contract); the
 numbered **Open sub-questions** below remain OPEN.
 

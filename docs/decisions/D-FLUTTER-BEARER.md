@@ -1,5 +1,7 @@
 # D-FLUTTER-BEARER — Flutter native authenticates with a bearer token; Flutter web keeps the cookie
 
+**Reference:** [ch 17 § Native Flutter: a bearer token](../language-reference/17-auth.md#native-flutter-a-bearer-token)
+
 **Status:** applied — the proposed default took effect 2026-09-13 (merged to `main` 2026-09-11 in #2863; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 
 **Question.** RULE 2 of the realtime contract says a stream carries the same

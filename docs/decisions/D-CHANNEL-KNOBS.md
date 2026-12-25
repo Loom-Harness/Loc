@@ -1,5 +1,7 @@
 # D-CHANNEL-KNOBS — one `channel` with orthogonal delivery × retention knobs, not topic/queue/stream keywords
 
+**Reference:** [ch 14 § `channel` & `channelSource`](../language-reference/14-apis-storage-resources-channels.md#channel--channelsource), [ch 14 § Transport compatibility](../language-reference/14-apis-storage-resources-channels.md#transport-compatibility)
+
 **Status:** design ruling behind the shipped `channel` surface
 ([`channels.md`](../channels.md) documents the knobs).
 

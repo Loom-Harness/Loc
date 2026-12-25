@@ -1,5 +1,7 @@
 # D-TYPED-CAPABILITIES — capabilities are first-class pure-mixin declarations
 
+**Reference:** [ch 11 § `capability` — a typed mixin](../language-reference/11-capabilities-filters-stamps.md#capability--a-typed-mixin)
+
 **Status:** PINNED (proposal pending scheduling).
 
 **Problem.** Loom's capability surface (`implements "X"` / `filter for "X"` /

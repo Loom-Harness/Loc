@@ -1,5 +1,7 @@
 # D-RENAME — aggregate-inheritance layout modifier
 
+**Reference:** [ch 08 § `inheritanceUsing: …` — the storage strategy](../language-reference/08-inheritance-and-polymorphism.md#inheritanceusing---the-storage-strategy)
+
 **Status:** PINNED.
 
 **Decision.** Inheritance table layout is a **header colon modifier**

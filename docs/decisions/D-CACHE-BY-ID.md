@@ -1,5 +1,7 @@
 # D-CACHE-BY-ID — the cache resource caches the by-id read's wire answer, keyed by scope
 
+**Reference:** [ch 14 § The knobs and their guards](../language-reference/14-apis-storage-resources-channels.md#the-knobs-and-their-guards)
+
 **Status:** PINNED (owner rulings 2026-11-02).
 
 **Question.** What does `kind: cache` cache, and how does a cached read keep

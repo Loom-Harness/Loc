@@ -1,5 +1,7 @@
 # D-MIGRATE-WORKFLOW — the migration history is a committed chain beside the source; `generate` only renders it
 
+**Reference:** none — CLI workflow for the committed migration chain (docs/migrations.md); no model syntax changes
+
 **Status:** PINNED (owner ruling 2026-10-25, #4065).
 
 **Question.** Where does the state a schema migration is diffed against live,

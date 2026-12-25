@@ -1,5 +1,7 @@
 # D-NO-READ-BACK — generation reads nothing it wrote; hatch files are the user's
 
+**Reference:** [ch 21 § `extern` operation](../language-reference/21-externs.md#extern-operation)
+
 **Status:** PINNED.
 
 **Problem.** A generator that reads its own earlier output to decide what to

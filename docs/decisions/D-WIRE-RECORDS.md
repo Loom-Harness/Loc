@@ -1,5 +1,7 @@
 # D-WIRE-RECORDS — the declared contract records are the only wire source
 
+**Reference:** [ch 09 § The read record](../language-reference/09-payloads-and-unions.md#the-read-record)
+
 **Status:** PINNED. Supersedes D-WIRESHAPE-KEEP.
 
 **Rule.** What crosses the wire is what the context's contract records

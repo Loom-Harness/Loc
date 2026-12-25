@@ -1,5 +1,7 @@
 # D-I18N-KEY — i18n key stability
 
+**Reference:** [ch 02 § Model text: `label(…)` and `plural(…)`](../language-reference/02-systems-and-topology.md#model-text-label-and-plural)
+
 **Status:** PINNED.
 
 **Decision.** Two key families, chosen by what the text describes.

@@ -1,5 +1,7 @@
 # D-ADAPTER-HOME — persistence/style/layout adapters live on the backend surface
 
+**Reference:** none — internal architecture (where backend adapter code lives)
+
 **Status:** PINNED.
 
 **Problem.** The storage F-series introduced a persistence/style/layout

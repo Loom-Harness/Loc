@@ -1,5 +1,7 @@
 # D-I18N-HEEX-ICU — who formats an interpolated message on Phoenix
 
+**Reference:** none — internal wiring of the Phoenix message runtime (the ICU syntax is unchanged)
+
 **Status:** PINNED.
 
 **Decision.** **The message stays ICU verbatim; gettext resolves it and

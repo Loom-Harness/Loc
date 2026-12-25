@@ -226,6 +226,8 @@ describe("the examples a new user copies actually parse", () => {
 
 const REFERENCE_DOCS = [
   "docs/language.md",
+  "docs/language-reference/00-introduction.md",
+  "docs/language-reference/00-introduction.md",
   "docs/language-reference/06-behavior-and-statements.md",
 ];
 

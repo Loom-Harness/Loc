@@ -1,5 +1,7 @@
 # D-AGGREGATE-FUNCTION-PUBLIC — an aggregate `function` is a public, pure query
 
+**Reference:** [ch 07 § `function` — a pure helper](../language-reference/07-invariants-derived-functions.md#function--a-pure-helper)
+
 **Status:** owner ruling, 2026-10-21.
 
 **Decision.** A `function` declared on an aggregate, entity part or value

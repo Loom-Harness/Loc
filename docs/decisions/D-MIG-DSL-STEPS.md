@@ -1,5 +1,7 @@
 # D-MIG-DSL-STEPS — data migrations are DSL steps, not emitted stub files
 
+**Reference:** [ch 02 § `migration`](../language-reference/02-systems-and-topology.md#migration--recording-data-changes)
+
 **Status:** PINNED.
 
 **Problem.** The original M-T2.3 sketch was "an emitted, history-tracked stub

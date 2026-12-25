@@ -1,5 +1,7 @@
 # D-BACKEND-PKG — per-version backend packages are canonical
 
+**Reference:** none — internal packaging of backend code
+
 **Status:** PINNED.
 
 **Problem.** Two layout docs disagree about where framework-coupled

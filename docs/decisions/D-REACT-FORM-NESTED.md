@@ -1,5 +1,7 @@
 # D-REACT-FORM-NESTED — generated React forms keep nested react-hook-form state; FormState/Payload aliases only when the schema transforms
 
+**Reference:** none — internal shape of generated React form code
+
 **Status:** maintainer ruling, 2026-06-12.
 
 **Decision.** Generated React forms keep nested, RHF-native state. The dual

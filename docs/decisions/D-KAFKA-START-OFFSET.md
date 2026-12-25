@@ -1,5 +1,7 @@
 # D-KAFKA-START-OFFSET — a new kafka group starts at earliest on a work queue, latest on a log
 
+**Reference:** [ch 14 § Transport compatibility](../language-reference/14-apis-storage-resources-channels.md#transport-compatibility)
+
 **Status:** decided (owner ruling D3 of the 2026-09-28 eval-closure review,
 item 13).
 

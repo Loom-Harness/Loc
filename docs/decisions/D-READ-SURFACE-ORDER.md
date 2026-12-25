@@ -1,5 +1,7 @@
 # D-READ-SURFACE-ORDER — projection masking first, then the two small gates, then the system-read construct
 
+**Reference:** none — sequencing of implementation work
+
 **Status:** applied — the proposed default took effect 2026-09-13 (merged to `main` 2026-09-11 in #2863; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 
 **Question.** M-T3.15 has sat at `plan (awaiting sequencing sign-off)` while its

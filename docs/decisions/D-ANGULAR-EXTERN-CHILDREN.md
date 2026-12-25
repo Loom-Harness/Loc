@@ -1,5 +1,7 @@
 # D-ANGULAR-EXTERN-CHILDREN — children into an Angular component: built for the walked flavour, a language question for `extern`
 
+**Reference:** [ch 15 § `component`](../language-reference/15-ui-pages-structure.md#component--reusable-region-tree)
+
 **Status:** applied — the proposed default took effect 2026-09-16 (merged to `main` 2026-09-14 in #2933; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 Raised by wave C2 packet 2h, which was asked to close
 `loom.component-children-unsupported`.
