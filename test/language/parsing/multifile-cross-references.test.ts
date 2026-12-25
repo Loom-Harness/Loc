@@ -103,7 +103,7 @@ const pages = {
       on Accounts.InvoicePaid(e) { }
       on Paid.updated(k) { refetch(Paid) }
       area Main {
-        page Home { route: "/x/:id"
+        page Home(id: string) { route: "/x/:id"
           action pay() {
             match await SalesApi.payInvoice(id: id) {
               int n => { }

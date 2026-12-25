@@ -203,20 +203,23 @@ const isReadRoute = (route: RouteIR): boolean => READ_ROUTE_METHODS.has(route.me
 /** `loom.route-get-command`: browsers, proxies and crawlers repeat a GET at
  *  will, so it reads.  A handler that is seen to write is
  *  `loom.read-context-repo-write`'s. */
-function readRouteCommand(api: ApiIR, route: RouteIR, source: string): LoomDiagnostic {
-  return {
+function refuseReadRouteCommand(
+  api: ApiIR,
+  route: RouteIR,
+  command: string,
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  diags.push({
     severity: "error",
     code: "loom.route-get-command",
     message: diagMessage("loom.route-get-command", {
       name: api.name,
       path: route.path,
-      command:
-        route.binding.kind === "send"
-          ? `${route.binding.context}.${route.binding.record}`
-          : `${route.binding.context}.${route.binding.handler}`,
+      command: `${routeContext(route)}.${command}`,
     }),
     source,
-  };
+  });
 }
 
 /** Whole-model: every `route` target must resolve to a `commandHandler`
@@ -259,7 +262,13 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
           // The workflow's command route answers a positional start's route.
           if (startedWorkflow(route, ctx)) {
             if (isReadRoute(route))
-              diags.push(readRouteCommand(api, route, `${sys.name}/${api.name}`));
+              refuseReadRouteCommand(
+                api,
+                route,
+                route.binding.record,
+                `${sys.name}/${api.name}`,
+                diags,
+              );
             continue;
           }
         }
@@ -337,7 +346,8 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
               }),
               source: `${sys.name}/${api.name}`,
             });
-          } else if (cmd) diags.push(readRouteCommand(api, route, `${sys.name}/${api.name}`));
+          } else if (cmd)
+            refuseReadRouteCommand(api, route, cmd.name, `${sys.name}/${api.name}`, diags);
         }
       }
     }
@@ -887,13 +897,20 @@ export function validateRouteBuiltinPaths(sys: SystemIR, diags: LoomDiagnostic[]
       for (const route of api.routes) {
         const under = builtin.has(mountKey({ ...route, path: `${API_BASE_PATH}${route.path}` }));
         if (!under && !builtin.has(mountKey(route))) continue;
-        const at = { method: route.method, path: route.path, deployable: d.name };
         diags.push({
           severity: "error",
           code: "loom.route-path-builtin",
           message: under
-            ? diagMessage("loom.route-path-builtin", at)
-            : diagMessage("loom.route-path-builtin#beside", at),
+            ? diagMessage("loom.route-path-builtin", {
+                method: route.method,
+                path: route.path,
+                deployable: d.name,
+              })
+            : diagMessage("loom.route-path-builtin#beside", {
+                method: route.method,
+                path: route.path,
+                deployable: d.name,
+              }),
           source: `${sys.name}/${api.name}`,
         });
       }

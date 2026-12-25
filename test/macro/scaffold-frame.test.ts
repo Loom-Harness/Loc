@@ -99,7 +99,7 @@ describe("the scaffolded frame", () => {
       body: `page About { route: "/about" title: "About us" body: Text { "x" } }
         area Help { page Faq { route: "/faq" body: Text { "x" } } }
         area Orders { page New { route: "/orders/new" body: Text { "x" } } }
-        page Ask { route: "/ask/:topic" body: Text { "x" } }`,
+        page Ask(topic: string) { route: "/ask/:topic" body: Text { "x" } }`,
     });
     const nav = frame.slice(frame.indexOf("nav:"));
     const testids = [...nav.matchAll(/testid: "([^"]+)"/g)].map((m) => m[1]);
