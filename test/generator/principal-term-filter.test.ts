@@ -29,7 +29,7 @@ system Desk {
     customerId: Customer id?
   }
   subdomain S {
-    context T {
+    context T has handlers {
       enum Tier { Gold, Basic }
       aggregate Customer has crud { name: string }
       aggregate Ticket has crud {
@@ -57,16 +57,18 @@ async function emitted(platform: string, pathRe: RegExp): Promise<string> {
 describe("capability filter principal terms render on every backend", () => {
   it("node / drizzle: a JS-decided constant sql`true` / sql`false`, by-id read included", async () => {
     const repo = await emitted("node", /\/ticket\.repository\.ts$/);
-    expect(repo).toContain('(requireCurrentUser().role === "agent" ? sql`true` : sql`false`)');
-    expect(repo).toContain('(requireCurrentUser().tier === "Gold" ? sql`true` : sql`false`)');
-    expect(repo).toContain("(requireCurrentUser().customerId != null ? sql`true` : sql`false`)");
+    expect(repo).toContain('(userOf(this.work.caller).role === "agent" ? sql`true` : sql`false`)');
+    expect(repo).toContain('(userOf(this.work.caller).tier === "Gold" ? sql`true` : sql`false`)');
+    expect(repo).toContain(
+      "(userOf(this.work.caller).customerId != null ? sql`true` : sql`false`)",
+    );
     // The by-id read carries the whole filter.
     expect(repo).toMatch(
-      /where\(and\(eq\(schema\.tickets\.id, id\), or\(or\(\(requireCurrentUser\(\)\.role === "agent"/,
+      /where\(and\(eq\(schema\.tickets\.id, id\), or\(or\(\(userOf\(this\.work\.caller\)\.role === "agent"/,
     );
     // A nullable claim behind the CALL-rooted accessor is narrowed explicitly
-    // (TS does not narrow `requireCurrentUser().x` across the ternary).
-    expect(repo).toContain("eq(schema.tickets.customer, requireCurrentUser().customerId!)");
+    // (TS does not narrow `userOf(this.work.caller).x` across the ternary).
+    expect(repo).toContain("eq(schema.tickets.customer, userOf(this.work.caller).customerId!)");
     // The terms live in the scope helper module, which imports what they render with.
     const scopes = await emitted("node", /\/read-scopes\.ts$/);
     expect(scopes).toMatch(/import \{[^}]*\bsql\b[^}]*\} from "drizzle-orm"/);
@@ -76,8 +78,8 @@ describe("capability filter principal terms render on every backend", () => {
     // The filter is a default schema filter: its `cond` runs per query, so the
     // principal's terms are decided when the query runs.
     const repo = await emitted("node { persistence: mikroorm }", /host\/entities\.ts$/);
-    expect(repo).toContain('[raw(requireCurrentUser().role === "agent" ? "1 = 1" : "1 = 0")]: []');
-    expect(repo).toContain('[raw(requireCurrentUser().tier === "Gold" ? "1 = 1" : "1 = 0")]: []');
+    expect(repo).toContain('[raw(filterUser(em).role === "agent" ? "1 = 1" : "1 = 0")]: []');
+    expect(repo).toContain('[raw(filterUser(em).tier === "Gold" ? "1 = 1" : "1 = 0")]: []');
     expect(repo).toMatch(/import \{[^}]*\braw\b[^}]*\} from "@mikro-orm\/core";/);
   });
 

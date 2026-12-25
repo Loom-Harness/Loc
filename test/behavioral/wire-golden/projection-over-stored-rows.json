@@ -88,15 +88,21 @@
       "method": "GET",
       "path": "/api/projections/rating_board",
       "status": 200,
-      "body": [
-        {
-          "at": "<timestamp>",
-          "fee": "2.5000",
-          "product": "<uuid>",
-          "score": 4.5,
-          "verdict": "Good"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "at": "<timestamp>",
+            "fee": "2.5000",
+            "product": "<uuid>",
+            "score": 4.5,
+            "verdict": "Good"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 8,
@@ -116,14 +122,20 @@
       "method": "GET",
       "path": "/api/workflows/review/instances",
       "status": 200,
-      "body": [
-        {
-          "opened": "<timestamp>",
-          "product": "<uuid>",
-          "rounds": 1,
-          "verdict": "Good"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "opened": "<timestamp>",
+            "product": "<uuid>",
+            "rounds": 1,
+            "verdict": "Good"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 10,

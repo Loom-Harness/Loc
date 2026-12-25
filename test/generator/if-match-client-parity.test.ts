@@ -21,6 +21,7 @@
 // it is listed with the reason, so this is a ratchet: closing one means moving
 // its row, not editing an assertion.
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
@@ -32,7 +33,8 @@ const backend = `
   deployable api { platform: node, contexts: [C], dataSources: [r], serves: CApi, port: 3000 }
 `;
 
-const model = (framework: string) => `
+const model = (framework: string) =>
+  bindUiApis(`
 system OccDemo {
   subdomain S {
     context C has handlers {
@@ -45,11 +47,10 @@ system OccDemo {
 ${backend}
   ui Web has scaffold(subdomains: [S], api: [CApi]) {
     framework: ${framework}
-    api S: CApi
   }
-  deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web { S: api }, port: 3001 }
+  deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
 }
-`;
+`);
 
 /** Frontends that send the precondition, and the emitted call that proves it. */
 const SENDS: Record<string, { file: RegExp; call: RegExp }> = {
@@ -169,7 +170,8 @@ describe("If-Match: the generated client sends the precondition it promises", ()
 // version nobody passes is the vacuous guard again, one hop along).
 // ---------------------------------------------------------------------------
 
-const selfHosted = (platform: "feliz" | "flutter") => `
+const selfHosted = (platform: "feliz" | "flutter") =>
+  bindUiApis(`
 system OccDemo {
   subdomain S {
     context C has handlers {
@@ -183,7 +185,7 @@ ${backend}
   ui Web has scaffold(subdomains: [S]) { }
   deployable web { platform: ${platform}${designClauseFor(platform)}, targets: api, ui: Web, port: 3001 }
 }
-`;
+`);
 
 describe("If-Match: the self-hosted frontends send the loaded version", () => {
   it("feliz: the update api fn quotes the version, and the submit arm passes the loaded one", async () => {

@@ -34,6 +34,8 @@ const SOURCE = `system Shop {
         let o = Order.get(orderId)
         o.ship("x")
       }
+      response OrderResponse { code: string, carrier: string, rowVersion: int }
+      command CreateOrder { code: string, carrier: string = "" }
     }
   }
   storage pg { type: postgres }

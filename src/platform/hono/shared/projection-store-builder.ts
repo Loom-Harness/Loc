@@ -3,7 +3,7 @@
 // One pair of functions per projection, and the only module that reads or writes
 // its rows:
 //
-//   openTotals(db, caller).all() / .get(key)                         // the reads
+//   openTotals(db, caller).all() / .page(page, size) / .get(key)     // the reads
 //   foldIntoTotals(db, tenantScope(tenant, "fold Paid into Totals"), …)  // one event's fold
 //
 // A projection whose rows carry a tenant (`foldTenancyFor`) takes a scope in
@@ -16,6 +16,7 @@ import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES, tsTableConst } from "../../../generator/_symbols/plan.js";
 import { mikroProjectionRowClass } from "../../../generator/typescript/emit/mikroorm.js";
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { storePageLines } from "../../../generator/typescript/list-page.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
 import { T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -31,6 +32,7 @@ import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { isFlattenedValueObject } from "../../../ir/plan/value-object-columns.js";
 import type { EnrichedBoundedContextIR, ExprIR, ProjectionIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
+import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { lines } from "../../../util/code-builder.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../../../util/principal.js";
 
@@ -191,6 +193,18 @@ function renderStore(
     ...(tenancy ? [visibleRows(tenancy, foldReadRungs(p.name, ctx), table, usingMikro)] : []),
     "  return {",
     ...reads,
+    ...(pagedListReads(ctx).projections.has(p.name)
+      ? storePageLines(
+          {
+            rowType: `${type}Row`,
+            source: usingMikro ? rowClass : table,
+            where: tenancy ? "visible" : undefined,
+            order: corr ? [corr] : [],
+            rows: `rows as ${type}Row[]`,
+          },
+          usingMikro,
+        )
+      : []),
     "  };",
     "}",
     "",

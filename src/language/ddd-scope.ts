@@ -22,11 +22,8 @@ import { builtinDocumentOf, builtinsFor } from "./builtin-libraries.js";
 import { composedFor, projectNodes } from "./composed-roots.js";
 import {
   type Aggregate,
-  type Api,
   type EntityPart,
   isAggregate,
-  isApi,
-  isArea,
   isBoundedContext,
   isChannel,
   isComponent,
@@ -36,7 +33,6 @@ import {
   isEventDecl,
   isFunctionDecl,
   isModel,
-  isPage,
   isPayloadDecl,
   isPortDecl,
   isProjection,
@@ -49,11 +45,11 @@ import {
   type Model,
   type PayloadDecl,
   type Ui,
-  type UiApiParam,
   type UiNotification,
 } from "./generated/ast.js";
 import { localDeclarations } from "./local-decl.js";
 import { namedTypePosition, positionAdmits } from "./type-positions.js";
+import { apisInScope } from "./ui-apis.js";
 
 /** An index manager that counts the changes to the symbols it holds. */
 export interface VersionedIndex {
@@ -187,7 +183,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
       // payloads stay context-scoped (they are not globally exported, so they
       // don't leak across contexts).  So when the arm sits in a UI union-variant
       // position, add the payload/error decls of the bounded contexts the
-      // enclosing ui's `api X: Y` handles bind to — the page can only match errors
+      // enclosing ui's named apis serve — the page can only match errors
       // from contexts it actually talks to.  Additive over `localScope`, so the
       // `else` form and the success arm keep resolving exactly as before.
       if (namedTypePosition(context.container) === "union-variant") {
@@ -251,10 +247,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
     // it a user-field name stays out of scope everywhere else.  The `registry`
     // slot needs no arm: aggregates are exported to the global scope by bare
     // name (collectExportedSymbols below), so the default provider resolves it.
-    if (
-      (context.container.$type === "TenancyDecl" || context.container.$type === "TenantSource") &&
-      context.property === "claim"
-    ) {
+    if (context.container.$type === "TenantSource" && context.property === "claim") {
       const userBlock = projectNodes(context.container).filter(isUserBlock).head();
       if (!userBlock) return EMPTY_SCOPE;
       return this.createScopeForNodes(userBlock.fields);
@@ -283,35 +276,6 @@ export class DddScopeProvider extends DefaultScopeProvider {
       context.property === "event"
     ) {
       return this.createScopeForNodes(projectNodes(context.container).filter(isEventDecl));
-    }
-    // `menu { link Orders.List }` (the refused legacy block) — a page link resolves within the enclosing
-    // ui, by BOTH the page's bare name (`Home`, a unique top-level page) AND its
-    // area-qualified dotted name (`Orders.List`, `Sales.Orders.List`).  The
-    // qualifier is needed because the scaffold names every aggregate's pages by
-    // ROLE (`List`/`New`/`Detail`), so the bare name collides across
-    // aggregates.  Built here (not in `collectExportedSymbols`) because the
-    // scaffold macro synthesises the area+page nodes AFTER global indexing —
-    // they only exist on the tree at link time.
-    if (context.container.$type === "MenuLink" && context.property === "page") {
-      const ui = AstUtils.getContainerOfType(context.container, isUi);
-      if (!ui) return super.getScope(context);
-      const descs: AstNodeDescription[] = [];
-      const collect = (members: readonly AstNode[], areaPath: readonly string[]): void => {
-        for (const m of members) {
-          if (isPage(m)) {
-            // Bare name first so it wins on a duplicate (preserves the legacy
-            // nearest-match behaviour for an unqualified `link List`).
-            descs.push(this.descriptions.createDescription(m, m.name));
-            if (areaPath.length > 0) {
-              descs.push(this.descriptions.createDescription(m, `${areaPath.join(".")}.${m.name}`));
-            }
-          } else if (isArea(m)) {
-            collect(m.members, [...areaPath, m.name]);
-          }
-        }
-      };
-      collect(ui.members, []);
-      return this.createScope(descs);
     }
     return super.getScope(context);
   }
@@ -640,24 +604,15 @@ function workflowCreateResultOwner(namedType: AstNode | undefined): AstNode | un
   return owner?.$type === "WorkflowCreateDecl" ? owner : undefined;
 }
 
-/** Every payload/error decl reachable through a UI's `api X: Y` handles — each
- *  `UiApiParam` resolves to its `Api`, whose `routes(of: <Subdomain>)` subdomain contains
- *  the bounded contexts whose context-local `error`/`payload` types a `match
- *  await` arm in this UI may name.  Used to widen the union-variant arm scope
- *  without exporting context payloads globally (they must not leak across
- *  contexts — see `collectExportedSymbols`). */
+/** Every payload/error decl a UI's pages reach: a page names any api of its
+ *  system (`SalesApi.shipOrder`), whose `routes(of: <Subdomain>)` subdomain
+ *  contains the bounded contexts whose context-local `error`/`payload` types a
+ *  `match await` or `onResult:` arm may name.  Used to widen the union-variant
+ *  arm scope without exporting context payloads globally (they must not leak
+ *  across contexts — see `collectExportedSymbols`). */
 function uiBoundContextPayloads(ui: Ui): PayloadDecl[] {
   const out: PayloadDecl[] = [];
-  const apis: Api[] = [];
-  for (const m of ui.members) {
-    if (m.$type !== "UiApiParam") continue;
-    const api = (m as UiApiParam).apiRef?.ref;
-    if (api) apis.push(api);
-  }
-  // A page that names an api directly (`SalesApi.shipOrder`, `onResult: r => match r { … }`)
-  // reaches every api of the project.
-  for (const m of projectNodes(ui).filter(isApi)) if (!apis.includes(m)) apis.push(m);
-  for (const api of apis) {
+  for (const api of apisInScope(ui)) {
     const subdomain = apiCoveredSubdomain(api);
     if (!subdomain) continue;
     for (const node of AstUtils.streamAllContents(subdomain)) {

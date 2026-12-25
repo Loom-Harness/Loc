@@ -47,12 +47,50 @@ The reference backend (node) appends one built-in `AuditEntry` per written row,
 | `at` | When |
 
 A command that fails rolls back its entries with it, and a command that writes
-nothing records nothing: the trail answers **what changed**, never who tried.
+nothing records nothing: its `change` entries answer **what changed**, never who
+tried. An [`override` entry](#entries-into-another-tenant) is kept either way.
 The store is read as ordinary data (`AuditEntries.all()`), gated by
 `policy { read AuditEntry requires … }`. Under a tenancy an entry belongs to
 the tenant of the row it is about, and a tenant reads its own entries only. `persistence: mikroorm` renders no
 observer and refuses the capability
 (`loom.observe-persistence-unsupported`).
+
+### Entries into another tenant
+
+A `with currentTenant = x { … }` block in a context that uses the audit store
+writes one entry of kind `override`, each time it is entered:
+
+```ddd
+context Billing has handlers, multitenancy {
+  policy { read AuditEntry requires currentUser.role == auditor }
+  commandHandler RemindOrgHandler(cmd: RemindOrg): int {
+    with currentTenant = cmd.org { let r = Reminder.create(invoice: "x", note: cmd.note) }
+    return 1
+  }
+}
+```
+
+```ts
+await runInOrg(cmd.org, { site: "Billing:1190" }, async (currentUser) => {
+  void currentUser;
+  recordOverride();
+  const reminder = Reminder.create({ invoice: "x", note: cmd.note });
+  await reminders.save(reminder);
+}, tx);
+```
+
+- The entry belongs to the tenant entered, so that tenant's auditor reads it.
+  `targetType` and `targetId` name that tenant's registry row, `action` the
+  running command. An actor from another tenant is shown as a pseudonym, and the
+  entry does not name the tenant they came from.
+- It is kept when the command fails and its writes are rolled back: entering
+  happened either way. It is written once the outermost transaction has settled,
+  before the answer goes out (`platform/settled-writes.ts`).
+- A process that dies between the block and the end of the command loses the
+  entry. The `tenant-override` log line, written on entry, stays.
+- A command whose work is stored but whose entry cannot be written answers 500.
+  Such a request is safe to retry only with an idempotency key.
+- A context that does not use the store writes the log line alone.
 
 ### Who may read the trail
 
@@ -293,7 +331,7 @@ QueryView { of: Order.history(id),        data: entries => Timeline { of: entrie
 QueryView { of: Sales.Order.history(id),  data: entries => Timeline { of: entries } }
 ```
 
-The second — routed through the ui's api handle — is the one the scaffold itself
+The second — read through the api — is the one the scaffold itself
 emits. It is worth stating because for a while it was the one the validator
 *refused*: `listValidApiOperations` (the phase-④ allowlist behind
 `checkApiBodyRefs`) knew the CRUD verbs, the public operations and the declared

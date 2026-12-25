@@ -60,6 +60,7 @@ import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-ga
 import { isGrammarKeyword, isSoftKeyword } from "../../../language/soft-keywords.js";
 import { astProjectionReadShape } from "../../../language/typing/projection-shape.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
+import { instanceRecordName } from "../../../util/instance-record.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { createInputProperties, entityPartNames } from "../../api/index.js";
@@ -381,17 +382,16 @@ export function canHandlerName(opName: string, aggName: string): string {
   return `can${upperFirst(opName)}${upperFirst(aggName)}`;
 }
 
-/** `Can<Op><Agg>Query` — the record a permission query takes (`ship` on
- *  `Order` → `CanShipOrderQuery`), carrying the aggregate's `id`. */
+/** The record a permission query takes (`ship` on `Order` → `CanShipOrder`),
+ *  carrying the aggregate's `id`. */
 export function canRecordName(opName: string, aggName: string): string {
   return queryRecordName(canHandlerName(opName, aggName));
 }
 
-/** `<Handler>Query` — the record a scaffolded read handler takes
- *  (`ListOrderByInRegion` → `ListOrderByInRegionQuery`,
- *  `GetOrderByCode` → `GetOrderByCodeQuery`). */
+/** The record a scaffolded read handler takes, named like the handler
+ *  (`ListOrdersByInRegion`, `GetOrderByCode`). */
 export function queryRecordName(handlerName: string): string {
-  return `${upperFirst(handlerName)}Query`;
+  return upperFirst(handlerName);
 }
 
 /** The parameter a scaffolded read handler names its query record by. */
@@ -520,11 +520,11 @@ export function targetHandlerName(t: HandlerTarget | RequestTarget): string {
 
 /** The request record a target's handler takes and its route sends — the
  * single source of truth for the record name, which `_contracts-shared`
- * declares, the handler's one parameter types, and `routes` sends:
- * `<Handler>Command` for a write, `<Handler>Query` for the get-by-id read
- * (`CancelOrderCommand`, `GetOrderByIdQuery`). */
+ * declares, the handler's one parameter types, and `routes` sends.  A record
+ * and its handler share a name (`command CancelOrder` +
+ * `commandHandler CancelOrder`). */
 export function targetRecordName(t: HandlerTarget | RequestTarget): string {
-  return `${targetHandlerName(t)}${t.kind === "getById" ? "Query" : "Command"}`;
+  return targetHandlerName(t);
 }
 
 /** Whether a target's record carries the aggregate's `id`: every kind that
@@ -771,12 +771,7 @@ export function isCorrelationCandidate(p: Property): boolean {
   );
 }
 
-/** `<W>Instance` — the record a workflow instance is answered as: the
- *  correlation field first, then the other state fields in declaration order
- *  (the instance wire's order). */
-export function instanceRecordName(workflow: string): string {
-  return `${upperFirst(workflow)}Instance`;
-}
+export { instanceRecordName };
 
 /** The fields of `<W>Instance`: the workflow's state fields a read discloses. */
 export function instanceRecordFields(

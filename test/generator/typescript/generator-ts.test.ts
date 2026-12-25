@@ -445,15 +445,10 @@ language Domain { term Cart { plural: Carts } }
       expect(repo).toMatch(
         /requestLog\(\)\.debug\(\{ event: "repository_save", aggregate: "Order", id: order\.id as string \}\)/,
       );
-      // dispatcher: one event_dispatched info per pulled event, naming the
-      // event via its OWN `type` discriminator.  This used to pin
-      // `(event as object).constructor.name`, which read `"Object"` for every
-      // event — events are emitted as interfaces, so there is no subclass to
-      // name (see `event-dispatch-log.test.ts`).  The cast remains for the
-      // corner case where the aggregate declares no events and `pullEvents()`
-      // returns `never[]`.
-      expect(repo).toMatch(
-        /requestLog\(\)\.info\(\{ event: "event_dispatched", event_type: \(event as \{ type: string \}\)\.type, aggregate: "Order", id: order\.id as string \}\)/,
+      // save: the pulled events are raised in the transaction, naming their row; the
+      // log line of each delivery is written where they go out.
+      expect(repo).toContain(
+        'await work.raise(raisedBy(work.caller, pendingEvents, undefined, { aggregate: "Order", id: order.id as string }));',
       );
     });
 
@@ -588,8 +583,10 @@ language Domain { term Order { plural: Orders } }
       expect(routes).toMatch(/\.get\("requestId"\) \?\? ""/);
       // RFC 7807: trace_id rides the x-request-id response header (off the
       // body); each status arm returns an application/problem+json body.
-      expect(routes).toMatch(
-        /"content-type": "application\/problem\+json", "x-request-id": traceId/,
+      // The arms answer through the kit door, which writes the content type.
+      expect(routes).toMatch(/=> answerProblem\(c, status, .*\{ "x-request-id": traceId \}\);/);
+      expect(nodeFile(files, "platform/wire.ts")).toMatch(
+        /"content-type": "application\/problem\+json"/,
       );
       expect(routes).toMatch(
         /return problem\(403, "Forbidden", err\.detail, "problem\.forbidden"\)/,
@@ -669,7 +666,7 @@ language Domain { term Order { plural: Orders } }
     const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
     expect(repo).toMatch(/toWire\(order: Order\): unknown/);
     expect(repo).toMatch(
-      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: Order\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
+      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: StoredOrder\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
   });
 
@@ -728,10 +725,10 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
     // builds a per-parent map keyed by parentId; hydrate looks up
     // the singular row with `?? null`.
     expect(repo).toMatch(
-      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: Order\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
+      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: StoredOrder\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
     expect(repo).toMatch(
-      /const addressRows = await this\.db\.select\(\)\.from\(schema\.addresses\)\.where\(inArray\(schema\.addresses\.parentId, orderIds\)\)/,
+      /const addressRows = await conn\.select\(\)\.from\(schema\.addresses\)\.where\(inArray\(schema\.addresses\.parentId, orderIds\)\)/,
     );
     expect(repo).toMatch(/const shippingByParent = new Map<string, Address>\(\);/);
     expect(repo).toMatch(/shipping: shippingByParent\.get\(orderRow\.id\) \?\? null/);
@@ -877,7 +874,7 @@ language Domain { term Order { plural: Orders } }
           }
           workflow confirmOne {
       create(orderId: Order id) {
-            send ConfirmOrderCommand { id: orderId }
+            send ConfirmOrder { id: orderId }
           }
     }
         }
@@ -922,7 +919,7 @@ language Domain { term Order { plural: Orders } }
         workflow placeOrder {
       create(customerId: Customer id, amount: decimal, placedAt: datetime) {
           precondition amount > 0
-          send DeductCreditCustomerCommand { id: customerId, amount: amount }
+          send DeductCreditCustomer { id: customerId, amount: amount }
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }
           emit OrderPlaced { order: order, at: placedAt }
         }
@@ -968,7 +965,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
         workflow topUp transactional {
       create(customerId: Customer id, amount: decimal) {
           precondition amount > 0
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
       }
@@ -979,7 +976,7 @@ language Domain { term Customer { plural: Customers } }
     const wf = files.get("host/workflows.ts")!;
     expect(wf).toMatch(/await db\.transaction\(async \(tx\) => \{/);
     // The command runs on the transaction, and the flush follows the commit.
-    const send = wf.indexOf("dispatchAddCreditCustomerCommand(tx");
+    const send = wf.indexOf("dispatchAddCreditCustomer(tx");
     expect(send).toBeGreaterThan(wf.indexOf("db.transaction(async"));
     expect(wf.indexOf("await deferredEvents.flush();")).toBeGreaterThan(send);
   });
@@ -1024,8 +1021,8 @@ language Domain { term Customer { plural: Customers } }
           toAccount: Account id,
           amount: Cost
         ) {
-          send WithdrawAccountCommand { id: fromAccount, amount: amount }
-          send DepositAccountCommand { id: toAccount, amount: amount }
+          send WithdrawAccount { id: fromAccount, amount: amount }
+          send DepositAccount { id: toAccount, amount: amount }
         }
     }
       }
@@ -1066,27 +1063,27 @@ language Domain { term Account { plural: Accounts } }
         }
         workflow ser transactional(serializable) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow rr transactional(repeatableRead) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow ru transactional(readUncommitted) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow rc transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow plain transactional {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
       }
@@ -1541,7 +1538,7 @@ language Domain { term Order { plural: Orders } }
             }
             workflow Sweep {
               create run(orderId: Order id, reason: string) {
-                send AbandonOrderCommand { id: orderId, reason: reason }
+                send AbandonOrder { id: orderId, reason: reason }
               }
             }
           }

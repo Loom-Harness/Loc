@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import { describe, expect, it } from "vitest";
 import { type PackFormat, packFormatForBuiltin } from "../../src/util/builtin-formats.js";
 import { forReferencePair } from "../_helpers/api-reads.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
@@ -93,7 +94,7 @@ const platformFor = (format: Exclude<A11yFormat, "heex">): string =>
  *  gates exercise, so it is known to generate + build on every framework. */
 function scaffoldSystem(profile: FrameworkProfile): string {
   const frameworkClause = profile.platform === "web" ? `framework: ${profile.framework}` : "";
-  return `
+  return bindUiApis(`
     system A11yShowcase {
       subdomain Sales {
         context Orders has handlers {
@@ -113,7 +114,7 @@ function scaffoldSystem(profile: FrameworkProfile): string {
       deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
       deployable web { platform: ${profile.platform}${designClauseFor(profile.framework)}, targets: api, ui: WebApp, port: 3009 }
     }
-  `;
+  `);
 }
 
 // Dependency-free SPA-fallback static server (Angular has no `vite preview`).

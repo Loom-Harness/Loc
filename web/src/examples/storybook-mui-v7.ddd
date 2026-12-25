@@ -189,7 +189,7 @@ system Storybook {
   deployable webApp {
     platform: web
     targets: api
-    ui: WebApp
+    ui: WebApp { StoriesApi: api }
     port: 3001
     design: "mui@v7"
   }

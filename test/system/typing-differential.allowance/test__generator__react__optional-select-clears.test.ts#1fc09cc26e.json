@@ -1,0 +1,3 @@
+{
+  "test/generator/react/optional-select-clears.test.ts#1fc09cc26e :: ir-differs": {"n": 8, "why": "the frame the scaffold writes: its Frame / Nav / NavSection / NavLink / Anchor / Group builder calls lower to a component record rec:<Primitive> where the pass types a slot, the page-body IR representation"}
+}

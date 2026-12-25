@@ -20,13 +20,14 @@
 // run-method/spec/read-action definition plus the workflow call site).
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The same findAll workflow per backend — only the platform (and the ui
  *  wiring Phoenix's scaffold wants) varies. */
 function system(platform: string, ui: boolean): string {
-  return `
+  return bindUiApis(`
 system S {
   subdomain Sales {
     context Orders has handlers {
@@ -56,7 +57,7 @@ system S {
     ${ui ? "ui: A" : ""}
     port: 4000
   }
-}`;
+}`);
 }
 
 const BACKENDS = ["node", "dotnet", "java", "python", "elixir", "elixir"] as const;

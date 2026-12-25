@@ -86,7 +86,7 @@ describe("loom.create-field-type (factory create-input value types, M-T6.18)", (
       `
 system Demo {
   subdomain S {
-    context C {
+    context C has handlers {
       enum Status { Open, Done }
       aggregate Task is optimisticallyConcurrent, has crud {
         title: string

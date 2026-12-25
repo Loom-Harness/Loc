@@ -13,7 +13,7 @@ Everything below was generated from one scratch system (`system Shop` — one `O
 ```ddd
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent { reference: string, total: money }
     }
   }
@@ -42,7 +42,7 @@ A `subdomain` is a **logical grouping** with no code of its own — it clusters 
 
 ```ddd
 subdomain Sales {
-  context Orders {
+  context Orders has handlers {
     enum Status { Pending, Shipped }
     aggregate Order is optimisticallyConcurrent {
       reference: string
@@ -67,7 +67,7 @@ subdomain Sales {
     aggregate Customer is optimisticallyConcurrent, has crud { name: string }
     published event CustomerJoined { customer: Customer id }
   }
-  context Orders {
+  context Orders has handlers {
     aggregate Order is optimisticallyConcurrent, has crud { customer: Customers.Customer id  total: int }
     projection OrdersWithName {
       total: int
@@ -100,7 +100,7 @@ A declaration inside a context is internal to it. Another context may use only t
 
 ```ddd
 subdomain Sales {
-  context Orders {
+  context Orders has handlers {
     published enum Priority { Low, High }
     enum Stage { Draft, Placed }                       // internal
     published event OrderPlaced { order: Order id  priority: Priority }
@@ -167,7 +167,7 @@ deployable apiNode {
 deployable webReact {
   platform: web
   targets: apiNode
-  ui: Web { Sales: apiNode }
+  ui: Web { OrdersApi: apiNode }
   design: mantine
   port: 3000
 }
@@ -493,14 +493,14 @@ ui Admin has scaffold(subdomains: [Sales]) {
 deployable webVue {
   platform: web
   targets: apiNode
-  ui: Admin { Sales: apiNode }
+  ui: Admin { OrdersApi: apiNode }
   design: vuetify
 }
 
 deployable webReact {
   platform: web
   targets: apiNode          // inherit apiNode's module set + proxy its /api
-  ui: Web { Sales: apiNode } // bind the ui's `api Sales:` param to a backend
+  ui: Web { OrdersApi: apiNode } // the backend that serves the api the pages call
   design: mantine
   port: 3000
 }
@@ -508,19 +508,19 @@ deployable webReact {
 deployable webFeliz {
   platform: feliz design: "corporate"       // F#/Fable/Elmish — no design pack menu, daisyUI theme
   targets: apiNode
-  ui: Web { Sales: apiNode }
+  ui: Web { OrdersApi: apiNode }
   port: 3006
 }
 
 deployable webFlutter {
   platform: flutter         // Dart/Riverpod — web bundle in compose, apk/ipa via Makefile
   targets: apiNode
-  ui: Web { Sales: apiNode }
+  ui: Web { OrdersApi: apiNode }
   port: 3007
 }
 ```
 
-`targets:` is **module inheritance** — a frontend has no domain code of its own, so the enrichment pass copies the target backend's `moduleNames` onto it (`src/ir/enrich/enrichments.ts` → `enrichDeployables`). The `ui: Web { … }` compose-binding maps each api parameter declared in the `ui` block (`api Sales: OrdersApi`) to the backend deployable that supplies it. Two frontend families build outside the shared Vite static pipeline: **Feliz** (`dotnet fable` → JS → `vite build`) and **Flutter** (`flutter build web`, plus native `make apk` / `make ipa` from the same Dart source, which compose does not serve).
+`targets:` is **module inheritance** — a frontend has no domain code of its own, so the enrichment pass copies the target backend's `moduleNames` onto it (`src/ir/enrich/enrichments.ts` → `enrichDeployables`). `ui: Web { OrdersApi: apiNode }` binds each api the ui names to the backend that serves it, which is the `targets:` deployable. Two frontend families build outside the shared Vite static pipeline: **Feliz** (`dotnet fable` → JS → `vite build`) and **Flutter** (`flutter build web`, plus native `make apk` / `make ipa` from the same Dart source, which compose does not serve).
 
 ### Which host can serve which framework
 
@@ -800,7 +800,7 @@ system Shop {
     context Accounts {
       aggregate Org is optimisticallyConcurrent { name: string }               // the registry
     }
-    context Orders has multitenancy {
+    context Orders has multitenancy, handlers {
       aggregate Order is optimisticallyConcurrent { reference: string }        // tenant data
     }
     context Catalog {
@@ -843,8 +843,8 @@ aggregate Account is tenantOwned, optimisticallyConcurrent has crud {     // fil
 
 ```ts
 // node — auth/middleware.ts (generated)
-const operatingTenant = await tenantContextFor(homeOrg, requestedTenantContext);   // registry read under the home principal
-if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeOrg);
+const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext);   // registry read under the home principal
+if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);
 const user: User = { ...homeUser, operatingTenant };
 
 // db/audit-stamp.ts (generated)

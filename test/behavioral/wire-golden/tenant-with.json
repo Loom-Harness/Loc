@@ -92,12 +92,96 @@
     {
       "seq": 6,
       "method": "GET",
-      "path": "/api/workflows/remind/instances",
+      "path": "/api/trail",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [
+          {
+            "action": "remind",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": true,
+              "operatingTenant": "globex",
+              "permissions": null,
+              "role": null
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "override",
+            "operatingTenant": "globex",
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Org"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,
+      "method": "GET",
+      "path": "/api/trail",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "remind",
+            "actor": {
+              "causedBy": "alice",
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": true,
+              "operatingTenant": "acme",
+              "permissions": null,
+              "role": null
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "override",
+            "operatingTenant": "acme",
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Org"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/workflows/remind/instances",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 9,
       "method": "GET",
       "path": "/api/workflows/remind/instances/{id}",
       "status": 404,
@@ -111,7 +195,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 10,
       "method": "GET",
       "path": "/api/invoices/{id}",
       "status": 200,
@@ -123,14 +207,14 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 11,
       "method": "POST",
       "path": "/api/invoices/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 10,
+      "seq": 12,
       "method": "GET",
       "path": "/api/invoices/{id}",
       "status": 200,
@@ -142,7 +226,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 13,
       "method": "GET",
       "path": "/api/invoices",
       "status": 200,
@@ -168,14 +252,14 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 14,
       "method": "DELETE",
       "path": "/api/invoices/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 13,
+      "seq": 15,
       "method": "GET",
       "path": "/api/invoices/{id}",
       "status": 404,
@@ -192,7 +276,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 16,
       "method": "GET",
       "path": "/api/reminders",
       "status": 200,
@@ -224,14 +308,14 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 17,
       "method": "POST",
       "path": "/api/remind-org",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 16,
+      "seq": 18,
       "method": "GET",
       "path": "/api/reminders",
       "status": 200,
@@ -275,53 +359,6 @@
       }
     },
     {
-      "seq": 17,
-      "method": "GET",
-      "path": "/api/reminders",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "invoice": "G-1",
-            "note": "opened",
-            "rowVersion": 1
-          },
-          {
-            "id": "<volatile:key>",
-            "invoice": "G-1",
-            "note": "queued",
-            "rowVersion": 1
-          },
-          {
-            "id": "<volatile:key>",
-            "invoice": "G-1",
-            "note": "repriced",
-            "rowVersion": 1
-          },
-          {
-            "id": "<volatile:key>",
-            "invoice": "handler",
-            "note": "from acme",
-            "rowVersion": 1
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 4,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 18,
-      "method": "POST",
-      "path": "/api/invoices",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
       "seq": 19,
       "method": "GET",
       "path": "/api/reminders",
@@ -330,15 +367,135 @@
         "items": [
           {
             "id": "<volatile:key>",
-            "invoice": "I-1",
+            "invoice": "G-1",
             "note": "opened",
             "rowVersion": 1
           },
           {
             "id": "<volatile:key>",
-            "invoice": "I-1",
+            "invoice": "G-1",
             "note": "queued",
             "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "invoice": "G-1",
+            "note": "repriced",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "invoice": "handler",
+            "note": "from acme",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/trail",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/trail",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/trail",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/remind-org",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/remind-org",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/remind-org",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/trail",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "RemindOrgHandler",
+            "actor": {
+              "id": null,
+              "kind": "pseudonym",
+              "name": null,
+              "reason": null,
+              "role": null
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "override",
+            "operatingTenant": "umbrella",
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Org"
+          },
+          {
+            "action": "RemindOrgHandler",
+            "actor": {
+              "id": null,
+              "kind": "pseudonym",
+              "name": null,
+              "reason": null,
+              "role": null
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "override",
+            "operatingTenant": "umbrella",
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Org"
           }
         ],
         "page": 1,
@@ -348,7 +505,75 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/reminders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "invoice": "handler",
+            "note": "kept",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/trail",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "remind",
+            "actor": {
+              "causedBy": "alice",
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": true,
+              "operatingTenant": "acme",
+              "permissions": null,
+              "role": null
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "override",
+            "operatingTenant": "acme",
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Org"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 28,
       "method": "GET",
       "path": "/api/reminders",
       "status": 200,
@@ -374,7 +599,33 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/reminders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "invoice": "I-1",
+            "note": "opened",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "invoice": "I-1",
+            "note": "queued",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 30,
       "method": "GET",
       "path": "/api/reminders",
       "status": 200,
@@ -412,21 +663,21 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 31,
       "method": "POST",
       "path": "/api/post",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 23,
+      "seq": 32,
       "method": "POST",
       "path": "/api/post-as-janitor",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 24,
+      "seq": 33,
       "method": "GET",
       "path": "/api/heards",
       "status": 200,
@@ -439,7 +690,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 34,
       "method": "GET",
       "path": "/api/heards?dir=asc&sort=text",
       "status": 200,
@@ -495,14 +746,14 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 35,
       "method": "POST",
       "path": "/api/post",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 27,
+      "seq": 36,
       "method": "GET",
       "path": "/api/heards?dir=asc&sort=text",
       "status": 200,
@@ -579,7 +830,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 37,
       "method": "PATCH",
       "path": "/api/invoices",
       "status": 405,
@@ -593,7 +844,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 38,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -607,7 +858,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 39,
       "method": "POST",
       "path": "/api/invoices",
       "status": 400,
@@ -621,7 +872,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 40,
       "method": "GET",
       "path": "/api/workflows/remind/instances/{id}",
       "status": 404,
@@ -635,7 +886,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 41,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -646,7 +897,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 42,
       "method": "POST",
       "path": "/api/plans/{id}/reprice",
       "status": 404,
@@ -663,7 +914,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 43,
       "method": "POST",
       "path": "/api/plans/{id}/reprice",
       "status": 404,
@@ -680,7 +931,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 44,
       "method": "POST",
       "path": "/api/plans/{id}/reprice",
       "status": 404,

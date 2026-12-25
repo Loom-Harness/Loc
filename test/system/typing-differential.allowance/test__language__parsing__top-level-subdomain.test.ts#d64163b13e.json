@@ -1,5 +1,0 @@
-{
-  "test/language/parsing/top-level-subdomain.test.ts#d64163b13e :: nobody-knows": {"n": 2, "why": "the legacy count of 1, plus a bare role name (`currentUser.role == hr`) in a document whose system, and so whose `roles { }` block, lives in another file: the document alone has no catalogue to resolve the name against; the project compiles with the catalogue"},
-  "test/language/parsing/top-level-subdomain.test.ts#d64163b13e :: unknown{unresolved-member}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
-  "test/language/parsing/top-level-subdomain.test.ts#d64163b13e :: unknown{unresolved-name}": {"n": 1, "why": "a bare role name (`currentUser.role == hr`) in a document whose system, and so whose `roles { }` block, lives in another file: the document alone has no catalogue to resolve the name against; the project compiles with the catalogue"}
-}

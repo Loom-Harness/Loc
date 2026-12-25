@@ -95,7 +95,7 @@ describe("hono/drizzle generator — event-sourced concurrency rider", () => {
 
     // The append is wrapped so a duplicate (stream_type, stream_id, version) →
     // ConcurrencyError.
-    expect(repo).toContain("await this.db.insert(schema.accountsEvents).values(rows);");
+    expect(repo).toContain("await tx.insert(schema.accountsEvents).values(rows);");
     // drizzle wraps the driver error, so the SQLSTATE is read directly OR off
     // `.cause` (a bare `.code` never matched → the lost append was a 500).
     expect(repo).toContain(

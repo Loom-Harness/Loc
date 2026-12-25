@@ -10,10 +10,12 @@
 //   4. Java boxes a nullable `int?` against a `decimal` without unboxing null.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
-const BACKEND = (platform: string) => `
+const BACKEND = (platform: string) =>
+  bindUiApis(`
 system R {
   subdomain S { context C has handlers {
     aggregate Quote {
@@ -59,13 +61,14 @@ system R {
   resource st { for: C, kind: state, use: pg, shape: { Ledger: document } }
   deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000, serves: none }
 }
-`;
+`);
 
 /** The static-bundle frameworks render on `platform: web`, named by the ui's
  *  `framework:`; feliz and flutter are their own platforms. */
 const isWeb = (framework: string): boolean => framework !== "feliz" && framework !== "flutter";
 
-const FRONTEND = (framework: string) => `
+const FRONTEND = (framework: string) =>
+  bindUiApis(`
 system U {
   subdomain S { context C has handlers {
     aggregate Inv { subtotal: money }
@@ -95,7 +98,7 @@ system U {
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: CApi, port: 3000 }
   deployable web { platform: ${isWeb(framework) ? "web" : framework}${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
 }
-`;
+`);
 
 async function file(source: string, suffix: string): Promise<string> {
   const files = await generateSystemFiles(source);

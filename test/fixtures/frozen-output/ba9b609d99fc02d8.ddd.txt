@@ -35,13 +35,13 @@ system W {
     workflow openTicket {
       ticket: Ticket id
       create(subject: string, priority: Priority) {
-        send CreateTicketCommand { subject: subject, priority: priority }
+        send CreateTicket { subject: subject, priority: priority }
         send CreateTag { label: subject }
       }
     }
     workflow escalateTicket {
       create(id: Ticket id) {
-        send EscalateTicketCommand { id: id }
+        send EscalateTicket { id: id }
       }
     }
     command CreateNote { body: string }

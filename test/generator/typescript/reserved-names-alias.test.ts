@@ -62,11 +62,11 @@ function model(variant: Variant, names: readonly string[], scaffolded = false): 
   }
   return `system Proof {
   subdomain S {
-    context C${scaffolded ? " has handlers" : ""} {
+    context C has handlers {
 ${decls.join("\n")}
     }
   }
-  api ProofApi ${scaffolded ? "has routes(of: S)" : "from S"}
+  api ProofApi${scaffolded ? " has routes(of: S)" : ""}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {

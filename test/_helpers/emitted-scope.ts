@@ -211,14 +211,9 @@ export function boundNames(stripped: string): Set<string> {
     /\b(?:const|let|var|function|class|interface|type|enum|namespace)\s+(\w+)/g,
   ))
     add(m[1]);
+  // The exported spelling of a renamed one is no reference either.
   for (const m of stripped.matchAll(/export\s*(?:type\s+)?\{([^}]*)\}/g))
-    for (const part of (m[1] as string).split(","))
-      add(
-        part
-          .trim()
-          .split(/\s+as\s+/)[0]
-          ?.trim(),
-      );
+    for (const name of (m[1] as string).split(/,|\s+as\s+/)) add(name.trim());
   for (const m of stripped.matchAll(/<\s*([A-Z]\w*)\s*(?:,|>|\s+extends)/g)) add(m[1]);
   for (const m of stripped.matchAll(/\binfer\s+([\w$]+)/g)) add(m[1]);
   for (const m of stripped.matchAll(/\[\s*(\w+)\s+in\b/g)) add(m[1]);

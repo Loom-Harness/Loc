@@ -16,7 +16,7 @@ system Billder {
   user { id: guid  email: string  tenantId: string }
   subdomain Billing {
     tenancy using Organization
-    context Invoicing {
+    context Invoicing has handlers {
       aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
       aggregate Plan is optimisticallyConcurrent { code: string }
       aggregate Organization is optimisticallyConcurrent { name: string }

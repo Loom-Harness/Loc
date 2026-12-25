@@ -106,7 +106,7 @@ There is no workflow `handle name(params) { body }` member: a named command entr
 workflow placeOrder {
   create(customerId: Customer id, placedAt: datetime) {
     let customer = Customer.get(customerId)        // load (must exist → 404)
-    let order: Order id = send CreateOrderCommand {    // the handler creates and saves it
+    let order: Order id = send CreateOrder {    // the handler creates and saves it
       customerId: customerId, status: Draft, placedAt: placedAt
     }
     emit OrderPlaced { order: order, at: placedAt }    // workflow-level event
@@ -217,7 +217,7 @@ A command-triggered `create` may answer its caller: declare a result type after 
 ```ddd
 workflow openAccount {
   create(owner: Customer id, number: string): Account id {
-    let account: Account id = send CreateAccountCommand { owner: owner, number: number, balance: 0 }
+    let account: Account id = send CreateAccount { owner: owner, number: number, balance: 0 }
     return account
   }
 }
@@ -306,7 +306,7 @@ def respond_result(conn, other), do: respond(conn, other)
 ```
 ::: end
 
-A binding does not follow a later send, so a result that depends on what a command did reads the row again after it: `send WithdrawAccountCommand { id: src, amount: n }  let source = Account.get(src)  return source.balance`. The generated workflow form pages on all six frontends accept a 2xx with or without a body, so a result changes nothing on the UI side.
+A binding does not follow a later send, so a result that depends on what a command did reads the row again after it: `send WithdrawAccount { id: src, amount: n }  let source = Account.get(src)  return source.balance`. The generated workflow form pages on all six frontends accept a 2xx with or without a body, so a result changes nothing on the UI side.
 
 ### Expected failures
 
@@ -319,11 +319,11 @@ payload Receipt { left: int }
 workflow Pay transactional {
   create(account: Account id, amt: int): Receipt or PaymentDeclined {
     emit Attempted { account: account, amt: amt }
-    let r = send WithdrawAccountCommand { id: account, amt: amt }   // int or Insufficient
+    let r = send WithdrawAccount { id: account, amt: amt }   // int or Insufficient
     match r {
       int left => { return Receipt { left: left } }
       Insufficient e => {
-        send CreateNoteCommand { text: "declined" }
+        send CreateNote { text: "declined" }
         fail PaymentDeclined { available: amt - e.needed }
       }
     }
@@ -517,13 +517,12 @@ The workflow body draws from a narrowed statement set — distinct from an aggre
 
 A `commandHandler` / `queryHandler` body draws from the same set, minus own-state assignment: a handler has no state of its own, so `x := …` there is `loom.handler-unrecognised-statement` — change an aggregate through one of its operations (`let o = Order.get(id)` then `o.close()`).
 
-A `queryHandler` body also reads a workflow's running instances: `W.instances()` binds every instance, `W.instance(k)` the one keyed by `k` (its correlation field), with the instance route's 404 when there is none. The handler calls the same reader the `GET /workflows/<w>/instances[/{id}]` routes call, and the workflow's instance gate (`workflow W requires …`) runs first. The read is refused in a `commandHandler` or a workflow body (`loom.instance-read-placement`) and on a workflow that keeps no instance rows (`loom.instance-read-unobservable`).
+A `queryHandler` body also reads a workflow's running instances: `W.instance(k)` binds the one keyed by `k` (its correlation field), with the instance route's 404 when there is none. The handler calls the same reader the `GET /workflows/<w>/instances[/{id}]` routes call, and the workflow's instance gate (`workflow W requires …`) runs first. The read is refused in a `commandHandler` or a workflow body (`loom.instance-read-placement`) and on a workflow that keeps no instance rows (`loom.instance-read-unobservable`).
 
 ```ddd
 queryHandler FulfillmentAttempts(orderId: Order id): int {
-  let all = OrderFulfillment.instances()
   let one = OrderFulfillment.instance(orderId)
-  return one.attempts * 10 + all.count
+  return one.attempts * 10
 }
 ```
 
@@ -531,28 +530,24 @@ queryHandler FulfillmentAttempts(orderId: Order id): int {
 == node
 ```ts
 // <api>/routes.ts — readers exported from host/workflows.ts
-const all = await readOrderFulfillmentInstances(db);
 const one = await readOrderFulfillmentInstance(db, orderId);
 if (!one) throw new AggregateNotFoundError(`OrderFulfillment ${orderId} not found`);
 ```
 == dotnet
 ```csharp
 // <Context>/Application/Handlers/FulfillmentAttemptsHandler.cs
-var all = await global::D.Infrastructure.Persistence.FulfillmentWorkflowInstanceReads.ListOrderFulfillmentInstancesAsync(_instanceDb);
 var one = await global::D.Infrastructure.Persistence.FulfillmentWorkflowInstanceReads.GetOrderFulfillmentInstanceAsync(_instanceDb, command.OrderId.Value);
 if (one is null) throw new AggregateNotFoundException($"OrderFulfillment {command.OrderId.Value} not found");
 ```
 == java
 ```java
 // <context>/application/FulfillmentAttemptsHandler.java — injects FulfillmentWorkflowInstanceReads
-var all = workflowInstanceReads.listOrderFulfillmentInstances();
 var one = workflowInstanceReads.findOrderFulfillmentInstance(orderId.value())
     .orElseThrow(() -> new AggregateNotFoundException("OrderFulfillment " + orderId.value() + " not found"));
 ```
 == python
 ```python
 # app/<context>/service.py — readers from app/host/workflows_routes.py
-all = await read_order_fulfillment_instances(session)
 one = await read_order_fulfillment_instance(session, str(order_id))
 if one is None:
     raise AggregateNotFoundError(f"OrderFulfillment {order_id} not found")
@@ -560,21 +555,36 @@ if one is None:
 == elixir
 ```elixir
 # lib/d/fulfillment/handlers/fulfillment_attempts.ex — readers in D.Fulfillment.WorkflowInstanceReads
-with {:ok, all} <- {:ok, Context.WorkflowInstanceReads.order_fulfillment_instances()},
-     {:ok, one} <- (case Context.WorkflowInstanceReads.order_fulfillment_instance(order_id) do
+with {:ok, one} <- (case Context.WorkflowInstanceReads.order_fulfillment_instance(order_id) do
        nil -> {:error, {:not_found, "OrderFulfillment #{order_id} not found"}}
        row -> {:ok, row}
      end) do
 ```
 ::: end
 
-A `queryHandler` body reads a folded projection's rows too: `P.all()` binds every row, `P.get(k)` the row keyed by `k`, with the read route's 404 when there is none. The handler calls the reader the `GET /projections/<p>[/{key}]` routes call, so the projection's `requires` gate runs first and a tenant-scoped fold's read scope applies. A handler may return the rows as the projection itself (`: P` or `: P[]`); they go out as the projection's wire shape, the one its read routes serve. The read is refused in a `commandHandler` or a workflow body (`loom.projection-read-placement`). A projection's required field reads as its declared type: the fold seeds every new row.
+A handler that answers the rows themselves answers them a page at a time: it is declared `: T paged` (`<W>Instance` for the instances of `W`, a record `has handlers` declares), its body is the read and its `return`, and its route takes `?page=` (from 1) and `?pageSize=` (20 unless given). The rows come in the order of the correlation key, and `total` counts all of them.
 
-A query-time projection (computed per read, no `on(e)` folds) is read the same way on the reference backend (`platform: node`): `P.all()` binds the rows of one that answers rows, `P.get()` the one row of a whole-table aggregation, and `P(args).all()` / `P(args).get()` a parameterised one, its arguments typed against the declared parameters (a `string`, `int`, `long`, `bool` or `X id`). The handler calls the reader the derived `GET /projections/<p>` route calls. A read that does not fit the projection (a key, the wrong arity, `all()` over a one-row aggregation) is `loom.projection-read-shape`. A frozen backend refuses the read in a hand-written handler (`loom.target-frozen-unsupported`) and omits the handlers `handlers` writes, serving the slot through its derived route.
+```ddd
+queryHandler Fulfillments(): OrderFulfillmentInstance paged {
+  let r = OrderFulfillment.instances()
+  return r
+}
+```
+
+```ts
+// node — GET /fulfillments?page=2&pageSize=20
+{ "items": [{ "orderId": "…", "attempts": 1 }], "page": 2, "pageSize": 20, "total": 21, "totalPages": 2 }
+```
+
+`P.all()` and `P(args).all()` below page the same way, after the projection's `where` and `group by`. These two reads bring every row, so they stand nowhere else: a handler that returns the list (`: T[]`), or counts, filters or picks from it, is refused (`loom.instance-read-unpaged`, `loom.projection-read-unpaged`). For one row read `W.instance(k)` or `P.get(k)`; for a count or a sum declare a projection the database computes (`projection Totals { open: int  from OrderFulfillment as f  select open = count() }`) and read it with `Totals.get()`. In a context a frozen backend or a frozen ui serves, which has no page read, a handler may return the list or compute from it.
+
+A `queryHandler` body reads a folded projection's rows too: `P.get(k)` binds the row keyed by `k`, with the read route's 404 when there is none. The handler calls the reader the `GET /projections/<p>[/{key}]` routes call, so the projection's `requires` gate runs first and a tenant-scoped fold's read scope applies. A handler may return the rows as the projection itself (`: P` or `: P paged`); they go out as the projection's wire shape, the one its read routes serve. The read is refused in a `commandHandler` or a workflow body (`loom.projection-read-placement`). A projection's required field reads as its declared type: the fold seeds every new row.
+
+A query-time projection (computed per read, no `on(e)` folds) is read the same way on the reference backend (`platform: node`): `P.all()` answers a page of one that answers rows, `P.get()` binds the one row of a whole-table aggregation, and `P(args).all()` / `P(args).get()` a parameterised one, its arguments typed against the declared parameters (a `string`, `int`, `long`, `bool` or `X id`). The handler calls the reader the derived `GET /projections/<p>` route calls. A read that does not fit the projection (a key, the wrong arity, `all()` over a one-row aggregation) is `loom.projection-read-shape`. A frozen backend refuses the read in a hand-written handler (`loom.target-frozen-unsupported`) and omits the handlers `handlers` writes, serving the slot through its derived route.
 
 ```ddd
 projection Cheap { from Item where cost < 10 }
-queryHandler ListCheap(): Cheap[] { let r = Cheap.all()  return r }
+queryHandler ListCheap(): Cheap paged { let r = Cheap.all()  return r }
 ```
 
 ```ts
@@ -643,7 +653,7 @@ workflow Labeller {
   create(c: string) {
     let o = Order.find(ByCode(c))
     let text = o != null ? o.status : "missing"
-    send CreateNoteCommand { text: text }
+    send CreateNote { text: text }
   }
 }
 ```
@@ -662,9 +672,9 @@ A plain `if` branches on a boolean:
 workflow Bump {
   create(x: Prov id) {
     let p = Prov.get(x)
-    if p.rank > 0 { send BumpProvCommand { id: x } }
+    if p.rank > 0 { send BumpProv { id: x } }
     let after = Prov.get(x)
-    if after.bumps >= 2 { send CreateNoteCommand { text: "bumped twice" } }
+    if after.bumps >= 2 { send CreateNote { text: "bumped twice" } }
   }
 }
 ```
@@ -792,7 +802,7 @@ workflow fulfil {
   function slaDays(priority: int): int = priority > 5 ? 1 : 5
   create(orderId: Order id) {
     let order = Order.get(orderId)
-    send ScheduleShipmentOrderCommand { id: orderId, days: slaDays(order.priority) }
+    send ScheduleShipmentOrder { id: orderId, days: slaDays(order.priority) }
   }
 }
 ```
@@ -851,7 +861,7 @@ workflow fulfillment {
     let order = Order.get(placed.order)
   }
   on(paid: PaymentReceived) by paid.order {        // routed by paid.order
-    send MarkSettledOrderCommand { id: orderId }   // orderId = the loaded instance's correlation
+    send MarkSettledOrder { id: orderId }   // orderId = the loaded instance's correlation
   }
 }
 ```
@@ -932,7 +942,7 @@ A workflow that declares **no state field** keeps no instance: nothing to correl
 
 ```ddd
 workflow ShipOnPlacement {
-  on(e: OrderPlaced) { send CreateShipmentCommand { orderRef: e.ref, status: "Pending" } }
+  on(e: OrderPlaced) { send CreateShipment { orderRef: e.ref, status: "Pending" } }
 }
 ```
 
@@ -976,7 +986,6 @@ What follows from having no instance:
 TimerSource: 'timerSource' name=LooseName '{'
     ('for' ':' event=[EventDecl:ID] ','?)
     ('cron' ':' cron=STRING ','?)? ('every' ':' every=DURATION ','?)?
-    ('in' ':' timezone=STRING ','?)? ('overlap' ':' overlap?='allow' ','?)?
 '}'
 ```
 
@@ -1003,7 +1012,7 @@ Gates (`src/language/validators/timer.ts` for the cadence, `src/ir/validate/chec
 | `loom.timer-event-shape` | the `for:` event is also emitted by domain logic (**error** — a tick must be infrastructure-emitted only), or it has no `at: datetime` field (**warning** — the reactor can't read the fire time). |
 | `loom.timer-needs-state` | the owning deployable's platform binds no relational state, or no database-backed deployable owns the event's context. Single-fire across replicas needs a Postgres-backed ledger. |
 | `loom.timer-source-unbound` | no workflow reacts to the event (**warning**) — the timer fires into the void. |
-| `loom.reserved-not-emitted` | `in: "<tz>"` or `overlap: allow` is written (**error**). Both parse, but no emitter reads either — cron is evaluated in the container's clock, an `every:` timer skips a poll while its previous run is still going, and a `cron:` timer's overlap behaviour is its job runner's — so the model is refused rather than built with a clause it would ignore. |
+| `loom.removed-timer-clause` | an `in:` or `overlap:` clause is written: a timer has neither, and a `cron:` is read in UTC |
 
 Every timer fires once per period across the replicas of its owning deployable and across deployables that share its storage ([D-TIMER-SINGLE-FIRE](../decisions/D-TIMER-SINGLE-FIRE.md)).
 
@@ -1251,7 +1260,7 @@ const __response = await db.transaction(async (tx) => { … o.export(); … });
 
 ## `transactional` & isolation
 
-Every workflow block is one transaction, and no keyword asks for it: its state row, the commands it sends into its own database and its durable emits' outbox rows commit together or not at all. A block without `transactional` holds no transaction while it reads: it opens one at the first command it sends, or a short one at its end when it sends none. `transactional` holds the transaction from the body's first read instead, for a check-then-act across rows. A bare `transactional` keyword wraps the whole body in one DB transaction (one EF `BeginTransactionAsync` / one Drizzle `db.transaction` / a `@Transactional` method / a session transaction). It accepts an optional SQL-92 isolation level — `readUncommitted` · `readCommitted` · `repeatableRead` · `serializable` — emitted explicitly only when supplied; bare `transactional` keeps the connection default. A `transactional` workflow that sends nothing, emits nothing and writes no state is `loom.transactional-no-effect` (warning); an isolation level outside the keyword is `loom.isolation-requires-transactional`.
+Every workflow block is one transaction, and no keyword asks for it: its state row, the commands it sends into its own database and its durable emits' outbox rows commit together or not at all. A block of a workflow with state holds its transaction from loading the instance, so two requests for one instance, or a request and a reaction, take turns. A block without state and without `transactional` holds no transaction while it reads: it opens one at the first command it sends, or a short one at its end when it sends none. `transactional` holds the transaction from the body's first read instead, for a check-then-act across rows. A bare `transactional` keyword wraps the whole body in one DB transaction (one EF `BeginTransactionAsync` / one Drizzle `db.transaction` / a `@Transactional` method / a session transaction). It accepts an optional SQL-92 isolation level — `readUncommitted` · `readCommitted` · `repeatableRead` · `serializable` — emitted explicitly only when supplied; bare `transactional` keeps the connection default. A `transactional` workflow that sends nothing, emits nothing and writes no state is `loom.transactional-no-effect` (warning); an isolation level outside the keyword is `loom.isolation-requires-transactional`.
 
 A command handler is one transaction too, and pins its level with `commandHandler Reserve(cmd: Reserve) isolation(serializable) { … }`; without it the state data source's `isolationLevel:` applies. A handler sent from a workflow runs in the block's transaction, so naming a level that transaction does not have is refused (`loom.workflow-send-isolation`). The frozen backends refuse `isolation(…)` (`clause:isolation@commandHandler`).
 
@@ -1259,8 +1268,8 @@ A command handler is one transaction too, and pins its level with `commandHandle
 workflow transferCredit transactional(serializable) {
   create(payer: Customer id, payee: Customer id, amount: int) {
     precondition amount > 0
-    send DeductCreditCustomerCommand { id: payer, amount: amount }
-    send AddCreditCustomerCommand { id: payee, amount: amount }
+    send DeductCreditCustomer { id: payer, amount: amount }
+    send AddCreditCustomer { id: payee, amount: amount }
   }
 }
 ```

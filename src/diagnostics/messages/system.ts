@@ -117,18 +117,6 @@ export const messages = {
     `${p.site} has an \`onResult:\` a form cannot run: ${p.reason}.`,
   "loom.api-call-argument#bare": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} names \`${p.api}.${p.operation}\` without calling it; only an \`OperationForm\` takes an operation by name (a create goes in \`CreateForm { of: <Aggregate> }\`).`,
-  "loom.api-call-unserved": (p: {
-    site: unknown;
-    api: unknown;
-    operation: unknown;
-    ui: unknown;
-    deployable: unknown;
-    backend: unknown;
-    served: unknown;
-  }) =>
-    `${p.site} of ui '${p.ui}' calls \`${p.api}.${p.operation}(…)\`, but frontend deployable ` +
-    `'${p.deployable}' is generated against '${p.backend}', which serves only [${p.served}].  A page ` +
-    `calls only operations of the apis its backend serves.  Add '${p.api}' to the \`serves:\` of '${p.backend}' (which has to host its contexts), or call an operation of a served api.`,
   "loom.anonymous-route-tenant-data": (p: { route: unknown; names: unknown }) =>
     `${p.route} is answered without sign-in (its only gate is \`requires true\`), but it reaches the tenant-owned rows of ${p.names}.  An anonymous caller has no tenant, so there is no tenant its reads could be scoped to or its writes stamped with.  Gate the route on the signed-in caller (\`requires currentUser.…\`), or serve data that is not tenant-owned: store the request in a tenant-less aggregate, and let a listener take it into the tenant.`,
   "loom.cache-read-uncached#event-sourced": (p: { aggregate: unknown; resource: unknown }) =>
@@ -555,6 +543,14 @@ export const messages = {
   "loom.capability-shadowed-by-macro#planned": (p: { name: unknown }) =>
     `capability '${p.name}' takes the name of a stdlib macro planned after version 1, and 'has ${p.name}' ` +
     `will run the macro once it ships.  Rename it.`,
+  "loom.capability-event-sourced": (p: {
+    aggregate: unknown;
+    capability: unknown;
+    member: unknown;
+  }) =>
+    `Capability '${p.capability}' brings '${p.member}', which needs a stored row, and aggregate '${p.aggregate}' ` +
+    `is event-sourced (\`persistedAs: eventLog\`): it has only its event stream.  Apply '${p.capability}' to the ` +
+    `aggregates that store a row instead of to '${p.aggregate}' or to its whole context.`,
   "loom.capability-host-invalid": (p: { name: unknown; hostKind: unknown }) =>
     `Capability '${p.name}' can only be applied to an aggregate or context (got '${p.hostKind}').  ` +
     "A capability is a pure mixin over domain state, not a UI or API concern.",

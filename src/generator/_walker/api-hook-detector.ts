@@ -17,13 +17,13 @@
 // of it.  Its absence was a HOLE, not a design — every other pattern already
 // had its bare twin, and the one read that lacked one is the read the
 // dashboard scaffold emits.  `scaffoldHome`'s KPI row builds
-// `QueryView { of: <Projection> }` as a BARE ref whenever the `ui` declares no
-// `api X: Y` param (`_body-builders.ts::kpiRow`), so on such a ui the read
+// `QueryView { of: <Projection> }` as a BARE ref whenever the `ui` names no
+// api (`_body-builders.ts::kpiRow`), so on such a ui the read
 // bound to nothing, fell through to the shared walker's last-resort `ref` arm,
 // and shipped `/* unresolved: <Projection> */ undefined` into the page while
 // `ddd generate system` reported `0 error(s), 0 warning(s)`.  Six markers on a
 // 26-line model; ZERO across the whole shipped corpus, because every example
-// in it declares an api param — which is why no build gate ever saw it.
+// in it names an api — which is why no build gate ever saw it.
 //
 // Detection is PURE IR analysis — no framework assumptions, no
 // emission.  Kept out of `react/walker/api-hooks.ts` so any walker
@@ -82,9 +82,8 @@ export interface DetectedApiCall {
  *  `.has(name)`-bearing objects so any `Set<string>` / `Map<string, V>`
  *  the consuming walker uses satisfies the shape. */
 export interface ApiHookDetectorContext {
-  /** Container of in-scope api parameter names (e.g. `{"Sales",
-   *  "Marketing"}`).  Populated by the UI walker from the page's
-   *  `api X: Y` bindings. */
+  /** Container of the api names the ui calls (e.g. `{"SalesApi",
+   *  "MarketingApi"}`). */
   apiParamNames: { has(name: string): boolean };
   /** Container of aggregate PascalCase names declared in the bound
    *  modules.  Patterns D / E (no api-param prefix) match against
@@ -122,10 +121,10 @@ export function tryDetectApiHook(
     };
     if (op.kind === "route") {
       // An explicit GET route a page reads: its slots in the route's parameter order.
-      const args = op.params.flatMap((p) => {
-        const a = argOf(p.name);
-        return a ? [a] : [];
-      });
+      // One left out before a named one is `null`, so the later ones keep their place.
+      const given = op.params.map((p) => argOf(p.name));
+      while (given.length > 0 && given.at(-1) === undefined) given.pop();
+      const args = given.map((a) => a ?? lit("null", "null"));
       return { aggregateName: op.operationId, operation: "read", args, kind: "route" };
     }
     if (
@@ -258,9 +257,7 @@ export function tryDetectApiHook(
     return { aggregateName: expr.name, operation: "read", args: [], kind: "projection" };
   }
   // Pattern D: member(ref:<Aggregate>, op) without api-param prefix.
-  // Lets UIs without a `api X: Y` binding still get auto-injected
-  // hooks (`scaffold modules: M` deployables that never declared
-  // api params).
+  // Lets a ui that names no api still get auto-injected hooks.
   if (
     expr.kind === "member" &&
     expr.receiver.kind === "ref" &&

@@ -13,6 +13,7 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { jsValueEqualsHelper } from "../../../src/generator/_frontend/value-equals.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -27,7 +28,7 @@ const source = (target: string, withVoCompare = true) => {
             Column { "C", o => Text { o.shipTo.equals(o.billTo) ? "eqyes" : "eqno" } },
             Column { "D", o => Text { o.alt == o.shipTo ? "altsame" : "altdiff" } },`
     : "";
-  return `
+  return bindUiApis(`
 system VoEq {
   subdomain Ops {
     context Ops has handlers {
@@ -46,16 +47,16 @@ system VoEq {
   api OpsApi has routes(of: Ops)
   ui Web {
     ${web ? `framework: ${target}` : ""}
-    api ops: OpsApi
     page Board {
       route: "/board"
       body: Stack {
         QueryView {
-          of: ops.Parcel.all,
+          of: OpsApi.Parcel.all,
+          paged: true,
           data: rows => Table {${voColumns}
             Column { "E", o => Text { o.shipTo.zip == o.billTo.zip ? "zipsame" : "zipdiff" } },
             Column { "F", o => Text { o.alt == null ? "noalt" : "hasalt" } },
-            rows: rows
+            rows: rows.items
           }
         }
       }
@@ -68,12 +69,12 @@ system VoEq {
     contexts: [Ops]
     dataSources: [opsState]
     serves: OpsApi
-    ${heex ? "ui: Web { ops: svc }" : ""}
+    ${heex ? "ui: Web" : ""}
     port: 4000
   }
-  ${heex ? "" : `deployable web { platform: ${web ? "web" : target}${designClauseFor(target)} targets: svc ui: Web { ops: svc } port: 3000 }`}
+  ${heex ? "" : `deployable web { platform: ${web ? "web" : target}${designClauseFor(target)} targets: svc ui: Web port: 3000 }`}
 }
-`;
+`);
 };
 
 async function boardFile(target: string, withVoCompare = true): Promise<string> {

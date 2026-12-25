@@ -35,5 +35,5 @@ system Demo {
     serves: TasksApi,
     port: 3000
   }
-  deployable webApp { platform: web, targets: api, ui: WebApp, port: 3001, design: mantine }
+  deployable webApp { platform: web, targets: api, ui: WebApp { TasksApi: api }, port: 3001, design: mantine }
 }`;

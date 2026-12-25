@@ -8,6 +8,7 @@
 // the part would fail here.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -50,14 +51,14 @@ const TARGETS: Target[] = [
   own("flutter"),
   {
     name: "phoenixLiveView",
-    ui: "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { api S: SalesApi }",
+    ui: "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { }",
     deployables:
-      "deployable api { platform: elixir design: coreComponents  contexts: [Sales]  dataSources: [st]  serves: SalesApi  ui: Web { S: api }  port: 3000 }",
+      "deployable api { platform: elixir design: coreComponents  contexts: [Sales]  dataSources: [st]  serves: SalesApi  ui: Web  port: 3000 }",
   },
 ];
 
 function model(t: Target, spelling: Spelling): string {
-  return `
+  return bindUiApis(`
 system Freight {
   subdomain Sales {
     context Sales has handlers {
@@ -75,7 +76,7 @@ system Freight {
   resource st { for: Sales, kind: state, use: primary }
   ${t.deployables}
 }
-`;
+`);
 }
 
 function sameFiles(a: Map<string, string>, b: Map<string, string>): string[] {

@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -22,7 +23,8 @@ const hostOf = (fe: string): string => (selfHosted(fe) ? fe : "web");
 const frameworkClause = (fe: string): string => (selfHosted(fe) ? "" : `framework: ${fe}`);
 
 /** A ui with one page whose route + body we vary, rendered on frontend `plat`. */
-const sys = (plat: string, route: string, body: string, action: string) => `
+const sys = (plat: string, route: string, body: string, action: string) =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -36,7 +38,6 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     ${frameworkClause(plat)}
-    api C: A
     page P${route.includes(":id") ? "(id: Order id)" : ""} {
       route: "${route}"
       state { draftName: string = "" }
@@ -47,11 +48,11 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: ${hostOf(plat)}${designClauseFor(plat)} targets: api ui: Web { C: api } port: 3001 }
-}`;
+  deployable web { platform: ${hostOf(plat)}${designClauseFor(plat)} targets: api ui: Web port: 3001 }
+}`);
 
 const RESERVE_ACTION = `action reserveNow() {
-        match await C.Order.reserve() {
+        match await A.Order.reserve() {
           Order o => { draftName := o.customerId }
           else    => { draftName := "x" }
         }
@@ -93,7 +94,8 @@ describe("loom.instance-effect-needs-route-id (M-T6.17)", () => {
 const ARG_CODE = "loom.match-await-arg-mismatch";
 
 /** A `:id` detail page whose op signature + call args vary. */
-const argSys = (opSig: string, callArgs: string, plat = "react") => `
+const argSys = (opSig: string, callArgs: string, plat = "react") =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -107,12 +109,11 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     ${frameworkClause(plat)}
-    api C: A
     page Detail(id: Order id) {
       route: "/orders/:id"
       state { m: string = "" }
       action go() {
-        match await C.Order.confirm(${callArgs}) {
+        match await A.Order.confirm(${callArgs}) {
           Order o    => { m := o.code }
           Rejected r => { m := r.reason }
         }
@@ -123,8 +124,8 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: ${hostOf(plat)}${designClauseFor(plat)} targets: api ui: Web { C: api } port: 3001 }
-}`;
+  deployable web { platform: ${hostOf(plat)}${designClauseFor(plat)} targets: api ui: Web port: 3001 }
+}`);
 
 describe("loom.match-await-arg-mismatch (senior-toolchain arity check)", () => {
   it("rejects too FEW args (a required param left unsupplied) on every frontend", async () => {

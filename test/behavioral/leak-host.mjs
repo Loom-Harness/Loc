@@ -48,10 +48,10 @@ export async function sweepHost({ app, pglites, scrapeToken, random }) {
         const own = tables.filter((t) => t.db === i);
         if (own.length === 0) continue;
         const sql = own
-          .map((t) => `select '${t.name.replaceAll("'", "''")}' as t, (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb)::text from ${qualified(t.name)} x) as rows`)
+          .map((t) => `select '${t.id.replaceAll("'", "''")}' as t, (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb)::text from ${qualified(t.name)} x) as rows`)
           .join(" union all ");
         for (const { t, rows } of (await pg.query(sql)).rows) {
-          const table = own.find((x) => x.name === t);
+          const table = own.find((x) => x.id === t);
           // The text is compared first, so an untouched table keeps its map.
           if (table.text !== rows) {
             table.text = rows;
@@ -107,7 +107,7 @@ export async function sweepHost({ app, pglites, scrapeToken, random }) {
     async restore(to) {
       const now = await snapshot();
       for (const [i, pg] of pglites.entries()) {
-        const touched = tables.filter((t) => t.db === i && now.get(t.name) !== to.get(t.name));
+        const touched = tables.filter((t) => t.db === i && now.get(t.id) !== to.get(t.id));
         if (touched.length === 0) continue;
         await pg.transaction(async (tx) => {
           await tx.exec("set local session_replication_role = replica");
@@ -116,23 +116,23 @@ export async function sweepHost({ app, pglites, scrapeToken, random }) {
             const cols = t.columns.filter((c) => !c.generated).map((c) => q(c.name)).join(", ");
             await tx.query(
               `insert into ${qualified(t.name)} (${cols}) overriding system value select ${cols} from jsonb_populate_recordset(null::${qualified(t.name)}, $1::jsonb)`,
-              [JSON.stringify([...to.get(t.name).values()])],
+              [JSON.stringify([...to.get(t.id).values()])],
             );
           }
         });
         for (const t of touched) {
           // Same rows, so the next snapshot is the same map object.
           t.text = (await pg.query(`select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb)::text as rows from ${qualified(t.name)} x`)).rows[0].rows;
-          t.map = to.get(t.name);
+          t.map = to.get(t.id);
         }
       }
     },
-    async update(name, key, set) {
-      const t = tables.find((x) => x.name === name);
+    async update(id, key, set) {
+      const t = tables.find((x) => x.id === id);
       const row = t.map.get(key);
       const sets = Object.keys(set).map((c, i) => `${q(c)} = $${i + 1}`).join(", ");
       const where = t.key.map((c) => `${q(c)}::text = '${String(row[c]).replaceAll("'", "''")}'`).join(" and ");
-      await pglites[t.db].query(`update ${qualified(name)} set ${sets} where ${where}`, Object.values(set));
+      await pglites[t.db].query(`update ${qualified(t.name)} set ${sets} where ${where}`, Object.values(set));
     },
     async insert(bare, values) {
       const t = tables.find((x) => x.name.slice(x.name.lastIndexOf(".") + 1) === bare);
@@ -169,7 +169,8 @@ function filler(type) {
 }
 
 /** Every table of every database, with its key: the primary key, or the whole
- *  row for a table without one.  Migration ledgers are left out. */
+ *  row for a table without one.  Migration ledgers are left out.  Each database
+ *  has the runtime's own tables, so a later one's are told apart by `id`. */
 async function tablesOf(pglites) {
   const out = [];
   for (const [db, pg] of pglites.entries()) {
@@ -190,7 +191,7 @@ async function tablesOf(pglites) {
       const name = `${c.s}.${c.t}`;
       let t = out.find((x) => x.db === db && x.name === name);
       if (!t) {
-        t = { db, name, columns: [], key: keys.filter((k) => k.s === c.s && k.t === c.t).map((k) => k.c), text: undefined, map: new Map() };
+        t = { db, id: out.some((x) => x.name === name) ? `db${db + 1}/${name}` : name, name, columns: [], key: keys.filter((k) => k.s === c.s && k.t === c.t).map((k) => k.c), text: undefined, map: new Map() };
         out.push(t);
       }
       t.columns.push({ name: c.c, type: c.type, nullable: c.nullable, hasDefault: c.d, generated: c.g });

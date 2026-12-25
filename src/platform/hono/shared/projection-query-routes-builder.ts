@@ -17,6 +17,7 @@ import {
   DOMAIN_NAMES,
   opProjection,
   tsProjectionFind,
+  tsProjectionPageFind,
   tsTableConst,
 } from "../../../generator/_symbols/plan.js";
 import { aggregateWireRef } from "../../../generator/typescript/aggregate-wire-names.js";
@@ -46,6 +47,7 @@ import {
   NODE_MODULES,
   repositoryModule,
 } from "../../../generator/typescript/layout.js";
+import { wirePageCall } from "../../../generator/typescript/list-page.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
@@ -101,6 +103,7 @@ import {
 } from "../../../ir/types/loom-ir.js";
 import { projectionSourceTable } from "../../../ir/util/inheritance.js";
 import { chainedJoinAlias, joinReadFieldNames } from "../../../ir/util/join-read.js";
+import { pagedListReads } from "../../../ir/util/paged-run.js";
 import {
   type AggregateSelect,
   aggregateCoercion,
@@ -410,6 +413,7 @@ export function buildQueryProjectionsFile(
 
   // One module-scope reader per projection: the derived route calls it, and so
   // does a queryHandler body that reads the projection.
+  const pagedReads = pagedListReads(ctx).projections;
   const routeParts = new Map<string, ProjectionParts>();
   for (const p of projections) {
     const parts = emitQueryProjectionRoute(
@@ -426,6 +430,22 @@ export function buildQueryProjectionsFile(
     );
     routeParts.set(p.name, parts);
     lines.push(...parts.reader, "");
+    if (!pagedReads.has(p.name)) continue;
+    const page = emitQueryProjectionRoute(
+      p,
+      ctx,
+      rawReads.get(p.name),
+      aggWheres.get(p.name),
+      usingMikro ? mikroReads.get(p.name) : undefined,
+      readsOf(p),
+      usingMikro,
+      usesEvents ? "events" : "_events",
+      databaseOf(p),
+      // The whole read already gave the port its query.
+      [],
+      true,
+    );
+    lines.push(...page.reader, "");
   }
   lines.push(`export function queryProjectionsRoutes(`);
   lines.push(`  db: ${dbTypeOf(usingMikro)},`);
@@ -469,7 +489,7 @@ export function buildQueryProjectionsFile(
     .sort((a, b) => a - b)
     .join(" | ");
   lines.push(
-    `    const problem = (status: ${projProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...${T.problemParams}(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `    const problem = (status: ${projProblemUnion}, title: string, detail: string, code: string, params?: Parameters<typeof ${T.problemParams}>[2]) => ${T.answerProblem}(c, status, { title, detail, code, ...${T.problemParams}(code, c.req.path, params) }, { "x-request-id": traceId });`,
   );
   lines.push(
     // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;
@@ -491,7 +511,7 @@ export function buildQueryProjectionsFile(
     // faults it detects itself (a malformed JSON body is the common one, at
     // 400).  Without this arm it falls past every domain check into the
     // generic 500 below, reporting a CLIENT fault as a server fault.
-    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return c.body(${T.frameworkProblemBody}(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": traceId }); }`,
+    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return ${T.answerProblem}(c, err.status, ${T.frameworkProblemFields}(err.status, err.message), { "x-request-id": traceId }); }`,
   );
   lines.push(`    console.error(err instanceof Error ? err.stack : String(err));`);
   lines.push(
@@ -557,6 +577,8 @@ function emitQueryProjectionRoute(
    *  takes its handle through `onDatabase` before it reads. */
   database?: string,
   portSources: PortSourceRead[] = [],
+  /** Render the reader of one page instead of the whole list. */
+  paged = false,
 ): ProjectionParts {
   const T = N.type(p.name);
   const source = p.query!.source!;
@@ -681,6 +703,12 @@ function emitQueryProjectionRoute(
   /** Each source row through `call`.  `binds` are the row's lookups, when one
    *  depends on another and they cannot stand in the call. */
   const eachRow = (call: string, binds: readonly string[] = []): void => {
+    if (paged) {
+      const row =
+        binds.length > 0 ? `(r) => { ${binds.join(" ")} return ${call}; }` : `(r) => ${call}`;
+      body.push(`    const projected = ${wirePageCall("rows", row)};`);
+      return;
+    }
     if (binds.length > 0) {
       body.push(
         `    const projected = ${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(`,
@@ -696,6 +724,15 @@ function emitQueryProjectionRoute(
       `    const projected = ${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(rows.map((r) => ${call}));`,
     );
   };
+  /** The rows only the whole read can answer, cut to the page. */
+  const cutToPage = (query: string): void => {
+    body.push(
+      `    const matched = await ${query};`,
+      `    const total = matched.length;`,
+      "    const rows = matched.slice((page - 1) * pageSize, page * pageSize);",
+    );
+  };
+  const OFFSET = ".limit(pageSize).offset((page - 1) * pageSize)";
   const finish = (): ProjectionParts => {
     const gateText = gate ? renderModuleExpr(gate) : "";
     // The principal's type comes from the auth module, which a system without
@@ -714,12 +751,15 @@ function emitQueryProjectionRoute(
     // A reader whose every read runs in another database's port uses no handle.
     const handleParam = !readerUsesDb ? "_db" : database === undefined ? "db" : "__given";
     const reader = [
-      `export async function ${queryProjectionReaderName(p)}(`,
+      `export async function ${paged ? queryProjectionPageReaderName(p) : queryProjectionReaderName(p)}(`,
       `  ${handleParam}: ${dbType},`,
       `  ${readerUsesEvents ? "events" : "_events"}: ${TT.DomainEventDispatcher},`,
       ...(params.length > 0 ? [`  args: z.infer<typeof ${T}Query>,`] : []),
-      `  ${readerUsesUser ? "currentUser" : "_currentUser"}: ${userType},`,
+      ...(paged
+        ? ["  { page, pageSize }: { readonly page: number; readonly pageSize: number },"]
+        : [`  ${readerUsesUser ? "currentUser" : "_currentUser"}: ${userType},`]),
       `) {`,
+      ...(paged && readerUsesUser ? [`  const currentUser = ${TS.requireCurrentUser}();`] : []),
       ...(database === undefined || !readerUsesDb
         ? []
         : [`  const db = ${ownHandle(database, "__given")};`]),
@@ -805,7 +845,8 @@ function emitQueryProjectionRoute(
     // unaffected precisely because `avg_lines` is not a column).  Verbatim
     // aliases keep the read keyed by what the SELECT actually asked for.
     const query = sourceQuery(setup, `qb.execute<${rowType}[]>("all", false)`);
-    body.push(`    const rows = await ${query};`);
+    if (paged) cutToPage(query);
+    else body.push(`    const rows = await ${query};`);
     eachRow(
       rowWire(
         [{ name: "r", type: rowType, value: "r" }],
@@ -858,13 +899,17 @@ function emitQueryProjectionRoute(
         (s) => `${s.field}: ${drizzleAggregate(s.aggregate, sourceTable, colOf)}`,
       ),
     ].join(", ");
-    const query = sourceQuery(
-      [],
-      `db.select({ ${cols} }).from(${sourceTable})${
-        aggregateWhere ? `.where(${aggregateWhere})` : ""
-      }.groupBy(${groupCols}).orderBy(${groupCols})`,
-    );
-    body.push(`    const rows = await ${query};`);
+    const from = `.from(${sourceTable})${aggregateWhere ? `.where(${aggregateWhere})` : ""}.groupBy(${groupCols})`;
+    const query = sourceQuery([], `db.select({ ${cols} })${from}.orderBy(${groupCols})`);
+    if (paged && fromPort) cutToPage(query);
+    else if (paged) {
+      body.push(
+        `    const groups = db.select({ one: ${TS.sql}\`1\`.as("one") })${from}.as("groups");`,
+        `    const [counted] = await db.select({ value: ${drizzleCount()}() }).from(groups);`,
+        `    const total = counted?.value ?? 0;`,
+        `    const rows = await ${query}${OFFSET};`,
+      );
+    } else body.push(`    const rows = await ${query};`);
     eachRow(
       rowWire(
         [{ name: "r", type: groupedRowType(grouped, (n) => n), value: "r" }],
@@ -963,9 +1008,24 @@ function emitQueryProjectionRoute(
   if (rawRead) readerUsesDb = true;
   if (mikro && rawRead) {
     const rowClass = mikroRowClassFor(p, source);
-    body.push(
-      `    const rows = await db.find(${rowClass}, ${mikro.where ?? "{}"}${mikro.ignoring ? `, { filters: { ${mikro.ignoring} } }` : ""});`,
-    );
+    const filters = mikro.ignoring ? [`filters: { ${mikro.ignoring} }`] : [];
+    if (paged) {
+      const orderBy = rawTableKey(p, ctx)
+        .map((c) => `${c}: "asc"`)
+        .join(", ");
+      const options = [
+        ...filters,
+        `orderBy: { ${orderBy} }`,
+        "limit: pageSize",
+        "offset: (page - 1) * pageSize",
+      ].join(", ");
+      body.push(
+        `    const [rows, total] = await db.findAndCount(${rowClass}, ${mikro.where ?? "{}"}, { ${options} });`,
+      );
+    } else {
+      const options = filters.length > 0 ? `, { ${filters.join(", ")} }` : "";
+      body.push(`    const rows = await db.find(${rowClass}, ${mikro.where ?? "{}"}${options});`);
+    }
     eachRow(storedRowWire(refType(tsNamed(barrel("entities"), mikroRowClassName(p, source)))));
     return finish();
   }
@@ -976,9 +1036,17 @@ function emitQueryProjectionRoute(
     // `join` follows — validator-gated), applying the `where` in SQL.  The
     // `select` projection below reads the source row fields off each row exactly
     // like an aggregate candidate.
-    body.push(
-      `    const rows = await db.select().from(${rawRead.table})${rawRead.where ? `.where(${rawRead.where})` : ""};`,
-    );
+    const from = `.from(${rawRead.table})${rawRead.where ? `.where(${rawRead.where})` : ""}`;
+    if (paged) {
+      const orderBy = rawTableKey(p, ctx)
+        .map((c) => `${rawRead.table}.${c}`)
+        .join(", ");
+      body.push(
+        `    const [counted] = await db.select({ value: ${drizzleCount()}() })${from};`,
+        `    const total = counted?.value ?? 0;`,
+        `    const rows = await db.select()${from}.orderBy(${orderBy})${OFFSET};`,
+      );
+    } else body.push(`    const rows = await db.select()${from};`);
     eachRow(
       storedRowWire(
         `typeof ${refType(tsNamespace(barrel("schema"), "schema"))}.${tsTableConst(source)}.$inferSelect`,
@@ -989,13 +1057,19 @@ function emitQueryProjectionRoute(
   readerUsesEvents = true;
   readerUsesDb = true;
   body.push(`    const repo = ${openRepository(repositoryRef(source), "db", "events")};`);
-  const find = synthProjectionFinds(source, ctx).find((f) => f.name === tsProjectionFind(p.name));
+  // An abstract base merges its concretes' reads, so its page is cut from them.
+  const merged = projectionSourceAggregate(p, ctx)?.isAbstract === true;
+  const findName = paged && !merged ? tsProjectionPageFind(p.name) : tsProjectionFind(p.name);
+  const find = synthProjectionFinds(source, ctx).find((f) => f.name === findName);
   if (!find) throw new Error(`internal: no read is synthesised for projection '${p.name}'`);
   // The reader binds `currentUser` when the call takes it or a join gate or
   // `select` names it.
   const read = readCall(find, {
     declared: (param) => wireToDomainExpr(param.name, param.type, ctx),
-    page: null,
+    page:
+      paged && !merged
+        ? (control) => ({ page: "page", pageSize: "pageSize", sort: '"id"', dir: '"asc"' })[control]
+        : null,
     principal: () => "currentUser",
     evaluated: [
       ...(p.query!.selects ?? []).map((sel) => sel.expr),
@@ -1003,7 +1077,10 @@ function emitQueryProjectionRoute(
     ],
   });
   readerUsesUser = read.bindsPrincipal;
-  body.push(`    const rows = await repo.${find.name}(${read.args.join(", ")});`);
+  const call = `repo.${find.name}(${read.args.join(", ")})`;
+  if (!paged) body.push(`    const rows = await ${call};`);
+  else if (merged) cutToPage(call);
+  else body.push(`    const { items: rows, total } = await ${call};`);
   // Bulk-load every `join` follow (dependency-ordered), then project.  Each
   // join binds an ALIAS (`c`) to the loaded-by-id map; a `select` reads through
   // that alias (`c.name`), rewritten to `<mapVar>.get(<idRowExpr> as string)!`.
@@ -1314,6 +1391,25 @@ function namesParam(e: ExprIR, name: string): boolean {
  *  derived route and a queryHandler body both call it. */
 export function queryProjectionReaderName(p: { name: string }): string {
   return `readQuery${N.type(p.name)}`;
+}
+
+/** `readQuery<P>Page` — the reader of one page of a query-time projection's rows. */
+export function queryProjectionPageReaderName(p: { name: string }): string {
+  return `${queryProjectionReaderName(p)}Page`;
+}
+
+/** `count()`, drizzle's row count. */
+const drizzleCount = (): string => ref(tsNamed("drizzle-orm", "count"));
+
+/** The key columns of a workflow or projection source's table: the order its
+ *  rows page in. */
+function rawTableKey(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[] {
+  const { source, sourceKind } = p.query!;
+  const key = (sourceKind === "projection" ? ctx.projections : ctx.workflows).find(
+    (d) => d.name === source,
+  )?.correlationField;
+  if (!key) throw new Error(`internal: '${source}', read by projection '${p.name}', has no key`);
+  return [key];
 }
 
 /** What the MikroORM direct-table shapes of a query-time projection read: the

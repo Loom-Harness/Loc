@@ -93,6 +93,18 @@ export async function frameProbe(page, origin) {
     if (v !== null) throw new Error(`aria-current=${v}`);
   });
 
+  // A component fires the action its caller handed over, with and without a value.
+  await check("a component's button runs the page's action with its value", async () => {
+    await expectText(page.getByRole("main"), "nowhere");
+    await page.getByRole("button", { name: "By mail", exact: true }).click();
+    await page.getByRole("main").getByText("nowhere").waitFor({ state: "detached", timeout: 15000 });
+    await expectText(page.getByRole("main").locator(":not(button)", { hasText: /^By mail$/ }).last(), "By mail");
+  });
+  await check("a component's button runs the page's action without a value", async () => {
+    await page.getByRole("button", { name: "Reset", exact: true }).click();
+    await expectText(page.getByRole("main"), "nowhere");
+  });
+
   // A followed menu link swaps the page and keeps the frame mounted.
   await page.evaluate(() => {
     document.querySelector("footer")?.setAttribute("data-probe-mark", "kept");

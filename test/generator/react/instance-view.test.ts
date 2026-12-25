@@ -8,9 +8,11 @@
 
 import { describe, expect, it } from "vitest";
 import { validate } from "../../../src/api/index.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const system = (body: string, design = "shadcn") => `
+const system = (body: string, design = "shadcn") =>
+  bindUiApis(`
 system Shop {
   subdomain Sales {
     context Orders has handlers {
@@ -38,7 +40,7 @@ system Shop {
   ui Web { page P(id: string) { route: "/p/:id" body: ${body} } }
   deployable web { platform: web, design: ${design}, targets: api, ui: Web, port: 3001 }
 }
-language Domain { term Order { plural: Orders } term Ship { plural: Ships } }`;
+language Domain { term Order { plural: Orders } term Ship { plural: Ships } }`);
 
 const VIEW = "InstanceView { of: SalesApi.getShipInstance(id: id) }";
 

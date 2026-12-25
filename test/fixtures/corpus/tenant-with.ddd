@@ -11,6 +11,9 @@
 //     caller's tenant: the caller stays the caller (nothing becomes the system
 //     principal), and the row lands in the named tenant.
 //
+// `Billing` uses the audit store, so each entry into a tenant leaves an `override`
+// entry there, also when the block then fails and nothing it wrote is kept.
+//
 // `Invoice`'s create body raises events before the save has stamped the row.
 // Their reactions, delivered off the outbox, run in the creating request's tenant.
 //
@@ -22,7 +25,7 @@
 // The deployable platform is substituted per leg.
 system TenantWith {
   user { id: string  tenantId: string  role: string }
-  roles { admin }
+  roles { admin auditor }
   user Janitor { role: admin }
 
   subdomain Core {
@@ -44,6 +47,11 @@ system TenantWith {
       published event PlanRepriced { plan: Plan id }
     }
     context Billing has handlers, multitenancy {
+      policy { read AuditEntry requires currentUser.role == auditor }
+      queryHandler Trail(): AuditEntryResponse paged {
+        let r = AuditEntries.all()
+        return r
+      }
       aggregate Invoice is optimisticallyConcurrent has handlers {
         number: string
         amountDue: int
@@ -68,12 +76,12 @@ system TenantWith {
       event InvoiceQueued { number: string }
       workflow noteOpened {
         on(e: InvoiceOpened) {
-          send CreateReminderCommand { invoice: e.number, note: "opened" }
+          send CreateReminder { invoice: e.number, note: "opened" }
         }
       }
       workflow noteQueued {
         on(e: InvoiceQueued) {
-          send CreateReminderCommand { invoice: e.number, note: "queued" }
+          send CreateReminder { invoice: e.number, note: "queued" }
         }
       }
 
@@ -114,9 +122,9 @@ system TenantWith {
         return 1
       }
       workflow collect {
-        on(e: Posted) { send CreateHeardCommand { text: e.text } }
-        on(e: Filed) { send CreateHeardCommand { text: e.text } }
-        on(e: Flashed) { send CreateHeardCommand { text: e.text } }
+        on(e: Posted) { send CreateHeard { text: e.text } }
+        on(e: Filed) { send CreateHeard { text: e.text } }
+        on(e: Flashed) { send CreateHeard { text: e.text } }
       }
 
       criterion Owing of Invoice = this.amountDue > 0
@@ -127,7 +135,7 @@ system TenantWith {
           let owing = Invoice.all(Owing) ignoring tenantOwned
           for o in owing {
             with currentTenant = o.tenantId {
-              send CreateReminderCommand { invoice: o.number, note: "repriced" }
+              send CreateReminder { invoice: o.number, note: "repriced" }
             }
           }
         }
@@ -136,6 +144,7 @@ system TenantWith {
       commandHandler RemindOrgHandler(cmd: RemindOrg): int {
         with currentTenant = cmd.org {
           let reminder = Reminder.create(invoice: "handler", note: cmd.note)
+          precondition cmd.note != "refused"
         }
         return 1
       }
@@ -143,6 +152,7 @@ system TenantWith {
   }
   api CoreApi has routes(of: Core) {
     route POST "/remind-org" send Billing.RemindOrg
+    route GET "/trail" -> Billing.Trail
     route POST "/post" send Billing.Post
     route POST "/post-as-janitor" send Billing.PostAsJanitor
   }
@@ -173,6 +183,13 @@ system TenantWith {
 
     // Each tenant sees the one reminder for its own owing invoice.
     expect(api.reminders.all().items.where(r => r.note == "repriced").count).toBe(1)
+    // The reaction entered each owing tenant once, as the system.  Alice caused it,
+    // and only her own tenant is told.
+    as { id: "gaud", tenantId: "globex", role: "auditor" }
+    expect(api.billing.trail().items.where(e => e.kind == "override" && e.action == "remind").count).toBe(1)
+    as { id: "aud", tenantId: "acme", role: "auditor" }
+    expect(api.billing.trail().items.where(e => e.kind == "override" && e.action == "remind").count).toBe(1)
+    as { id: "alice", tenantId: "acme", role: "clerk" }
     // `remind` has no header gate and a shared event starts it: its instance
     // has no tenant, so nobody reads it.
     expect(api.remind.instances().count()).toBe(0)
@@ -195,6 +212,26 @@ system TenantWith {
     expect(api.reminders.all().items.where(r => r.note == "from acme").count).toBe(0)
     as { id: "bob", tenantId: "globex", role: "clerk" }
     expect(api.reminders.all().items.where(r => r.note == "from acme").count).toBe(1)
+  }
+
+  test e2e "each entry into a tenant leaves an override entry there, also when the block fails" against d {
+    as { id: "dora", tenantId: "umbrella", role: "auditor" }
+    let before = api.billing.trail().total
+
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    expect(api.billing.trail()).toThrow(403)
+    expect(api.billing.remindOrgHandler({ org: "umbrella", note: "kept" })).toBe(1)
+    expect(api.billing.remindOrgHandler({ org: "umbrella", note: "refused" })).toThrow(422)
+
+    as { id: "dora", tenantId: "umbrella", role: "auditor" }
+    expect(before).toBe(0)
+    let trail = api.billing.trail()
+    expect(trail.total).toBe(2)
+    expect(trail.items.where(e => e.kind == "override" && e.targetType == "Org" && e.targetId == "umbrella" && e.action == "RemindOrgHandler").count).toBe(2)
+    expect(api.reminders.all().items.count).toBe(1)
+    // Entries belong to the tenant entered.
+    as { id: "alice", tenantId: "acme", role: "auditor" }
+    expect(api.billing.trail().items.where(e => e.targetId == "umbrella").count).toBe(0)
   }
 
   test e2e "an event raised in a create body reacts in the new row's tenant" against d {

@@ -52,7 +52,7 @@ const SOURCE = `
 
   system Shop {
     subdomain Identity {
-      context Auth {
+      context Auth has handlers {
         aggregate LoginSession {
           operation start() {}
           test "valid credentials are accepted" verifies TC-001 { expect(1 + 1).toBe(2) }

@@ -3,7 +3,7 @@
 // The only module that reads or writes an instance: a saga's state row, or the
 // event stream an event-sourced workflow folds.  Two openers per workflow:
 //
-//   openFulfilmentInstances(db, caller).all() / .get(id)     // what a caller may read
+//   openFulfilmentInstances(db, caller).all() / .page(page, size) / .get(id)   // what a caller may read
 //   openFulfilmentRun(db, caller).load(key) / .save(state)   // the one a body works on
 //   openLedgerRun(db, caller).load(key) / .append(key, …)    // … of an event-sourced one
 //
@@ -18,8 +18,8 @@
 // without the turn the later save drops the earlier reaction's, or the later
 // append meets a version already taken.  The turn is an advisory lock, because an
 // instance not started yet has no row or event to lock.
-// A request start that is not `transactional` loads before its transaction opens
-// (`workflowWritePoint`), so its load holds nothing.
+// A request start holds its transaction from the load too (`workflowWritePoint`),
+// so it takes its turn with the reactions.
 //
 // Every read (`all`, `get`, `load`) answers the state a body computes with, a
 // `money` as a `Decimal` and a value object as itself, for a state row and a stream
@@ -33,6 +33,7 @@ import {
   mikroWorkflowRowClass,
 } from "../../../generator/typescript/emit/mikroorm.js";
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { memoryPageLines, storePageLines } from "../../../generator/typescript/list-page.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import {
@@ -54,6 +55,7 @@ import type {
   FieldIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
+import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
@@ -276,6 +278,9 @@ function streamStore(
           `    all(): Promise<${state}[]> {`,
           `      return ${h.loadAll}(conn${scope ? ", tenants" : ""});`,
           "    },",
+          ...(pagedListReads(ctx).workflows.has(wf.name)
+            ? memoryPageLines(state, `${h.loadAll}(conn${scope ? ", tenants" : ""})`)
+            : []),
           `    async get(key: string): Promise<${state} | undefined> {`,
           ...(scope
             ? [
@@ -335,7 +340,6 @@ function rowStore(
   args: WorkflowStoreArgs,
 ): string[] {
   const { usingMikro } = args;
-  const _type = N.type(wf.name);
   const state = stateTypeName(wf);
   const table = `schema.${tsTableConst(wf.name)}`;
   const rowClass = mikroWorkflowRowClass(wf);
@@ -399,6 +403,27 @@ function rowStore(
                 : `      return rows.map((row) => (${inState}));`,
             ]),
         "    },",
+        ...(pagedListReads(ctx).workflows.has(wf.name)
+          ? storePageLines(
+              {
+                rowType: state,
+                source: usingMikro ? rowClass : table,
+                where: !scope
+                  ? undefined
+                  : usingMikro
+                    ? `{ ${tenant}: { $in: tenants } }`
+                    : `${T.inArray}(${table}.${tenant}, tenants)`,
+                order: [corr, ...(tenant ? [tenant] : [])],
+                rows:
+                  own.length > 0
+                    ? `rows.map((row) => { ${own.join(" ")} return ${inState}; })`
+                    : inState === "row"
+                      ? "rows"
+                      : `rows.map((row) => (${inState}))`,
+              },
+              usingMikro,
+            )
+          : []),
         `    async get(key: string): Promise<${state} | undefined> {`,
         // A key can name the caller's own instance and a tenant-less one; the
         // empty name sorts last.

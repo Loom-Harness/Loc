@@ -22,7 +22,7 @@
 //
 // `test/platform/pipeline-layering.test.ts` enforces the import rules.
 
-export { type AccessRecordPlan, accessRecord, switchLeavesHomeOrg } from "./access-record.js";
+export { type AccessRecordPlan, accessRecord, switchLeavesHomeTenant } from "./access-record.js";
 export { type AnnouncementPlan, type AnnouncingSave, announcementPlan } from "./after-save.js";
 export { awaitsNothing, writeAnswersNothing } from "./awaited-result.js";
 export {
@@ -97,7 +97,7 @@ export {
   workflowStartKey,
   workflowsDedupe,
 } from "./consumer-inbox.js";
-export { hasDurableEvents, raisesDurableEvents } from "./context-events.js";
+export { hasDurableEvents } from "./context-events.js";
 export {
   type DerivedSurface,
   derivedSurfaceOf,
@@ -292,6 +292,7 @@ export {
   polymorphicReadGates,
   polymorphicReadMasked,
   polymorphicReadOperations,
+  routedContextOperations,
   routedPolymorphicRead,
 } from "./repo-polymorphic.js";
 export { clientSortTieBreak, singleReadOrder } from "./repo-read.js";
@@ -365,7 +366,6 @@ export {
   handlerNeedsCurrentUser,
   workflowNeedsCurrentUser,
 } from "./workflow-needs.js";
-export { ownCopyAggregates } from "./workflow-own-reads.js";
 export {
   type DeferredCreate,
   deferredCreates,
@@ -438,8 +438,6 @@ export {
   workflowTransactionBodies,
 } from "./workflow-transaction.js";
 export {
-  bodyWritesBeforeEnd,
   type WritePoint,
-  type WritePointStep,
   workflowWritePoint,
 } from "./workflow-write-point.js";

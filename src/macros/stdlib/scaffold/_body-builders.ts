@@ -33,6 +33,7 @@ import type {
 } from "../../../language/generated/ast.js";
 import { isPayloadDecl } from "../../../language/generated/ast.js";
 import { hasPermissionQuery } from "../../../language/op-gate-params.js";
+import { serverSortable } from "../../../language/server-sortable.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { AUDIT_HISTORY_FIND } from "../../../util/audit-names.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
@@ -545,8 +546,9 @@ export function scaffoldWorkflowsIndex(workflows: readonly Workflow[]): Expressi
 /** `scaffoldInstanceList` — scaffolds an observable workflow's running-instances
  *  list page body.  The correlation
  *  column links to the instance detail (an `Anchor`, not an `IdLink`), the rest
- *  dispatch by type; `rowTestid` keys on the correlation field. */
-export function scaffoldInstanceList(wf: Workflow, api?: string): Expression {
+ *  dispatch by type; `rowTestid` keys on the correlation field.  A `paged` read
+ *  is shown a page at a time, by the page's `pageNum` state. */
+export function scaffoldInstanceList(wf: Workflow, api?: string, paged = false): Expression {
   const slug = snake(wf.name);
   const humanWf = humanize(wf.name);
   const lowerWf = humanWf.toLowerCase();
@@ -593,7 +595,17 @@ export function scaffoldInstanceList(wf: Workflow, api?: string): Expression {
 
   const table = callExpr("Table", [
     ...cols,
-    { name: "rows", value: nameRefExpr("rows") },
+    {
+      name: "rows",
+      value: paged ? memberAccess(nameRefExpr("rows"), "items") : nameRefExpr("rows"),
+    },
+    ...(paged
+      ? [
+          { name: "page", value: nameRefExpr("pageNum") },
+          { name: "serverPaged", value: boolLit(true) },
+          { name: "totalPages", value: memberAccess(nameRefExpr("rows"), "totalPages") },
+        ]
+      : []),
     { name: "striped", value: boolLit(true) },
     { name: "highlight", value: boolLit(true) },
     { name: "sticky", value: boolLit(true) },
@@ -645,10 +657,16 @@ export function scaffoldInstanceList(wf: Workflow, api?: string): Expression {
           value: api
             ? memberAccess(nameRefExpr(api), camelId(opHandler(instanceListHandlerName(wf.name))), {
                 call: true,
-                args: [],
+                namedArgs: paged
+                  ? [
+                      { name: "page", value: nameRefExpr("pageNum") },
+                      { name: "pageSize", value: intLit(10) },
+                    ]
+                  : [],
               })
             : memberAccess(queryRoot(), "all"),
         },
+        ...(paged ? [{ name: "paged", value: boolLit(true) }] : []),
         { name: "loading", value: callExpr("Skeleton", [{ name: "count", value: intLit(5) }]) },
         {
           name: "error",
@@ -1438,24 +1456,6 @@ export interface ScaffoldColumn {
    *  src/ir/util/sortable-fields.ts), so a SERVER-paged list may mark it
    *  `sortable:`.  See `serverSortable`. */
   serverSortable?: boolean;
-}
-
-/** The AST-side twin of `sortableFields` (src/ir/util/sortable-fields.ts) —
- *  the server's `?sort=` whitelist, which the macro cannot import (it reads the
- *  enriched IR wire shape; the macro runs on the AST).  A declared property is
- *  sortable iff it is a single orderable root column the read surface shows:
- *  a required, non-array primitive or enum, not `provenanced` (the wire carries
- *  a `{ value, lineage }` object), not the `token` access (`rowVersion`), not
- *  `secret`/`internal`, and not `mask unless` (ordering would leak the hidden
- *  value).  `test/macro/scaffold-sortable-allowlist.test.ts` pins the two lists
- *  equal over one aggregate exercising every exclusion. */
-function serverSortable(p: Property): boolean {
-  if (p.access === "token" || p.access === "secret" || p.access === "internal") return false;
-  if (p.maskUnless || p.provenanced) return false;
-  const t = p.type;
-  if (t.array || t.optional || t.alternatives.length > 0 || t.ctors.length > 0) return false;
-  if (t.base.$type === "PrimitiveType") return true;
-  return t.base.$type === "NamedType" && t.base.target.ref?.$type === "EnumDecl";
 }
 
 /** A type-dispatched cell renderer rooted at an arbitrary receiver — the

@@ -1,4 +1,4 @@
-# D-TYPED-EXITS — on node, one pure serializer per aggregate turns a domain object into what is answered
+# D-TYPED-EXITS — on node, a handler route answers only serialized values and scalars
 
 **Status:** PINNED (node).
 
@@ -41,6 +41,30 @@ export function personSnapshot(person: Person) {
 }
 ```
 
+**The exit.** A route answers a success through the kit's
+`answer(c, body, status)`, or `answerEmpty(c, status)` when there is none, and a
+declared error through `answerProblem(c, status, body)`. `answer` takes a
+`Wire<T>` or a scalar; a list, a page or a union arm is built with `wireList`,
+`wirePage` or `wireArm`, which keep the mark. A route that answers a domain
+object, a snapshot or a hand-built object does not compile in the generated
+project.
+
+This holds whoever wrote the body. A hand-written (`extern`) handler returns
+domain values, and its generated route serializes them.
+
+```ts
+// generated (node) — routes.ts; `viewer` is the signed-in user, or null
+return answer(c, wirePage(result, (item) => personWire(item, viewer)), 200);
+```
+
+A value object's `secret` field is in the schema that requests and responses
+share, and never in a response. `answers(schema)` (`platform/write-only.ts`) is
+that schema as a response has it.
+
+**What the door promises.** It promises that a serializer ran. It does not check
+the fields inside a serializer: those come from the generator, one expression
+per field.
+
 **Why.** With the domain object and the response the same type, a route that
 answers `person`, or its unmasked wire form, compiles and sends `salary` to a
 caller the mask refuses. The serializer is the one place a mask is applied to an
@@ -56,5 +80,7 @@ visible in its type, and a full copy cannot be mistaken for a response.
   member.
 - *One serializer module for all aggregates.* Two branches that each add an
   aggregate would edit the same file.
+- *A check on types only, with `c.json` still the normal way out.* Forgetting
+  the check would compile.
 
-**Enforced by:** `test/generator/typescript/serializer-module-imports.test.ts`
+**Enforced by:** `test/generator/typescript/serializer-module-imports.test.ts`, `test/kit/node-wire.test.ts`

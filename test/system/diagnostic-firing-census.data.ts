@@ -17,7 +17,6 @@ export const COVERED_ELSEWHERE: readonly string[] = [
   "loom.a11y-missing-alt",
   "loom.a11y-theme-contrast",
   "loom.abstract-aggregate-behavior",
-  "loom.abstract-repository",
   "loom.action-nested-marker",
   "loom.action-op-has-params",
   "loom.action-out-of-position",

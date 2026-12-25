@@ -38,7 +38,7 @@ system WF {
       }
       workflow placeOrder {
         create(name: string, qty: int) {
-          send CreateOrderCommand { name: name, qty: qty }
+          send CreateOrder { name: name, qty: qty }
         }
       }
     }
@@ -76,7 +76,7 @@ const BACKENDS: {
   {
     platform: "node",
     handler: "host/workflows.ts",
-    serves: /return c\.body\(null, 204\);/,
+    serves: /return answerEmpty\(c, 204\);/,
     spec: "host/workflows.ts",
     declaredSuccess: (src) => successOf(sliceAfter(src, /responses: \{/), /^\s*(\d{3}): /gm),
   },

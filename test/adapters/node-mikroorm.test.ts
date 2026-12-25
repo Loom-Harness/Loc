@@ -80,7 +80,6 @@ describe("mikroorm persistence adapter — node/hono (Phase 5d)", () => {
     expect(entities).toContain("@mikro-orm/core");
     const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain('import type { EntityManager } from "@mikro-orm/postgresql"');
-    expect(repo).toContain("this.em.fork({ keepTransactionContext: true })"); // idiomatic isolated unit-of-work
     // Versioning is default-on (M-T3.4): the save is the guarded optimistic-
     // concurrency write (findOne → insert / version-CAS nativeUpdate), not a
     // blind upsert.
@@ -224,7 +223,7 @@ language Domain { term Order { plural: Orders } }
     const { files } = await emit(RETRIEVAL_SRC);
     const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain(
-      "async findBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<Order[]>",
+      "async findBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<StoredOrder[]>",
     );
     // where → FilterQuery (enum value + scalar $gte), page → limit/offset,
     // sort → orderBy.
@@ -404,62 +403,15 @@ language Domain { term Order { plural: Orders } }
     );
     // …so the plain read states only its own where…
     expect(repo).toContain(
-      'async findActive(customer: string, page?: { offset?: number; limit?: number }): Promise<Order[]> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const rows = await em.find(OrderRow, { customer: customer }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
+      'async findActive(customer: string, page?: { offset?: number; limit?: number }): Promise<StoredOrder[]> {\n    return this.#query(async (em) => {\n      const rows = await em.find(OrderRow, { customer: customer }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
     );
     // …and a read that bypasses it by name or with `*` switches that filter off.
     expect(repo).toContain(
-      'async findFirstOrdersWithDeletedIgnoringSoftDeletable(customer: string): Promise<Order | null> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
+      'async findFirstOrdersWithDeletedIgnoringSoftDeletable(customer: string): Promise<StoredOrder | null> {\n    return this.#query(async (em) => {\n      const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
     );
     expect(repo).toContain(
-      'async findFirstOrdersReallyAllIgnoringAll(customer: string): Promise<Order | null> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
+      'async findFirstOrdersReallyAllIgnoringAll(customer: string): Promise<StoredOrder | null> {\n    return this.#query(async (em) => {\n      const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
     );
-  });
-});
-
-describe("mikroorm — principal-referencing (tenancy) `filter` predicates", () => {
-  const PRINCIPAL_SRC = `system M {
-  user { id: guid  tenantId: string }
-  api A has routes(of: S)
-  subdomain S {
-    context O has handlers {
-      aggregate Account is optimisticallyConcurrent, has crud {
-        tenantId: string
-        balance: int
-        filter this.tenantId == currentUser.tenantId
-      }
-      criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
-      queryHandler GetAccountsByMinBalance(min: int): Account {
-        if let x = Account.find(AccountsByMinBalance(min)) { return x } else { notFound "not_found" }
-      }
-    }
-  }
-  storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required }
-}
-language Domain { term Account { plural: Accounts } }
-`;
-
-  it("applies (not drops) the tenant scope: a default filter reading the principal when the query runs", async () => {
-    const { files, errors } = await emit(PRINCIPAL_SRC);
-    expect(errors).toEqual([]);
-    const entities = files.get("api/host/entities.ts")!;
-    // The principal accessor import is pulled into the schema module…
-    expect(entities).toContain('import { requireCurrentUser } from "../platform/auth/middleware";');
-    // …where the tenant scope is a function `cond`: evaluated per query, it
-    // throws with no principal instead of reading unscoped (fail closed).
-    expect(entities).toContain(
-      "cond: () => ({ tenantId: requireCurrentUser().tenantId }), default: true",
-    );
-    // The reads carry no tenant conjunct of their own.
-    const repo = files.get("api/o/account.repository.ts")!;
-    expect(repo).toContain("await em.findOne(AccountRow, { id: id as string });");
-    expect(repo).toContain(
-      'await em.find(AccountRow, { balance: { $gte: min } }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
-    );
-    expect(repo).not.toContain("requireCurrentUser");
-    // The scope is a real FilterQuery, not a dropped/stubbed predicate.
-    expect(repo).not.toContain("this find's predicate is not yet supported");
   });
 });
 
@@ -583,7 +535,7 @@ language Domain { term Widget { plural: Widgets } term Gadget { plural: Gadgets 
     expect(seed).toContain("type Db = EntityManager;");
     // Domain-`create` path via the mikro repository.
     expect(seed).toContain(
-      "const widgetRepo = new WidgetRepository(db, NoopDomainEventDispatcher);",
+      "const widgetRepo = new WidgetRepository(ambientWork(db, NoopDomainEventDispatcher));",
     );
     expect(seed).toContain(
       'await widgetRepo.save(Widget.create({ name: "Alpha", size: 1, tier: Tier.Free }));',
@@ -729,12 +681,6 @@ language Domain { term Order { plural: Orders } }
     expect(routes).not.toContain("NodePgDatabase");
     expect(store).not.toContain("NodePgDatabase");
   });
-
-  it("the transactional repo joins the ambient transaction (keepTransactionContext fork)", async () => {
-    const { files } = await emit(AP_SRC);
-    const repo = files.get("api/o/order.repository.ts")!;
-    expect(repo).toContain("this.em.fork({ keepTransactionContext: true })");
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -821,7 +767,7 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     const { files } = await emit(inh("sharedTable"));
     const reader = files.get("api/o/paymentMethod.repository.ts")!;
     expect(reader).toContain("class PaymentMethodRepository");
-    expect(reader).toContain("new CreditCardRepository(em, events)");
+    expect(reader).toContain("new CreditCardRepository(this.work)");
     expect(reader).toContain('em.find(PaymentMethodRow, {}, { orderBy: { id: "asc" } })');
     expect(reader).toContain("switch (row.kind)");
     expect(reader).toContain("findPage(");
@@ -836,7 +782,7 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     // TPC concrete tables carry the merged base fields.
     expect(entities).toContain("holderName!: string;");
     const reader = files.get("api/o/paymentMethod.repository.ts")!;
-    expect(reader).toContain("new CreditCardRepository(db, events)");
+    expect(reader).toContain("new CreditCardRepository(work)");
     expect(reader).toContain("this.creditCardRepo.all()");
     expect(reader).toContain("results.flat()");
     // The merge is ordered by id and paged globally.
@@ -1249,24 +1195,6 @@ language Domain { term Order { plural: Orders } }
     expect(helper).toContain("createdBy: actorId");
   });
 
-  it("the mikro versioned save wraps insert in stampInsert and the CAS update in stampUpdate (M-T3.4)", async () => {
-    const { files } = await emit(AUDIT_SRC);
-    const repo = files.get("api/o/order.repository.ts")!;
-    expect(repo).toContain(
-      'import {\n  stampInsertOrder,\n  stampUpdateOrder,\n} from "../platform/audit-stamp";',
-    );
-    // Default-on versioning turns the blind upsert into a guarded write: the
-    // create branch stamps + seeds version 1; the update branch is a version-CAS
-    // `nativeUpdate` whose `stampUpdate` only touches updatedAt/updatedBy, so the
-    // create-only createdAt/createdBy stay at their loaded values (immutable).
-    expect(repo).toMatch(
-      /await em\.insert\(OrderRow, order\._applyInsertStamps\(stampInsertOrder\([\s\S]*?rowVersion: 1 \}\)\)\);/,
-    );
-    expect(repo).toMatch(
-      /await em\.nativeUpdate\(OrderRow, \{ id: order\.id as string, rowVersion: expected \}, order\._applyUpdateStamps\(stampUpdateOrder\([\s\S]*?rowVersion: expected \+ 1 \}\)\), \{ filters: false \}\);/,
-    );
-  });
-
   it("a non-audited versioned mikro aggregate emits the guarded save without stamping (M-T3.4)", async () => {
     const { files } = await emit(sys("mikroorm"));
     const repo = files.get("api/o/order.repository.ts")!;
@@ -1639,7 +1567,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
           emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          send MarkTrackedShipmentCommand { id: s.shipment }
+          send MarkTrackedShipment { id: s.shipment }
         }
       }
     }

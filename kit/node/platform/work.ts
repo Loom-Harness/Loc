@@ -16,12 +16,17 @@
 // caller it was opened with.  This is the one guarantee here that is not a type:
 // a type cannot see a forgotten `await` or a callback that runs later.  Nothing
 // switches the check off.
-import type { Db, SystemScope } from "./store";
+import type {
+  Db,
+  SystemScope,
+} from "./store";
 
 /** An event, and where it was raised (the auth module's `EventOrigin`). */
 export interface Raised {
   readonly event: { readonly type: string };
   readonly origin: unknown;
+  /** The row it was raised on, for the log. */
+  readonly on?: { readonly aggregate: string; readonly id: string };
 }
 
 /** Where raised events go. */
@@ -126,7 +131,12 @@ class Work<out Caller> extends Handed<Caller> {
 
   /** Run `body` in one transaction, or in a savepoint of the one already open.
    *  What it raises goes out once the outermost one has committed, and never
-   *  after a rollback.  A nested one cannot change the isolation level. */
+   *  after a rollback.  A nested one cannot change the isolation level.
+   *
+   *  The events go out before this returns, so what a store does after it, such as
+   *  giving the saved object its new version, comes after them.  When delivering
+   *  throws, the caller has that error and an object behind its stored row: saving it
+   *  again is a version conflict. */
   async transaction<T>(body: (work: Work<Caller>) => Promise<T>, level?: string): Promise<T> {
     const outer = this.#unit;
     const nested = outer.level !== undefined;
@@ -304,11 +314,85 @@ async function settle(within: Unit): Promise<boolean> {
 type Begin = (body: (tx: Db) => Promise<unknown>, options?: object) => Promise<unknown>;
 
 /** drizzle's `transaction` and MikroORM's `transactional`: the same call, with
- *  the same level names. */
+ *  the same level names.  MikroORM hands every row a transaction read back to the
+ *  manager it was opened on, so it is opened on a fork: the app's own manager would
+ *  keep the rows of every request. */
 function begin<T>(db: Db, level: string | undefined, body: (tx: Db) => Promise<T>): Promise<T> {
   const options = level === undefined ? undefined : { isolationLevel: level };
-  const handle = db as unknown as { transaction?: Begin; transactional?: Begin };
+  const handle = db as unknown as {
+    transaction?: Begin;
+    fork(options: object): { transactional: Begin };
+  };
   return (
-    "transactional" in db ? handle.transactional!(body, options) : handle.transaction!(body, options)
+    "transactional" in db
+      ? handle.fork({ keepTransactionContext: true }).transactional(body, options)
+      : handle.transaction!(body, options)
   ) as Promise<T>;
+}
+
+/** The `work` of code that no entry hands one to yet.  It goes with the last such
+ *  caller (#7878, step 10).
+ *
+ *  Nothing bounds it, so it never ends, and every call is a unit of its own: two
+ *  transactions side by side on one are two transactions.  `caller` is asked at each
+ *  use.  `db` may already be an open transaction, which this cannot see, so nothing is
+ *  written apart from here. */
+export function unboundedWork<Caller>(
+  connections: Connections,
+  caller: () => Caller,
+  delivery: Delivery,
+  /** The handle of a database by name, in an app with several. */
+  own?: (name: string) => Db,
+): Work<Caller> {
+  return new Unbounded(connections, caller, delivery, own);
+}
+
+class Unbounded<out Caller> extends Work<Caller> {
+  readonly #caller: () => Caller;
+  readonly #open: <Other>(caller: Other) => Work<Other>;
+  readonly #on: (name: string) => Work<Caller>;
+
+  constructor(
+    connections: Connections,
+    caller: () => Caller,
+    delivery: Delivery,
+    own?: (name: string) => Db,
+  ) {
+    const db = connections instanceof Map ? undefined : (connections as Db);
+    super(connections, db, undefined as Caller, delivery, unit(undefined));
+    this.#caller = caller;
+    this.#open = (caller) => new Work(connections, db, caller, delivery, unit(undefined));
+    this.#on = (name) =>
+      own === undefined
+        ? this.#open(caller()).on(name)
+        : new Unbounded(own(name), caller, delivery, own);
+    Object.defineProperty(this, "caller", { get: caller });
+  }
+
+  override run<T>(body: (db: Db) => Promise<T>): Promise<T> {
+    return this.#open(undefined).run(body);
+  }
+
+  override transaction<T>(
+    body: (work: Work<Caller>) => Promise<T>,
+    level?: string,
+  ): Promise<T> {
+    return this.#open(this.#caller()).transaction(body, level);
+  }
+
+  override raise(raised: readonly Raised[]): Promise<void> {
+    return this.#open(undefined).raise(raised);
+  }
+
+  override as<Other>(caller: Other): Work<Other> {
+    return this.#open(caller);
+  }
+
+  override on(name: string): Work<Caller> {
+    return this.#on(name);
+  }
+
+  override async apart(): Promise<void> {
+    throw new Error("nothing is written apart before the entry opens its `work`");
+  }
 }

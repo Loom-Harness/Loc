@@ -32,7 +32,7 @@ import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { CONTRACT_VERBS } from "../../../util/repository-contract.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { carriesFieldMask } from "../../enrich/mask-members.js";
-import { switchLeavesHomeOrg } from "../../plan/access-record.js";
+import { switchLeavesHomeTenant } from "../../plan/access-record.js";
 import { isChangeAudited } from "../../plan/change-audit.js";
 import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
@@ -96,8 +96,9 @@ import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { chainsJoins } from "../../util/join-read.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
-import { pagedRowRead } from "../../util/paged-run.js";
+import { pagedRowRead, returnedListRead } from "../../util/paged-run.js";
 import { hasParamTerm } from "../../util/param-term.js";
+import { tenancySlot } from "../../util/row-scope.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
@@ -219,7 +220,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     // The registry rung lets a caller switch into a foreign tenant, and every such
     // switch writes the built-in `AccessRecord`, which only a live backend serves.
     backend: (ctx, sys) => {
-      if (ctx.name !== registryContextName(sys) || !switchLeavesHomeOrg(sys)) return [];
+      if (ctx.name !== registryContextName(sys) || !switchLeavesHomeTenant(sys)) return [];
       const registry = sys.tenancy?.registryName as string;
       return [
         {
@@ -806,6 +807,21 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         );
     },
   },
+  "policy:levelWithoutTenant@context": {
+    label: "a level rule (`allow own`, `allow local … when` / `where`) on data with no tenant",
+    backend: (ctx) =>
+      [...(ctx.policyReadLevels ?? []), ...(ctx.policyWriteLevels ?? [])]
+        .filter((l) => {
+          const agg = ctx.aggregates.find((a) => a.name === l.aggregate);
+          return (
+            agg !== undefined &&
+            tenancySlot(agg) === undefined &&
+            (l.level === "own" ||
+              (l.level === "local" && (l.when !== undefined || l.where !== undefined)))
+          );
+        })
+        .map((l) => ({ what: `\`${l.source}\``, source: `${ctx.name}/policy` })),
+  },
   "policy:registryRung@context": {
     label: "the registry rung (`allow on <Registry> when …`)",
     backend: (ctx) =>
@@ -903,6 +919,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     backend: (ctx) =>
       (ctx.queryHandlers ?? [])
         .filter((h) => pagedReturn(h.returnType) && pagedRowRead(h)?.kind === "history-let")
+        .map((h) => ({
+          what: `queryHandler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+  },
+  "read:pagedList@queryHandler": {
+    label:
+      "a paged instance or projection read (a `paged` queryHandler over `W.instances()` or `P.all()`)",
+    backend: (ctx) =>
+      (ctx.queryHandlers ?? [])
+        .filter((h) => pagedReturn(h.returnType) && returnedListRead(h))
         .map((h) => ({
           what: `queryHandler '${ctx.name}.${h.name}'`,
           source: `${ctx.name}/handler/${h.name}`,

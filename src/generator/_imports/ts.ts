@@ -410,7 +410,7 @@ export function declareLocals(input: string, path: string | undefined): string {
 function topLevelDeclarations(text: string): Set<string> {
   const out = new Set<string>();
   const re =
-    /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:class|interface|type|enum|const|let|var|function\*?)\s+([A-Za-z_$][\w$]*)/gm;
+    /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+|async\s+)?(?:class|interface|type|enum|const|let|var|function\*?)\s+([A-Za-z_$][\w$]*)/gm;
   for (let m = re.exec(text); m !== null; m = re.exec(text)) out.add(m[1]!);
   return out;
 }

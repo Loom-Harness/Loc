@@ -53,6 +53,7 @@ import {
 import { lines } from "../../../util/code-builder.js";
 import { nestedKey, snake, upperFirst, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { tsImportSlot } from "../../_imports/ts.js";
 import { type MikroScalar, mikroScalar } from "../codec-spelling.js";
 import { joinColumnName, joinTableConstName } from "../emit.js";
 import { authModule, NODE_MODULES } from "../layout.js";
@@ -66,6 +67,8 @@ import {
   renderHistoryLookup,
 } from "./history-tables.js";
 import {
+  FILTER_USER,
+  FILTER_USER_FN,
   mikroSchemaFilterLines,
   mikroSchemaFilters,
   ROWS_FILTER_NAME,
@@ -1459,9 +1462,11 @@ export function renderMikroEntities(
         .filter(Boolean)
         .join(", ")} } from "@mikro-orm/core";`,
       // The filters read the request principal when a query RUNS.
-      blocks.some((b) => /\brequireCurrentUser\(/.test(b)) &&
+      blocks.some((b) => b.includes(FILTER_USER)) && tsImportSlot(NODE_MODULES.callerFilters),
+      blocks.some((b) => b.includes(FILTER_USER) || /\brequireCurrentUser\(/.test(b)) &&
         `import { requireCurrentUser } from "${authModule("middleware")}";`,
       "",
+      ...(blocks.some((b) => b.includes(FILTER_USER)) ? FILTER_USER_FN : []),
       ...blocks,
       `export const entities = [${schemaNames.join(", ")}];`,
     ) + "\n"

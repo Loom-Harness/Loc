@@ -1659,6 +1659,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
 
   "src/generator/typescript/layout.ts#nodeModuleResolver": {
     invariant:
+      "A body reaches a resource's verbs through a declared `resource`, whose `use:` links to a declared storage (an unknown one is a linking error), and the caller's table holds every declared resource. (src/generator/typescript/layout.ts)",
+  },
+  "src/generator/typescript/layout.ts#nodeModuleResolver$2": {
+    invariant:
       "Every `~@<kind>` an emitter spells comes from the layout module's own constructors (`barrel`, `aggregateModule`, …), whose kinds the resolver lists. (src/generator/typescript/layout.ts)",
   },
   "src/generator/typescript/layout.ts#owner": {
@@ -1744,15 +1748,15 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists, and that list holds every served route's `routedStart`, so a route reaching a start always finds its entry.",
   },
-  "src/platform/hono/shared/explicit-handlers-builder.ts#contextDispatchBlocks": {
+  "src/platform/hono/shared/explicit-handlers/dispatch-files.ts#contextDispatchBlocks": {
     invariant:
       "`dispatchedHandlers` keeps exactly the handlers `emitRouteHandler` splices a dispatch entry out of (a non-extern, non-paged, non-expected-failure catcher of its record), so the entry is always emitted; a handler without one would be a bus entry the bus cannot call, which this check turns into a build failure instead of a silent gap.",
   },
-  "src/platform/hono/shared/explicit-handlers-builder.ts#emitPagedRunHandler": {
+  "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler": {
     invariant:
       "The aggregate is the one the handler's own `X.history(id)` statement names, which lowering resolved in this context; no .ddd input reaches it.",
   },
-  "src/platform/hono/shared/explicit-handlers-builder.ts#emitPagedRunHandler$2": {
+  "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler$2": {
     invariant:
       "The paged route is emitted only for a handler `routedPagedRun` names, which is either a row read — an event stream or an audit trail (rendered above the throw) — or a paged run; no .ddd input reaches it.",
   },
@@ -1762,6 +1766,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/handler-answer.ts#owned": {
     invariant:
       "a handler's result names an aggregate, a part of one or a projection; a workflow's rows go out through `answersRaw`",
+  },
+  "src/platform/hono/shared/paged-list-route.ts#pagedListCall": {
+    invariant:
+      "Lowering makes a `projection-let` only for a projection the handler's context declares, and the paged-shape gate runs over the same context.",
   },
   "src/platform/hono/shared/projection-query-routes-builder.ts#buildQueryProjectionsFile": {
     invariant:
@@ -1789,6 +1797,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/projection-query-routes-builder.ts#mikroGroupKeySql": {
     invariant:
       "GroupKeyTransform is the single literal 'startOfDay', and MIKRO_GROUP_KEY_TRANSFORM_SQL is a Record keyed by that type with a startOfDay entry, so the lookup cannot miss. (src/ir/util/projection-aggregate.ts:111,126; src/platform/hono/shared/projection-query-routes-builder.ts:984-989)",
+  },
+  "src/platform/hono/shared/projection-query-routes-builder.ts#rawTableKey": {
+    invariant:
+      "Called only for a `from` over a workflow's instances or a folded projection's rows, and a source without a correlation field keeps no table to read (`loom.projection-workflow-source-not-observable`).",
   },
   "src/platform/hono/shared/projection-query-routes-builder.ts#zodForRow": {
     guardedBy: ["loom.projection-select-duration"],
@@ -1832,18 +1844,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists before it passes that same list here, so each start has its entry.",
   },
-  "src/platform/hono/shared/workflow-builder.ts#historyLet": {
-    invariant:
-      "A `history-let` names a repository of the same context, and lowering takes its aggregate from that repository, so the aggregate is in `ctx.aggregates`.",
-  },
-  "src/platform/hono/shared/workflow-builder.ts#tenantOfUser": {
-    invariant:
-      "Instances carry a tenant only under a `tenancy using`, and there `tenantSourceOf` answers a source for every deployable: a claim, which names the member, or a header or path, which turns the tenant-switch gate on and with it the operating tenant.",
-  },
-  "src/platform/hono/shared/workflow-builder.ts#workflowResultTsType": {
-    guardedBy: ["loom.workflow-return-type-unsupported"],
-    note: "Reached only through commandCreateResult, whose type phase ④ admits only as an `X id` or a string/int/long/bool primitive (isSupportedWorkflowResult, src/language/validators/structural.ts).",
-  },
 
   "src/platform/hono/shared/workflow-eventsourced-builder.ts#renderApplierStmt": {
     guardedBy: [
@@ -1858,6 +1858,18 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/workflow-send-builder.ts#send": {
     guardedBy: ["loom.workflow-send-handler"],
     note: "A send record's one catcher has a dispatch entry: a commandHandler or non-paged queryHandler in its context's dispatch module, a workflow create in the start entries `reachedWorkflowStarts` registers for every send; a paged handler is loom.workflow-send-handler (ruling 583).",
+  },
+  "src/platform/hono/shared/workflow/state.ts#tenantOfUser": {
+    invariant:
+      "Instances carry a tenant only under a `tenancy using`, and there `tenantSourceOf` answers a source for every deployable: a claim, which names the member, or a header or path, which turns the tenant-switch gate on and with it the operating tenant.",
+  },
+  "src/platform/hono/shared/workflow/statements.ts#historyLet": {
+    invariant:
+      "A `history-let` names a repository of the same context, and lowering takes its aggregate from that repository, so the aggregate is in `ctx.aggregates`.",
+  },
+  "src/platform/hono/shared/workflow/statements.ts#instanceLet": {
+    invariant:
+      "An `instance-let` names a workflow of the body's own context: lowering builds it from the resolved `W.instance(…)` / `W.instances()`, whose receiver is one.",
   },
   "src/platform/metadata.ts#descriptorFor": {
     guardedBy: ["loom.platform-unknown"],

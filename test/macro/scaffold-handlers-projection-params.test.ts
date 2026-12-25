@@ -60,7 +60,7 @@ describe("handlers over a parameterised query-time projection", () => {
     expect(SHORTHAND).not.toBe(BASE);
     const { handlers, records, codes } = await declared(SHORTHAND);
     expect(handlers).toContain("ListQualifying");
-    const q = records.find((r) => r.name === "ListQualifyingQuery");
+    const q = records.find((r) => r.name === "ListQualifying");
     expect(q?.text).toMatch(/minScore: decimal/);
     expect(q?.text).toMatch(/since: date/);
     expect(codes).toEqual([]);
@@ -70,7 +70,7 @@ describe("handlers over a parameterised query-time projection", () => {
     const { handlers, records, codes } = await declared(WITH_EXTRA);
     expect(codes).toEqual([]);
     expect(handlers).toContain("GetByTier");
-    const q = records.find((r) => r.name === "GetByTierQuery")?.text ?? "";
+    const q = records.find((r) => r.name === "GetByTier")?.text ?? "";
     expect(q).toMatch(/tier: Tier/);
     expect(q).toMatch(/note: string\?/);
   });

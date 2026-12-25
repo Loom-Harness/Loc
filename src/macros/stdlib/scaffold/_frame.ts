@@ -37,7 +37,6 @@ import {
   isRequiresProp,
   isStore,
   isSystem,
-  isUiApiParam,
   isUiFunction,
   isWorkflow,
   type Page,
@@ -46,6 +45,7 @@ import {
 } from "../../../language/generated/ast.js";
 import { constantPageTitle, pageRoute } from "../../../language/page-link.js";
 import { apiContexts } from "../../../language/scaffold-api.js";
+import { apisInScope } from "../../../language/ui-apis.js";
 import { humanize, plural, snake } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { MEMBERSHIP_FEED_HANDLER } from "../../../util/principal.js";
@@ -65,6 +65,7 @@ import {
   originOf,
   stringLit,
 } from "../../api/index.js";
+import { homePages } from "./_home.js";
 import { contextHeading, menuSection, uiHosts, uiReadsThroughApis } from "./_pages.js";
 
 const SESSION_MENU = "SessionMenu";
@@ -86,7 +87,10 @@ export function defaultFrame(
   if (!uiReadsThroughApis(ui)) return [];
   if (ui.members.some((m) => isFrameClause(m) && !originOf(m))) return [];
   dropMenuMeta(added);
-  const pages = sitePages([ui.members, added]);
+  const own = [...ui.members, ...added];
+  // `has home` runs after the pages it links, so its pages are not there yet.
+  const home = headerCalls(ui.header).some((c) => c.name === "home");
+  const pages = sitePages([own, home ? homePages(ui, own, opts.facts) : []]);
   const signsOut = uiHosts(ui).every((d) => d.auth === "ui");
   const sections = navSections(ui, pages);
   const end = [
@@ -337,7 +341,8 @@ function nameable(ui: Ui, { path }: SitePage): boolean {
   return path.length === 1
     ? !isWalkerPrimitive(head) &&
         !ui.members.some((m) => (isComponent(m) || isUiFunction(m)) && m.name === head)
-    : !ui.members.some((m) => (isStore(m) || isUiApiParam(m)) && m.name === head);
+    : !ui.members.some((m) => isStore(m) && m.name === head) &&
+        !apisInScope(ui).some((a) => a.name === head);
 }
 
 /** The link to a page no typed link can name: by its route.  It carries no

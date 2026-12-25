@@ -12,6 +12,9 @@
 //     memo's reader), so the plain foreign key decides;
 //   - a `crossTenant` target, or any target outside a tenancy, is global
 //     too;
+//   - a target with no tenant whose `policy` levels narrow who reads it
+//     (`AggregateIR.reachSlot`) resolves among the rows the writer may read,
+//     so a refusal does not tell apart a hidden row and a missing one;
 //   - a target with no table beside the row (another context's aggregate)
 //     cannot be resolved by the context alone, which `loom.ref-scope-unresolvable`
 //     reports when that target is tenant-scoped.
@@ -62,7 +65,8 @@ import { declaringContext, sharesStorage } from "./gathered-read.js";
 /** Where a persisted reference must resolve. */
 export type RefScope =
   /** The target is `tenantOwned`: it resolves only among the rows of the
-   *  writing row's tenant. */
+   *  writing row's tenant.  Or it has no tenant and level rules narrow its
+   *  reads: it resolves only among the rows the writer may read. */
   | "row-tenant"
   /** No tenant constraint: the foreign key admits every existing row
    *  (narrowed to the subtype by `subtypeReferences`). */
@@ -93,14 +97,14 @@ export interface ScopedReference {
   scope: RefScope;
 }
 
-type Stance = Pick<AggregateIR, "name" | "capabilities" | "contextFilterOrigins">;
+type Stance = Pick<AggregateIR, "name" | "capabilities" | "contextFilterOrigins" | "reachSlot">;
 
 /** The scope a reference to `target` resolves in when written from `source`,
  *  read off the target alone: a `tenantOwned` target resolves in the row's
  *  tenant when its table lives beside the row (`hosted`), and is unresolvable
  *  otherwise. */
 export function refScopeOf(_source: Stance, target: Stance, hosted: boolean): RefScope {
-  if (!hasTenantOwned(target)) return "global";
+  if (!hasTenantOwned(target) && target.reachSlot === undefined) return "global";
   return hosted ? "row-tenant" : "unresolvable";
 }
 

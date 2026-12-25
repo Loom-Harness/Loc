@@ -13,6 +13,7 @@ import {
   httpEntries,
 } from "../../../src/ir/plan/entry-surface.js";
 import { routeSlot } from "../../../src/ir/util/api-surface.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/index.js";
 import { deployableFiles, mountedRoutes } from "../../_helpers/mounted-entries.js";
@@ -94,9 +95,10 @@ describe("entrySurface", () => {
   });
 
   it("gives a gateway only its own entries: its probe, and its apps list when it has one", async () => {
-    const gateway = (apps: string) => `
+    const gateway = (apps: string) =>
+      bindUiApis(`
 system Gw {
-  subdomain Catalog { context Catalog {
+  subdomain Catalog { context Catalog has handlers {
     aggregate Product has crud { sku: string }
   } }
   ui Back has scaffold(subdomains: [Catalog]) { }
@@ -113,7 +115,7 @@ system Gw {
 }
 
 language Domain { term Product { plural: Products } }
-`;
+`);
     const surfaceOfSite = async (source: string): Promise<EntrySurface> => {
       const sys = theSystem(await buildLoomModel(source));
       const site = sys.deployables.find((d) => d.name === "site")!;
@@ -136,7 +138,8 @@ language Domain { term Product { plural: Products } }
 // it: the plan lists exactly what the generated app mounts.  The api says
 // `routes(of:)`, which is what makes a served api cover the subdomain.
 describe("a hosted context no served api covers", () => {
-  const source = (serves: string): string => `
+  const source = (serves: string): string =>
+    bindUiApis(`
 system Unserved {
   subdomain Shop {
     context Sales has handlers {
@@ -164,7 +167,7 @@ system Unserved {
   deployable d { platform: node, contexts: [Sales], dataSources: [salesState], ${serves} port: 4000 }
 }
 language Domain { term Order { plural: Orders } }
-`;
+`);
   const DERIVED = [
     "history",
     "workflowStart",

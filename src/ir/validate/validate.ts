@@ -24,6 +24,7 @@ import {
 } from "./checks/body-stmt-vocabulary.js";
 import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
+import { validateCapabilitiesOnEventSourced } from "./checks/capability-event-sourced-checks.js";
 import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
 import { validateContextRootNames } from "./checks/context-root-name-checks.js";
 import { validateContractNames } from "./checks/contract-name-checks.js";
@@ -47,7 +48,7 @@ import { validateHandlerUnionAnswer } from "./checks/handler-union-answer-checks
 import {
   validateHistoryReads,
   validateTrailReadable,
-  validateUnpagedHistoryReads,
+  validateUnpagedListReads,
 } from "./checks/history-read-checks.js";
 import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
@@ -214,10 +215,7 @@ import { validateTestThrowShapes } from "./checks/test-throw-checks.js";
 import { validateThemeTokens } from "./checks/theme-token-checks.js";
 import { validateTimerSources } from "./checks/timer-checks.js";
 import { validateTransactionHints } from "./checks/transaction-hint-checks.js";
-import {
-  validateUiBackendBindings,
-  validateUiReadsServed,
-} from "./checks/ui-backend-binding-checks.js";
+import { validateUiReadsServed } from "./checks/ui-backend-binding-checks.js";
 import {
   validateUiBodyRules,
   validateUiBodyVocabulary,
@@ -393,7 +391,6 @@ function validateLoomModelIn(
     // UI ↔ backend wiring: a frontend is generated against the ONE backend in
     // `targets:`, so a ui whose api handles fan out across several is refused
     // rather than emitted half-wired.
-    validateUiBackendBindings(sys, diags);
     // …and a page reading an aggregate the `targets:` backend does not serve
     // (typically a `scaffold(subdomains: …)` selecting an unserved subdomain)
     // is refused here rather than failing on a generated page.
@@ -430,7 +427,7 @@ function validateLoomModelIn(
     validateFlutterPrimitiveSupport(sys, diags);
     validateRelayTargetNotSubscribed(sys, diags);
     validatePagedQueryHandlerShape(sys, diags);
-    validateUnpagedHistoryReads(sys, diags);
+    validateUnpagedListReads(sys, diags);
     validateAbstractProjectionSources(sys, diags);
     validateBaseReads(sys, diags);
     perTenancy(sys, diags, validateColumnlessProjectionSources);
@@ -605,6 +602,7 @@ function validateLoomModelIn(
     validateNamedLifecycleDropped(c, diags);
     validateUnmappedErrorStatuses(c, diags);
     validateReservedStructuralErrorNames(c, diags);
+    validateCapabilitiesOnEventSourced(c, diags);
     validateSavePreconditions(c, loom, diags);
     validateAppendOnlyWrites(c, diags);
     validateObservers(c, loom, systemOfContext.get(c), diags);

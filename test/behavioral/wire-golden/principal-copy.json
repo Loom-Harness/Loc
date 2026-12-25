@@ -29,7 +29,7 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": "acme",
+              "homeTenant": "acme",
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingTenant": "acme",
@@ -54,7 +54,7 @@
             "action": "edit",
             "actor": {
               "causedBy": null,
-              "homeOrg": "acme",
+              "homeTenant": "acme",
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingTenant": "acme",
@@ -126,11 +126,17 @@
       "method": "GET",
       "path": "/api/workflows/acknowledge/instances",
       "status": 200,
-      "body": [
-        {
-          "note": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "note": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,
@@ -207,7 +213,7 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": "acme",
+              "homeTenant": "acme",
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingTenant": "acme",
@@ -232,7 +238,7 @@
             "action": "dial",
             "actor": {
               "causedBy": null,
-              "homeOrg": "acme",
+              "homeTenant": "acme",
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingTenant": "acme",

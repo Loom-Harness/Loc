@@ -26,18 +26,20 @@ system TwoReads {
   }
   api ShopApi has routes(of: Core)
   ui Web {
-    api S: ShopApi
     page Both {
       route: "/both"
       title: "Both"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc", orderPageNum: int = 1, orderSortKey: string = "", orderSortDir: string = "asc" }
       body: Stack {
         QueryView {
-          of: S.Customer.all,
-          data: rows => Table { rows: rows, Column { "Name", c => Text { c.name } } }
+          of: ShopApi.Customer.all(pageNum, 20, sortKey, sortDir),
+          paged: true,
+          data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, Column { "Name", c => Text { c.name }, sortable: true, field: "name" } }
         },
         QueryView {
-          of: S.Order.all,
-          data: rows => Table { rows: rows, Column { "Code", o => Text { o.code } } }
+          of: ShopApi.Order.all(orderPageNum, 20, orderSortKey, orderSortDir),
+          paged: true,
+          data: rows => Table { rows: rows.items, page: orderPageNum, sortKey: orderSortKey, sortDir: orderSortDir, serverPaged: true, totalPages: rows.totalPages, Column { "Code", o => Text { o.code }, sortable: true, field: "code" } }
         }
       }
     }
@@ -50,7 +52,7 @@ system TwoReads {
     contexts: [Shop]
     dataSources: [s]
     serves: ShopApi
-    ui: Web { S: app }
+    ui: Web { ShopApi: app }
     port: 4000
   }
 }

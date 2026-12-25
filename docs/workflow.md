@@ -668,12 +668,13 @@ a send that cannot join its transaction (`loom.workflow-step-cross-storage`).
 Queued work is an `emit` plus a reaction.  Undoing a committed send is an
 explicit reaction (see Sequences and compensation).
 
-The two forms differ in when the transaction opens:
+The forms differ in when the transaction opens:
 
 | Form | Transaction | Reads see |
 | --- | --- | --- |
-| plain `workflow W { … }` that sends a command | none while the body reads; it opens at the first statement that sends one, and the rest of the body runs in it | what the sent handlers wrote |
-| plain `workflow W { … }` that sends none | none while the body runs; at its end one short transaction writes the state row and the outbox rows, and commits | committed rows |
+| plain `workflow W { … }` with state | one, held from loading the instance, at the connection's default level; every send joins it | what the sent handlers wrote |
+| plain `workflow W { … }` without state that sends a command | none while the body reads; it opens at the first statement that sends one, and the rest of the body runs in it | what the sent handlers wrote |
+| plain `workflow W { … }` without state that sends none | none while the body runs; at its end one short transaction writes the outbox rows, and commits | committed rows |
 | `workflow W transactional[(level)] { … }` | one, held from the first read, at the declared level; every send joins it | what the sent handlers wrote |
 
 Either way the operations' events are buffered while the transaction is open
@@ -709,7 +710,55 @@ await db.transaction(async (tx) => {
 
 <!-- gate: `test/fixtures/corpus/workflow-block-transaction.ddd` -->
 
-A plain body holds no transaction while it reads.  `transactional` holds it from
+A workflow with state loads its instance, computes from it and writes it back, so
+the blocks of one instance take turns: the second of two requests, or a request
+and a reaction, waits until the first has committed and then sees its result.
+The turn is taken on the instance's name (workflow, tenant and key), so it
+holds for a start, which has no row or event yet, and for an event-sourced
+workflow too.  Other instances are not affected.
+
+An outside call in such a block (a port, an `api` resource, a mailer) is made while
+its transaction is open, and costs what the call takes:
+
+- the block holds one pooled database connection until the call has answered.  On
+  node a pool has 10 connections, so ten such blocks waiting at once leave none, and
+  every other request that reads the database waits for one of them.  A port call
+  is cut off after 10 seconds;
+- the next block of the same instance waits the call out, on a connection of its
+  own, before it starts.
+
+Measured on node and Postgres with a call that takes 9.5 seconds: the second of two
+requests for one instance answers after 19.0 seconds; with ten instances in flight
+all ten connections are held, and a plain read waited 8.5 seconds for one.  Without
+the turn both requests answered after 9.5 seconds, and one of their two payments was
+lost: each had computed its new state from the row it read before the call.
+
+`loom.effect-in-transaction` marks the call; it is a hint, and the model is legal.
+Where the call can be slow, make it in a workflow without state, which holds no
+transaction while it runs, and let the workflow with state continue from the
+result.  A command handler is no way out: it is one transaction itself.
+
+```ddd
+event Charged { order: Order id, amount: int }
+workflow TakePayment {
+  create(orderId: Order id, amount: int) {
+    PaymentGateway.charge(token: "t", amount: amount)   // no transaction is open here
+    emit Charged { order: orderId, amount: amount }
+  }
+}
+workflow Pay {
+  orderId: Order id
+  paid: int
+  create(e: Charged) by e.order { paid := paid + e.amount }
+}
+```
+
+The request then answers before `Pay` has run, and a crash between the call and the
+`emit` loses the result.  A client that sent an `Idempotency-Key` and retries with
+it makes the call under the same effect key, so a provider that honours the key
+answers the first charge again.
+
+A plain body without state holds no transaction while it reads.  `transactional` holds it from
 the first read, for a body whose reads must hold until its writes commit
 (check-then-act across rows), and takes the isolation level that needs:
 `transactional(serializable)`.  Each `on(...)` handler is always its own

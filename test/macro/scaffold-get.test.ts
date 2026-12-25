@@ -62,22 +62,22 @@ const HAND = (platform: string): string =>
     platform,
     "",
     "",
-    `query GetOrderByCodeQuery { code: string }
-        queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order requires Staff() {
+    `query GetOrderByCode { code: string }
+        queryHandler GetOrderByCode(query: GetOrderByCode): Order requires Staff() {
           if let order = Order.find(ByCode(query.code)) {
             return order
           } else {
             notFound "not_found"
           }
         }
-        query GetItemBySkuQuery { sku: string }
-        queryHandler GetItemBySku(query: GetItemBySkuQuery): Item {
+        query GetItemBySku { sku: string }
+        queryHandler GetItemBySku(query: GetItemBySku): Item {
           let item = Item.getBy(sku: query.sku)
           return item
         }`,
     `
-      route GET "/orders/by_code" send Sales.GetOrderByCodeQuery
-      route GET "/items/by_sku" send Sales.GetItemBySkuQuery
+      route GET "/orders/by_code" send Sales.GetOrderByCode
+      route GET "/items/by_sku" send Sales.GetItemBySku
     `,
   );
 
@@ -101,10 +101,10 @@ describe("getHandler — the expanded source", () => {
   it("splices the guarded criterion read and the unique-key read", async () => {
     const printed = printStructural((await parsed(MACRO("node"))).ctx);
     expect(printed).toMatch(
-      /queryHandler GetOrderByCode\(query: GetOrderByCodeQuery\): Order requires Staff\(\) \{\s*if let order = Orders\.find\(ByCode\(query\.code\)\) \{\s*return order\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
+      /queryHandler GetOrderByCode\(query: GetOrderByCode\): Order requires Staff\(\) \{\s*if let order = Orders\.find\(ByCode\(query\.code\)\) \{\s*return order\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
     );
     expect(printed).toMatch(
-      /queryHandler GetItemBySku\(query: GetItemBySkuQuery\): Item \{\s*let item = Items\.getBy\(sku: query\.sku\)\s*return item\s*\}/,
+      /queryHandler GetItemBySku\(query: GetItemBySku\): Item \{\s*let item = Items\.getBy\(sku: query\.sku\)\s*return item\s*\}/,
     );
   });
 
@@ -112,14 +112,14 @@ describe("getHandler — the expanded source", () => {
     const src = MACRO("node").replace("sku: string", "sku: string?");
     expect((await parseString(src)).errors).toEqual([]);
     expect(printStructural((await parsed(src)).ctx)).toMatch(
-      /query GetItemBySkuQuery \{\s*sku: string\s*\}/,
+      /query GetItemBySku \{\s*sku: string\s*\}/,
     );
   });
 
   it("mounts each read where a find of the same name had its route", async () => {
     const printed = printStructural((await parsed(MACRO("node"))).api);
-    expect(printed).toContain('route GET "/orders/by_code" send Sales.GetOrderByCodeQuery');
-    expect(printed).toContain('route GET "/items/by_sku" send Sales.GetItemBySkuQuery');
+    expect(printed).toContain('route GET "/orders/by_code" send Sales.GetOrderByCode');
+    expect(printed).toContain('route GET "/items/by_sku" send Sales.GetItemBySku');
   });
 });
 
@@ -203,11 +203,11 @@ describe("getHandler — the aggregate's read gate", () => {
   it("leaves the read gate to enrichment: only `requires:` is spliced", async () => {
     const printed = printStructural((await parsed(GATED("node"))).ctx);
     expect(printed).toMatch(
-      /queryHandler GetOrderByCode\(query: GetOrderByCodeQuery\): Order requires Staff\(\) \{\s*if let order/,
+      /queryHandler GetOrderByCode\(query: GetOrderByCode\): Order requires Staff\(\) \{\s*if let order/,
     );
     // The ungated aggregate's read carries no gate.
     expect(printed).toMatch(
-      /queryHandler GetItemBySku\(query: GetItemBySkuQuery\): Item \{\s*let item = Items/,
+      /queryHandler GetItemBySku\(query: GetItemBySku\): Item \{\s*let item = Items/,
     );
   });
 

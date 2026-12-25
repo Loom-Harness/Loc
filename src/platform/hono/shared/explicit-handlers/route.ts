@@ -1,0 +1,363 @@
+// The `app.openapi(createRoute(…))` registration of one routed handler.
+
+import { ref } from "../../../../generator/_imports/symbol.js";
+import { tsNamed } from "../../../../generator/_imports/ts.js";
+import {
+  camelId,
+  DOMAIN_NAMES,
+  opHandler,
+  tsRepoHandle,
+} from "../../../../generator/_symbols/plan.js";
+import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
+import { HISTORY_PAGE_SCHEMA } from "../../../../generator/typescript/emit/audit-history.js";
+import { historyPageReaderRef } from "../../../../generator/typescript/emit/history-query.js";
+import { EVENT_STREAM_METHOD } from "../../../../generator/typescript/event-stream-read.js";
+import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
+import { openRepository, repositoryRef } from "../../../../generator/typescript/open-repository.js";
+import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
+import { requiresSignIn } from "../../../../ir/plan/entry-surface.js";
+import { bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
+import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
+import { byIdLoadScope } from "../../../../ir/plan/index.js";
+import { aggregateWireMasked } from "../../../../ir/plan/mask-points.js";
+import { pageMethodName } from "../../../../ir/plan/query-method.js";
+import { readCall } from "../../../../ir/plan/read-signature.js";
+import {
+  PAGED_DEFAULT_PAGE,
+  PAGED_DEFAULT_PAGE_SIZE,
+  PAGED_MAX_PAGE,
+  PAGED_MAX_PAGE_SIZE,
+  pagedReturn,
+} from "../../../../ir/stdlib/generics.js";
+import {
+  type ApiIR,
+  type EnrichedBoundedContextIR,
+  exprUsesCurrentUser,
+  type FindIR,
+  type RouteIR,
+} from "../../../../ir/types/loom-ir.js";
+import {
+  pagedRowRead,
+  pagedRunArgs,
+  pagedRunFindName,
+  pagedRunGates,
+  pagedRunSortColumns,
+  pagedRunSortDefault,
+  requirePagedRunStmt,
+  returnedListRead,
+} from "../../../../ir/util/paged-run.js";
+import { type RoutedParamSource, routedParamBindings } from "../../../../ir/util/routed-handler.js";
+import { commandMiddlewareLines } from "../command-entry.js";
+import { answeredPage, answerLines, answerSchema } from "../handler-answer.js";
+import { pagedListCall, pagedListSchema } from "../paged-list-route.js";
+import {
+  requiredParam,
+  SORT_DIR_ZOD,
+  serverDefaultCoalesce,
+  wireToDomainExpr,
+  zodFor,
+} from "../routes-builder.js";
+import { honoWorkflowStmtTarget, renderExprWithParams, takeLine } from "../workflow-builder.js";
+import type { SentRecord } from "../workflow-send-builder.js";
+import { type DispatchBlock, NO_RECORDS } from "./dispatch.js";
+import { pathParamZod, sortZod } from "./request.js";
+import { maskBind, pagedSchema, routedProblemResponseLines } from "./responses.js";
+import { type AnsweredBody, planRouteAnswers } from "./route-answers.js";
+import { routeBody, startBody } from "./route-body.js";
+import { hatchBody } from "./route-hatch.js";
+import { bindRouteRequest, requestLocals, routeRegistration } from "./route-registration.js";
+import { type CacheHost, type Handler, handlerEntryKey } from "./shared.js";
+
+/** The paged read enrichment synthesized for `run`. */
+function pagedRunFind(
+  run: ReturnType<typeof requirePagedRunStmt>,
+  ctx: EnrichedBoundedContextIR,
+): FindIR | undefined {
+  return ctx.repositories
+    .find((r) => r.aggregateName === run.aggName)
+    ?.finds.find((f) => f.name === pagedRunFindName(run));
+}
+
+/** Emit the `app.openapi(...)` block for a paged-run queryHandler (`queryHandler
+ *  H(...): <Agg> paged { let r = Repo.run(<Criterion>(args)); return r }`).  A
+ *  paged read is a GET: the handler's own params become QUERY params (path
+ *  tokens stay path params) joined by the `page`/`pageSize`/`sort`/`dir`
+ *  pagination controls; the body calls the synthesized paged FIND repo method
+ *  (`findAllBy<Criterion>`) and returns the envelope with items wire-projected.
+ *  The 200 body declares the named `<Carrier>Paged` schema the reference
+ *  contract names (imported from the aggregate routes file that exports it, or
+ *  declared in the api file when no derived find does); the body stays the plain
+ *  JSON envelope, cast to that schema's inferred type. */
+function emitPagedRunHandler(
+  apiName: string,
+  route: RouteIR,
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+): string[] {
+  const method = route.method.toLowerCase();
+  // A row read (`let e = X.events(id)`, `let h = X.history(id)`) pages one row's
+  // stored records oldest first: the route takes `page` / `pageSize` only.
+  const stream = pagedRowRead(h);
+  // Otherwise the returned value is a `let`-ref bound to a `Repo.run(<Criterion>)`
+  // (synthCriterion) statement — the shape enrich synthesized the paged FIND
+  // for.  Locate it to recover the repo/aggregate + the paged find method name
+  // (`retrievalName` = `findAllBy<Criterion>`) + the criterion args.
+  const list = returnedListRead(h);
+  const run = stream || list ? undefined : requirePagedRunStmt(h, ctx.name);
+  // Each param's wire slots, from the shared binding: path tokens stay path
+  // params; every other slot (a flat param, or a field of a `query` record
+  // param) rides the query string beside the pagination controls.
+  const bindings = routedParamBindings(route, h, ctx);
+  const slots = bindings.flatMap((b) => b.slots);
+  const pathParams = slots.filter((s) => s.source === "path");
+  const queryParams = slots.filter((s) => s.source !== "path");
+  // The request-wire local is `__query` when a handler param is itself named
+  // `query` (a `query` record param), so the two never share a declaration.
+  const wireVar = h.params.some((p) => p.name === "query") ? "__query" : "query";
+  const out: string[] = [];
+  out.push(`app.openapi(`);
+  out.push(`  createRoute({`);
+  out.push(`    method: "${method}",`);
+  out.push(`    path: "${route.path}",`);
+  out.push(`    tags: ["${apiName}"],`);
+  out.push(`    operationId: "${camelId(opHandler(h.name))}",`);
+  out.push(...commandMiddlewareLines(ctx, handlerEntryKey(h, ctx), "    "));
+  const reqParts: string[] = [];
+  if (pathParams.length > 0) {
+    reqParts.push(
+      `params: z.object({ ${pathParams.map((p) => `${p.name}: ${pathParamZod(p.type, ctx)}`).join(", ")} })`,
+    );
+  }
+  const queryFields = [
+    ...queryParams.map((p) => {
+      const parse = zodFor(p.type, "query");
+      return `${p.name}: ${p.default && p.type.kind !== "optional" ? `${parse}.optional()` : requiredParam(parse, p.type)}`;
+    }),
+    // Declared upper bounds — see the sibling paged-find schema in
+    // routes-builder.ts (schemathesis F4).
+    `page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE})`,
+    `pageSize: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE_SIZE}).default(${PAGED_DEFAULT_PAGE_SIZE})`,
+    ...(run
+      ? [
+          `sort: ${sortZod(pagedRunSortColumns(h, ctx))}.default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
+          `dir: ${SORT_DIR_ZOD}`,
+        ]
+      : []),
+  ];
+  reqParts.push(`query: z.object({ ${queryFields.join(", ")} })`);
+  out.push(`    request: { ${reqParts.join(", ")} },`);
+  out.push(`    responses: {`);
+  const pagedName = pagedSchema(h, ctx)?.schema;
+  const historyPage =
+    stream?.kind === "history-let"
+      ? ref(tsNamed(NODE_MODULES.entityHistory, HISTORY_PAGE_SCHEMA))
+      : undefined;
+  out.push(
+    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (list && pagedListSchema(list, h.returnType, ctx)) ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()")} } } },`,
+  );
+  out.push(...routedProblemResponseLines(route, h, ctx));
+  out.push(`    },`);
+  out.push(`  }),`);
+  out.push(`  async (__c) => {`);
+  if (pathParams.length > 0) out.push(`    const params = __c.req.valid("param");`);
+  out.push(`    const ${wireVar} = __c.req.valid("query");`);
+  const paramExprs = new Map<string, string>();
+  const wireRead = (s: { name: string; source: RoutedParamSource }): string =>
+    s.source === "path" ? `params.${s.name}` : `${wireVar}.${s.name}`;
+  for (const b of bindings) {
+    const local = DOMAIN_NAMES.ts.binding(b.param.name);
+    if (b.record) {
+      const fields = b.slots
+        .map((s) => {
+          const value = wireToDomainExpr(wireRead(s), s.type, ctx);
+          const filled =
+            s.default && s.source !== "path"
+              ? serverDefaultCoalesce(wireRead(s), value, s.default)
+              : value;
+          return `${DOMAIN_NAMES.ts.field(s.name)}: ${filled}`;
+        })
+        .join(", ");
+      out.push(`    const ${local} = { ${fields} };`);
+    } else {
+      const s = b.slots[0]!;
+      out.push(`    const ${local} = ${wireToDomainExpr(wireRead(s), s.type, ctx)};`);
+    }
+    paramExprs.set(b.param.name, local);
+  }
+  // The handler's `requires` gates (`pagedHandler(requires:)` splices one) —
+  // a 403 before the read, rendered through the shared workflow stmt target.
+  const gates = pagedRunGates(h);
+  // The expressions this route evaluates itself, ahead of the read or for it.
+  const evaluated = [
+    ...gates.map((g) => g.expr),
+    h.rateLimit?.key,
+    ...(run ? pagedRunArgs(run) : []),
+    stream?.id,
+  ];
+  const read = run && pagedRunFind(run, ctx);
+  const call = read
+    ? readCall(read, {
+        declared: (_, i) => renderExprWithParams(pagedRunArgs(run)[i]!, paramExprs, "this"),
+        page: (control) => `${wireVar}.${control}`,
+        principal: () => "currentUser",
+        evaluated,
+      })
+    : undefined;
+  if (call?.bindsPrincipal ?? evaluated.some(exprUsesCurrentUser)) {
+    out.push(
+      `    const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
+    );
+  }
+  out.push(
+    ...renderWorkflowStmtChunks(
+      gates,
+      honoWorkflowStmtTarget(
+        ctx,
+        bodyGatePlan(gates, ctx, "request"),
+        paramExprs,
+        byIdLoadScope({ statements: gates, savesAtExit: [] }, ctx),
+        "db",
+        "this",
+      ),
+      "    ",
+    ).flat(),
+    ...(h.rateLimit ? [takeLine(h.rateLimit, ctx, paramExprs, "    ")] : []),
+  );
+  if (stream?.kind === "history-let") {
+    // The aggregate's history read, a page at a time: the row resolves
+    // through the entity read (absent or out of scope → `null` → the getById
+    // 404), and actors are resolved as the whole trail's are.
+    const agg = ctx.aggregates.find((a) => a.name === stream.aggName);
+    if (!agg) throw new Error(`internal: history read over unknown aggregate '${stream.aggName}'`);
+    const id = renderExprWithParams(stream.id, paramExprs, "this");
+    out.push(
+      `    const result = await ${historyPageReaderRef(agg)}(db, ${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
+      `    if (!result) ${tsNotFoundThrow(agg.name, id)}`,
+      ...answerLines("result", 200),
+      `  },`,
+      `);`,
+    );
+    return out;
+  }
+  if (list) {
+    const call = pagedListCall(list, h.returnType, ctx, wireVar, (e) =>
+      renderExprWithParams(e, paramExprs, "this"),
+    );
+    out.push(`    const result = ${call};`, ...answerLines("result", 200), `  },`, `);`);
+    return out;
+  }
+  if (stream) {
+    // The row resolves through the entity read first (absent or out of scope
+    // → `null` → the getById 404), then one page of its stored events.
+    const repoVar = tsRepoHandle(stream.repoName);
+    const id = renderExprWithParams(stream.id, paramExprs, "this");
+    out.push(
+      `    const ${repoVar} = ${openRepository(repositoryRef(stream.aggName), "db", "events")};`,
+    );
+    out.push(
+      `    const result = await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
+    );
+    out.push(`    if (!result) ${tsNotFoundThrow(stream.aggName, id)}`);
+    out.push(...answerLines("result", 200));
+    out.push(`  },`);
+    out.push(`);`);
+    return out;
+  }
+  if (!run || !call) throw new Error(`internal: paged queryHandler '${h.name}' has no read`);
+  const repoVar = tsRepoHandle(run.repoName);
+  out.push(`    const ${repoVar} = ${openRepository(repositoryRef(run.aggName), "db", "events")};`);
+  out.push(
+    `    const result = await ${repoVar}.${pageMethodName(ctx, run.aggName, pagedRunFindName(run))}(${call.args.join(", ")});`,
+  );
+  const runMasked = !!ctx.aggregates.find((a) => a.name === run.aggName && aggregateWireMasked(a));
+  out.push(...maskBind(runMasked, "route"));
+  out.push(...answerLines(answeredPage(run.aggName, "result", ctx), 200));
+  out.push(`  },`);
+  out.push(`);`);
+  return out;
+}
+
+/** One explicit route.  A route with a `reply { … }` block answers through
+ *  `replyWith`, which lays the result record on the response by the route's
+ *  reply plan (`routeReplyPlan`), and declares the plan's success response. */
+export function emitRouteHandler(
+  api: Pick<ApiIR, "name" | "routeStatuses">,
+  route: RouteIR,
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+  usingMikro: boolean,
+  /** Receives the `dispatch<Record>` entry this handler's body becomes. */
+  dispatchSink: DispatchBlock[] = [],
+  /** The hosting deployable: the hand-written handler's plan reads it to
+   *  decide whether the caller is on `ctx`. */
+  hatchHost: HatchHost | undefined = undefined,
+  /** The system and deployable the route is served on: the cache plan reads
+   *  them to decide whether the route answers the cached by-id read.  Absent
+   *  for a dispatch entry, which is never the request door. */
+  cacheHost: CacheHost | undefined = undefined,
+  /** `--trace`: log the request body's keys (`wire_in`) and the answer's
+   *  (`wire_out`), as the aggregate routes do. */
+  emitTrace = false,
+  /** The route reaches a workflow start (`routedStart`): the body is the
+   *  workflow's, run through its record's `dispatch<Record>`. */
+  start?: { readonly dispatch: SentRecord; readonly whole: boolean },
+  /** The records a handler's `send` of a query dispatches.  A query commits
+   *  nothing, so it needs no database here: its dispatch takes its own. */
+  records: ReadonlyMap<string, SentRecord> = NO_RECORDS,
+): string[] {
+  // Whether the route's caller is resolved: a deployable with no sign-in emits
+  // no principal module, so a body there is handed no principal.
+  const hostPrincipal =
+    hatchHost === undefined || requiresSignIn(hatchHost.deployable, hatchHost.sys);
+  const tenancyHost = cacheHost?.sys ?? hatchHost?.sys;
+  // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
+  // Repo.run(<Criterion>(args)); return r }`.  Handled before the generic path
+  // (whose `returnEntity` → `wireTypeInfo` can't render a `paged` generic
+  // carrier).  Calls the paged FIND method enrichment synthesizes onto the
+  // aggregate's repository: the route exposes page/pageSize/sort/dir
+  // + the handler's own params, calls `repo.findAllBy<Criterion>(...)`, and
+  // returns the `{items,page,pageSize,total,totalPages}` envelope, each
+  // item serialized.
+  if (!h.extern && h.returnType && pagedReturn(h.returnType)) {
+    return emitPagedRunHandler(api.name, route, h, ctx);
+  }
+  const request = bindRouteRequest({ route, h, ctx });
+  const { materialised } = request;
+  const answers = planRouteAnswers({ api, route, h, ctx, hatchHost, cacheHost });
+  const locals = requestLocals({
+    h,
+    ctx,
+    request,
+    hatchHost,
+    hostPrincipal,
+    starts: start !== undefined,
+    records,
+    emitTrace,
+  });
+  const { paramExprs, principalAtDoor } = locals;
+  const body: AnsweredBody = start
+    ? { lines: startBody({ h, ctx, start, principalAtDoor, answers }) }
+    : h.extern
+      ? hatchBody({ h, ctx, usingMikro, hatchHost, materialised, locals, answers })
+      : routeBody({
+          route,
+          h,
+          ctx,
+          usingMikro,
+          emitTrace,
+          hostPrincipal,
+          tenancyHost,
+          records,
+          materialised,
+          paramExprs,
+          answers,
+        });
+  if (body.dispatch) dispatchSink.push(body.dispatch);
+  return [
+    ...routeRegistration({ api, route, h, ctx, tenancyHost, request, answers }),
+    ...locals.lines,
+    ...body.lines,
+    `  },`,
+    `);`,
+  ];
+}

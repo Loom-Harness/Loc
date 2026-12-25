@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
 async function probe(source: string): Promise<{ parseErr: string[]; f2: string[] }> {
@@ -26,7 +27,8 @@ async function probe(source: string): Promise<{ parseErr: string[]; f2: string[]
 
 // ui-compose binding MUST be the last deployable clause (grammar gap:
 // UiComposeBinding has no trailing `,?`), and `state {}` after `body:`.
-const page = (binding: string, dep: string, body: string) => `
+const page = (binding: string, dep: string, body: string) =>
+  bindUiApis(`
   system S {
     subdomain Sales {
       context Sales has handlers {
@@ -47,9 +49,10 @@ const page = (binding: string, dep: string, body: string) => `
     deployable api { platform: node, contexts: [Sales], serves: SalesApi, port: 3000 }
     deployable web { platform: web design: mantine, targets: api, port: 3001${dep} }
   }
-`;
+`);
 
-const form = (body: string) => `
+const form = (body: string) =>
+  bindUiApis(`
   system S {
     subdomain Sales {
       context Sales has handlers {
@@ -58,20 +61,19 @@ const form = (body: string) => `
     }
     api SalesApi has routes(of: Sales)
     ui WebApp {
-      api Sales: SalesApi
       page X { route: "/new" body: ${body} }
     }
     deployable api { platform: node, contexts: [Sales], serves: SalesApi, port: 3000 }
-    deployable web { platform: web design: mantine, targets: api, port: 3001, ui: WebApp { Sales: api } }
+    deployable web { platform: web design: mantine, targets: api, port: 3001, ui: WebApp }
   }
-`;
+`);
 
 describe("F2 adversarial matrix", () => {
   const admits: Array<[string, string]> = [
     ["aggregate-rooted op", page("", "", "Order.create(draft)")],
     [
       "api-param-rooted op",
-      page("api Sales: SalesApi", ", ui: WebApp { Sales: api }", "Sales.Order.create(draft)"),
+      page("", ", ui: WebApp { SalesApi: api }", "SalesApi.Order.create(draft)"),
     ],
     ["workflow instances.all then call", page("", "", "placeOrder.instances.all.refetch()")],
     [

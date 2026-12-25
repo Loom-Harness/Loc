@@ -49,7 +49,7 @@ system ClaimIntake {
 
       workflow ClaimInspection {
         create(c: InspectClaim) {
-          send AnnotateClaimCommand { id: c.id, text: c.text }
+          send AnnotateClaim { id: c.id, text: c.text }
         }
       }
 
@@ -63,7 +63,7 @@ system ClaimIntake {
 
       workflow ClaimHandling {
         create(c: FileClaim) {
-          send CreateClaimCommand { cargo: c.cargo, description: c.description, amount: c.amount, priority: c.priority, note: c.note }
+          send CreateClaim { cargo: c.cargo, description: c.description, amount: c.amount, priority: c.priority, note: c.note }
         }
       }
     }

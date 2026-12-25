@@ -25,6 +25,10 @@ describe("the table", () => {
       line: 'import { sqlOf } from "../platform/store";',
       admits: ["sales/totals.store.ts", "sales/order.repository.ts"],
     },
+    "only the files store": {
+      line: 'import { release } from "../platform/wire";',
+      admits: ["host/files.store.ts"],
+    },
     "only a sign-in module (`platform/auth/`) redirects": {
       line: 'import { answerRedirect } from "../platform/wire";',
       admits: ["platform/auth/handshake.ts"],
@@ -47,7 +51,12 @@ describe("the table", () => {
     },
     "only `platform/auth/callers.ts`": {
       line: 'import { reactionScope } from "../platform/store";',
-      admits: ["platform/auth/callers.ts", "sales/order.test.ts", "host/projections.ts"],
+      admits: [
+        "platform/auth/callers.ts",
+        "platform/ambient-work.ts",
+        "sales/order.test.ts",
+        "host/projections.ts",
+      ],
     },
     "only a module that starts work opens a store": {
       line: 'import { type Db, systemScope } from "../platform/store";',
@@ -61,6 +70,10 @@ describe("the table", () => {
       line: 'import { type Work, withWork } from "../platform/work";',
       admits: ["host/app.ts", "sales/order.test.ts"],
     },
+    "only the bridge for code": {
+      line: 'import { unboundedWork } from "../platform/work";',
+      admits: ["platform/ambient-work.ts", "sales/order.test.ts"],
+    },
     "only a store or a gates module": {
       line: 'import { own } from "../platform/work";',
       admits: ["sales/order.repository.ts", "sales/order.gates.ts"],
@@ -68,6 +81,18 @@ describe("the table", () => {
     "only a store module (`*.store.ts`, `*.repository.ts`) says": {
       line: 'import { storedRow } from "../platform/row";',
       admits: ["sales/totals.store.ts", "sales/order.repository.ts"],
+    },
+    "only a context's history store": {
+      line: 'import { afterSettled } from "../platform/settled-writes";',
+      admits: ["sales/history.store.ts"],
+    },
+    "a new module takes the `work` of its entry": {
+      line: 'import { ambientWork } from "../platform/ambient-work";',
+      admits: ["sales/dispatch.ts", "host/app.ts", "sales/order.test.ts"],
+    },
+    "only the host app and the event relay": {
+      line: 'import { settling } from "../platform/settled-writes";',
+      admits: ["host/app.ts", "host/workflows.ts"],
     },
     "only a store module (`*.store.ts`, `*.repository.ts`) names": {
       line: 'import { orders } from "../sales/schema";',
@@ -107,6 +132,26 @@ describe("a door that takes any string", () => {
       "sales/place-order-handler-impl.ts",
     ])
       expect(write(file, line), file).toThrow(/^internal: .* imports/);
+  });
+});
+
+describe("a write that survives a rollback", () => {
+  // One queued from a body would outlive the transaction the body rolled back.
+  it.each([
+    "sales-api/order.routes.ts",
+    "sales/place-order-handler-impl.ts",
+    "sales/place-order.workflow.ts",
+    "sales/order.repository.ts",
+    "sales/totals.store.ts",
+    "host/workflows.ts",
+  ])("is queued by no body and no other store: %s", (file) => {
+    const line = 'import { afterSettled } from "../platform/settled-writes";';
+    expect(write(file, line)).toThrow(/imports 'afterSettled'.*only a context's history store/);
+  });
+
+  it("opens no unit from the history store", () => {
+    const line = 'import { settling } from "../platform/settled-writes";';
+    expect(write("sales/history.store.ts", line)).toThrow(/only the host app and the event relay/);
   });
 });
 

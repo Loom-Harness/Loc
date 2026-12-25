@@ -89,11 +89,9 @@ describe("node datetime wire form", () => {
   });
 });
 
-// The RAW-ROW read surfaces: no repository `toWire` stands between the
-// persistence row and `c.json`, so each emitter must canonicalise the
-// `datetime` props itself.  One source (`src/generator/typescript/
-// raw-row-wire.ts`) builds the helper from `canonicalIsoExpr`, so the trim
-// literal below is still the only spelling in the tree.
+// The other read surfaces: a folded projection, a workflow instance and a raw-table
+// query projection each leave through a serializer of their own, which canonicalises
+// every `datetime` it names.
 const RAW_SOURCE = (persistence = ""): string => `
 system R {
   subdomain S {
@@ -137,10 +135,6 @@ system R {
 const stripComments = (src: string): string =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-// The emitted helper's body — the SAME trim the repository path applies, reached
-// from a `Date`-valued row prop instead of a domain field.
-const RAW_HELPER = `  if (v instanceof Date) return v${TRIM};`;
-
 describe("node datetime wire form — raw persistence rows", () => {
   // Both adapters hydrate a `datetime` column to a JS `Date` (drizzle's
   // `timestamp(...)` defaults to `mode: "date"`; MikroORM's `datetime` likewise),
@@ -159,32 +153,30 @@ describe("node datetime wire form — raw persistence rows", () => {
         expect(wire).toContain(`at: r.at == null ? null : (r.at as Date)${TRIM}`);
         expect(wire).toContain(`seenAt: r.seenAt == null ? null : (r.seenAt as Date)${TRIM}`);
         expect(proj).toContain("return orderBoardRowWire(row);");
-        // The list route maps the rows through it, the by-key read answers
+        // The page reader maps its rows through it, the by-key read answers
         // the one row through it.
         const routes = files.get("d/a/routes.ts")!;
         const dispatch = files.get("d/c/dispatch.ts")!;
-        expect(routes).toContain("wireList(result.map((e) => orderBoardWire(e)))");
+        expect(proj).toContain("Math.ceil(total / pageSize) }, orderBoardWire)");
         expect(dispatch).toContain("return orderBoardWire(result);");
         // The pre-fix spelling: the row handed over verbatim.  This is the exact
         // text that shipped `.000Z`.
         for (const src of [proj, routes, dispatch]) {
           expect(src).not.toMatch(/json\(rows as unknown as/);
           expect(src).not.toMatch(/json\(row as unknown as/);
-          // A workflow instance read casts to its typed response schema (the
-          // instance rows are canonicalised by their reader), so only the
-          // loose cast is the verbatim hand-over.
-          expect(src).not.toMatch(/json\(r as unknown as (?!z\.infer)/);
+          expect(src).not.toMatch(/json\(r as unknown as/);
         }
       });
 
       it("canonicalises a workflow instance's list and by-id rows", async () => {
         const files = await generateSystemFiles(RAW_SOURCE(persistence));
-        const wf = files.get("d/host/workflows.ts")!;
-        expect(wf).toContain(RAW_HELPER);
-        expect(wf).toContain("rows.map((r) => ({ ...r, startedAt: wireInstant(r.startedAt) }))");
-        expect(wf).toContain("{ ...row, startedAt: wireInstant(row.startedAt) }");
-        expect(wf).not.toMatch(/json\(rows as unknown as/);
-        expect(wf).not.toMatch(/json\(row as unknown as/);
+        const wire = files.get("d/c/record-wires.ts")!;
+        expect(wire).toMatch(/InstanceWire\(r: /);
+        expect(wire).toContain(`startedAt: (r.startedAt as Date)${TRIM}`);
+        const routes = files.get("d/a/routes.ts")!;
+        expect(routes).toMatch(
+          /wirePage\(await \w+InstancePage\([^)]*\), \(item\) => \w+InstanceWire\(/,
+        );
       });
 
       it("canonicalises a `datetime` selected off a raw-table query projection", async () => {
@@ -244,7 +236,7 @@ system N {
 }`);
     const proj = files.get("d/host/projections.ts")!;
     // Both reads go through the row's serializer.
-    expect(files.get("d/a/routes.ts")!).toContain("wireList(result.map((e) => labelsWire(e)))");
+    expect(proj).toContain("Math.ceil(total / pageSize) }, labelsWire)");
     expect(files.get("d/c/dispatch.ts")!).toContain("return labelsWire(result);");
     expect(proj).toContain("return labelsRowWire(row);");
     const wire = files.get("d/host/projections.wire.ts")!;
@@ -295,8 +287,8 @@ system O {
 function answerOf(files: Map<string, string>, opName: string, result: unknown): unknown {
   const dispatch = files.get("d/c/dispatch.ts")!;
   const Op = `${opName[0]!.toUpperCase()}${opName.slice(1)}`;
-  const fnAt = dispatch.indexOf(`export async function dispatch${Op}OrderCommand(`);
-  expect(fnAt, `dispatch${Op}OrderCommand`).toBeGreaterThan(-1);
+  const fnAt = dispatch.indexOf(`export async function dispatch${Op}Order(`);
+  expect(fnAt, `dispatch${Op}Order`).toBeGreaterThan(-1);
   const fn = dispatch.slice(fnAt, dispatch.indexOf("\n}\n", fnAt));
   const answer = [...fn.matchAll(/^\s+return (.*);$/gm)]
     .map((m) => m[1]!)

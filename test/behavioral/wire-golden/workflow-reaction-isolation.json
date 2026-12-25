@@ -98,11 +98,17 @@
       "method": "GET",
       "path": "/api/workflows/pinned/instances",
       "status": 200,
-      "body": [
-        {
-          "bin": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "bin": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 10,
@@ -118,11 +124,17 @@
       "method": "GET",
       "path": "/api/workflows/unpinned/instances",
       "status": 200,
-      "body": [
-        {
-          "bin": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "bin": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 12,

@@ -20,7 +20,8 @@ import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { aggregateIsAudited, stampImportLine } from "./emit/audit-stamp.js";
 import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
-import { ownHandle } from "./own-handle.js";
+import { markedWrites, storedRowType } from "./marked-rows.js";
+import { OWN_CALLER, raiseLine, workMember } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { admittedTargets, type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
 import {
@@ -39,15 +40,15 @@ import { scopeImportLine, writeScopeGuardLines } from "./repository-find-predica
 import {
   type DeleteObserve,
   deletesByRowVersion,
+  onHandle,
   rowVersionDeleteMethod,
   savePreconditionDeleteMethod,
-  wrapInTransaction,
 } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportSlot, repoPortRef } from "./repository-port-builder.js";
 import { saveMethod } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
-import { inRowTenant } from "./row-tenant.js";
+import { rowTenantOf } from "./row-tenant.js";
 import { DB, T, TT, TX } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -142,7 +143,7 @@ export function buildRepositoryFile(
   // table (null when it has no non-principal capability filter).  Threaded
   // into each root-table read site below; child/containment reads
   // (parentId-keyed) are unaffected — the filter constrains root rows.
-  const filterPred = contextFilterPredicate(agg, ctx);
+  const filterPred = contextFilterPredicate(agg, ctx, undefined, OWN_CALLER);
   // If any find or matching capability filter references currentUser, the
   // per-method signature gains a `currentUser: User` parameter that
   // the closure-captured Drizzle predicate reads.  Pull the User
@@ -151,10 +152,6 @@ export function buildRepositoryFile(
   // A find that threads `currentUser`, OR a `mask unless` field (whose
   // `toWireMasked` takes a `currentUser: User` param), needs the `User` import.
   const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggregateWireMasked(agg);
-  // A principal-referencing capability `filter` (`filter this.tenantId ==
-  // currentUser.tenantId`) reads the ambient principal via `requireCurrentUser()`
-  // inside every root read's predicate — so the repo imports that accessor
-  // (DEBT-01).  Unlike a per-find `currentUser` use, no method signature changes.
   const partNames = agg.parts.map((p) => p.name);
   const domainImports = [agg.name, ...partNames].join(", ");
   // A find's parameter types are spelled in its method signature, so an enum
@@ -215,15 +212,7 @@ export function buildRepositoryFile(
     // parameter properties — the latter is non-erasable sugar Node's
     // type stripping rejects; see docs/debugging.md
     // (the generated TypeScript must stay erasable) and emit/value-objects.ts's renderValueObject.
-    `  private readonly db: ${DB};`,
-    `  private readonly events: ${TT.DomainEventDispatcher};`,
-    `  constructor(`,
-    `    db: ${DB},`,
-    `    events: ${TT.DomainEventDispatcher},`,
-    `  ) {`,
-    `    this.db = ${ownHandle(database)};`,
-    `    this.events = events;`,
-    `  }`,
+    ...workMember(database),
     "",
     findByIdM,
     "",
@@ -235,6 +224,8 @@ export function buildRepositoryFile(
     "",
     ...writeAppendedMethodLines(agg),
     ...(deleteM ? [deleteM, ""] : []),
+    markedWrites(agg, ctx),
+    "",
     ...findMs.flatMap((m) => [m, ""]),
     ...viewFindMs.flatMap((m) => [m, ""]),
     ...runMs.flatMap((m) => [m, ""]),
@@ -293,8 +284,6 @@ export function buildRepositoryFile(
     // …or a reified criterion fn (a tenancy `criterion` used by a
     // find/retrieval) binds the principal through the same accessor — detected
     // from the scanned body, which includes the criterion fns (line above).
-    /\brequireCurrentUser\(/.test(bodyScan) &&
-      `import { requireCurrentUser } from "${authModule("middleware")}";`,
     // Persist-time audit stamping helper — pulled in only when this aggregate's
     // `save()` stamps (audited).  Stamps the audit columns from the ambient
     // request principal at the upsert (db/audit-stamp.ts).
@@ -305,7 +294,6 @@ export function buildRepositoryFile(
     // `ConcurrencyError` only when this aggregate is `versioned` — a
     // non-versioned repository's imports stay byte-identical.
     tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     `import { requestLog } from "${obsModule("als")}";`,
     "",
     `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
@@ -338,7 +326,7 @@ function getByIdMethod(
 ): string {
   const tableName = repoTableName(agg, ctx);
   return lines(
-    `  async getById(id: ${TT.Ids}.${agg.name}Id): Promise<${agg.name}> {`,
+    `  async getById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)}> {`,
     ...writeScopeGuardLines(agg, tableName, ctx, drizzleOps),
     `    const found = await this.findById(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
@@ -388,9 +376,7 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   return lines(
     `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
     ...(observe?.before ?? []),
-    ...wrapInTransaction(observe, [
-      `    await ${observe ? "tx" : "this.db"}.delete(schema.${tableName}).where(${filter});`,
-    ]),
+    ...onHandle(observe, [`    await tx.delete(schema.${tableName}).where(${filter});`]),
     `  }`,
   );
 }
@@ -400,31 +386,23 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
  *  they emit is recorded on the transaction and dispatched after commit. */
 function deleteObserve(agg: EnrichedAggregateIR): DeleteObserve | undefined {
   if (!observesAt(agg, "delete")) return undefined;
-  const principal = `${T.requestContext}()?.currentUser as ${TT.User}`;
+  const principal = `${T.userOf}(this.work.caller)`;
   return {
-    before: [
-      `    const persisted = await this.findById(id);`,
-      `    let dispatchAfterCommit: ReturnType<${agg.name}["pullEvents"]> = [];`,
-    ],
+    before: [`    const persisted = await this.findById(id);`],
     inTx: [
       `      if (persisted !== null) {`,
       ...(observerAppendTargets(agg, "delete").length > 0
         ? [
             `        const appended = ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal).slice(0, -1)};`,
             `        const pendingEvents = persisted.pullEvents();`,
-            `        await this._writeAppended(appended, pendingEvents, tx);`,
+            `        await this._writeAppended(appended, pendingEvents, work);`,
           ]
         : [
             `        ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal)}`,
             `        const pendingEvents = persisted.pullEvents();`,
           ]),
-      `        dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)", PERSISTED_NAME)}) ?? pendingEvents;`,
+      `        ${raiseLine(agg, rowTenantOf(agg, PERSISTED_NAME), "pendingEvents", "id as string")}`,
       `      }`,
-    ],
-    after: [
-      `    for (const event of dispatchAfterCommit) {`,
-      `      await ${inRowTenant(agg, "this.events.dispatch(event)", `${PERSISTED_NAME}?`)};`,
-      `    }`,
     ],
   };
 }

@@ -35,7 +35,7 @@ async function found(members: string, code: string): Promise<string[]> {
 
 /** A domain service that reads the repository, called from `member`. */
 const reading = (member: string) => `
-      aggregate Account crossTenant {
+      aggregate Account {
         code: string
         unique (code)
         ${member}
@@ -46,7 +46,7 @@ const reading = (member: string) => `
 
 /** An aggregate with a part, and `member` beside it. */
 const parted = (member: string) => `
-      aggregate Order crossTenant {
+      aggregate Order {
         code: string
         entity Line { qty: int }
         contains lines: Line[]

@@ -5,6 +5,7 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.capability-event-sourced": "../capabilities.md#feature-compositions",
   "loom.deployable-channel-unrelated": "../channels.md#listing-errors",
   "loom.resource-api-args": "../resources.md#rules",
   "loom.resource-index-no-column": "14-apis-storage-resources-channels.md#manual-indexes",
@@ -13,7 +14,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.api-call-unknown-operation": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-argument": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-unrouted-probe": "../page-metamodel.md#calling-an-api-operation",
-  "loom.api-call-unserved": "../page-metamodel.md#calling-an-api-operation",
   "loom.anonymous-route-tenant-data": "17-auth.md#anonymous-routes--requires-true",
   "loom.api-call-principal-unsupported": "../auth.md#calling-an-api-that-requires-auth",
   "loom.capability-shadowed-by-macro": "22-macros.md#macros-vs-capabilities",

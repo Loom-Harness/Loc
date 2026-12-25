@@ -9,7 +9,7 @@ import { parseString } from "../../_helpers/parse.js";
 const MODEL = (migration: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order {
         quantity: int
         fulfilledAt: datetime

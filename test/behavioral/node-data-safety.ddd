@@ -50,9 +50,9 @@ system NodeDataSafety {
       workflow fanOut {
         key: Trigger id
         create(a: Asked) by a.id2 {
-          let b: Batch id = send CreateBatchCommand { name: a.name }
+          let b: Batch id = send CreateBatch { name: a.name }
           let rows = Seed.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
-          for s in rows { send CreateLineCommand { batch: b, label: s.label } }
+          for s in rows { send CreateLine { batch: b, label: s.label } }
         }
       }
       // --- projection-fold-reads-value-object ---

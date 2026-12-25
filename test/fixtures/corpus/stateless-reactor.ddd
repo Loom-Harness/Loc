@@ -30,7 +30,7 @@ system StatelessReactor {
 
       workflow ShipOnPlacement {
         on(e: OrderPlaced) {
-          send CreateShipmentCommand { orderRef: e.ref, status: "Pending" }
+          send CreateShipment { orderRef: e.ref, status: "Pending" }
         }
       }
     }

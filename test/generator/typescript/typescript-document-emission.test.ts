@@ -40,7 +40,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
     // stale blob copy — so `aggregate.version` is correct after a load and the
     // CAS save doesn't 409 on the next update.
     expect(repo).toContain("return cartFromDoc(row.data as CartDoc, row.rowVersion);");
-    expect(repo).toContain("function cartFromDoc(d: CartDoc, rowVersion: number): Cart {");
+    expect(repo).toContain("function cartFromDoc(d: CartDoc, rowVersion: number): StoredCart {");
     expect(repo).toContain("rowVersion: rowVersion");
     expect(repo).toContain("Cart._rehydrate({");
     expect(repo).toContain("items: (d.items ?? []).map((x) => cartItemFromDoc(x))");
@@ -51,7 +51,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
     // UPDATE conditions on the expected version and a lost race (0 rows) raises
     // ConcurrencyError — matching the relational repo, so `repo.save(agg,
     // expectedVersion)` from the versioned `update` route type-checks.
-    expect(repo).toContain("async save(cart: Cart, expectedVersion?: number)");
+    expect(repo).toContain("async save(row: Cart | ChangedCart, expectedVersion?: number)");
     expect(repo).toContain("const expected = expectedVersion ?? cart.rowVersion;");
     expect(repo).toContain("rowVersion: expected + 1");
     expect(repo).toContain('throw new ConcurrencyError("Cart", cart.id as string)');
@@ -68,7 +68,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
 
   it("serializes as any other shape does (wire contract independent of saving shape)", () => {
     const wire = [...files].find(([p]) => p.endsWith("/cart.wire.ts"))![1];
-    expect(wire).toContain("export function cartWire(cart: Cart)");
+    expect(wire).toContain("export function cartWire(cart: ReadOnlyCart)");
     expect(wire).toContain(
       "total: { amount: cart.total.amount.toFixed(4, Decimal.ROUND_HALF_EVEN), currency: cart.total.currency }",
     );
@@ -102,7 +102,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
     // Save writes root columns + items jsonb, CAS-guarded on the expected
     // version (versioned is default-on) — a lost race raises ConcurrencyError,
     // so the crud `update` route's `repo.save(agg, expectedVersion)` type-checks.
-    expect(repo).toContain("async save(wishlist: Wishlist, expectedVersion?: number)");
+    expect(repo).toContain("async save(row: Wishlist | ChangedWishlist, expectedVersion?: number)");
     expect(repo).toContain("items: wishlist.items.map((e) => wishItemToDoc(e))");
     expect(repo).toContain(
       ".where(and(eq(schema.wishlists.id, wishlist.id), eq(schema.wishlists.rowVersion, expected)))",
@@ -213,7 +213,7 @@ describe("document save() applies the onCreate stamps", () => {
     expect(src).toContain('import { stampInsertThing } from "../platform/audit-stamp";');
     // The insert carries the stamped payload…
     expect(src).toMatch(
-      /\.insert\(schema\.things\)\.values\(\{[^}]*data: thing\._applyInsertStamps\(stampInsertThing\(data\)\)/,
+      /\.insert\(schema\.things\)\.values\(\{[^}]*data: thing\._applyInsertStamps\(stampInsertThing\(data, stampedBy\(this\.work\.caller\)\)\)/,
     );
   });
 

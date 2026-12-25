@@ -113,7 +113,6 @@ import {
   isApi,
   isApply,
   isAssignOrCallStmt,
-  isAsTenantStmt,
   isAwaitExpr,
   isBinaryChain,
   isBoolLit,
@@ -448,7 +447,7 @@ export class Elaborator {
           lv.tail[1] === "create" &&
           lv.tail[2] === "mutate"
         ) {
-          const agg = this.apiParamNamed(lv.head, lv)
+          const agg = this.uiApiNamed(lv.head, lv)
             ? this.index.find("aggregate", String(lv.tail[0]), lv)
             : undefined;
           const create = agg && restCreate(agg);
@@ -509,11 +508,6 @@ export class Elaborator {
       } else {
         this.synth(node.value, inner);
       }
-      this.visitBlock(node.body, inner.child());
-      return;
-    }
-    if (isAsTenantStmt(node)) {
-      this.synth(node.row, inner);
       this.visitBlock(node.body, inner.child());
       return;
     }
@@ -1130,7 +1124,6 @@ export class Elaborator {
     ] as const;
     if (kinds.some((k) => this.index.find(k, name, node))) return true;
     return (
-      this.apiParamNamed(name, node) ||
       this.uiApiNamed(name, node) !== undefined ||
       this.componentDecl(name, node) !== undefined ||
       this.pageNamed(name, node) ||
@@ -1436,9 +1429,8 @@ export class Elaborator {
   }
 
   /** The response of the operation `<Api>.<operation>` names, called or as a
-   *  form's operand, or undefined when `e` names none.  A ui's `api` binding
-   *  may take the api's own name (`api SalesApi: SalesApi`), so this is asked
-   *  ahead of the binding's read path (`SalesApi.Order.all`). */
+   *  form's operand, or undefined when `e` names none.  Asked ahead of
+   *  the read path through the same name (`SalesApi.Order.all`). */
   private uiOperation(e: PostfixChain, scope: Scope): Ty | undefined {
     const first = e.suffixes[0];
     if (!isNameRef(e.head) || !first || !isMemberSuffix(first)) return undefined;
@@ -1446,14 +1438,17 @@ export class Elaborator {
     return api ? this.apiOperationType(api, String(first.member), scope) : undefined;
   }
 
-  private apiParamNamed(name: string, node: AstNode): boolean {
-    for (let c: AstNode | undefined = node; c; c = c.$container) {
-      if (isUi(c))
-        return c.members.some(
-          (m) => m.$type === "UiApiParam" && (m as { name?: string }).name === name,
-        );
-    }
-    return false;
+  /** Whether the segment after an api's name is a declaration a page reads
+   *  through it (`SalesApi.Order`, `SalesApi.workflows`) and not an operation. */
+  private namesReadModel(ms: MemberSuffix, node: AstNode): boolean {
+    const member = String(ms.member);
+    if (ms.call) return false;
+    return (
+      member === "workflows" ||
+      (["aggregate", "projection", "workflow"] as const).some(
+        (k) => this.index.find(k, member, node) !== undefined,
+      )
+    );
   }
 
   /** The value a ui-side read `<handle>.<Agg>.<verb>(…)` (or
@@ -2017,9 +2012,11 @@ export class Elaborator {
       }
     }
     const readHead =
-      this.apiParamNamed(name, node) ||
-      // A ui with no `api` param reads a context's aggregates directly
-      // (`Ctx.Order.all`).
+      // `SalesApi.Order.all`, the aggregate-shaped read a frozen target renders;
+      // `SalesApi.listOrders(…)` and the operand `SalesApi.createOrder` name an
+      // operation of the api, below.
+      (this.uiApiNamed(name, node) !== undefined && this.namesReadModel(ms, node)) ||
+      // It may read a context's aggregates directly too (`Ctx.Order.all`).
       (scope.frame.ui && this.index.contexts.some((c) => c.name === name)) ||
       this.index.find("aggregate", name, node) ||
       this.index.find("projection", name, node) ||
@@ -3282,7 +3279,7 @@ export type { Model, Statement };
  *  cannot import.  Every shape pages except an event log, a document or
  *  embedded aggregate, and a TPC (`ownTable`) subtype, whose whole read the
  *  polymorphic base reader merges before paging. */
-function implicitAllPaged(agg: Aggregate): boolean {
+export function implicitAllPaged(agg: Aggregate): boolean {
   return (
     agg.persistedAs !== "eventLog" &&
     (declaredShapeOf(agg) ?? "relational") === "relational" &&

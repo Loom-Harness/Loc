@@ -1,6 +1,6 @@
 // A stateful workflow command that is not `transactional` fails part-way
-// through a loop that changes rows.  It writes once, at its end, so the failure
-// keeps none of the rows the loop changed and leaves no instance row.
+// through a loop that changes rows.  It is one transaction, so the failure keeps
+// none of the rows the loop changed and leaves no instance row.
 system WorkflowPartialStateRow {
   subdomain Stock {
     context Stock has handlers {
@@ -28,7 +28,7 @@ system WorkflowPartialStateRow {
           steps := 1
           let rows = Item.all(InBin(bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
-            send ArchiveItemCommand { id: i.id }
+            send ArchiveItem { id: i.id }
           }
         }
       }

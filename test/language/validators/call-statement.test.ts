@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validate } from "../../../src/api/index.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 
 // A call statement (`<head>.<member>(…)` on a line of its own) is an `LValue`,
 // not an expression.  The matrix below is every statement position against every
@@ -59,7 +60,7 @@ function model(pos: Position, s: string): string {
     pos === "pageAction"
       ? `page P { route: "/p"  state { k: string = "a" }  action go() { ${s} }  body: Button { "Go", onClick: go } }`
       : `page P { route: "/p"  body: Button { "Go" } }`;
-  return `system S { subdomain D { context C has handlers {
+  return bindUiApis(`system S { subdomain D { context C has handlers {
     enum Color { Red, Green }
     valueObject Money2 { amount: int }
     event Happened { k: Item id }
@@ -77,7 +78,7 @@ function model(pos: Position, s: string): string {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
-  deployable w { platform: web targets: d ui: W design: shadcn port: 3000 } }`;
+  deployable w { platform: web targets: d ui: W design: shadcn port: 3000 } }`);
 }
 
 async function errors(src: string): Promise<{ code: string; message: string }[]> {
@@ -172,8 +173,8 @@ describe("call statements — every position against every head", () => {
     ["commandHandler", "let x = Item.find(k)"],
     ["commandHandler", 'let x = Item.all(Named("a"))'],
     ["commandHandler", 'let x = Item.create(name: "a")'],
-    ["workflowCreate", 'send CreateItemCommand { name: "a" }'],
-    ["workflowIf", "let o = Item.get(k) send UpdateItemCommand { id: k, name: o.name }"],
+    ["workflowCreate", 'send CreateItem { name: "a" }'],
+    ["workflowIf", "let o = Item.get(k) send UpdateItem { id: k, name: o.name }"],
     ["contextTest", 'let x = Item.get("00000000-0000-0000-0000-000000000001")'],
     ["unitTest", 'let x = Item.create(name: "a")'],
   ] as const)("the fix the message recommends validates: %s `%s`", async (pos, s) => {

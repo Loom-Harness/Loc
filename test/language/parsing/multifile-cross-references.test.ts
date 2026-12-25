@@ -31,7 +31,7 @@ const events = {
       workflow W { k: Pa.Xx id
         create(e: Pa.Made) by e.y { }
         on(e: Pa.Made) by e.y { } }
-      workflow T { k: Pa.Xx id  create(e: Pa.Tick) by e.x { send CreateYyCommand { n: 1 } } }
+      workflow T { k: Pa.Xx id  create(e: Pa.Tick) by e.x { send CreateYy { n: 1 } } }
     } }`,
   deploy: `
     api A has routes(of: A)
@@ -58,7 +58,7 @@ const resources = {
       aggregate Shipment has crud { orderCode: string }
       workflow Make { create(orderId: Orders.Order id) {
         let o = orders.getOrderById(orderId)
-        send CreateShipmentCommand { orderCode: o.code }
+        send CreateShipment { orderCode: o.code }
         jobs.enqueue(o.code)
         files.put(o.code, o.code) } }
       queryHandler JobStats(): QueueStats { let st = jobs.stats()  return st }
@@ -100,7 +100,6 @@ const pages = {
     }`,
   reactors: `
     ui Web {
-      api Sales: SalesApi
       on Accounts.InvoicePaid(e) { }
       on Paid.updated(k) { refetch(Paid) }
       area Main {
@@ -120,7 +119,7 @@ const pages = {
     resource s1 { for: Accounts, kind: state, use: pg }
     api SalesApi has routes(of: Billing)
     deployable d { platform: node contexts: [Accounts] dataSources: [s1] serves: SalesApi port: 3000 auth: required tenant: user.tenantId }
-    deployable w { platform: web design: shadcn targets: d ui: Web { Sales: d } port: 3001 }`,
+    deployable w { platform: web design: shadcn targets: d ui: Web { SalesApi: d } port: 3001 }`,
 };
 
 // The role and permission catalogues, a service principal, the built-in
@@ -152,7 +151,7 @@ const authorization = {
       channel Swepts { carries: Swept  delivery: queue  retention: work }
       workflow Mark { memberId: People.Member id
         create(e: People.Touched) by e.member {
-          with currentUser = Janitor { send CreateSweepCommand { n: 1 } } } }
+          with currentUser = Janitor { send CreateSweep { n: 1 } } } }
       policy { read DeadLetter requires currentUser.permissions.contains(Core.permissions.membersManage) }
     } }`,
   deploy: `
@@ -435,6 +434,6 @@ describe("a second declaration of a name outside the import closure", () => {
       (n) => isAggregate(n) && n.name === "Org",
     ) as Aggregate;
     // The registry marker the block writes on its registry.
-    expect(registry.members.filter((m) => m.$type === "ImplementsDecl")).toEqual([]);
+    expect(registry.members.filter((m) => m.$type === "AppliedCapability")).toEqual([]);
   });
 });

@@ -6,7 +6,7 @@
 // operation's change back.
 system ApiScopeByRoutes {
   subdomain Shop {
-    context Sales {
+    context Sales has handlers {
       error OutOfStock { code: string }
       aggregate Item is optimisticallyConcurrent {
         code: string

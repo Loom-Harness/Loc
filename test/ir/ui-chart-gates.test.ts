@@ -18,6 +18,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateTargetCapabilities } from "../../src/ir/validate/checks/target-capability-checks.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseValid } from "../_helpers/index.js";
 import { theSystem } from "../_helpers/system-view.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
@@ -33,7 +34,8 @@ const hostFor = (framework: string): string =>
 /** One system, parameterised by ui framework / deployable design / chart args.
  *  Ships BOTH a grouped and a singleton projection so each case picks its
  *  `of:` target. */
-const sys = (opts: { framework?: string; design?: string; chart?: string }): string => `
+const sys = (opts: { framework?: string; design?: string; chart?: string }): string =>
+  bindUiApis(`
 system S {
   subdomain Sales {
     context Orders has handlers {
@@ -57,19 +59,18 @@ system S {
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp {
     ${opts.framework ? `framework: ${opts.framework}` : ""}
-    api Sales: SalesApi
     page Dash {
       route: "/dash"
       title: "Dashboard"
       body: Stack {
-        ${opts.chart ?? `Chart { kind: "bar", of: Sales.SalesByStatus, x: r => r.status, y: r => r.revenue }`}
+        ${opts.chart ?? `Chart { kind: "bar", of: SalesApi.SalesByStatus, x: r => r.status, y: r => r.revenue }`}
       }
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: ${hostFor(opts.framework ?? "react")} targets: api ui: WebApp { Sales: api } port: 3000${opts.design ? ` design: ${opts.design}` : designClauseFor(opts.framework ?? "react")} }
+  deployable web { platform: ${hostFor(opts.framework ?? "react")} targets: api ui: WebApp port: 3000${opts.design ? ` design: ${opts.design}` : designClauseFor(opts.framework ?? "react")} }
 }
-`;
+`);
 
 describe("loom.target-unsupported#chart", () => {
   // EVERY shipping frontend renders a chart now, so there is no framework left
@@ -129,7 +130,7 @@ describe("Chart arg gates (ui-checks.ts)", () => {
   it("rejects of: a SINGLETON projection — one object has nothing to plot", async () => {
     const diags = await diagsOf(
       sys({
-        chart: `Chart { kind: "bar", of: Sales.SalesTotals, x: r => r.status, y: r => r.revenue }`,
+        chart: `Chart { kind: "bar", of: SalesApi.SalesTotals, x: r => r.status, y: r => r.revenue }`,
       }),
     );
     const hit = diags.find((d) => d.code === "loom.chart-of-not-grouped");
@@ -141,7 +142,7 @@ describe("Chart arg gates (ui-checks.ts)", () => {
   it("rejects of: an unknown name", async () => {
     const diags = await diagsOf(
       sys({
-        chart: `Chart { kind: "bar", of: Sales.Nonexistent, x: r => r.status, y: r => r.revenue }`,
+        chart: `Chart { kind: "bar", of: SalesApi.Nonexistent, x: r => r.status, y: r => r.revenue }`,
       }),
     );
     expect(diags.find((d) => d.code === "loom.chart-of-not-grouped")).toBeDefined();
@@ -150,7 +151,7 @@ describe("Chart arg gates (ui-checks.ts)", () => {
   it("rejects a kind outside line|bar", async () => {
     const diags = await diagsOf(
       sys({
-        chart: `Chart { kind: "pie", of: Sales.SalesByStatus, x: r => r.status, y: r => r.revenue }`,
+        chart: `Chart { kind: "pie", of: SalesApi.SalesByStatus, x: r => r.status, y: r => r.revenue }`,
       }),
     );
     const hit = diags.find((d) => d.code === "loom.chart-kind-invalid");
@@ -161,7 +162,7 @@ describe("Chart arg gates (ui-checks.ts)", () => {
   it("rejects a computed x: lambda — no field name to key the axis on", async () => {
     const diags = await diagsOf(
       sys({
-        chart: `Chart { kind: "bar", of: Sales.SalesByStatus, x: r => r.revenue + r.revenue, y: r => r.revenue }`,
+        chart: `Chart { kind: "bar", of: SalesApi.SalesByStatus, x: r => r.revenue + r.revenue, y: r => r.revenue }`,
       }),
     );
     expect(diags.find((d) => d.code === "loom.chart-accessor-not-field")).toBeDefined();
@@ -170,7 +171,7 @@ describe("Chart arg gates (ui-checks.ts)", () => {
   it("rejects an accessor naming a field the projection doesn't declare", async () => {
     const diags = await diagsOf(
       sys({
-        chart: `Chart { kind: "bar", of: Sales.SalesByStatus, x: r => r.status, y: r => r.margin }`,
+        chart: `Chart { kind: "bar", of: SalesApi.SalesByStatus, x: r => r.status, y: r => r.margin }`,
       }),
     );
     const hit = diags.find((d) => d.code === "loom.chart-accessor-not-field");

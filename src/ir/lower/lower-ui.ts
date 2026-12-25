@@ -24,6 +24,7 @@ import {
   isProperty,
   isWorkflow,
 } from "../../language/generated/ast.js";
+import { apisOfUi } from "../../language/ui-apis.js";
 import { menuValue } from "../../language/validators/value-menus.js";
 import { snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
@@ -193,7 +194,7 @@ export function lowerUi(
   const pages: PageIR[] = [];
   const components: ComponentIR[] = [];
   const stores: StoreIR[] = [];
-  const apiParams: UiApiParamIR[] = [];
+  const apiParams = apisOfUi(ui).map((a): UiApiParamIR => ({ name: a.name, apiName: a.name }));
   const notifications: UiNotificationIR[] = [];
   const readModelListeners: UiReadModelListenerIR[] = [];
   const functions: UiFunctionIR[] = [];
@@ -265,11 +266,6 @@ export function lowerUi(
         ui: true,
       };
       stores.push(lowerStore(m, env));
-    } else if (m.$type === "UiApiParam") {
-      apiParams.push({
-        name: m.name,
-        apiName: m.apiRef?.$refText ?? "",
-      });
     } else if (m.$type === "UiNotification") {
       // The bind types as the carried event (entity-kind, like a
       // workflow's `create(e: Event)` param); each body statement is a
@@ -467,9 +463,7 @@ function lowerPage(
     } else if (prop.$type === "StateBlock") {
       for (const f of prop.fields) state.push(lowerStateField(f, env));
     } else if (prop.$type === "PageMenuMeta") {
-      // Only the scaffold macros synthesise it; the written spelling is refused
-      // (`loom.removed-menu`) and ignored here.
-      if (prop.legacySpelling) continue;
+      // Only the scaffold macros synthesise it; no source spells it.
       menuMeta = {
         entries: prop.entries.map((e) => ({
           name: e.name,

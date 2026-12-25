@@ -1,3 +1,0 @@
-{
-  "test/system/architecture-integration.test.ts#7139fb5e53 :: ir-differs": {"n": 7, "why": "re-keyed: the fixture Customer aggregate states has crud and is optimisticallyConcurrent"}
-}

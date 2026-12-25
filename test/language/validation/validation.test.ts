@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isAdvisoryCode } from "../../../src/diagnostics/advisory.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { parseString } from "../../_helpers/index.js";
 
 const parse = (source: string) => parseString(source);
@@ -927,7 +928,8 @@ language Domain { term Order { plural: Orders } }
     // `design: mantine` — a tsx pack every other non-react framework rejects —
     // was accepted on a Flutter deployable and generated a byte-identical tree
     // to `design: shadcn` and to no `design:` at all.
-    const flutterSource = (designLine: string) => `
+    const flutterSource = (designLine: string) =>
+      bindUiApis(`
       system S {
         subdomain M { context T has handlers { aggregate Item has crud { name: string } } }
         ui WebApp has scaffold(subdomains: [M]) { }
@@ -944,7 +946,7 @@ language Domain { term Order { plural: Orders } }
       }
     
 language Domain { term Item { plural: Items } }
-`;
+`);
 
     it("warns that 'design:' on a Flutter deployable has no effect", async () => {
       const { errors, warnings } = await parse(flutterSource("design: mantine"));
@@ -1742,7 +1744,7 @@ language Domain { term Order { plural: Orders } }
       system S {
         subdomain Customers { context C { aggregate Customer is optimisticallyConcurrent { name: string  derived display: string = name } } }
         subdomain Sales {
-          context T {
+          context T has handlers {
             aggregate Order is optimisticallyConcurrent {
               customerId: Customer id
             }
