@@ -41,6 +41,7 @@ import type {
   ExprIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
+import { loweredAggregate } from "../../types/lowered.js";
 import { inAppExists } from "../../util/in-app-exists.js";
 import { forEachContextExpr, forEachModelExpr } from "../../util/model-exprs.js";
 import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -157,7 +158,8 @@ function checkRefMembership(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): voi
       const check = (e: ExprIR | undefined, site: QuerySite, source: string): void => {
         if (!underExists.includes(site) || reported.has(source)) return;
         for (const x of existsNodes(e)) {
-          const scope = aggs.get(x.aggregate)?.contextFilters ?? [];
+          const target = aggs.get(x.aggregate);
+          const scope = target ? loweredAggregate(target).contextFilters : [];
           if (!testsRefMembership(x.where) && !scope.some(testsRefMembership)) continue;
           reported.add(source);
           diags.push({
@@ -177,7 +179,10 @@ function checkRefMembership(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): voi
       };
       for (const agg of ctx.aggregates) {
         const source = `${ctx.name}/${agg.name}`;
-        const filters = [...(agg.contextFilters ?? []), agg.writeScopeFilter];
+        const filters = [
+          ...loweredAggregate(agg).contextFilters,
+          loweredAggregate(agg).writeScopeFilter,
+        ];
         for (const f of filters) check(f, "rowFilter", source);
         // A document or event-sourced aggregate filters in memory.
         if (
@@ -337,8 +342,8 @@ function checkContext(
     }
   };
   for (const agg of ctx.aggregates) {
-    for (const f of agg.contextFilters ?? []) check(f, agg, `${ctx.name}/${agg.name}`);
-    check(agg.writeScopeFilter, agg, `${ctx.name}/${agg.name}`);
+    for (const f of loweredAggregate(agg).contextFilters) check(f, agg, `${ctx.name}/${agg.name}`);
+    check(loweredAggregate(agg).writeScopeFilter, agg, `${ctx.name}/${agg.name}`);
     // In-app gates: no enclosing row, so only the quantified side is checked.
     for (const op of [...agg.creates, ...agg.operations, ...agg.destroys]) {
       const source = `${ctx.name}/${agg.name}.${op.name}`;

@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { AggregateIR } from "../../src/ir/types/loom-ir.js";
+import { loweredAggregate } from "../../src/ir/types/lowered.js";
 import { isDenyFilter } from "../../src/ir/util/tenant-stance.js";
 import type { LoomDiagnostic } from "../../src/ir/validate/validate.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -107,33 +108,39 @@ describe("policy deny — enrichment composition", () => {
   it("deny read APPENDS the always-false sentinel to the read filter list", async () => {
     const model = await buildLoomModel(hierarchy({ policy: "deny on Invoice" }));
     const inv = agg(model, "Invoice");
-    expect((inv.contextFilters ?? []).some(isDenyFilter)).toBe(true);
+    expect((loweredAggregate(inv).contextFilters ?? []).some(isDenyFilter)).toBe(true);
     // Read-denied ≠ write-denied: writeScopeFilter is untouched by a deny READ.
-    expect(inv.writeScopeFilter && isDenyFilter(inv.writeScopeFilter)).toBeFalsy();
+    expect(
+      [loweredAggregate(inv).writeScopeFilter].some((f) => f !== undefined && isDenyFilter(f)),
+    ).toBeFalsy();
   });
 
   it("deny write SETS the sentinel as writeScopeFilter and leaves reads alone", async () => {
     const model = await buildLoomModel(hierarchy({ policy: "deny write on Invoice" }));
     const inv = agg(model, "Invoice");
-    expect(inv.writeScopeFilter && isDenyFilter(inv.writeScopeFilter)).toBe(true);
-    expect((inv.contextFilters ?? []).some(isDenyFilter)).toBe(false);
+    expect(
+      [loweredAggregate(inv).writeScopeFilter].some((f) => f !== undefined && isDenyFilter(f)),
+    ).toBe(true);
+    expect((loweredAggregate(inv).contextFilters ?? []).some(isDenyFilter)).toBe(false);
   });
 
   it("keeps the filter refs and origins index-aligned after appending the deny term", async () => {
     const model = await buildLoomModel(hierarchy({ policy: "deny on Invoice" }));
     const inv = agg(model, "Invoice");
-    const n = inv.contextFilters.length;
-    expect(inv.contextFilterRefs).toHaveLength(n);
-    expect(inv.contextFilterOrigins).toHaveLength(n);
+    const n = loweredAggregate(inv).contextFilters.length;
+    expect(loweredAggregate(inv).contextFilterRefs).toHaveLength(n);
+    expect(loweredAggregate(inv).contextFilterOrigins).toHaveLength(n);
     // The deny term carries no capability origin (never `ignoring`-bypassable).
-    const i = inv.contextFilters.findIndex(isDenyFilter);
+    const i = loweredAggregate(inv).contextFilters.findIndex(isDenyFilter);
     expect(i).toBeGreaterThan(-1);
-    expect(inv.contextFilterOrigins[i]).toBeUndefined();
+    expect(loweredAggregate(inv).contextFilterOrigins[i]).toBeUndefined();
   });
 
   it("only the named aggregate is affected; siblings are untouched", async () => {
     const model = await buildLoomModel(hierarchy({ policy: "deny on Invoice" }));
-    expect((agg(model, "Order").contextFilters ?? []).some(isDenyFilter)).toBe(false);
+    expect((loweredAggregate(agg(model, "Order")).contextFilters ?? []).some(isDenyFilter)).toBe(
+      false,
+    );
   });
 
   it("DENY WINS: a deny read dominates an `allow local` on the same target", async () => {
@@ -142,7 +149,9 @@ describe("policy deny — enrichment composition", () => {
     );
     // The tenant floor is still present, but the always-false term is too, so
     // the conjunction is empty — deny wins.
-    expect((agg(model, "Invoice").contextFilters ?? []).some(isDenyFilter)).toBe(true);
+    expect((loweredAggregate(agg(model, "Invoice")).contextFilters ?? []).some(isDenyFilter)).toBe(
+      true,
+    );
   });
 
   it("works on a NON-tenant-owned aggregate (deny is not gated on tenantOwned)", async () => {
@@ -153,7 +162,9 @@ describe("policy deny — enrichment composition", () => {
       }),
     );
     const plan = agg(model, "Plan");
-    expect(plan.writeScopeFilter && isDenyFilter(plan.writeScopeFilter)).toBe(true);
+    expect(
+      [loweredAggregate(plan).writeScopeFilter].some((f) => f !== undefined && isDenyFilter(f)),
+    ).toBe(true);
   });
 
   it("a deny model passes FULL IR validation — the sentinel is queryable", async () => {

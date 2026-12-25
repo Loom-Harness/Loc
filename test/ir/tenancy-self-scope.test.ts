@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { AggregateIR, ExprIR, LoomModel } from "../../src/ir/types/loom-ir.js";
+import { loweredAggregate } from "../../src/ir/types/lowered.js";
 import {
   guidFromStringSelfScope,
   guidFromStringTenancyClaim,
@@ -58,10 +59,10 @@ describe("registry self-scope filter (enrichment derivation)", () => {
   it("synthesizes `this.id == currentUser.<claim>` on the registry, fully resolved", async () => {
     const ir = await buildLoomModel(TENANCY_SRC);
     const org = findAgg(ir, "Organization");
-    expect(org.contextFilters).toHaveLength(1);
-    expect(org.contextFilterOrigins).toEqual([TENANCY_SELF_SCOPE_ORIGIN]);
-    expect(org.contextFilterRefs).toEqual([undefined]);
-    const pred = ownOf(org.contextFilters![0]!);
+    expect(loweredAggregate(org).contextFilters).toHaveLength(1);
+    expect(loweredAggregate(org).contextFilterOrigins).toEqual([TENANCY_SELF_SCOPE_ORIGIN]);
+    expect(loweredAggregate(org).contextFilterRefs).toEqual([undefined]);
+    const pred = ownOf(loweredAggregate(org).contextFilters![0]!);
     // The exact resolved shape every backend's principal-filter path consumes.
     expect(pred).toMatchObject({
       kind: "binary",
@@ -89,9 +90,9 @@ describe("registry self-scope filter (enrichment derivation)", () => {
     const ir = await buildLoomModel(TENANCY_SRC);
     const invoice = findAgg(ir, "Invoice");
     // tenantOwned's own capability filter only — no self-scope entry.
-    expect(invoice.contextFilterOrigins).toEqual(["tenantOwned"]);
+    expect(loweredAggregate(invoice).contextFilterOrigins).toEqual(["tenantOwned"]);
     const plan = findAgg(ir, "Plan");
-    expect(plan.contextFilters).toEqual([]);
+    expect(loweredAggregate(plan).contextFilters).toEqual([]);
   });
 
   it("derives nothing without a tenancy (same-named aggregate)", async () => {
@@ -105,7 +106,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
         }
       }
     `);
-    expect(findAgg(ir, "Organization").contextFilters).toEqual([]);
+    expect(loweredAggregate(findAgg(ir, "Organization")).contextFilters).toEqual([]);
   });
 
   it("keeps a hand-written registry filter and appends the derived one after it", async () => {
@@ -126,16 +127,19 @@ describe("registry self-scope filter (enrichment derivation)", () => {
       }
     `);
     const org = findAgg(ir, "Organization");
-    expect(org.contextFilters).toHaveLength(2);
-    expect(org.contextFilterOrigins).toEqual([undefined, TENANCY_SELF_SCOPE_ORIGIN]);
-    expect(org.contextFilterRefs).toHaveLength(2);
+    expect(loweredAggregate(org).contextFilters).toHaveLength(2);
+    expect(loweredAggregate(org).contextFilterOrigins).toEqual([
+      undefined,
+      TENANCY_SELF_SCOPE_ORIGIN,
+    ]);
+    expect(loweredAggregate(org).contextFilterRefs).toHaveLength(2);
   });
 
   it("is idempotent — a second enrichment pass appends nothing", async () => {
     const { model } = await parseString(TENANCY_SRC, { validate: false });
     const once = enrichLoomModel(lowerModel(model));
     const twice = reEnrich(once);
-    expect(findAgg(twice, "Organization").contextFilters).toHaveLength(1);
+    expect(loweredAggregate(findAgg(twice, "Organization")).contextFilters).toHaveLength(1);
     expect(twice).toEqual(once);
   });
 
@@ -144,7 +148,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
       validate: false,
     });
     const ir = enrichLoomModel(lowerModel(model));
-    expect(findAgg(ir, "Organization").contextFilters).toEqual([]);
+    expect(loweredAggregate(findAgg(ir, "Organization")).contextFilters).toEqual([]);
     const diags = validateLoomModel(ir);
     expect(diags.some((d) => d.code === "loom.tenancy-claim-type-mismatch")).toBe(true);
   });
@@ -152,8 +156,8 @@ describe("registry self-scope filter (enrichment derivation)", () => {
   it("binds a guid claim same-typed (guid registry id + `tenantId: guid`)", async () => {
     const ir = await buildLoomModel(TENANCY_SRC.replace("tenantId: string", "tenantId: guid"));
     const org = findAgg(ir, "Organization");
-    expect(org.contextFilters).toHaveLength(1);
-    const pred = ownOf(org.contextFilters![0]!);
+    expect(loweredAggregate(org).contextFilters).toHaveLength(1);
+    const pred = ownOf(loweredAggregate(org).contextFilters![0]!);
     expect(pred).toMatchObject({
       kind: "binary",
       right: { member: "tenantId", memberType: { kind: "primitive", name: "guid" } },
@@ -161,7 +165,8 @@ describe("registry self-scope filter (enrichment derivation)", () => {
   });
 
   it("lets the system principal with no tenant read every row, on a live host only", async () => {
-    const live = findAgg(await buildLoomModel(TENANCY_SRC), "Organization").contextFilters![0]!;
+    const live = loweredAggregate(findAgg(await buildLoomModel(TENANCY_SRC), "Organization"))
+      .contextFilters![0]!;
     expect(live).toMatchObject({
       kind: "binary",
       op: "||",
@@ -172,9 +177,11 @@ describe("registry self-scope filter (enrichment derivation)", () => {
         right: { left: { member: "tenantId" }, right: { kind: "literal", value: "" } },
       },
     });
-    const frozen = findAgg(
-      await buildLoomModel(TENANCY_SRC.replace("platform: node", "platform: dotnet")),
-      "Organization",
+    const frozen = loweredAggregate(
+      findAgg(
+        await buildLoomModel(TENANCY_SRC.replace("platform: node", "platform: dotnet")),
+        "Organization",
+      ),
     ).contextFilters![0]!;
     expect(frozen).toMatchObject({ kind: "binary", op: "==" });
   });
@@ -199,7 +206,9 @@ describe("guidFromStringSelfScope", () => {
     const { model } = await parseString(TENANCY_SRC, { validate: false });
     const reg = findAgg(enrichLoomModel(lowerModel(model)), "Organization");
     const pred = ownOf(
-      (reg.contextFilters ?? [])[reg.contextFilterOrigins.indexOf(TENANCY_SELF_SCOPE_ORIGIN)]!,
+      (loweredAggregate(reg).contextFilters ?? [])[
+        loweredAggregate(reg).contextFilterOrigins.indexOf(TENANCY_SELF_SCOPE_ORIGIN)
+      ]!,
     );
     expect(guidFromStringSelfScope(pred)).toEqual({ claim: "tenantId", idOnLeft: true });
   });
@@ -209,8 +218,8 @@ describe("guidFromStringSelfScope", () => {
       validate: false,
     });
     const reg = findAgg(enrichLoomModel(lowerModel(model)), "Organization");
-    const pred = (reg.contextFilters ?? [])[
-      reg.contextFilterOrigins.indexOf(TENANCY_SELF_SCOPE_ORIGIN)
+    const pred = (loweredAggregate(reg).contextFilters ?? [])[
+      loweredAggregate(reg).contextFilterOrigins.indexOf(TENANCY_SELF_SCOPE_ORIGIN)
     ]!;
     expect(guidFromStringSelfScope(pred)).toBeUndefined();
   });
@@ -218,7 +227,7 @@ describe("guidFromStringSelfScope", () => {
   it("does NOT match the flat tenant floor (a string column, not the guid id)", async () => {
     const { model } = await parseString(TENANCY_SRC, { validate: false });
     const invoice = findAgg(enrichLoomModel(lowerModel(model)), "Invoice");
-    for (const p of invoice.contextFilters ?? []) {
+    for (const p of loweredAggregate(invoice).contextFilters ?? []) {
       expect(guidFromStringSelfScope(p)).toBeUndefined();
     }
   });

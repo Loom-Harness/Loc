@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { AggregateIR } from "../../src/ir/types/loom-ir.js";
+import { loweredAggregate } from "../../src/ir/types/lowered.js";
 import { buildHostedModel, buildLoomModel, responseRows } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -68,7 +69,7 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
       }}}
     `);
     const agg = findAgg(ir, "Order");
-    expect(agg.contextFilters?.length).toBe(1);
+    expect(loweredAggregate(agg).contextFilters?.length).toBe(1);
   });
 
   it("`is softDeletable` resolves the built-in (state + filter)", async () => {
@@ -84,7 +85,7 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
     );
     expect(responseRows(ir, agg).map((f) => f.name)).toContain("deletedAt");
     expect(responseRows(ir, agg).map((f) => f.name)).not.toContain("isDeleted");
-    expect(agg.contextFilters?.length).toBe(1);
+    expect(loweredAggregate(agg).contextFilters?.length).toBe(1);
   });
 
   it("`is tenantOwned` splices the tenantId field + onCreate stamp + tenant filter", async () => {
@@ -112,9 +113,9 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
     expect(stamp.event).toBe("create");
     expect(stamp.assignments.map((a) => a.field)).toEqual(["tenantId"]);
     // Filter: this.tenantId == currentUser.tenantId:
-    expect(agg.contextFilters?.length).toBe(1);
+    expect(loweredAggregate(agg).contextFilters?.length).toBe(1);
     // Capability provenance (drives the `ignoring tenantOwned` bypass surface):
-    expect(agg.contextFilterOrigins).toEqual(["tenantOwned"]);
+    expect(loweredAggregate(agg).contextFilterOrigins).toEqual(["tenantOwned"]);
   });
 
   it("a user-declared `capability timestamped` overrides the built-in", async () => {
