@@ -613,7 +613,7 @@ ui Web has pages(of: [SalesApi]), home {
 
 | Construct | Notes | When |
 | --- | --- | --- |
-| `ui`, `area`, `page` | A page is a route, a title and one `body:` expression. An `area` groups pages, and `Area.Page` is the page's identity. | today |
+| `ui`, `area`, `page` | A page is a route, a title and one `body:` expression. A route that does not start with `/` or writes a parameter other than as `:id` is refused, and so is one whose parameters are not the page's. An `area` groups pages, and `Area.Page` is the page's identity. | today |
 | `state { … }`, `derived x: T = …` | Local reactive fields of a page or a component. A write (`:=`, `+=`, `-=`) stands only in an `action`; a `derived` value is read-only and recomputes from params, state, stores and other derived values. | today |
 | `component X(…) { … }` with values, aggregates and `slot` params | A reusable piece of a page with its own `state`, `derived` and `action`s. A `slot` is markup the caller passes, walked in the caller's scope; `slot?` is optional. A component never declares a route. | today |
 | `action` and `action(T)` params of a component | The caller hands over a named action and the component fires it (`onClick: onDone`). | today |

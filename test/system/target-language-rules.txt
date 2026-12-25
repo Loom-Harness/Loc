@@ -205,6 +205,7 @@ loom.tenancy-test-tenant-unknown <= A test that names a tenant with no seed row 
 run time <= With membership, the scaffold places `OrgSwitch { mine: …, others: … }` in the frame as source; it shows nothing for a one-tenant user, refetches live views on a switch and asks for the reason when one is required.
 loom.unique-ignoring-invalid <= A `unique (…)` key on tenant-owned data is unique inside the tenant ("Per tenant + global form"): its index leads with `tenant_id`, and `unique (…) ignoring tenantOwned` is the global form, an error on data that is not tenant-owned.
 run time <= Offboarding a tenant is a soft delete of its registry row: the tenant closes and the registry refuses entry to it.
+loom.page-route-invalid loom.page-route-params <= A route that does not start with `/` or writes a parameter other than as `:id` is refused, and so is one whose parameters are not the page's.
 loom.effect-in-lambda <= A lambda in a body is a pure projection: it reads anything and writes nothing (`loom.effect-in-lambda`).
 loom.design-required <= Every ui names its pack on the deployable that renders it; there is no default pack, and a deployable that omits it is `loom.design-required`.
 loom.ui-effect-in-body loom.effect-in-lambda loom.store-action-view-effect <= A view effect like `navigate()` and `toast()`, legal only in an action body, under `auth: ui`.

@@ -100,6 +100,7 @@ import {
   checkNullableReceivers,
   checkObserveJoinPoints,
   checkPageLinks,
+  checkPageRoutes,
   checkPayloads,
   checkPermissionImplies,
   checkPolicyFns,
@@ -534,6 +535,7 @@ export class DddValidator {
     // Every hosted aggregate has its response record written down.
     guard("hosted-records", model, () => checkHostedRecords(model, accept));
     guard("page-links", model, () => checkPageLinks(model, accept));
+    guard("page-routes", model, () => checkPageRoutes(model, accept));
     // A `Table` over a paged read that shows no pager (loom.table-paged-read).
     guard("unpaged-tables", model, () => checkUnpagedTables(model, accept));
     guard("use-handles", model, () => checkUseHandles(model, accept));

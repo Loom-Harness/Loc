@@ -68,6 +68,7 @@ export { checkNullableReceivers } from "./nullable-receiver.js";
 export { checkIntegerLiteralPrecision } from "./numeric-literals.js";
 export { checkObserveJoinPoints } from "./observe.js";
 export { checkPageLinks } from "./page-link.js";
+export { checkPageRoutes } from "./page-route.js";
 export { checkPayloads } from "./payload.js";
 export { checkPermissionImplies } from "./permissions.js";
 export { checkPolicyFns } from "./policy-fn.js";

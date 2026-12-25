@@ -352,10 +352,10 @@ component DetailCard(heading: slot, primaryAction: slot, secondaryAction: slot?)
   }
 }
 
-page OrderDetail(order: Order) {
+page OrderDetail(id: Order id) {
   route: "/orders/:id"
   body: DetailCard {
-    heading:        Heading { "Order #" + order.id, level: 2 },
+    heading:        Heading { "Order #" + id, level: 2 },
     primaryAction:  Action { order.confirm, then: navigate(Home) },
     // secondaryAction is `slot?` — omitting it is admitted.
   }
@@ -1566,23 +1566,23 @@ would go through `match await` (§8) on a page that has the route id, or through
 page CustomerStep {
   route: "/orders/new/customer"
   state { customer: string = "" }
-  action next() { navigate(NoteStep, { customerId: customer }) }
+  action next() { navigate(NoteStep(customer)) }
   body: Stack {
     Field { "Customer", bind: customer },
     Button { "Next", onClick: next }
   }
 }
 page NoteStep(customerId: string) {
-  route: "/orders/new/note"
+  route: "/orders/new/note/:customerId"
   state { note: string = "" }
-  action next() { navigate(ReviewStep, { customerId: customerId, note: note }) }
+  action next() { navigate(ReviewStep(customerId, note)) }
   body: Stack {
     MultilineField { "Note", bind: note },
     Button { "Next", onClick: next }
   }
 }
 page ReviewStep(customerId: string, note: string) {
-  route: "/orders/new/review"
+  route: "/orders/new/review/:customerId/:note"
   body: Stack {
     KeyValueRow { "Customer", customerId },
     KeyValueRow { "Note", note },

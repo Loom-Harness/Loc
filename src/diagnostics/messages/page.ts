@@ -457,6 +457,19 @@ export const messages = {
     `catalog either, so translators cannot even see it went missing).  On a fixed-slot ` +
     `primitive it also DISPLACES the positional the content was meant to fill ` +
     `(\`Tab { title: "One", … }\` renders as "Tab 1").  ${p.known}`,
+  "loom.page-route-invalid": (p: { route: unknown; wanted?: unknown }) =>
+    `The page is never reached at \`"${p.route}"\`. ` +
+    (p.wanted
+      ? `Write \`route: "${p.wanted}"\`.`
+      : "A page route starts with `/` and writes a parameter as a whole part, `/:id`."),
+  "loom.page-route-params#unset": (p: { page: unknown; route: unknown; names: string[] }) =>
+    `Page '${p.page}' takes ${p.names.map((n) => `'${n}'`).join(", ")}, which its route "${p.route}" never sets. ` +
+    `Put ${p.names.map((n) => `\`:${n}\``).join(", ")} in the route or remove the parameter.`,
+  "loom.page-route-params#undeclared": (p: { page: unknown; route: unknown; names: string[] }) =>
+    `The route "${p.route}" sets ${p.names.map((n) => `'${n}'`).join(", ")}, which page '${p.page}' does not declare. ` +
+    `Declare it: \`page ${p.page}(${p.names.map((n) => `${n}: …`).join(", ")})\`.`,
+  "loom.page-route-params#twice": (p: { route: unknown; name: unknown }) =>
+    `The route "${p.route}" sets '${p.name}' twice. Rename one.`,
   "loom.page-primitive-arg-form": (p: { name: unknown; arg: unknown; form: unknown }) =>
     `\`${p.name}\` reads \`${p.arg}:\` as ${p.form}. Any other value is dropped.`,
   "loom.page-primitive-unknown-arg-value#bare-word": (p: Record<string, unknown>) =>
