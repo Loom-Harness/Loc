@@ -215,12 +215,13 @@ handler registry, no `register*` call, and no boot-time verify.  S10 is fixed by
 construction: fields are `protected` (writable only inside the aggregate's own
 class hierarchy), so `order.status = …` never type-checks elsewhere in the app.
 
-The route (and any workflow) calls the operation exactly like a non-extern one:
+The route (and any workflow) runs the operation exactly like a non-extern one, through
+its gated function:
 
 ```ts
 const aggregate = await repo.getById(Ids.OrderId(id));
-aggregate.confirm();   // preconditions → hook → invariants, all inside the method
-await repo.save(aggregate);
+// the gate, then the method: preconditions → hook → invariants
+await repo.save(await confirmOrder(work, aggregate));
 ```
 
 ## Elixir/Phoenix (plain Ecto)
@@ -485,10 +486,55 @@ return { type: "Employee", value: e };
 
 The old form does not compile, and neither does a value already spelled for the
 wire (`"2.5000"` for a `money`): `tsc` reports it at the `return`, or at the call
-in the generated route when the body declares its own result type. A second,
-larger change to hand-written handlers follows: a repository answers read-only
-rows, and `ctx` gains `work`, which a body passes on to the functions that act on
-them. Adapt a body to the results only, and leave the rest until then.
+in the generated route when the body declares its own result type.
+
+### Changing a row (node)
+
+`ctx.work` is the value the generated functions take, and a row changes only
+through them ([D-GATED-WRITES](decisions/D-GATED-WRITES.md)). Each aggregate has one
+module, `<context>/<aggregate>.gates.ts`; its functions check the gate of the act, then
+run it:
+
+| Act | In a command's body |
+|---|---|
+| operation | `await orders.save(await shipOrder(ctx.work, order, "DHL"))` |
+| create | `await orders.insert(await newOrder(ctx.work, { code }))` |
+| remove | `await orders.remove(await destroyOrder(ctx.work, order))` |
+
+```ddd
+commandHandler ShipByHand(id: Order id): string extern;
+```
+
+```ts
+// sales/ship-by-hand-handler-impl.ts — yours
+import { shipOrder } from "./order.gates";
+import type { ShipByHandCtx, ShipByHandRequest, ShipByHandResult } from "./ship-by-hand-handler-contract";
+
+export async function shipByHandImpl(request: ShipByHandRequest, ctx: ShipByHandCtx): Promise<ShipByHandResult> {
+  const { orders } = ctx.repositories;
+  const order = await orders.getById(request.id);
+  await orders.save(await shipOrder(ctx.work, order, "DHL"));
+  return order.code;
+}
+```
+
+A caller the gate refuses gets 403, and the transaction rolls back. A loaded row has no
+operations and no field you can assign (`order.ship("DHL")` and `order.code = "x"` do
+not compile), and a repository takes back only what a gated function returned. The
+repositories of a `queryHandler` have their reads alone; a body that writes belongs in a
+`commandHandler`.
+
+To adapt a body written before this:
+
+```ts
+// before
+const order = Order.create({ code: request.code });
+order.ship("DHL");
+await ctx.repositories.orders.save(order);
+// after
+const order = await newOrder(ctx.work, { code: request.code });
+await ctx.repositories.orders.insert(await shipOrder(ctx.work, order, "DHL"));
+```
 
 An `extern` handler may declare an expected failure, `T or E`, like a bodied
 one. The impl returns one variant, tagged by its `type`; an `error` variant
@@ -506,8 +552,8 @@ export async function reserveImpl(
   request: { sku: string },
   ctx: ReserveCtx,
 ): Promise<{ type: "OrderId"; value: Ids.OrderId } | { type: "OutOfStock"; sku: string }> {
-  const order = Order.create({ customerId: request.sku, status: "reserved" });
-  await ctx.repositories.orders.save(order);
+  const order = await newOrder(ctx.work, { customerId: request.sku, status: "reserved" });
+  await ctx.repositories.orders.insert(order);
   if (!(await inStock(request.sku))) return { type: "OutOfStock", sku: request.sku }; // rolled back
   return { type: "OrderId", value: order.id };
 }
@@ -538,11 +584,14 @@ Hono impl for the example above:
 // sales/place-order-handler-contract.ts — generated, rewritten on every build
 import type * as Ids from "./ids";
 import type * as Events from "./events";
-import type { OrderRepository } from "./order.repository";
+import type { HandedOrderRepository } from "./repository-ports";
+import type { StoreCaller } from "../platform/auth/callers";
 import type { User } from "../platform/auth/user-types";
+import type { HandedWork } from "../platform/persistence/work";
 
 export interface PlaceOrderCtx {
-  repositories: { orders: OrderRepository };
+  work: HandedWork<StoreCaller>; // what a gated function takes
+  repositories: { orders: HandedOrderRepository };
   emit(event: Events.DomainEvent): void;
   currentUser?: User; // when the deployable requires auth
 }

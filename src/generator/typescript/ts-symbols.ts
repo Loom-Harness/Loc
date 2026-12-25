@@ -210,8 +210,6 @@ const TS_SYM = {
   Caller: tsNamed(NODE_MODULES.store, "Caller"),
   Actor: tsNamed(NODE_MODULES.row, "Actor"),
   HandedWork: tsNamed(NODE_MODULES.work, "HandedWork"),
-  storedRow: tsNamed(NODE_MODULES.row, "storedRow"),
-  isStored: tsNamed(NODE_MODULES.row, "isStored"),
   Loaded: tsNamed(NODE_MODULES.row, "Loaded"),
   Changed: tsNamed(NODE_MODULES.row, "Changed"),
   Acted: tsNamed(NODE_MODULES.row, "Acted"),

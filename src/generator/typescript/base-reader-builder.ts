@@ -35,7 +35,11 @@ import {
   readLadder,
   readLadderGates,
 } from "../../ir/plan/index.js";
-import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  EnrichedAggregateIR,
+  EnrichedBoundedContextIR,
+} from "../../ir/types/loom-ir.js";
 import { routeSlot } from "../../ir/util/api-surface.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
 import { isValueCollectionType } from "../../ir/util/value-collections.js";
@@ -50,6 +54,7 @@ import { aggregateWireName, aggregateWireRef } from "./aggregate-wire-names.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
 import { mikroQueryMember } from "./emit/mikroorm-work.js";
+import { readOnlyRow } from "./gates-builder.js";
 import { instanceLocal } from "./instance-names.js";
 import {
   aggregateModule,
@@ -92,28 +97,25 @@ const N = DOMAIN_NAMES.ts;
 const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
 
 /** The `<Base> = Concrete | …` discriminated-union type (TS structural union
- *  of the concrete domain classes). Lives in `domain/<base>.ts`.  `layout`
+ *  of the concretes' read-only rows). Lives in `domain/<base>.ts`.  `layout`
  *  only tunes the explanatory comment: TPH discriminates on a shared `kind`
  *  column; TPC discriminates structurally across per-concrete tables. */
 export function buildBaseUnionFile(
   base: EnrichedAggregateIR,
   concretes: EnrichedAggregateIR[],
+  ctx: BoundedContextIR,
   layout: "sharedTable" | "ownTable" = "sharedTable",
 ): string {
-  const imports = concretes.map(
-    (c) => `import type { ${c.name} } from "${aggregateModule(c.name)}";`,
-  );
   const discriminatorNote =
     layout === "sharedTable"
       ? "// (discriminated by the shared table's `kind` column at the data layer)."
       : "// (each concrete is its own table; the union is resolved per-table by the base reader).";
   return lines(
     "// Auto-generated.  Do not edit by hand.",
-    ...imports,
     "",
     `// Polymorphic ${base.name} — the tagged union of its concrete subtypes`,
     discriminatorNote,
-    `export type ${base.name} = ${concretes.map((c) => c.name).join(" | ")};`,
+    `export type ${base.name} = ${concretes.map((c) => readOnlyRow(c, ctx)).join(" | ")};`,
     "",
   );
 }

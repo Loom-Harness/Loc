@@ -1,10 +1,8 @@
 // How a workflow route answers its result: the success value, an expected failure, a union arm.
 
-import { refType, tsNamed } from "../../../../generator/_imports/ts.js";
 import { tsRepoHandle } from "../../../../generator/_symbols/plan.js";
-import { aggregateModule } from "../../../../generator/typescript/layout.js";
 import { recordMembers } from "../../../../generator/typescript/record-wire.js";
-import { renderModuleType } from "../../../../generator/typescript/render-module-expr.js";
+import { renderBodyType } from "../../../../generator/typescript/render-module-expr.js";
 import { T, T as TS } from "../../../../generator/typescript/ts-symbols.js";
 import { isWorkflowSelfType } from "../../../../ir/plan/index.js";
 import { isScalarVariant, variantTag } from "../../../../ir/stdlib/unions.js";
@@ -85,7 +83,7 @@ export function workflowResultTs(
   ctx: BoundedContextIR,
 ): string {
   const self = workflowStateType(wf);
-  if (!er) return isWorkflowSelfType(wf, t) ? self : renderModuleType(t);
+  if (!er) return isWorkflowSelfType(wf, t) ? self : renderBodyType(t, ctx);
   const variants = t.kind === "union" ? t.variants : [];
   const successes = er.arms.flatMap((arm) => {
     const type = `type: ${JSON.stringify(arm.tag)}`;
@@ -98,12 +96,7 @@ export function workflowResultTs(
       case "aggregate":
       case "workflow": {
         const v = variants.find((x) => variantTag(x) === arm.tag)!;
-        const value =
-          arm.kind === "workflow"
-            ? self
-            : arm.kind === "aggregate"
-              ? refType(tsNamed(aggregateModule(arm.name), arm.name))
-              : renderModuleType(v);
+        const value = arm.kind === "workflow" ? self : renderBodyType(v, ctx);
         return [`{ ${type}; value: ${value} }`];
       }
       default:

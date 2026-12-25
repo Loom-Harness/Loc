@@ -212,7 +212,8 @@ export async function getQuoteImpl(request: GetQuoteRequest, ctx: GetQuoteCtx): 
 ```ts
 // sales/get-quote-handler-contract.ts — generated
 export interface GetQuoteCtx {
-  repositories: { orders: OrderRepository };
+  work: HandedWork<StoreCaller>;
+  repositories: { orders: OrderRepositoryPort }; // a query reads; a command's take what a gated function returned
 }
 export type GetQuoteRequest = { sku: string };
 export type GetQuoteResult = string;

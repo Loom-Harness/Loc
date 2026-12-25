@@ -244,13 +244,6 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a store or a gates module takes the whole `work` back",
   },
   {
-    // What a store knows about a row it holds; a body asks the store instead.
-    from: kit("row"),
-    names: ["storedRow", "isStored"],
-    only: ["store"],
-    why: "only a store module (`*.store.ts`, `*.repository.ts`) says whether a row is stored",
-  },
-  {
     // Its write survives a rollback, the one way around all-or-nothing.
     from: kit("settledWrites"),
     names: ["afterSettled"],

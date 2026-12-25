@@ -13,7 +13,7 @@ request and one context object, `(record, ctx)`. The request is the handler's
 one declared `command` / `query` record; a handler that declares other
 parameters receives them as one object keyed by name.
 
-`ctx` has exactly three members, spelled in each backend's casing:
+`ctx` has these members, spelled in each backend's casing:
 
 - `repositories` — the owning context's repositories, one per repository,
   keyed by the repository's name and constructed on the handler's unit of
@@ -27,6 +27,19 @@ parameters receives them as one object keyed by name.
   declares a `user`, `requiresSignIn`). Without sign-in no caller is
   resolved, so there is none to copy and the member is absent from the type,
   not null. The plan decides this (`ctx.principal`); no backend does.
+
+**On node** `ctx` carries `work` as well: the value a gated function takes
+([D-GATED-WRITES](D-GATED-WRITES.md)). It has no `transaction`, `as`, `apart` or
+`run`, so a hand-written body cannot open a transaction, name another caller or
+reach the database. Its repositories are the ones a generated body holds: a row
+they answer is read-only, and a command's `save`, `insert` and `remove` take only
+what a gated function returned. A query's repositories have the reads alone. A
+hand-written change is therefore gated like a generated one:
+
+```ts
+const order = await ctx.repositories.orders.getById(request.id);
+await ctx.repositories.orders.save(await shipOrder(ctx.work, order, "DHL"));
+```
 
 It does not reach raw database access (the repositories are the only handle
 on the unit of work), another context's repositories, command sends (no bus
@@ -68,4 +81,4 @@ rule), and no backend reads a body's `.isolation` by property, element or
 destructuring (its `isolation` rule): the plan's unit-of-work step carries the
 answer as `transaction`.
 
-**Enforced by:** `test/ir/plan/handler-hatch.test.ts`, `test/system/workflow-plan-census.test.ts`
+**Enforced by:** `test/ir/plan/handler-hatch.test.ts`, `test/generator/hono/hatch-wrapper.test.ts`, `test/system/workflow-plan-census.test.ts`

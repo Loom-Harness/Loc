@@ -65,16 +65,3 @@ export type ResultOf<Row, Operation extends keyof Row> = Row[Operation] extends 
   ? Result
   : never;
 
-const stored = new WeakSet<object>();
-
-/** `row`, remembered as one the database holds: a store calls it on each row it
- *  loads, and on one it has saved. */
-export function storedRow<Row extends object>(row: Row): Row {
-  stored.add(row);
-  return row;
-}
-
-/** Whether a store loaded or saved `row`.  A save of such a row only updates: when
- *  the update finds nothing, another request deleted the row, and inserting it
- *  again would undo a delete that was answered. */
-export const isStored = (row: object): boolean => stored.has(row);

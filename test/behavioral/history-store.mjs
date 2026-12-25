@@ -68,7 +68,7 @@ export async function run() {
     const lineages = async () => (await pg.query("select * from people.provenance_records")).rows;
     const create = (label) => as("carol", A1, A1, "create", () => db.transaction(async (tx) => {
       const a = Account.create({ label, phone: "555-0100" });
-      await accounts(tx).save(a);
+      await accounts(tx).insert(a);
       return await accounts(tx).getById(a.id);
     }));
     const tick = () => new Promise((r) => setTimeout(r, 5));
@@ -137,7 +137,7 @@ export async function run() {
 
     const shared = await as("sam", B1, B1, "create", () => db.transaction(async (tx) => {
       const t = Tariff.create({ code: "T" });
-      await new TariffRepository(ambientWork(tx, NoopDomainEventDispatcher)).save(t);
+      await new TariffRepository(ambientWork(tx, NoopDomainEventDispatcher)).insert(t);
       return t;
     }));
     const [tariff] = await openTariffHistory(db).trail(shared);

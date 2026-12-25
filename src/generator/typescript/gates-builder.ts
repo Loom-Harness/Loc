@@ -66,7 +66,6 @@ export interface GateNames {
   readonly readOnly: string;
   readonly loaded: string;
   /** The class instance and the loaded row at once: what a store hands out. */
-  readonly stored: string;
   readonly changed: string;
   readonly fresh: string;
   readonly removed: string;
@@ -119,7 +118,6 @@ export function gateNames(
   const fixed = {
     readOnly: take(`ReadOnly${A}`),
     loaded: take(`Loaded${A}`),
-    stored: take(`Stored${A}`),
     changed: take(`Changed${A}`),
     fresh: take(`New${A}`),
     removed: take(`Removed${A}`),
@@ -279,8 +277,6 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     `/** ${A} as a body holds it: everything to read, nothing to change. */`,
     `export type ${readOnly} = ${TT.ReadOnlyRow}<${A}, ${operationMembers(ops)}>;`,
     `export type ${names.loaded} = ${TT.Loaded}<${readOnly}>;`,
-    "/** What the repository hands out: a body acts on it here, or calls it. */",
-    `export type ${names.stored} = ${A} & ${names.loaded};`,
     `export type ${names.changed} = ${TT.Changed}<${readOnly}>;`,
     `export type ${names.fresh} = ${TT.New}<${readOnly}>;`,
     "",

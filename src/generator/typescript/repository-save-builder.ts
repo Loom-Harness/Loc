@@ -57,7 +57,6 @@ import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
   rowGone,
-  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -308,8 +307,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     const updateSet = audited ? stampUpdateCall(agg, updateRow, STAMP) : updateRow;
     return [
       `      const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
-      `      const existingRow = await tx.select({ id: schema.${tableName}.id }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-      `      if (existingRow.length === 0 && !${T.isStored}(aggregate)) {`,
+      `      if (isNew) {`,
       `        await tx.insert(schema.${tableName}).values(${insertValues});`,
       savedVersionOnInsert("        "),
       `      } else {`,
@@ -329,11 +327,11 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   const updatedRow = kindPred ? `and(${byId}, ${kindPred})` : byId;
   return [
     `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
-    `      if (${T.isStored}(aggregate)) {`,
+    `      if (isNew) {`,
+    `        await tx.insert(schema.${tableName}).values(${insertValues});`,
+    `      } else {`,
     `        const updated = await tx.update(schema.${tableName}).set(${updateSet}).where(${updatedRow}).returning({ id: schema.${tableName}.id });`,
     rowGone("        ", "updated.length === 0", agg.name),
-    `      } else {`,
-    `        await tx.insert(schema.${tableName}).values(${insertValues}).onConflictDoUpdate({ target: schema.${tableName}.id, set: ${updateSet} });`,
     `      }`,
     ...containBlocks,
     ...assocBlocks,
@@ -420,7 +418,6 @@ export function saveMethod(
         ]
       : inWork(DB, "    ", "", deeper(body, 2), then),
     versioned && applySavedVersion("    "),
-    rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `  }`,
   );
@@ -460,12 +457,16 @@ function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: s
   const update = observerStep(agg, "update", "aggregate", PERSISTED_NAME, principal);
   const call =
     onCreate && onUpdate
-      ? [`      if (persisted === null) ${create}`, `      else ${update}`]
+      ? [`      if (isNew) ${create}`, `      else if (persisted !== null) ${update}`]
       : onCreate
-        ? [`      if (persisted === null) ${create}`]
+        ? [`      if (isNew) ${create}`]
         : [`      if (persisted !== null) ${update}`];
   return {
-    before: [`    const persisted = await this.findById(aggregate.id);`],
+    before: onUpdate
+      ? [
+          `    const persisted = isNew ? null : ((await this.findById(aggregate.id)) as unknown as ${agg.name} | null);`,
+        ]
+      : [],
     inTx: [
       ...(appendsMayRaise(agg)
         ? [
@@ -682,7 +683,7 @@ function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
     return [head, stmt, "    }"].join("\n");
   });
   return lines(
-    saveOpening(agg, ctx),
+    saveOpening(agg, ctx, "", false),
     `    const effect = aggregate.pullRuntimeEffect();`,
     `    const where = ${where};`,
     `    await this.work.run(async (handle) => {`,

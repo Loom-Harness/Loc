@@ -271,29 +271,6 @@ export function stampReflectLines(
   return [...slot, ...methods];
 }
 
-/** True when an `onUpdate` stamp writes a field no `onCreate` stamp writes: a
- *  single `em.upsert` payload cannot carry it (the payload is also the INSERT
- *  row, which must not run the update stamp), so the save probes for the
- *  existing row first. */
-export function hasUpdateOnlyStamps(agg: EnrichedAggregateIR): boolean {
-  const created = new Set(insertStampEntries(agg).map((e) => e.field));
-  return updateStampEntries(agg).some((e) => !created.has(e.field));
-}
-
-/** The `em.upsert` payload of an audited aggregate: the insert-stamped row,
- *  overlaid with the update stamps when `existedVar` says the row exists. */
-export function stampUpsertCall(
-  agg: EnrichedAggregateIR,
-  row: string,
-  existedVar: string,
-  by?: string,
-): string {
-  if (!hasUpdateOnlyStamps(agg)) return stampInsertCall(agg, row, by);
-  // The `existed` arm evaluates the insert stamps only to keep the row's
-  // shape, so neither of its calls writes back to the instance.
-  return `${existedVar} ? { ...${rawInsertCall(agg, row, by)}, ...${rawUpdateCall(agg, row, by)} } : ${stampInsertCall(agg, row, by)}`;
-}
-
 /** The save-site call stamping a row about to be UPDATEd for `agg`. */
 export function stampUpdateCall(agg: EnrichedAggregateIR, row: string, by?: string): string {
   return reflected(updateStampEntries(agg), "update", rawUpdateCall(agg, row, by));

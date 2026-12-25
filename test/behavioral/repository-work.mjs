@@ -155,7 +155,7 @@ export async function run() {
       const refused = (x) => x === true || /answers its rows to a signed-in user only|nobody signed in to this work/.test(x);
       checks.push({ name: "no frame reads no row: " + name, ok: Object.values(seen).every(refused), detail: seen });
       const lost = Row.create({ title: "t" });
-      const why = await read(async () => { await repo.save(lost); return "saved"; });
+      const why = await read(async () => { await repo.insert(lost); return "saved"; });
       const [{ n }] = await store.query("select count(*) as n from desk." + table[0] + " where " + table[1] + " = ?", [lost.id]);
       checks.push({ name: "no frame stores no row: " + name, ok: /^ForbiddenError: /.test(why) && Number(n) === 0, detail: { why, stored: n } });
     };
@@ -166,9 +166,9 @@ export async function run() {
         const check = (what, ok, detail) => checks.push({ name: what + ": " + name, ok, detail });
         const ambient = opened(Repository);
         const forBo = opened(Repository, boScope);
-        await ambient.save(hers);
+        await ambient.insert(hers);
         const his = Row.create({ title: "t" });
-        await forBo.save(his);
+        await forBo.insert(his);
 
         check("stamp: a new row", his.tenantId === GLOBEX && his.createdBy === "bo", { tenant: his.tenantId, by: his.createdBy });
         const byId = [await forBo.findById(his.id), await forBo.findById(hers.id)].map((r) => r?.id ?? null);
@@ -191,7 +191,7 @@ export async function run() {
         check("read: nobody is answered no row", nobody === "", nobody);
         if (name === "Plain") {
           // ann has the tag, and bo has none.
-          await new TagRepository(ambientWork(store.db, events)).save(Tag.create({ title: "t" }));
+          await new TagRepository(ambientWork(store.db, events)).insert(Tag.create({ title: "t" }));
           const tagged = [await forBo.findTagged("t"), await ambient.findTagged("t")].map((rows) => rows.map((x) => x.id).join());
           check("read: a row another one must exist for", tagged[0] === "" && tagged[1] === hers.id, tagged);
           const mine = async (repo) => (await repo.findMineTitled("t")).map((x) => x.id).join();
@@ -205,8 +205,8 @@ export async function run() {
       await runAsUser(ann, async () => {
         const [ambient, forBo] = [opened(LedgerRepository), opened(LedgerRepository, boScope)];
         const his = Ledger.create({ title: "t" });
-        await ambient.save(hers);
-        await forBo.save(his);
+        await ambient.insert(hers);
+        await forBo.insert(his);
         const ids = async (read) => (await read).map((r) => r?.id ?? null).join();
         const seen = {
           tenant: his.tenantId === GLOBEX && hers.tenantId === ACME,
@@ -232,13 +232,13 @@ export async function run() {
 
           const lost = raising();
           const unrecorded = new Repository(ambientWork(store.db, { ...events, recordDurable: async () => { throw Object.assign(new Error("no outbox"), { code: "23505" }); } }));
-          const why = await refused(unrecorded.save(lost));
+          const why = await refused(unrecorded.insert(lost));
           check("whole: an event that cannot be recorded", why?.message === "no outbox" && !(await stored(lost)), { why: why?.message, stored: await stored(lost) });
 
           const kept = raising();
           const seen = [];
           const listening = new Repository(ambientWork(store.db, { dispatch: async () => { seen.push(await stored(kept)); throw Object.assign(new Error("listener"), { code: "23505" }); } }));
-          const said = await refused(listening.save(kept));
+          const said = await refused(listening.insert(kept));
           check("after: a listener sees the committed row", seen.length > 0 && seen[0], seen);
           check("after: a listener's error is its own", said?.message === "listener" && (await stored(kept)), { said: said?.message });
 
@@ -246,14 +246,14 @@ export async function run() {
           let inside;
           await refused(store.transaction(async (tx) => {
             const repo = new Repository(ambientWork(tx, events));
-            await repo.save(joined);
+            await repo.insert(joined);
             inside = (await repo.findById(joined.id)) !== null;
             throw new Error("undo");
           }));
           check("joined: a rollback takes the row along", inside === true && !(await stored(joined)), { inside, stored: await stored(joined) });
 
           const raced = raising();
-          await new Repository(ambientWork(store.db, events)).save(raced);
+          await new Repository(ambientWork(store.db, events)).insert(raced);
           const [first, second] = [await reader.findById(raced.id), await reader.findById(raced.id)];
           first.announce();
           second.announce();
@@ -300,15 +300,15 @@ export async function run() {
         const broken = Plain.create({ title: "t" });
         broken.addLine("a");
         broken.addLine(null);
-        const why = await repo.save(broken).then(() => null, (e) => e.message);
+        const why = await repo.insert(broken).then(() => null, (e) => e.message);
         checks.push({ name: "whole: a part that is refused", ok: why !== null && (await count(broken.id)) === "false,0", detail: { why, left: await count(broken.id) } });
 
         const owner = Plain.create({ title: "t" });
         owner.addLine("a");
-        await repo.save(owner);
+        await repo.insert(owner);
         await other.query("create function desk.refuse() returns trigger language plpgsql as $$ begin raise exception 'kept'; end $$");
         await other.query("create trigger refuse before delete on desk.lines for each row execute function desk.refuse()");
-        const kept = await repo.delete(owner.id).then(() => null, (e) => e.message);
+        const kept = await repo.remove(owner).then(() => null, (e) => e.message);
         checks.push({ name: "whole: a part that cannot be deleted", ok: kept !== null && (await count(owner.id)) === "true,1", detail: { kept, left: await count(owner.id) } });
       });
     } finally {
@@ -348,8 +348,8 @@ export async function run() {
     const handle = stores[0].db;
     const car = Car.create({ plate: "C", seats: 4 });
     const truck = Truck.create({ plate: "T", payloadKg: 9 });
-    await new CarRepository(ambientWork(handle, events)).save(car);
-    await new TruckRepository(ambientWork(handle, events)).save(truck);
+    await new CarRepository(ambientWork(handle, events)).insert(car);
+    await new TruckRepository(ambientWork(handle, events)).insert(truck);
     const both = [car.id, truck.id].sort().join();
     const vehicles = new VehicleRepository(ambientWork(handle, events));
     const reads = {

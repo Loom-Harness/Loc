@@ -115,23 +115,23 @@ export async function run() {
       const fresh = () => Row.create({ name: "a", others: [] });
 
       const first = fresh();
-      await here.save(first);
+      await here.insert(first);
       const loaded = await here.findById(first.id);
       loaded.touch();
-      await there.delete(first.id);
+      await there.remove(first);
       const inTurn = await refused(loaded);
       checks.push({ name: "in turn: " + name, ok: ok(first, inTurn), detail: inTurn });
 
       const again = fresh();
-      await here.save(again);
-      await there.delete(again.id);
+      await here.insert(again);
+      await there.remove(again);
       again.touch();
       const newRow = await refused(again);
       checks.push({ name: "new row: " + name, ok: ok(again, newRow), detail: newRow });
 
       // A row nobody deleted still saves, twice.
       const kept = fresh();
-      await here.save(kept);
+      await here.insert(kept);
       kept.touch();
       await here.save(kept);
       const stored = await there.findById(kept.id);

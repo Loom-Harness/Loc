@@ -23,7 +23,7 @@ import { stampImportLine, stampInsertCall } from "./emit/audit-stamp.js";
 import { drizzleEventStreamMethod, eventStreamMasked, recordsEvents } from "./event-stream-read.js";
 import { eventLogRunMethods } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
-import { markedWrites, markLoaded, saveOpening, storedRowType } from "./marked-rows.js";
+import { markLoaded, removeMethod, saveOpening, storedRowType } from "./marked-rows.js";
 import {
   inWork,
   OWN_CALLER,
@@ -161,9 +161,9 @@ export function buildEventSourcedRepositoryFile(
           `    const inst = ${agg.name}._fromEvents(`,
           `      id,`,
           `      rows.map((r) => rowToEvent({ type: r.type, data: r.data })),`,
-          `    ${markLoaded(agg, ctx, ")")};`,
+          `    );`,
           `    inst._adoptStreamTenant(${metaOf("rows[0]")});`,
-          `    return ${rowFilter ? `${rowFilter} ? inst : null` : "inst"};`,
+          `    return ${rowFilter ? `${rowFilter} ? (${markLoaded(agg, ctx, "inst")}) : null` : markLoaded(agg, ctx, "inst")};`,
         ]
       : [
           `    ${rowFilter ? "const inst =" : "return"} ${agg.name}._fromEvents(`,
@@ -194,7 +194,7 @@ export function buildEventSourcedRepositoryFile(
     `    return ${listFilter ? `(await this._loadAll()).filter((x) => ${listFilter})` : "this._loadAll()"};`,
     `  }`,
     "",
-    saveOpening(agg, ctx),
+    saveOpening(agg, ctx, "", false),
     ...attach,
     `    const pending = aggregate.pullEvents();`,
     `    if (pending.length > 0) {`,
@@ -275,9 +275,9 @@ export function buildEventSourcedRepositoryFile(
           `      byStream.set(r.streamId, stream);`,
           `    }`,
           `    return [...byStream.entries()].map(([id, stream]) => {`,
-          `      const inst = ${markLoaded(agg, ctx, `${agg.name}._fromEvents(${idVar}(id), stream.events)`)};`,
+          `      const inst = ${agg.name}._fromEvents(${idVar}(id), stream.events);`,
           `      inst._adoptStreamTenant(stream.meta);`,
-          `      return inst;`,
+          `      return ${markLoaded(agg, ctx, "inst")};`,
           `    });`,
           `  }`,
         ]
@@ -298,7 +298,7 @@ export function buildEventSourcedRepositoryFile(
           `  }`,
         ]),
     "",
-    markedWrites(agg, ctx),
+    removeMethod(agg, ctx),
     "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
@@ -434,7 +434,7 @@ function eventSourcedFindMethod(
       ...bind,
       `    const all = ${load};`,
       `    const ${L.matched} = ${pred ? `${all}.filter(${pred})` : all};`,
-      ...inMemoryPagedTailLines(agg, L, find),
+      ...inMemoryPagedTailLines(agg, storedRowType(agg, ctx), L, find),
       `  }`,
     );
   }
