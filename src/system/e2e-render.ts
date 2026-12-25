@@ -14,7 +14,6 @@ import {
   e2eOperationOf,
   e2eOperations,
 } from "../ir/plan/e2e-calls.js";
-import { routeSuccess } from "../ir/plan/route-success.js";
 import { seededOrgId, tenantSourceOf } from "../ir/plan/tenant-source.js";
 import { advancesTime } from "../ir/plan/test-clock.js";
 import { failedRecords, failsSends, settlesDelivery } from "../ir/plan/test-delivery.js";
