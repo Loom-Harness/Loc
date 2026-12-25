@@ -22,6 +22,10 @@
 // the read-only `Loaded<Agg>`: a service can neither store a row nor run an
 // operation past its gate.
 //
+// A handler's body holds the same reads with the three checked writes,
+// `Handed<Agg>Repository`: `insert`, `save` and `remove` take only the row a function
+// of the gates module returned, and there is no `delete` by id.
+//
 // Because the members are EXTRACTED from the exact strings the concrete
 // emits, `implements` type-checks: the class carries those signatures, and the
 // `Stored<Agg>` it answers is a `Loaded<Agg>`.
@@ -56,6 +60,11 @@ function repoPortName(aggName: string): string {
 export const repoPortRef = (aggName: string): string =>
   refType(tsNamed(PORT_POOL_MODULE, repoPortName(aggName)));
 
+/** The repository of an aggregate as a handler's body holds it. */
+const handedRepoName = (aggName: string): string => `Handed${aggName}Repository`;
+export const handedRepoRef = (aggName: string): string =>
+  refType(tsNamed(PORT_POOL_MODULE, handedRepoName(aggName)));
+
 /** Where a module's import of the ports it references goes. */
 export const repoPortImportSlot = (): string => tsImportSlot(PORT_POOL_MODULE);
 
@@ -63,8 +72,8 @@ export const repoPortImportSlot = (): string => tsImportSlot(PORT_POOL_MODULE);
 export interface RepoPortSpec {
   aggName: string;
   /** Interface member signature lines (2-space indented, no `async`,
-   *  trailing `;`). */
-  members: string[];
+   *  trailing `;`): the reads, and the writes that take a marked row. */
+  members: { readonly reads: string[]; readonly writes: string[] };
 }
 
 // A class-method header at exactly 2-space indent: `  async foo(a): Promise<X> {`.
@@ -79,23 +88,27 @@ const PORT_HEADER_RE = /^ {2}async ([A-Za-z0-9_]+)\((.*)\):\s*(.+?)\s*\{$/;
 
 /** Derive interface member signatures by scanning a concrete repository file's
  *  source for its public `async` method headers — `  async foo(a): Promise<X> {`
- *  becomes `  foo(a): Promise<X>;`.  A method that answers nothing (`save`,
- *  `delete`, `remove`) or takes a new row (`insert`) writes and is left out, and
- *  `rows` says how a stored row is typed there.  ORM-neutral by construction (public
- *  signatures name only domain types); presentation (`toWire`) is excluded
- *  because it is not `async`. */
-export function portMembersFromSource(src: string, rows: PortRowTypes): string[] {
-  const members: string[] = [];
+ *  becomes `  foo(a): Promise<X>;`.  A method that takes a marked row is a write, and
+ *  takes nothing else here; `delete` takes an id, answers nothing and is left out.
+ *  ORM-neutral by construction (public signatures name only domain types);
+ *  presentation (`toWire`) is excluded because it is not `async`. */
+export function portMembersFromSource(src: string, rows: PortRowTypes): RepoPortSpec["members"] {
+  const reads: string[] = [];
+  const writes: string[] = [];
   for (const line of src.split("\n")) {
     const match = line.match(PORT_HEADER_RE);
     if (!match) continue;
     const [, name, params, ret] = match;
-    if (ret === "Promise<void>" || params!.includes(rows.fresh)) continue;
-    members.push(
-      `  ${tsSignatureName(name!)}(${params}): ${ret!.replaceAll(rows.stored, rows.loaded)};`,
-    );
+    const answer = ret!.replaceAll(rows.stored, rows.loaded);
+    const taken = [rows.changed, rows.fresh, rows.removed].find((t) => params!.includes(t));
+    if (taken !== undefined) {
+      const row = params!.replace(/^row: [^,]*/, () => `row: ${taken}`);
+      writes.push(`  ${tsSignatureName(name!)}(${row}): ${answer};`);
+    } else if (answer !== "Promise<void>") {
+      reads.push(`  ${tsSignatureName(name!)}(${params}): ${answer};`);
+    }
   }
-  return members;
+  return { reads, writes };
 }
 
 /** A name in a member signature that is not a parameter's own, or a string. */
@@ -110,7 +123,7 @@ export function renderRepositoryPortsFile(
   specs: readonly RepoPortSpec[],
   ctx: EnrichedBoundedContextIR,
 ): string | undefined {
-  const nonEmpty = specs.filter((s) => s.members.length > 0);
+  const nonEmpty = specs.filter((s) => s.members.reads.length > 0);
   if (nonEmpty.length === 0) return undefined;
 
   // The members are the concrete repository's own text, which names a model
@@ -121,8 +134,8 @@ export function renderRepositoryPortsFile(
       (t) => [t.name, barrel("value-objects")] as const,
     ),
   ]);
-  const members = (s: RepoPortSpec): string[] =>
-    s.members.map((line) =>
+  const members = (of: readonly string[]): string[] =>
+    of.map((line) =>
       mapUnmarked(line, (text) =>
         text.replace(TYPE_NAME_RE, (whole, name: string | undefined) => {
           const module = name === undefined ? undefined : modules.get(name);
@@ -136,7 +149,7 @@ export function renderRepositoryPortsFile(
       "// Auto-generated.  Do not edit by hand.",
       "// Domain-owned repository ports (hexagonal architecture — audit S7).",
       tsImportSlot(barrel("ids")),
-      refsTsSymbol(nonEmpty.flatMap((s) => s.members).join("\n"), "Decimal")
+      refsTsSymbol(nonEmpty.flatMap((s) => s.members.reads).join("\n"), "Decimal")
         ? 'import type Decimal from "decimal.js";'
         : null,
       tsImportSlot(authModule("user-types")),
@@ -144,7 +157,13 @@ export function renderRepositoryPortsFile(
       "",
       ...nonEmpty.flatMap((s) => [
         `export interface ${repoPortName(s.aggName)} {`,
-        ...members(s),
+        ...members(s.members.reads),
+        "}",
+        "",
+        "/** The repository as a handler's body holds it: it stores only a row a function of the",
+        " *  gates module returned. */",
+        `export interface ${handedRepoName(s.aggName)} extends ${repoPortName(s.aggName)} {`,
+        ...members(s.members.writes),
         "}",
         "",
       ]),

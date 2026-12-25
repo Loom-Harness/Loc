@@ -1,6 +1,7 @@
 optional-let.ddd d/a/customer.routes.ts repository sales/customer.repository
 optional-let.ddd d/a/order.routes.ts repository sales/order.repository
 optional-let.ddd d/a/product.routes.ts repository sales/product.repository
+optional-let.ddd d/a/routes.ts host-repository-ports host/repository-ports
 optional-let.ddd d/a/routes.ts host-schema host/schema
 optional-let.ddd d/a/routes.ts other sales/order.gates
 optional-let.ddd d/a/routes.ts repository sales/customer.repository

@@ -1,6 +1,7 @@
 workflow-expected-failure.ddd d/bank-api/account.routes.ts repository ledger/account.repository
 workflow-expected-failure.ddd d/bank-api/auditEntry.routes.ts repository ledger/auditEntry.repository
 workflow-expected-failure.ddd d/bank-api/note.routes.ts repository ledger/note.repository
+workflow-expected-failure.ddd d/bank-api/routes.ts host-repository-ports host/repository-ports
 workflow-expected-failure.ddd d/bank-api/routes.ts host-schema host/schema
 workflow-expected-failure.ddd d/bank-api/routes.ts other ledger/account.gates
 workflow-expected-failure.ddd d/bank-api/routes.ts other ledger/wallet.gates

@@ -35,11 +35,15 @@ export const storedRowType = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): 
   rowType(agg, ctx, "stored");
 
 /** The row types the port of a repository tells apart. */
-export type PortRowTypes = Readonly<Record<"loaded" | "stored" | "fresh", string>>;
+export type PortRowTypes = Readonly<
+  Record<"loaded" | "stored" | "changed" | "fresh" | "removed", string>
+>;
 export const portRowTypes = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): PortRowTypes => ({
   loaded: rowType(agg, ctx, "loaded"),
   stored: rowType(agg, ctx, "stored"),
+  changed: rowType(agg, ctx, "changed"),
   fresh: rowType(agg, ctx, "fresh"),
+  removed: rowType(agg, ctx, "removed"),
 });
 
 /** `expr`, an instance built from a stored row, marked as loaded. */

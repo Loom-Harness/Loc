@@ -1,6 +1,7 @@
 registry-rung.ddd d/sales-api/accessRecord.routes.ts repository directory/accessRecord.repository
 registry-rung.ddd d/sales-api/customer.routes.ts repository sales/customer.repository
 registry-rung.ddd d/sales-api/org.routes.ts repository directory/org.repository
+registry-rung.ddd d/sales-api/routes.ts host-repository-ports host/repository-ports
 registry-rung.ddd d/sales-api/routes.ts host-schema host/schema
 registry-rung.ddd d/sales-api/routes.ts repository directory/accessRecord.repository
 registry-rung.ddd d/sales-api/routes.ts repository directory/org.repository

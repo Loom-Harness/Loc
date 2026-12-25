@@ -2,6 +2,7 @@ tenancy-gated.ddd d/billing-api/invoice.routes.ts repository billing/invoice.rep
 tenancy-gated.ddd d/billing-api/organization.routes.ts repository accounts/organization.repository
 tenancy-gated.ddd d/billing-api/payment.routes.ts repository billing/payment.repository
 tenancy-gated.ddd d/billing-api/plan.routes.ts repository plans/plan.repository
+tenancy-gated.ddd d/billing-api/routes.ts host-repository-ports host/repository-ports
 tenancy-gated.ddd d/billing-api/routes.ts host-schema host/schema
 tenancy-gated.ddd d/billing-api/routes.ts repository accounts/organization.repository
 tenancy-gated.ddd d/billing-api/routes.ts repository billing/invoice.repository

@@ -46,7 +46,16 @@ describe("repository ports (audit S7)", () => {
     expect(port).toContain("findById(id: Ids.OrderId): Promise<LoadedOrder | null>;");
     expect(port).toContain("getById(id: Ids.OrderId): Promise<LoadedOrder>;");
     expect(port).toContain("findManyByIds(ids: Ids.OrderId[]): Promise<LoadedOrder[]>;");
-    expect(port).not.toMatch(/^ {2}(save|insert|remove|delete)\(/m);
+    const [reads, handed] = port.split(
+      "export interface HandedOrderRepository extends OrderRepositoryPort {",
+    );
+    expect(reads).not.toMatch(/^ {2}(save|insert|remove|delete)\(/m);
+    // A handler's body stores only what a gated function returned.
+    expect(handed!.match(/^ {2}\w+\(row: \w+|^ {2}delete\(/gm)).toEqual([
+      "  save(row: ChangedOrder",
+      "  insert(row: NewOrder",
+      "  remove(row: RemovedOrder",
+    ]);
     expect(port).toContain(
       "findOrdersByMin(m: number, page?: { offset?: number; limit?: number }): Promise<LoadedOrder[]>;",
     );

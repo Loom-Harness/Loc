@@ -1,6 +1,7 @@
 exists-ref-membership.ddd d/blog-api/article.routes.ts repository blog/article.repository
 exists-ref-membership.ddd d/blog-api/profile.routes.ts repository blog/profile.repository
 exists-ref-membership.ddd d/blog-api/rack.routes.ts repository blog/rack.repository
+exists-ref-membership.ddd d/blog-api/routes.ts host-repository-ports host/repository-ports
 exists-ref-membership.ddd d/blog-api/routes.ts host-schema host/schema
 exists-ref-membership.ddd d/blog-api/routes.ts repository blog/article.repository
 exists-ref-membership.ddd d/blog-api/routes.ts repository blog/profile.repository
