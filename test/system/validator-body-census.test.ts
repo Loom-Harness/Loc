@@ -70,7 +70,6 @@ const LEFT_TO_MIGRATE: Readonly<Record<string, number>> = {
   "src/ir/validate/checks/index-suggestion-checks.ts": 1,
   "src/ir/validate/checks/observe-checks.ts": 2,
   "src/ir/validate/checks/optional-binding-checks.ts": 4,
-  "src/ir/validate/checks/page-call-checks.ts": 1,
   "src/ir/validate/checks/policy-scope-checks.ts": 1,
   "src/ir/validate/checks/principal-guard-checks.ts": 1,
   "src/ir/validate/checks/repo-access-checks.ts": 7,

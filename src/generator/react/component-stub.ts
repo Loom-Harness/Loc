@@ -3,31 +3,16 @@
 // (`src/util/hatch.ts`): `ddd scaffold` writes it once, and `generate system`
 // refuses while the file is missing.
 
-import type { ParamIR, TypeIR } from "../../ir/types/loom-ir.js";
+import type { ParamIR } from "../../ir/types/loom-ir.js";
+import { typeLabel } from "../../ir/util/type-label.js";
 import { externComponentPropsAlias } from "../_frontend/extern-shim.js";
-
-/** The prop's type as the model spells it. */
-function declaredType(t: TypeIR): string {
-  switch (t.kind) {
-    case "optional":
-      return `${declaredType(t.inner)}?`;
-    case "array":
-      return `${declaredType(t.element)}[]`;
-    case "id":
-      return `${t.targetName} id`;
-    case "action":
-      return t.arg ? `action(${declaredType(t.arg)})` : "action";
-    default:
-      return "name" in t ? String(t.name) : t.kind;
-  }
-}
 
 export function renderExternComponentStub(
   name: string,
   externPath: string,
   params: readonly ParamIR[],
 ): string {
-  const props = params.map((p) => `${p.name}: ${declaredType(p.type)}`);
+  const props = params.map((p) => `${p.name}: ${typeLabel(p.type)}`);
   const list =
     props.length === 0
       ? `      <p>It takes no props.</p>`
