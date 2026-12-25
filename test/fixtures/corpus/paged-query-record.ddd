@@ -1,0 +1,84 @@
+// A paged query handler whose `query` record declares the paging fields
+// (ruling 295): they are the route's own `page` / `pageSize` / `sort` / `dir`,
+// so a request carries each once, the paged read takes them, and one that
+// leaves them off gets the first page.
+//
+// `BigOrders` declares all four, `OrdersByCode` the two of a read in one fixed
+// order: a projection's rows come in the order of its key.
+system PagedQueryRecord {
+  subdomain Sales {
+    context Ordering has handlers {
+      aggregate Order has crud {
+        code: string
+        rank: int
+      }
+      criterion Above(min: int) of Order = rank > min
+
+      query BigOrders { min: int  page: int  pageSize: int  sort: string?  dir: string? }
+      queryHandler BigOrders(q: BigOrders): Order paged {
+        let r = Order.all(Above(q.min))
+        return r
+      }
+
+      projection Codes {
+        code: string
+        orders: int
+        from Order as o
+        group by o.code
+        select code = o.code, orders = count()
+      }
+      query OrdersByCode { page: int?  pageSize: int? }
+      queryHandler OrdersByCode(q: OrdersByCode): Codes paged {
+        let r = Codes.all()
+        return r
+      }
+    }
+  }
+
+  api SalesApi has routes(of: Sales) {
+    route GET "/reports/big" send Ordering.BigOrders
+    route GET "/reports/codes" send Ordering.OrdersByCode
+  }
+  storage pg { type: postgres }
+  resource st { for: Ordering, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Ordering]
+    dataSources: [st]
+    serves: SalesApi
+    port: 4000
+  }
+
+  test e2e "the record's paging fields page the read" against d {
+    let a = api.orders.create({ code: "A", rank: 1 })
+    api.orders.create({ code: "B", rank: 2 })
+    api.orders.create({ code: "C", rank: 3 })
+    api.orders.create({ code: "D", rank: 4 })
+
+    let second = api.ordering.bigOrders({ min: 1, page: 2, pageSize: 2, sort: "code", dir: "desc" })
+    expect(second.items.length).toBe(1)
+    expect(second.items.first().code).toBe("B")
+    expect(second.page).toBe(2)
+    expect(second.pageSize).toBe(2)
+    expect(second.total).toBe(3)
+    expect(second.totalPages).toBe(2)
+
+    let codes = api.ordering.ordersByCode({ page: 3, pageSize: 1 })
+    expect(codes.items.first().code).toBe("C")
+    expect(codes.total).toBe(4)
+    expect(api.ordering.listCodes().total).toBe(4)
+
+    expect(api.ordering.bigOrders({ min: 1, page: 0, pageSize: 2, sort: "code", dir: "asc" })).toThrow(422)
+    expect(api.ordering.bigOrders({ min: 1, page: 1, pageSize: 2, sort: "nope", dir: "asc" })).toThrow(422)
+
+    api.orders.update(a, { code: "A", rank: 9 })
+    expect(api.ordering.bigOrders({ min: 4, page: 1, pageSize: 5, sort: "code", dir: "asc" }).items.first().code).toBe("A")
+    expect(api.orders.getById(a).rank).toBe(9)
+    api.orders.destroy(a)
+    expect(api.orders.all().total).toBe(3)
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+}

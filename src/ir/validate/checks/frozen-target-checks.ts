@@ -94,11 +94,13 @@ import { realtimeEventTypes } from "../../util/channels.js";
 import { registryContextName } from "../../util/current-tenant.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
+import { requestRecordFor } from "../../util/handler-contracts.js";
 import { chainsJoins } from "../../util/join-read.js";
 import { hasListMembership } from "../../util/list-membership.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
-import { pagedRowRead, returnedListRead } from "../../util/paged-run.js";
+import { pagedRowRead, pagingControls, returnedListRead } from "../../util/paged-run.js";
 import { hasParamTerm } from "../../util/param-term.js";
+import { routedPagedRun } from "../../util/routed-handler.js";
 import { tenancySlot } from "../../util/row-scope.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
@@ -497,17 +499,6 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         ...(x.origin ? { origin: x.origin } : {}),
       })),
   },
-  "expr:moneyDisplay@ui": {
-    label: "`Money(m)` over a built-in `Money`",
-    ui: (ui) => {
-      const uses: ConstructUse[] = [];
-      forEachUiExpr(ui, ({ expr, source }) => {
-        if (expr.kind === "call" && moneyDisplayValue(expr))
-          uses.push({ what: source, source, origin: expr.origin });
-      });
-      return uses;
-    },
-  },
   "expr:listMembership@query": {
     label: "a query condition testing a column against a list parameter (`ids.contains(this.id)`)",
     backend: (ctx) => [
@@ -520,6 +511,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           origin: p.origin,
         })),
     ],
+  },
+  "expr:moneyDisplay@ui": {
+    label: "`Money(m)` over a built-in `Money`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "call" && moneyDisplayValue(expr))
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
   },
   "expr:moneyFold@body": {
     label: "`Money.zero(c)` and a `.sum` over `Money`",
@@ -558,6 +560,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return uses;
     },
+  },
+  "field:pagingControl@queryRecord": {
+    label: "a paging field in a paged query handler's record (`page: int`)",
+    backend: (ctx) =>
+      ctx.queryHandlers
+        .filter(
+          (h) =>
+            routedPagedRun(h) &&
+            h.params.some((p) =>
+              requestRecordFor(p.type, ctx)?.fields.some((f) => pagingControls(h).includes(f.name)),
+            ),
+        )
+        .map((h) => ({
+          what: `queryHandler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+          origin: h.origin,
+        })),
   },
   "gate:lifecycle@sentHandler": {
     label: "a sent command whose handler creates or removes a row behind a `requires` gate",

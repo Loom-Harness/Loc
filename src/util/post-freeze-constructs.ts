@@ -64,6 +64,9 @@ const SORTED = [
    *  the subquery and the in-app gate read that context's rows inside its read
    *  scope (`src/ir/validate/checks/exists-checks.ts`). */
   "expr:existsCrossContext@query",
+  /** A query `where` testing a column against a list parameter
+   *  (`ids.contains(this.id)`, `src/ir/util/list-membership.ts`). */
+  "expr:listMembership@query",
   /** `Money(m)` over a built-in `Money`: the page shows `m.amount` with the
    *  code `m.currency` (`moneyDisplayValue`, `src/ir/plan/money-ops.ts`). */
   "expr:moneyDisplay@ui",
@@ -74,15 +77,16 @@ const SORTED = [
    *  the currency check, then the amount arithmetic (`moneyOpPlan`,
    *  `src/ir/plan/money-ops.ts`). */
   "expr:moneyOp@body",
-  /** A query `where` testing a column against a list parameter
-   *  (`ids.contains(this.id)`, `src/ir/util/list-membership.ts`). */
-  "expr:listMembership@query",
   /** A query `where` with a leaf the parameters alone decide (`type == null`,
    *  `isParamTerm`, `src/ir/util/param-term.ts`): evaluated per call. */
   "expr:paramTerm@query",
   /** `snapshot(x)` / `changes(a, b)` (`src/ir/plan/snapshot.ts`): an aggregate's
    *  snapshot record and the field-level difference of two. */
   "expr:snapshot@body",
+  /** A paging field in a paged query handler's own record (`query ListBig
+   *  { page: int  pageSize: int }`): it declares the route's paging parameter
+   *  (`pagingControls`, `src/ir/util/paged-run.ts`). */
+  "field:pagingControl@queryRecord",
   /** A command a workflow sends whose handler creates or removes a row behind
    *  the aggregate's own `requires`: the handler, and the route it answers,
    *  run that gate (`callGates` at the `request` door,
