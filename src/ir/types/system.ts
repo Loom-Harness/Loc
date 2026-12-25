@@ -23,9 +23,6 @@ export interface DeclaredSystemIR {
    *  JWT tokens into; `currentUser` references in expression bodies
    *  resolve members against this shape. */
   user?: UserIR;
-  /** The system's role catalogue (`roles { … }`): the roles a principal's
-   *  `role` claim may hold.  Absent when the system declares none. */
-  roles?: RoleDeclIR[];
   /** The declared service principals (`user Janitor { role: janitor }`):
    *  named non-human actors a body runs as through `with currentUser = X`. */
   servicePrincipals?: ServicePrincipalIR[];

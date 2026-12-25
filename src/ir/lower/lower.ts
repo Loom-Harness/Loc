@@ -197,6 +197,7 @@ import type {
   LoweredEnumIR,
   LoweredEventIR,
   LoweredPayloadIR,
+  LoweredSystemIR,
   LoweredValueObjectIR,
 } from "../types/lowered.js";
 import { macroNameOf } from "../types/origin.js";
@@ -1080,7 +1081,7 @@ function lowerSystem(
       }),
     );
   const adapters = members.filter(isAdapter).map((a) => lowerAdapter(a, { locals: new Map() }));
-  const built: DeclaredSystemIR = {
+  const built: LoweredSystemIR = {
     name: sys.name,
     subdomains,
     deployables,
