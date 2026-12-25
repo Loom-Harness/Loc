@@ -1,0 +1,160 @@
+{
+  "title": "one row's audit trail a page at a time: a queryHandler returning `AuditEntry paged` over `X.history(id)`",
+  "doc": "audit",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
+    }
+  },
+  "authzLadder": {
+    "//": [
+      "The pages, and the half of each guard the e2e cannot pose.",
+      "1. THE PAGES.  Five entries, two a page: page 1 and 2 full, page 3 holds the last, page 4 is empty; `total` is 5 on each.",
+      "2. THE READ GATES.  `policy { read AuditEntry requires role == agent }` heads every read of a trail, and `OrderTrail` inherits the gate of `Order` too: 403 for the visitor, on an absent id too, before the row is looked up.",
+      "3. A ROW WITH NO GATE.  Everyone reads a `Slip`, its trail only the agent: 403 for the visitor, and one entry that shows the masked `pin` as recorded for the agent."
+    ],
+    "seed": [
+      {
+        "path": "/api/orders",
+        "body": {
+          "code": "a",
+          "note": "first"
+        }
+      },
+      {
+        "path": "/api/orders/{id}/rename",
+        "body": {
+          "to": "b"
+        }
+      },
+      {
+        "path": "/api/orders/{id}/annotate",
+        "body": {
+          "text": "second"
+        }
+      },
+      {
+        "path": "/api/orders/{id}/rename",
+        "body": {
+          "to": "c"
+        }
+      },
+      {
+        "path": "/api/orders/{id}/rename",
+        "body": {
+          "to": "d"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "page 1 of two entries each",
+        "method": "GET",
+        "path": "/api/orders/{id}/trail?page=1&pageSize=2"
+      },
+      {
+        "label": "page 2 of two entries each",
+        "method": "GET",
+        "path": "/api/orders/{id}/trail?page=2&pageSize=2"
+      },
+      {
+        "label": "page 3 of two entries each",
+        "method": "GET",
+        "path": "/api/orders/{id}/trail?page=3&pageSize=2"
+      },
+      {
+        "label": "page 4 of two entries each",
+        "method": "GET",
+        "path": "/api/orders/{id}/trail?page=4&pageSize=2"
+      },
+      {
+        "label": "the whole trail behind the same gate",
+        "method": "GET",
+        "path": "/api/orders/{id}/history"
+      },
+      {
+        "label": "the list behind the same gate",
+        "method": "GET",
+        "path": "/api/orders"
+      },
+      {
+        "label": "the row's by-id read behind the same gate",
+        "method": "GET",
+        "path": "/api/orders/{id}"
+      },
+      {
+        "label": "an ABSENT row's trail: the gate runs first",
+        "method": "GET",
+        "path": "/api/orders/00000000-0000-0000-0000-000000000000/trail",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "the trail of an ungated row with a masked field",
+        "seed": {
+          "path": "/api/slips",
+          "body": {
+            "label": "ladder",
+            "pin": "0000"
+          }
+        },
+        "method": "GET",
+        "path": "/api/slips/{id}/trail",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "the scaffolded history read of an ungated row",
+        "seed": {
+          "path": "/api/slips",
+          "body": {
+            "label": "ladder",
+            "pin": "0000"
+          }
+        },
+        "method": "GET",
+        "path": "/api/slips/{id}/history",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "authzGate": {
+    "getById GET /api/slips/{id}": "maskIsNotAStatus",
+    "find GET /api/slips": "maskIsNotAStatus",
+    "explicitHandler GET /api/audit_entries": "trailGate",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "find GET /api/audit_entries": "trailGate",
+    "getById GET /api/audit_entries/{id}": "trailGate"
+  }
+}

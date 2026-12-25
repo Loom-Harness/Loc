@@ -7,7 +7,7 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { isChangeAudited } from "../../../src/ir/plan/change-audit.js";
 import type { EnrichedAggregateIR } from "../../../src/ir/types/loom-ir.js";
-import { aggServesHistory, historySource } from "../../../src/ir/util/audit-history.js";
+import { aggServesHistory, maskedHistoryFields } from "../../../src/ir/util/audit-history.js";
 import { parseValid } from "../../_helpers/index.js";
 
 const observer = (event: string, target: string) => `
@@ -55,7 +55,7 @@ describe("isChangeAudited", () => {
     const { agg, payloads } = await order("has crud, is changeAudited");
     expect(isChangeAudited(agg)).toBe(true);
     expect(aggServesHistory(payloads, agg)).toBe(true);
-    expect(historySource(agg)).toBe("audit-entries");
+    expect(maskedHistoryFields(payloads, agg)).toEqual([]);
   });
 
   it("holds for the same three observers written by hand", async () => {

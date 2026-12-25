@@ -21,6 +21,7 @@ import {
   SEND_RESULT_COLUMNS,
   SEND_RESULT_PRIMARY_KEY,
 } from "../ir/plan/effect-key.js";
+import { type FileIndex, fileIndexes } from "../ir/plan/file-columns.js";
 import { keepsHistory } from "../ir/plan/history-tables.js";
 import {
   contextHasOutbox,
@@ -266,6 +267,10 @@ export function schemaFromModule(
   /** Whether the chain's deployable counts `rateLimited` calls
    *  (`keepsRateLimits`): its chain then keeps `_rate_limit`. */
   keepsRateLimitTable = false,
+  /** The indexes behind the lookup of a file's holders in a context's tables
+   *  (`fileIndexes`), answered over the system by `buildMigrations`;
+   *  schema-only callers have none. */
+  fileIndexesOf: (ctx: EnrichedBoundedContextIR) => readonly FileIndex[] = () => [],
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
   const withContext = include !== "runtime";
@@ -550,6 +555,23 @@ export function schemaFromModule(
       return refSchema === undefined ? [] : [{ ...fk, refSchema }];
     });
   }
+  for (const ctx of withContext ? module.contexts : []) {
+    for (const f of fileIndexesOf(ctx)) {
+      const t = tables.find((x) => x.name === f.table && x.schema === f.schema);
+      if (!t)
+        throw new Error(`internal: no table '${f.table}' holds the file column '${f.column}'`);
+      t.indexes.push({
+        name: `${t.name}_${f.column}_file_idx`,
+        table: t.name,
+        columns: [f.column],
+        unique: false,
+        ...(f.events
+          ? { predicate: `"type" IN (${f.events.map((e) => `'${e}'`).join(", ")})` }
+          : {}),
+        using: "gin",
+      });
+    }
+  }
   for (const t of tables) t.indexes = withoutIndexesImpliedByUnique(t.indexes);
   if (withContext) stampDeclarations(module, tables);
   // The snapshot stays alphabetical (a stable, diff-friendly record);
@@ -654,7 +676,7 @@ function withEnumMembers(t: TableShape, enumLookup: EnumLookup): TableShape {
 }
 
 function withoutIndexesImpliedByUnique(indexes: IndexShape[]): IndexShape[] {
-  const key = (i: IndexShape): string => JSON.stringify(i.columns);
+  const key = (i: IndexShape): string => JSON.stringify([i.columns, i.using ?? null]);
   const uniqueKeys = new Set(indexes.filter((i) => i.unique && !i.predicate).map(key));
   if (uniqueKeys.size === 0) return indexes;
   return indexes.filter((i) => i.unique || !!i.predicate || !uniqueKeys.has(key(i)));
@@ -1744,7 +1766,8 @@ function diffTable(
 /** True when a dropped and an added index are the SAME index whose DERIVED name
  *  shifted because a table/column rename this generation changed its stem: same
  *  columns (after mapping the dropped index's columns through the table's
- *  column renames), same uniqueness, same partial-index predicate.  Both indexes belong to one already-paired table, so
+ *  column renames), same uniqueness, same access method, same partial-index
+ *  predicate.  Both indexes belong to one already-paired table, so
  *  the relation is guaranteed identical — only the name needs reconciling, and
  *  the names necessarily differ (or they'd have matched by name and never
  *  entered the drop/add lists).  A genuine drop + unrelated add never collides
@@ -1757,6 +1780,7 @@ function indexRenamed(
 ): boolean {
   if (di.unique !== ai.unique) return false;
   if ((di.predicate ?? "") !== (ai.predicate ?? "")) return false;
+  if (di.using !== ai.using) return false;
   const mapCol = (c: string): string => colRename.get(c) ?? c;
   const dCols = di.columns.map(mapCol);
   if (dCols.length !== ai.columns.length) return false;
@@ -3650,6 +3674,12 @@ export function buildMigrations(
     }
     return schemaOfTable;
   };
+  const fileIndexesOf = (ctx: EnrichedBoundedContextIR): readonly FileIndex[] => {
+    const host = sys.deployables.find((d) => d.name === contextHosts(sys).get(ctx.name));
+    if (!host) return [];
+    const frozen = factsFor(host.platform)?.frozen !== false;
+    return fileIndexes(ctx, { sys: deployableView(sys, host), host, frozen });
+  };
   const baselineOf = new Map<string, SchemaSnapshot | null>();
   const nextOf = new Map<string, SchemaSnapshot>();
   for (const u of chains) {
@@ -3679,6 +3709,7 @@ export function buildMigrations(
         crossContextRefs,
         u.kind === "deployable" && keepsSendResultHost(u.host),
         u.kind === "deployable" && keepsRateLimitHost(u.host),
+        fileIndexesOf,
       ),
     );
   }

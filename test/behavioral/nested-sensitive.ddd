@@ -13,18 +13,18 @@ system NestedSensitive {
       aggregate Org has crud { name: string }
       policy { write Org requires currentUser.role == admin }
 
-      valueObject Home { zip: string  street: string sensitive(pii) }
-      valueObject Contact { city: string  phone: string sensitive(pii)  rank: int sensitive(pii)  home: Home }
+      valueObject Home { zip: string  street: string sensitive(pii) of this }
+      valueObject Contact { city: string  phone: string sensitive(pii) of this  rank: int sensitive(pii) of this  home: Home }
 
       event Moved is tenantOwned { account: Account id  label: string  contact: Contact internal }
 
       aggregate Account is tenantOwned {
         label: string
-        secretRank: int sensitive(pii) mask unless currentUser.role == admin
+        secretRank: int sensitive(pii) of this mask unless currentUser.role == admin
         contact: Contact provenanced mask unless currentUser.role == admin
         others: Contact[] mask unless currentUser.role == admin
         score: int provenanced = 0 mask unless currentUser.role == admin
-        entity Note { text: string  body: string sensitive(pii) mask unless currentUser.role == admin }
+        entity Note { text: string  body: string sensitive(pii) of this mask unless currentUser.role == admin }
         contains notes: Note[]
 
         create(label: string, secretRank: int, contact: Contact)

@@ -73,8 +73,8 @@ function article(word: string): string {
 }
 
 /** `AuditEntry` — the built-in record a history read answers — stands only as a
- *  queryHandler's `AuditEntry[]` return: the one place the read's list reaches
- *  a caller.  No backend stores, accepts or nests one. */
+ *  queryHandler's `AuditEntry paged` or `AuditEntry[]` return: the one place
+ *  the read reaches a caller.  No backend stores, accepts or nests one. */
 export function checkAuditEntryPositions(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!(isTypeRef(node) || isTypeAtom(node))) continue;
@@ -97,12 +97,10 @@ export function checkAuditEntryPositions(model: Model, accept: ValidationAccepto
       );
       continue;
     }
-    const list =
-      node.array &&
-      !node.optional &&
-      node.ctors.length === 0 &&
-      !(isTypeRef(node) && node.alternatives.length > 0);
-    if (!list)
+    const bare = !node.optional && !(isTypeRef(node) && node.alternatives.length > 0);
+    const list = bare && node.array && node.ctors.length === 0;
+    const page = bare && !node.array && node.ctors.length === 1 && node.ctors[0] === "paged";
+    if (!list && !page)
       accept("error", diagMessage("loom.audit-entry-position#list", {}), {
         node,
         code: "loom.audit-entry-position",

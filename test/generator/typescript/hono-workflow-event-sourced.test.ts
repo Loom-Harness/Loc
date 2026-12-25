@@ -48,37 +48,42 @@ describe("hono event-sourced workflows", () => {
     expect(/\.table\("tally",/.test(schema)).toBe(false);
   });
 
-  it("emits the fold helpers (state type, fold, apply, load, append)", async () => {
-    const wf = file(await gen(), "host/workflows.ts");
-    expect(wf).toContain("type TallyState = {");
-    expect(wf).toContain("function applyTally(state: TallyState, ev: Events.DomainEvent): void {");
+  it("emits the fold helpers (state type, fold, apply, load, append) in the instances' store", async () => {
+    const store = file(await gen(), "host/workflows.store.ts");
+    expect(store).toContain("type TallyState = {");
+    expect(store).toContain(
+      "function applyTally(state: TallyState, ev: Events.DomainEvent): void {",
+    );
     // The applier folds against the plain `state` record (not `this._field`).
-    expect(uncheckedInt(wf)).toContain("state.total = state.total + pr.amount;");
-    expect(wf).toContain(
+    expect(uncheckedInt(store)).toContain("state.total = state.total + pr.amount;");
+    expect(store).toContain(
       "function foldTally(key: string, events: Events.DomainEvent[]): TallyState {",
     );
-    expect(wf).toContain("const state: TallyState = { orderId: key as Ids.OrderId, total: 0 };");
-    expect(wf).toContain("async function loadTallyEvents(");
-    expect(wf).toContain("async function appendTallyEvents(");
-    expect(wf).toContain(
+    expect(store).toContain("const state: TallyState = { orderId: key as Ids.OrderId, total: 0 };");
+    expect(store).toContain("async function loadTallyEvents(");
+    expect(store).toContain("async function appendTallyEvents(");
+    expect(store).toContain(
       'const Tally_FOLDED_EVENTS: ReadonlySet<string> = new Set(["PaymentReceived"]);',
     );
     // Reused stream (de)serialisers from the aggregate event store.
-    expect(wf).toContain("function eventToData(ev: Events.DomainEvent)");
-    expect(wf).toContain("function rowToEvent(row: { type: string; data: unknown })");
+    expect(store).toContain("function eventToData(ev: Events.DomainEvent)");
+    expect(store).toContain("function rowToEvent(row: { type: string; data: unknown })");
   });
 
   it("the create starter folds the stream, emits, and appends its own events", async () => {
     const wf = file(await gen(), "host/workflows.ts");
     expect(wf).toContain("export async function tallyStartOrderPlaced(");
     expect(wf).toContain("const key = p.order;");
-    expect(wf).toContain("const history = await loadTallyEvents(db, key as string);");
-    expect(wf).toContain("const state = foldTally(key as string, history);");
+    expect(wf).toContain("const run = openTallyRun(db);");
+    expect(wf).toContain("const stored = await run.load(key as string);");
+    expect(wf).toContain("const state = stored.state;");
     expect(wf).toContain(
       'workflowEvents.push({ type: "PaymentReceived", order: p.order, amount: 0 });',
     );
-    expect(wf).toContain(
-      "await appendTallyEvents(db, key as string, workflowEvents.filter((e) => Tally_FOLDED_EVENTS.has(e.type)));",
+    expect(wf).toContain("await run.append(key as string, workflowEvents);");
+    // The store appends only what the workflow folds.
+    expect(file(await gen(), "host/workflows.store.ts")).toContain(
+      "await appendTallyEvents(conn, key, events.filter((e) => Tally_FOLDED_EVENTS.has(e.type)));",
     );
     expect(wf).toContain("for (const ev of workflowEvents) await events.dispatch(ev);");
   });
@@ -86,7 +91,7 @@ describe("hono event-sourced workflows", () => {
   it("the on-reactor drops + logs when the saga stream is empty", async () => {
     const wf = file(await gen(), "host/workflows.ts");
     expect(wf).toContain("export async function tallyOnPaymentReceived(");
-    expect(wf).toContain("if (history.length === 0) {");
+    expect(wf).toContain("if (!stored.started) {");
     expect(wf).toContain('event: "event_unrouted"');
     // The reactor reads folded state.
     expect(wf).toContain("amount: state.total");
@@ -104,9 +109,9 @@ describe("hono event-sourced workflows", () => {
       "apply(pr: PaymentReceived) { total := total + pr.amount }",
       'apply(pr: PaymentReceived) { total := total + pr.amount\n tags += "x" }',
     );
-    const wf = file(await generateSystemFiles(src), "host/workflows.ts");
-    expect(wf).toContain("  tags: string[];");
-    expect(wf).not.toContain("  tags: string;");
-    expect(wf).toContain('state.tags.push("x");');
+    const store = file(await generateSystemFiles(src), "host/workflows.store.ts");
+    expect(store).toContain("  tags: string[];");
+    expect(store).not.toContain("  tags: string;");
+    expect(store).toContain('state.tags.push("x");');
   });
 });

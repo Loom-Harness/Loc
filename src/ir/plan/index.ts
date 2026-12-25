@@ -208,6 +208,12 @@ export {
   observesAt,
 } from "./observers.js";
 export { lookupOp } from "./operation-lookup.js";
+export {
+  hostedMembershipRole,
+  type OrgAdmission,
+  type OrgAdmissionRule,
+  orgAdmission,
+} from "./org-admission.js";
 export { type CallParameter, callParameters, type PageApiCall, pageCallsOf } from "./page-calls.js";
 export {
   type AdapterSetting,
@@ -344,7 +350,6 @@ export {
   systemTablesOfHost,
 } from "./system-tables.js";
 export { valueObjectBorne, valueObjectParams } from "./value-object-params.js";
-export { answersWireValue } from "./wire-answer.js";
 export {
   type RemoteApiOpRef,
   type ResourceCalls,
