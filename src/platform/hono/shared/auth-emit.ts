@@ -1067,7 +1067,7 @@ import { randomUUID } from "node:crypto";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { matchedRoutes } from "hono/route";
-import { ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
+import { answersToThere, ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
 import { baseLogger } from "${obsModule("log")}";
 import { answerProblem } from "${NODE_MODULES.wire}";
 ${oidc ? "" : `import { MalformedDevClaimsError } from "${authModule("dev-stub")}";\n`}import { principalCopy } from "${authModule("principal-copy")}";
@@ -1533,8 +1533,8 @@ function renderSystemPrincipal(
     "  sendingOrg.set(next, before?.tenant ?? null);",
     "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
     principals.entersTenants
-      ? "  return requestContextStore.run({ ...ctx, currentUser: next, actorId: next.isSystem ? (next.causedBy ?? null) : ctx.actorId }, () => fn(next));"
-      : "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
+      ? "  return requestContextStore.run({ ...ctx, currentUser: next, answersTo: answersToThere(ctx, next), actorId: next.isSystem ? (next.causedBy ?? null) : ctx.actorId }, () => fn(next));"
+      : "  return requestContextStore.run({ ...ctx, currentUser: next, answersTo: answersToThere(ctx, next) }, () => fn(next));",
     "}",
     ...renderRunAsPrincipal(
       user,
@@ -2518,7 +2518,9 @@ function renderRunAsPrincipal(
     '    spanId: "",',
     "    log: baseLogger,",
     "  };",
-    "  return requestContextStore.run({ ...frame, currentUser: next, actorId: id }, () => fn(next));",
+    "  // A refusal in the block is answered to the caller, not to the principal it runs as.",
+    "  const answersTo = ctx?.answersTo ?? [ctx?.currentUser];",
+    "  return requestContextStore.run({ ...frame, currentUser: next, answersTo, actorId: id }, () => fn(next));",
     "}",
     ...(recheck ? renderCauseRecheck(user, registry) : []),
   ];
