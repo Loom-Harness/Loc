@@ -585,8 +585,9 @@ function routeWrites(r: RouteFacts): string[] {
   // handle and the rest inside the transaction.
   const reads =
     opensAt === undefined ? [] : renderBody("db", routeSends(r, false), "    ").slice(0, opensAt);
+  // An `end` body runs whole before its transaction opens.
   const rest = renderBody(
-    handle,
+    writePoint.transaction === "end" ? "db" : handle,
     routeSends(r, writePoint.transaction !== "end"),
     opensAt === undefined ? bodyInd : ind,
   ).slice(reads.length);

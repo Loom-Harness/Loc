@@ -167,7 +167,7 @@ import {
   wireToDomainExpr,
   zodFor,
 } from "./routes-builder.js";
-import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
+import { enumSchemaDecls, valueObjectSchemaDecls, wireSchemaRef } from "./wire-schema-decls.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -414,9 +414,7 @@ export function buildQueryProjectionsFile(
     // computed from a masked field of the source is null for whoever may not
     // see that.
     const joined = nullableSelectFields(p);
-    // A paged route in the api's module declares its rows by it.
-    const shared = pagedReads.has(p.name) ? "export " : "";
-    lines.push(`${shared}const ${queryProjectionRowSchemaName(p)} = z.object({`);
+    lines.push(`export const ${queryProjectionRowSchemaName(p)} = z.object({`);
     for (const f of p.wireShape ?? []) {
       const z = f.source === "id" ? responseKeyZod(f.type) : zodForRow(f.type, enumValues);
       lines.push(`  ${f.name}: ${joined.has(f.name) && !isNullishZod(z) ? nullishZod(z) : z},`);
@@ -2147,7 +2145,7 @@ export function zodForRow(t: TypeIR, enumValues: Map<string, string[]>): string 
       return values.length > 0 ? `z.enum([${lits}])` : "z.string()";
     }
     case "valueobject":
-      return "z.unknown()";
+      return wireSchemaRef(t.name);
     case "entity":
       return "z.unknown()";
     case "array":

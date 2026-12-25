@@ -38,6 +38,7 @@ import { bodyCreatesNeedCurrentUser } from "../../../../ir/util/op-gates.js";
 import { reactorNeedsPrincipal } from "../../../../ir/util/system-principal.js";
 import { commandCreateResult } from "../../../../ir/util/workflow-command-route.js";
 import { facadeCreate } from "../../../../ir/util/workflow-own-state.js";
+import { writeScopeContext } from "../../../../ir/util/write-scope-guards.js";
 import { noticeType } from "../../../../util/read-model-notice.js";
 import { pgIsolationLevel } from "../command-entry.js";
 import type { SendRendering, SendScope, SentRecord } from "../workflow-send-builder.js";
@@ -236,7 +237,7 @@ export function renderOrderKey(key: ListenerOrderKey, paramExprs: Map<string, st
 }
 
 /** What a body that reads repositories tells the expression renderer. */
-type ReadScope = Pick<TsRenderContext, "readRepoArgs" | "queryMethod">;
+type ReadScope = Pick<TsRenderContext, "readRepoArgs" | "queryMethod" | "mayWrite">;
 
 export function renderExprWithParams(
   e: ExprIR,
@@ -268,10 +269,18 @@ export function renderExprWithParams(
  *  A pure service op has no ports, so the resolver returns `[]` and the call
  *  renders byte-identically. */
 export function readScopeOf(ctx: BoundedContextIR, handleOf: RepoHandle = stemHandle): ReadScope {
+  const { narrowed } = writeScopeContext([], ctx);
   return {
     readRepoArgs: (service, op) =>
       serviceOpReadRepos(ctx, service, op).map((p) => handleOf(p.repo)),
     queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
+    mayWrite: ({ aggName, row }) => {
+      const repo = narrowed.get(aggName);
+      if (repo === undefined || row === undefined) return undefined;
+      // `getById` is the load every write goes through; it refuses a row outside
+      // the write scope as absent.
+      return `(await ${handleOf(repo)}.getById(${DOMAIN_NAMES.ts.binding(row)}.id).then(() => true, (err: unknown) => { if (err instanceof ${T.AggregateNotFoundError}) return false; throw err; }))`;
+    },
   };
 }
 

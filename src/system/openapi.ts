@@ -112,6 +112,7 @@ import {
   pagedRunSortColumns,
   pagedRunSortDefault,
   pagesInReadOrder,
+  writtenPageControls,
 } from "../ir/util/paged-run.js";
 import { wholeTableAggregates } from "../ir/util/projection-aggregate.js";
 import { responseWireFor } from "../ir/util/response-wire.js";
@@ -799,6 +800,12 @@ function explicitRoutes(
           ).filter((p) => !ownOrder || (p.name !== "sort" && p.name !== "dir")),
         );
       }
+      const controls = new Set(writtenPageControls(h, ctx).map((c) => c.name));
+      parameters.push(
+        ...pagingParameters({ type: "string", default: "" }, doc.used.live).filter((p) =>
+          controls.has(p.name as string),
+        ),
+      );
       const operation: Schema = { tags: [api.name], operationId: camelId(opHandler(h.name)) };
       if (parameters.length > 0) operation.parameters = parameters;
       const body = paged ? [] : slots.filter((s) => s.source === "body");

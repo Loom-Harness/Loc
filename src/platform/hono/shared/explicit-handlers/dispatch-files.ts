@@ -13,21 +13,19 @@ import {
 import { DB, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
-import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import type { EnrichedBoundedContextIR, QueryHandlerIR } from "../../../../ir/types/loom-ir.js";
 import { enumPool, valueObjectPool } from "../../../../ir/util/reachable-types.js";
 import { blankTsLiterals } from "../../../../util/ts-scan.js";
 import type { SentRecord } from "../workflow-send-builder.js";
 import type { DispatchBlock } from "./dispatch.js";
 import { emitRouteHandler } from "./route.js";
-import type { Handler } from "./shared.js";
+import { type Handler, hasDispatchEntry } from "./shared.js";
 
 /** The handlers of `ctx` a record is dispatched to: the ones whose request
  *  record they are the one catcher of (a paged handler has no dispatch entry). */
 function dispatchedHandlers(ctx: EnrichedBoundedContextIR): Handler[] {
-  return [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].filter(
-    (h) =>
-      !(h.returnType && pagedReturn(h.returnType)) && dispatchedRecord(ctx, h.name) !== undefined,
+  return [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].filter((h) =>
+    hasDispatchEntry(h, ctx),
   );
 }
 

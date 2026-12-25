@@ -156,8 +156,7 @@ export function buildProjectionsFile(
   // claims `(projection, event_id)` in the inbox before it applies.
   const dedupe = foldsDedupe(ctx, receivesDurable);
   const body: string[] = [];
-  const paged = pagedListReads(ctx).projections;
-  for (const p of folded) body.push(...emitResponseSchemas(p, paged.has(p.name)), "");
+  for (const p of folded) body.push(...emitResponseSchemas(p), "");
   for (const p of folded) {
     // A projection with no `on` handler at all keeps its READ surface (the row
     // table and its routes still exist — the model declared them) but emits no
@@ -206,10 +205,9 @@ export function buildProjectionsFile(
 
 /** The response DTO (one row) + its list carrier, over the projection's wire
  *  shape — the correlation field as an id string, then the state properties. */
-function emitResponseSchemas(p: ProjectionIR, paged: boolean): string[] {
+function emitResponseSchemas(p: ProjectionIR): string[] {
   const T = N.type(p.name);
-  // A paged route in the api's module declares its rows by it.
-  const out = [`${paged ? "export " : ""}const ${projectionRowSchemaName(p)} = z.object({`];
+  const out = [`export const ${projectionRowSchemaName(p)} = z.object({`];
   for (const f of p.wireShape ?? []) {
     if (f.source === "id") out.push(`  ${f.name}: ${responseKeyZod(f.type)},`);
     else out.push(`  ${f.name}: ${zodForResponse(f.type, true)},`);

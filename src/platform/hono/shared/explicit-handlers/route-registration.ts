@@ -31,6 +31,7 @@ import type {
 import { bytesType } from "../../../../ir/util/bytes-type.js";
 import { requestRecordFor } from "../../../../ir/util/handler-contracts.js";
 import { bodyCreatesNeedCurrentUser } from "../../../../ir/util/op-gates.js";
+import { writtenPageControls } from "../../../../ir/util/paged-run.js";
 import {
   claimsDerivedCreate,
   type RoutedParamSource,
@@ -44,7 +45,14 @@ import { bodyZod } from "../record-body.js";
 import { serverDefaultCoalesce, wireToDomainExpr } from "../routes-builder.js";
 import { sendsNeedUser } from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
-import { IDENT, type Materialised, pathParamZod, queryParamZod, wireKey } from "./request.js";
+import {
+  IDENT,
+  type Materialised,
+  pageControlZod,
+  pathParamZod,
+  queryParamZod,
+  wireKey,
+} from "./request.js";
 import { type RouteAnswers, routeResponses } from "./route-answers.js";
 import { CURRENT_USER_BIND, type Handler, handlerEntryKey } from "./shared.js";
 
@@ -58,6 +66,9 @@ export interface Slot {
   readonly source: RoutedParamSource;
   readonly wire: string;
   readonly defaulted: boolean;
+  /** A paging control of a hand-written page (`writtenPageControls`): its own
+   *  schema bounds and defaults it. */
+  readonly control?: true;
 }
 
 /** What a route reads off its request. */
@@ -172,6 +183,13 @@ export function bindRouteRequest(at: {
       materialised.push({ kind: "scalar", name: p.name });
     }
   }
+  const controls = writtenPageControls(h, ctx);
+  for (const { name, type } of controls)
+    querySlots.push({ name, type, source: "query", wire: name, defaulted: false, control: true });
+  const paged = materialised.length === 1 ? materialised[0] : undefined;
+  if (paged?.kind === "record")
+    paged.fields.push(...controls.map((c) => ({ field: c.name, type: c.type })));
+  else materialised.push(...controls.map((c) => ({ kind: "scalar" as const, name: c.name })));
   // A parameterless command that takes over the derived create slot answers
   // that route's media-type contract: an optional JSON body, and a foreign
   // Content-Type refused with the declared 415.  Any other parameterless command
@@ -238,7 +256,7 @@ export function routeRegistration(at: {
   }
   if (querySlots.length > 0) {
     reqParts.push(
-      `query: z.object({ ${querySlots.map((s) => `${wireKey(s.wire)}: ${queryParamZod(slotType(s), ctx)}`).join(", ")} })`,
+      `query: z.object({ ${querySlots.map((s) => `${wireKey(s.wire)}: ${s.control ? pageControlZod(s.name) : queryParamZod(slotType(s), ctx)}`).join(", ")} })`,
     );
   }
   if (headerSlots.length > 0) {
@@ -400,8 +418,8 @@ export function requestLocals(at: {
   if (principalAtDoor) out.push(CURRENT_USER_BIND);
   for (const m of materialised) {
     if (m.kind === "scalar") {
-      const p = h.params.find((pp) => pp.name === m.name)!;
-      out.push(`    const ${DOMAIN_NAMES.ts.binding(m.name)} = ${toDomain(m.name, p.type)};`);
+      const { type } = slotOf.get(m.name)!;
+      out.push(`    const ${DOMAIN_NAMES.ts.binding(m.name)} = ${toDomain(m.name, type)};`);
     } else {
       // A merge-patch field the body leaves out stays `undefined`: the
       // handler reads that as "keep the stored value".

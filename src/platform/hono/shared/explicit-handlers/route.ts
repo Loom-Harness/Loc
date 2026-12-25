@@ -28,13 +28,7 @@ import { aggregateWireMasked } from "../../../../ir/plan/mask-points.js";
 import { pageMethodName } from "../../../../ir/plan/query-method.js";
 import { entryLimits } from "../../../../ir/plan/rate-limit.js";
 import { readCall } from "../../../../ir/plan/read-signature.js";
-import {
-  PAGED_DEFAULT_PAGE,
-  PAGED_DEFAULT_PAGE_SIZE,
-  PAGED_MAX_PAGE,
-  PAGED_MAX_PAGE_SIZE,
-  pagedReturn,
-} from "../../../../ir/stdlib/generics.js";
+import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import {
   type ApiIR,
   type EnrichedBoundedContextIR,
@@ -56,12 +50,7 @@ import { type RoutedParamSource, routedParamBindings } from "../../../../ir/util
 import { commandMiddlewareLines } from "../command-entry.js";
 import { answeredPage, answerLines, answerSchema } from "../handler-answer.js";
 import { pagedListCall, pagedListSchema } from "../paged-list-route.js";
-import {
-  requiredParam,
-  SORT_DIR_ZOD,
-  serverDefaultCoalesce,
-  wireToDomainExpr,
-} from "../routes-builder.js";
+import { requiredParam, serverDefaultCoalesce, wireToDomainExpr } from "../routes-builder.js";
 import {
   honoWorkflowStmtTarget,
   renderExprWithParams,
@@ -69,8 +58,9 @@ import {
   takeLine,
 } from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
+import { answerZod } from "./answer-schema.js";
 import { type DispatchBlock, NO_RECORDS } from "./dispatch.js";
-import { pagedQueryParse, pathParamZod, sortZod } from "./request.js";
+import { pageControlZod, pagedQueryParse, pathParamZod, sortZod } from "./request.js";
 import { maskBind, pagedSchema, routedProblemResponseLines } from "./responses.js";
 import { type AnsweredBody, planRouteAnswers } from "./route-answers.js";
 import { routeBody, startBody } from "./route-body.js";
@@ -150,14 +140,12 @@ function emitPagedRunHandler(
       const parse = pagedQueryParse(p.type, ctx);
       return `${p.name}: ${p.default && p.type.kind !== "optional" ? `${parse}.optional()` : requiredParam(parse, p.type)}`;
     }),
-    // Declared upper bounds — see the sibling paged-find schema in
-    // routes-builder.ts (schemathesis F4).
-    `page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE})`,
-    `pageSize: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE_SIZE}).default(${PAGED_DEFAULT_PAGE_SIZE})`,
+    `page: ${pageControlZod("page")}`,
+    `pageSize: ${pageControlZod("pageSize")}`,
     ...(run
       ? [
           `sort: ${sortZod(pagedRunSortColumns(h, ctx))}.default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
-          `dir: ${SORT_DIR_ZOD}`,
+          `dir: ${pageControlZod("dir")}`,
         ]
       : []),
   ];
@@ -169,8 +157,17 @@ function emitPagedRunHandler(
     stream?.kind === "history-let"
       ? ref(tsNamed(NODE_MODULES.entityHistory, HISTORY_PAGE_SCHEMA))
       : undefined;
+  const answered = (): string => {
+    // An event stream's page has its own union, which no module declares.
+    if (stream || !h.returnType) return pagedName ?? "z.unknown()";
+    return answerSchema(pagedName ?? answerZod(h.returnType, ctx), h.returnType, ctx);
+  };
+  const schema =
+    historyPage ??
+    (list && answerSchema(pagedListSchema(list, ctx), h.returnType, ctx)) ??
+    answered();
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (list && answerSchema(pagedListSchema(list, ctx), h.returnType, ctx)) ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()")} } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: ${schema} } } },`,
   );
   out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);

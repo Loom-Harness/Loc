@@ -51,6 +51,7 @@ loom.callable-modifier-not-allowed-here
 loom.can-args
 loom.can-operation
 loom.can-receiver
+loom.can-write-scope
 loom.capability-host-invalid
 loom.capability-shadowed-by-macro
 loom.channel-retention-missing

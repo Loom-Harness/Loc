@@ -246,6 +246,10 @@ const SORTED = [
    *  union-typed value re-dispatched — in one of its arms
    *  (`ReturnVariantIR.arms`, `EntryResultLeaf.nested`). */
   "result:nestedMatch@return",
+  /** A hand-written (`extern`) query handler answering `T paged`: its request
+   *  carries the paging controls (`writtenPageControls`,
+   *  `src/ir/util/paged-run.ts`). */
+  "result:pagedExtern@queryHandler",
   /** A command or query handler, or a workflow `create`, whose answered
    *  `return match { cond => value, …, else => value }` yields different
    *  variants of a `T or E` result: each arm answers its own tag
