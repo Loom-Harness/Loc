@@ -68,5 +68,4 @@ and changes the row.
   would need a proof.
 - *The gate inside `save`.* `save` cannot know which operations ran.
 
-**Enforced by:** `test/generator/typescript/gates-builder.test.ts`, `test/kit/node-row.test.ts`,
-`test/system/gate-undo-census.test.ts`
+**Enforced by:** `test/generator/typescript/gates-builder.test.ts`, `test/kit/node-row.test.ts`, `test/system/gate-undo-census.test.ts`
