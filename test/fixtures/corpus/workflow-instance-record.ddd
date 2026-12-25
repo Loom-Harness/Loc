@@ -20,8 +20,8 @@ system WorkflowInstanceRecord {
       response ShipInstance { order: Order id  crates: int }
       response OrderResponse { code: string }
 
-      command Place { code: string }
-      commandHandler PlaceOrder(p: Place): Order id { let o = Order.create(code: p.code)  return o.id }
+      command CreateOrder { code: string }
+      commandHandler PlaceOrder(p: CreateOrder): Order id { let o = Order.create(code: p.code)  return o.id }
       queryHandler Shipment(order: Order id): ShipInstance { let s = Ship.instance(order)  return s }
       queryHandler Shipments(): ShipInstance paged { let all = Ship.instances()  return all }
       queryHandler Remark(order: Order id): string { let s = Ship.instance(order)  return s.remark }
