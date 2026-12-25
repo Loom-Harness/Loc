@@ -113,7 +113,6 @@ import {
   isApi,
   isApply,
   isAssignOrCallStmt,
-  isAsTenantStmt,
   isAwaitExpr,
   isBinaryChain,
   isBoolLit,
@@ -509,11 +508,6 @@ export class Elaborator {
       } else {
         this.synth(node.value, inner);
       }
-      this.visitBlock(node.body, inner.child());
-      return;
-    }
-    if (isAsTenantStmt(node)) {
-      this.synth(node.row, inner);
       this.visitBlock(node.body, inner.child());
       return;
     }

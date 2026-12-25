@@ -41,7 +41,12 @@ import {
   tpcConcretesOf,
   tphConcretesOf,
 } from "../util/inheritance.js";
-import { composeRowScope, type RowScopePolicy, rowScope } from "../util/row-scope.js";
+import {
+  composeRowScope,
+  type RowScopePolicy,
+  rowScope,
+  splitRowScope,
+} from "../util/row-scope.js";
 import { defaultSortOrder } from "../util/sortable-fields.js";
 import {
   isDenyFilter,
@@ -198,13 +203,17 @@ function filterRestrictions(
   split = false,
 ): ReadRestriction[] {
   const chain = lineage(agg, pool);
-  const composed = policy
-    ? composeRowScope(rowScope(agg, "read", policy.rules, policy.principalIdType))
-    : undefined;
+  const scope = policy && rowScope(agg, "read", policy.rules, policy.principalIdType);
+  const composed = scope && composeRowScope(scope);
   return (agg.contextFilters ?? []).flatMap((stored, i): ReadRestriction[] => {
     const origin = agg.contextFilterOrigins?.[i];
     const tenancy = tenancyStanceOf(origin);
-    const predicate = tenancy && composed ? composed : stored;
+    const predicate =
+      tenancy && composed
+        ? composed
+        : i === agg.reachSlot && scope
+          ? (splitRowScope(scope)?.reach ?? stored)
+          : stored;
     const host = chain.find((a) => (a.contextFilters?.length ?? 0) > i) ?? agg;
     const kind: ReadRestrictionKind = isDenyFilter(predicate)
       ? "deny"

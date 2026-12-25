@@ -93,20 +93,6 @@
     "paramName",
     "stateField"
   ],
-  "aggregates": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "allow": [
     "callArg",
     "enumValue",
@@ -237,20 +223,6 @@
     "paramName",
     "stateField"
   ],
-  "audited": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "auth": [
     "callArg",
     "enumValue",
@@ -266,20 +238,6 @@
     "stateField"
   ],
   "await": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
-  "bind": [
     "callArg",
     "enumValue",
     "fieldName",
@@ -658,20 +616,6 @@
     "paramName",
     "stateField"
   ],
-  "crossTenant": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "dataSources": [
     "callArg",
     "enumValue",
@@ -945,20 +889,6 @@
     "stateField"
   ],
   "eventLog": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
-  "eventSourced": [
     "callArg",
     "enumValue",
     "fieldName",
@@ -1338,20 +1268,6 @@
     "paramName",
     "stateField"
   ],
-  "implements": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "implies": [
     "callArg",
     "enumValue",
@@ -1608,35 +1524,7 @@
     "paramName",
     "stateField"
   ],
-  "layout": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "let": [],
-  "link": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "literal": [
     "callArg",
     "enumValue",
@@ -1680,20 +1568,6 @@
     "stateField"
   ],
   "long": [],
-  "main": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "managed": [
     "callArg",
     "enumValue",
@@ -1723,20 +1597,6 @@
     "stateField"
   ],
   "match": [],
-  "menu": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "migration": [
     "callArg",
     "enumValue",
@@ -1752,20 +1612,6 @@
     "stateField"
   ],
   "mock": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
-  "modules": [
     "callArg",
     "enumValue",
     "fieldName",
@@ -1981,20 +1827,6 @@
     "stateField"
   ],
   "origins": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
-  "overlap": [
     "callArg",
     "enumValue",
     "fieldName",
@@ -2361,20 +2193,6 @@
     "paramName",
     "stateField"
   ],
-  "repository": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "requirement": [
     "callArg",
     "enumValue",
@@ -2407,20 +2225,6 @@
     "stateField"
   ],
   "response": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
-  "retain": [
     "callArg",
     "enumValue",
     "fieldName",
@@ -2520,20 +2324,6 @@
     "stateField"
   ],
   "secret": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
-  "section": [
     "callArg",
     "enumValue",
     "fieldName",
@@ -3187,20 +2977,6 @@
     "paramName",
     "stateField"
   ],
-  "valueobject": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "verifies": [
     "callArg",
     "enumValue",
@@ -3216,20 +2992,6 @@
     "stateField"
   ],
   "version": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
-  "views": [
     "callArg",
     "enumValue",
     "fieldName",
@@ -3274,20 +3036,6 @@
   ],
   "with": [],
   "workflow": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
-  "workflows": [
     "callArg",
     "enumValue",
     "fieldName",

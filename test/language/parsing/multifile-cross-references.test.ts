@@ -435,6 +435,6 @@ describe("a second declaration of a name outside the import closure", () => {
       (n) => isAggregate(n) && n.name === "Org",
     ) as Aggregate;
     // The registry marker the block writes on its registry.
-    expect(registry.members.filter((m) => m.$type === "ImplementsDecl")).toEqual([]);
+    expect(registry.members.filter((m) => m.$type === "AppliedCapability")).toEqual([]);
   });
 });

@@ -114,19 +114,12 @@ export interface ChannelSourceIR {
  *  name of the plain `EventDecl` the timer fires; `context` is the bounded
  *  context that declares it (used to derive the emit/lock owner from the
  *  subdomain's `migrationsOwner`).  `cadence` is discriminated by which of the
- *  grammar's `cron:` / `every:` fields was set.  `timezone` / `overlap` parse
- *  and are carried, but no emitter reads them. */
+ *  grammar's `cron:` / `every:` fields was set. */
 export interface TimerSourceIR {
   name: string;
   event: string;
   context: string;
   cadence: TimerCadenceIR;
-  /** `in: "<tz>"` — inert; carried for future timezone support. */
-  timezone?: string;
-  /** `overlap: allow` — inert; the emitted scheduler always skips on overlap.
-   *  Set only when declared: `loom.reserved-not-emitted` reports a written
-   *  clause, so absence must stay distinct from `false`. */
-  overlap?: boolean;
 }
 
 /** Timer cadence, discriminated by the grammar field that set it.  `cron` is a

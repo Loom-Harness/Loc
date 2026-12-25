@@ -98,7 +98,7 @@ An **advisory** diagnostic — a code in `src/diagnostics/advisory.ts`
 CLI prints the same set under its `Suggestions (N):` heading
 ([`tools.md`](tools.md)).
 
-`GenerateReport` is `ValidateReport` minus `outline`, plus `deployables: GenerateDeployable[]` (`{ name, platform, port? }`). `Outline` is the node address book — `{ systems: OutlineSystem[]; contexts: OutlineContext[] }`, each context listing its aggregates / valueObjects (each an `OutlineDecl` of `{ node, members[] }`) plus workflows / enums / events / repositories, and each system additionally listing its `uis` (an `OutlineDecl` per `ui`, whose members are the pages / components / stores inside it) — the same address space `node` and `ModelPatch.target` use. An address qualifies a node by every named declaration enclosing it, so a page reads `page <Ui>.<Area>.<Page>` and an entity part's field reads `entity <Context>.<Aggregate>.<Part>.<field>`.
+`GenerateReport` is `ValidateReport` minus `outline`, plus `deployables: GenerateDeployable[]` (`{ name, platform, port? }`). `Outline` is the node address book — `{ systems: OutlineSystem[]; contexts: OutlineContext[] }`, each context listing its aggregates / valueObjects (each an `OutlineDecl` of `{ node, members[] }`) plus workflows / enums / events, and each system additionally listing its `uis` (an `OutlineDecl` per `ui`, whose members are the pages / components / stores inside it) — the same address space `node` and `ModelPatch.target` use. An address qualifies a node by every named declaration enclosing it, so a page reads `page <Ui>.<Area>.<Page>` and an entity part's field reads `entity <Context>.<Aggregate>.<Part>.<field>`.
 
 ## Addressing a node (`ModelPatch.target`)
 

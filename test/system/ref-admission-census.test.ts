@@ -68,7 +68,7 @@ const LEGS: readonly { backend: Backend; persistence?: string }[] = [
 const snake = (n: string): string => n.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 const lowerFirst = (n: string): string => n.charAt(0).toLowerCase() + n.slice(1);
 
-/** Each backend's repository file for an aggregate, and the probe it spells. */
+/** Each backend's aggregate, and the probe it spells. */
 const PROBE: Record<Backend, { file: (agg: string) => RegExp; probe: string }> = {
   node: {
     file: (a) => new RegExp(`/${lowerFirst(a)}\\.repository\\.ts$`),
@@ -140,7 +140,7 @@ describe("reference admission census — every admitting save probes", () => {
             const hits = [...files.entries()].filter(([p]) =>
               PROBE[backend].file(agg).test(`/${p}`),
             );
-            expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);
+            expect(hits.length, `${label}: no `).toBe(1);
             expect(hits[0]![1], `${label}: ${agg}'s save does not probe its references`).toContain(
               PROBE[backend].probe,
             );
@@ -224,7 +224,7 @@ describe("reference admission census — a reached foreign reference is probed o
         const files = await generateSystemFiles(corpusSourceFor(fixture, "node", persistence));
         for (const agg of aggs) {
           const hits = [...files.entries()].filter(([p]) => PROBE.node.file(agg).test(`/${p}`));
-          expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);
+          expect(hits.length, `${label}: no `).toBe(1);
           expect(hits[0]![1], `${label}: ${agg}'s save does not ask the port`).toMatch(
             /ReadPort\.(?:admits|exists)\w+\(.*throw danglingReferenceError\(\)/,
           );
@@ -249,7 +249,7 @@ describe("reference admission census — a reached foreign reference is probed o
           );
           for (const agg of aggs) {
             const hits = [...files.entries()].filter(([p]) => PROBE.node.file(agg).test(`/${p}`));
-            expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);
+            expect(hits.length, `${label}: no `).toBe(1);
             expect(hits[0]![1], `${label}: ${agg}'s save does not probe`).toMatch(
               /if \(\w+Ids\.length > 0\) \{/,
             );

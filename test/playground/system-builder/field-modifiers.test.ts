@@ -562,8 +562,8 @@ describe("field modifiers — guards", () => {
     expect(setFieldMask(SRC, "aggregate", "Nope", 0, "true")).toBeNull();
     expect(setFieldAccess(SRC, "aggregate", "Nope", 0, "secret")).toBeNull();
     expect(setFieldSensitivity(SRC, "aggregate", "Nope", 0, ["pii"])).toBeNull();
-    // `repository` is not a Property-bearing kind.
-    expect(setFieldDefault(SRC, "repository", "Order", 0, "1")).toBeNull();
+    // `workflow` is not a Property-bearing kind.
+    expect(setFieldDefault(SRC, "workflow", "Order", 0, "1")).toBeNull();
   });
 });
 
