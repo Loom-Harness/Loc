@@ -1,5 +1,7 @@
 # D-API-TOOLKIT — one transport-neutral toolkit core, thin adapters per surface
 
+**Reference:** none — tooling architecture (the shared toolkit under CLI, LSP, MCP and playground)
+
 **Status:** PINNED.
 
 **Problem.** Loom's structured operations (`validate`, `generate`, `patch`,

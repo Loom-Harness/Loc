@@ -187,7 +187,7 @@ const STORED_EVENT_READERS: Readonly<Record<string, StoredEventReader>> = {
   "src/generator/typescript/event-stream-read.ts": "answers",
   "src/generator/typescript/repository-eventsourced-builder.ts": "folds",
   "src/platform/hono/shared/outbox-store-builder.ts": "delivers",
-  "src/platform/hono/shared/workflow-builder.ts": "delivers",
+  "src/platform/hono/shared/workflow/outbox.ts": "delivers",
   "src/platform/hono/shared/workflow-eventsourced-builder.ts": "folds",
 };
 

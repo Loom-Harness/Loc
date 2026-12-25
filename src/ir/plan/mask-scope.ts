@@ -31,10 +31,10 @@ const hiddenByDeclaration: Hides = (f) => (f.access === "secret" ? NOBODY : f.ma
 
 /** The scope of `ctx`'s bodies.  `forOthers` asks for a value somebody else
  *  reads later: an event's masks count there, where the stream the present
- *  caller reads has them applied already.  A projection's row is redacted only
- *  when it is answered whole, so a column a body takes off it carries its mask
- *  either way.  `hides` follows another property than the mask.  `unwaived`
- *  reads through `exposed(…)`. */
+ *  caller reads has them applied already.  A projection's row and a workflow's
+ *  instance are redacted only when they are answered whole, so a column a body
+ *  takes off one carries its mask either way.  `hides` follows another property
+ *  than the mask.  `unwaived` reads through `exposed(…)`. */
 export function maskScope(
   ctx: BoundedContextIR,
   opts: { forOthers?: true; hides?: Hides; unwaived?: true } = {},
@@ -52,7 +52,7 @@ export function maskScope(
     new Map([...hs].reverse().map((h) => [h.name, h] as const));
   const entities: readonly Holder[] = [...ctx.aggregates, ...parts, ...ctx.valueObjects];
   const written = byName([...entities, ...rows, ...states]);
-  const read = opts.forOthers ? written : byName([...entities, ...projected]);
+  const read = opts.forOthers ? written : byName([...entities, ...projected, ...states]);
   const errors = new Set(ctx.payloads.filter((p) => p.kind === "error").map((p) => p.name));
   const known = new Map<string, Label>();
 

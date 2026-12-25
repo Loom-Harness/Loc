@@ -60,6 +60,7 @@ import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-ga
 import { isGrammarKeyword, isSoftKeyword } from "../../../language/soft-keywords.js";
 import { astProjectionReadShape } from "../../../language/typing/projection-shape.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
+import { instanceRecordName } from "../../../util/instance-record.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { createInputProperties, entityPartNames } from "../../api/index.js";
@@ -773,12 +774,7 @@ export function isCorrelationCandidate(p: Property): boolean {
   );
 }
 
-/** `<W>Instance` — the record a workflow instance is answered as: the
- *  correlation field first, then the other state fields in declaration order
- *  (the instance wire's order). */
-export function instanceRecordName(workflow: string): string {
-  return `${upperFirst(workflow)}Instance`;
-}
+export { instanceRecordName };
 
 /** The fields of `<W>Instance`: the workflow's state fields a read discloses. */
 export function instanceRecordFields(

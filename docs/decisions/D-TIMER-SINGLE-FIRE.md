@@ -1,5 +1,7 @@
 # D-TIMER-SINGLE-FIRE — an `every:` timer fires once per period, claimed through one database row
 
+**Reference:** [ch 13 § `timerSource` — time as an event source](../language-reference/13-workflows.md#timersource--time-as-an-event-source)
+
 **Status:** owner ruling, 2026-11-09.
 
 **Decision.** An `every:` timerSource fires once per period across every

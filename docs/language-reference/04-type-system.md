@@ -6,6 +6,32 @@ Every type position in the language: the eleven primitive scalars (plus the expr
 
 A `TypeRef` is one `BaseType` head atom, followed by zero or more postfix carrier constructors, an optional `[]` array marker, an optional `?` nullable marker, and an optional `or`-union tail — in that fixed order. Carriers and the array/optional markers bind **tighter** than `or` (`string or int paged` ≡ `string or (int paged)`). The head `BaseType` is one of: a `PrimitiveType`, an `X id` (`IdType`), a bare `NamedType` (enum / value object / part; an event or payload only in the transport positions that admit them), or the UI-only `slot` / `action` / capability-only `Self id`. All examples below are generated from one scratch system with a backend deployable per platform; output is excerpted.
 
+## Named types
+
+A bare name in type position resolves to one of these; `X id` is the only way to cross an aggregate boundary.
+
+| A bare name that is… | Means |
+|---|---|
+| an enum | an enum value |
+| a value object | an embedded value, copied by value into the wire shape |
+| an entity part of the *same* aggregate | a child of this aggregate, held as the loaded object |
+| an event or payload record | a wire record, at a transport boundary only ([Where a type form may appear](#where-a-type-form-may-appear)) |
+
+A bare aggregate name is refused with `loom.bare-aggregate-in-type`, and a part declared in another aggregate does not resolve:
+
+```ddd
+aggregate Cust is optimisticallyConcurrent { name: string }
+aggregate A is optimisticallyConcurrent { entity L { x: string }  contains ls: L[] }
+aggregate B is optimisticallyConcurrent {
+  c: Cust       // error: write 'Cust id'
+  l: L          // error: Unknown type 'L'
+}
+```
+
+A handler that an `api` routes takes no event: a route would let any caller forge one (`loom.route-param-undecodable`). React to an event in a [workflow](13-workflows.md) instead.
+
+`T[]` is a collection and `T?` an optional value, written in that order: `T[]?` is an optional collection and `int?[]` is a parse error. `Self id` stands for the host aggregate's id inside a `capability` body ([Capabilities](11-capabilities-filters-stamps.md#self-id--self-reference-inside-a-capability)).
+
 ## Every value has a type
 
 Every expression a target generates has a type the model fixes: a declared field, parameter or result, a literal, or a rule the language derives from those (`a.total * 2`, `SalesApi.getOrderById(id: o.id).code`). An expression with no such type refuses the model with `loom.unresolved-type`, naming the expression and why; no target ever receives a guessed type.
@@ -56,7 +82,7 @@ CREATE TABLE "orders"."orders" (
   "placed_at" TIMESTAMP WITH TIME ZONE NOT NULL,
   "external_id" UUID NOT NULL,
   "meta" JSONB NOT NULL,
-  "version" INTEGER NOT NULL DEFAULT 1,        -- implicit optimistic-concurrency counter
+  "row_version" INTEGER NOT NULL DEFAULT 1,    -- from `is optimisticallyConcurrent`
   PRIMARY KEY ("id")
 );
 ```
@@ -132,7 +158,7 @@ field :meta,        :map
 ```
 ::: end
 
-`json` is an **opaque blob** — `JSONB` in SQL, never structurally expanded (`z.unknown()` / `JsonElement` / `JsonNode` / `object` / `:map`).
+`json` is an **opaque blob** — `JSONB` in SQL, never structurally expanded (`z.unknown()` / `JsonElement` / `JsonNode` / `object` / `:map`). In the OpenAPI document it is the unconstrained schema `{}`, a leaf that is never expanded or diffed. Use a `valueObject` when the shape is known.
 
 ### Numeric representation rules
 
@@ -184,9 +210,31 @@ follow-up if the ceiling ever pinches.
 
 **Widening.** `int → long → decimal` is implicit (`isAssignable` in `type-system.ts`); `money` is a closed type that never joins the chain. Integral division widens to `decimal` (`5 / 2` is `2.5` on every backend, so `derived half: int = a / b` is a type error — declare it `decimal` or use `a.divTrunc(b)`); `+ - * %` stay int-preserving. Money arithmetic admits only `money ± money`, `money × {int|long|decimal}` (commutative) and `money ÷ {int|long|decimal}` — `total + rate` with `rate: decimal` is rejected (*Allowed for money: money ± money, money × {int|long|decimal}, money ÷ {int|long|decimal}*). Bare numeric literals promote to the typed position they sit in (`subtotal >= 0` with `subtotal: money`). The operator surface is [Expressions](05-expressions.md#arithmetic--widening).
 
+### `datetime` on the wire
+
+A `datetime` is ISO-8601 UTC with `Z`, at most three fractional digits, and no fraction on a whole second: `2026-01-01T10:00:00Z`, `2026-01-01T10:00:00.120Z`.
+
+```ts
+// node — <context>/order.wire.ts
+placedAt: (order.placedAt as Date).toISOString().replace(/\.000Z$/, "Z"),
+```
+
 ## `money` — precise column, string on the wire
 
-`money` is **not** `decimal`. It is a distinct primitive with two guarantees: the **column is `DECIMAL(19, 4)`** (`MONEY_WIRE_SCALE`, `src/generator/money-scale.ts`), and the **wire representation is a string at a fixed scale of 4** (`"12.5"`, `"12.50"` and `"12"` all read back as `"12.5000"`, quantized half-even, so `0.12345` reads back as `"0.1234"` and `0.12355` as `"0.1236"`; `round` on `money` and `decimal` is half-even on the exact value on every backend) — never a float, so no JSON-number rounding can corrupt an amount in transit. The matching literal form is `money("10.50")` (a `STRING` argument, never a `DECIMAL`); see [Lexical structure](01-lexical-structure.md). `money` carries no currency dimension; pair it with a `Currency` enum in a value object when you need one.
+`money` is **not** `decimal`. It is a distinct primitive with two guarantees: the **column is `DECIMAL(19, 4)`** (`MONEY_WIRE_SCALE`, `src/generator/money-scale.ts`), and the **wire representation is a string at a fixed scale of 4** (`"12.5"`, `"12.50"` and `"12"` all read back as `"12.5000"`, quantized half-even, so `0.12345` reads back as `"0.1234"` and `0.12355` as `"0.1236"`; `round` on `money` and `decimal` is half-even on the exact value on every backend) — never a float, so no JSON-number rounding can corrupt an amount in transit. The matching literal form is `money("10.50")` (a `STRING` argument, never a `DECIMAL`); see [Lexical structure](01-lexical-structure.md). `money` carries no currency. An amount with its currency is the built-in `Money` value object (`{ amount: money, currency: Currency }`, an ISO 4217 enum; both names are reserved) — see its [operators](05-expressions.md#money-and-currency--operators).
+
+```ddd
+aggregate Invoice {
+  total: Money
+}
+```
+
+```sql
+"total_amount" NUMERIC(19,4) NOT NULL,
+"total_currency" TEXT NOT NULL,     -- plus a CHECK over the ISO 4217 codes
+```
+
+On the wire a `Money` is `{ "amount": "12.5000", "currency": "EUR" }`.
 
 ```ddd
 aggregate Order is optimisticallyConcurrent {
@@ -428,6 +476,8 @@ def overdue(self) -> bool:
 
 `File` is a primitive modelled on `json`: a JSONB-backed, wire-only value with no expression semantics, whose wire shape is the fixed record `FileRef = { url, key, contentType, size }`. The bytes live in an object store — a deployable hosting a `File`-bearing aggregate must bind a `kind: objectStore` dataSource (`storage blobs { type: localDisk }` or `s3`), else `loom.file-field-needs-object-storage`. Every backend then serves `POST /files` (multipart → `FileRef`) and `GET /files/{key}`; the page-side `FileUpload` / `FileLink` primitives are in [UI walker primitives](16-ui-walker-primitives.md).
 
+An upload must be put on a row within 24 hours; after that the save is refused with a field error that asks for a new upload. An upload no row holds is deleted once it is 48 hours old ([the exact rules](../resources.md#how-long-an-unused-upload-is-kept)).
+
 ```ddd
 aggregate Order is optimisticallyConcurrent {
   reference: string
@@ -504,7 +554,7 @@ export async function measureAttachmentImpl(request: { blob: Uint8Array }, ctx: 
 
 ## `X id` — cross-aggregate references
 
-A reference to another aggregate is spelled `Target id` (`IdType`), never the bare aggregate name. The structural validator rejects a bare cross-aggregate type with `loom.bare-aggregate-in-type` (*References across aggregate boundaries need an id link — write 'Customer id' (or 'Customer id[]' for many-to-many)*) — a bare `NamedType` resolves only to enums, value objects, and entity parts in the *same* aggregate. `X id` lowers to the target's primary-key value type (always `guid`) and produces a real foreign key, an index, and, on the typed backends, a strongly-typed id wrapper.
+A reference to another aggregate is spelled `Target id` (`IdType`), never the bare aggregate name. The structural validator rejects a bare cross-aggregate type with `loom.bare-aggregate-in-type` (*References across aggregate boundaries need an id link — write 'Customer id' (or 'Customer id[]' for many-to-many)*) — a bare `NamedType` resolves only to enums, value objects, and entity parts in the *same* aggregate. Only stored and wire positions are refused: a `domainService` operation's parameters and return may name an aggregate. `X id` lowers to the target's primary-key value type (always `guid`) and produces a real foreign key, an index, and, on the typed backends, a strongly-typed id wrapper.
 
 Because of that wrapper, an `X id` value is not a `guid`: passing one where a `guid` (or a `Speciality id[]` where a `guid[]`) is declared — a call argument, a domain-service argument, a `create` field — is an error (`loom.call-arg-type`, `loom.create-field-id-target`). Declare the parameter or field as the id type it holds — below, `has: Speciality id[]` instead of `guid[]`:
 
@@ -639,7 +689,24 @@ field :tags, {:array, :string}        # migration: add :tags, {:array, :text}, n
 ```
 ::: end
 
-An array of **references** — `X id[]` — is different: enrichment derives a join-table association for it rather than an inline array column. See [`../payloads.md`](../payloads.md) and the association derivation in enrichment (phase ⑥). A `contains … : Part[]` is a child table, not an array ([Domain modeling](03-domain-modeling.md#entity-parts--contains)).
+An array of **references** — `X id[]` — is a many-to-many relation with **set** semantics, stored in a join table with primary key `(owner_id, target_id)`: a target appears at most once per owner, no position is stored, every backend reads the list sorted by target id, and `+=` lands where its id sorts. If position matters, model a child entity with an ordinal field.
+
+```ddd
+aggregate Trainer {
+  party: Pokemon id[]
+  operation addToParty(pokemon: Pokemon id) {
+    precondition party.count < 6
+    party += pokemon
+  }
+}
+```
+
+```ts
+// node — the join table is keyed on (trainer_id, pokemon_id); the repository reads
+.orderBy(schema.trainerParty.pokemonId)
+// and inserts with onConflictDoNothing
+```
+ A `contains … : Part[]` is a child table, not an array ([Domain modeling](03-domain-modeling.md#entity-parts--contains)).
 
 ### Where a collection of references or value objects can live
 
