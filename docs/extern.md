@@ -531,6 +531,9 @@ get-quote-handler-impl.ts: error TS2339: Property 'work' does not exist on type 
 get-quote-handler-impl.ts: error TS2339: Property 'save' does not exist on type 'OrderRepositoryPort'.
 ```
 
+`ctx.repositories` is all a hand-written body reads from. A projection's rows or a
+workflow's instances are read by a handler written in the model.
+
 To adapt a body written before this:
 
 ```ts
