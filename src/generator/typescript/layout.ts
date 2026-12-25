@@ -344,7 +344,10 @@ export const contextLayoutAdapter = {
 //       the class / repository module of an aggregate or entity part, in
 //       the context declaring it.
 //   `~@resource/<name>`
-//       the client module of a resource, one per kind of storage.
+//       the module holding a resource's client helpers (`<name>$<verb>`).  The
+//       helpers of every resource kept in one type of storage share a module,
+//       `platform/resources/<storage type>`; `storageOf` answers the type.  A
+//       name no resource has stops generation: no import is written for it.
 //   `~@history-store/<Context>`, `~@dispatch/<Context>`, `~@bus/<Context>`
 //       a context's history store, command dispatch and bus.
 // ---------------------------------------------------------------------------
