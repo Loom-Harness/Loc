@@ -83,7 +83,7 @@ export function principalScope<User extends object>(
   tenant: string | null,
   enteredFrom?: string | null,
 ): PrincipalScope<User> {
-  return { kind: "principal", user: frozen(user), tenant, enteredFrom } as PrincipalScope<User>;
+  return Object.freeze({ kind: "principal", user: frozen(user), tenant, enteredFrom }) as PrincipalScope<User>;
 }
 
 export function reactionScope<User extends object>(
@@ -92,17 +92,17 @@ export function reactionScope<User extends object>(
   why: string,
   enteredFrom?: string | null,
 ): ReactionScope<User> {
-  return { kind: "reaction", user: frozen(user), tenant, why, enteredFrom } as ReactionScope<User>;
+  return Object.freeze({ kind: "reaction", user: frozen(user), tenant, why, enteredFrom }) as ReactionScope<User>;
 }
 
 export function anonymousScope(): AnonymousScope {
-  return { kind: "anonymous" } as AnonymousScope;
+  return Object.freeze({ kind: "anonymous" }) as AnonymousScope;
 }
 
 export function tenantScope(tenant: string, why: string): TenantScope {
-  return { kind: "tenant", tenant, why } as TenantScope;
+  return Object.freeze({ kind: "tenant", tenant, why }) as TenantScope;
 }
 
 export function systemScope(why: string): SystemScope {
-  return { kind: "system", why } as SystemScope;
+  return Object.freeze({ kind: "system", why }) as SystemScope;
 }

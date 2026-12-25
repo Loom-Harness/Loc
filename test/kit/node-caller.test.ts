@@ -1,6 +1,14 @@
 // A caller is who the entry said for as long as its work lasts (`kit/node/platform/store`).
 import { describe, expect, it } from "vitest";
-import { principalScope, reactionScope } from "~/platform/store";
+import {
+  anonymousScope,
+  type Db,
+  principalScope,
+  reactionScope,
+  systemScope,
+  tenantScope,
+} from "~/platform/store";
+import { type Delivery, unboundedWork, type Work, withWork } from "~/platform/work";
 
 class Amount {
   value = 1;
@@ -38,5 +46,44 @@ describe("the user of a caller", () => {
     const held = principalScope(user(), "acme").user;
     held.limit.value = 2;
     expect(held.limit.value).toBe(2);
+  });
+});
+
+describe("the caller", () => {
+  it.each([
+    ["a principal", principalScope(user(), "acme")],
+    ["a reaction", reactionScope(user(), "acme", "a test")],
+    ["nobody", anonymousScope()],
+    ["one tenant", tenantScope("acme", "a test")],
+    ["the system", systemScope("a test")],
+  ])("cannot be changed: %s", (_, caller) => {
+    const cast = caller as unknown as Record<string, unknown>;
+    for (const member of ["tenant", "user", "kind"])
+      expect(() => {
+        cast[member] = "globex";
+      }, member).toThrow(TypeError);
+  });
+
+  // Code that was handed a `work` may cast it.
+  const replace = (work: Work<unknown>) => {
+    const cast = work as unknown as { caller: unknown };
+    expect(() => {
+      cast.caller = principalScope({ id: "eve" }, "globex");
+    }).toThrow(TypeError);
+    expect(() => Object.defineProperty(cast, "caller", { value: null })).toThrow(TypeError);
+  };
+  const db = {} as Db;
+  const quiet = {} as Delivery;
+
+  it("cannot be replaced on a work, nor on one opened from it", async () => {
+    const ann = principalScope(user(), "acme");
+    await withWork(db, ann, quiet, async (work) => {
+      replace(work);
+      replace(work.as(ann));
+      expect(work.caller).toBe(ann);
+    });
+    const bridge = unboundedWork(db, () => ann, quiet);
+    replace(bridge);
+    expect(bridge.caller).toBe(ann);
   });
 });
