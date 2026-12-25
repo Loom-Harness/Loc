@@ -16,7 +16,7 @@ import type {
   RouteIR,
   TypeIR,
 } from "../types/loom-ir.js";
-import { pagesInReadOrder } from "./paged-run.js";
+import { pagesInReadOrder, writtenPageControls } from "./paged-run.js";
 import { type RoutedParamSource, routedPagedRun, routedParamBindings } from "./routed-handler.js";
 
 /** One slot a route parses from the request. */
@@ -57,14 +57,18 @@ export interface ResolvedRouteOperation {
  *  instances and a projection's rows page in the order of their read).  All optional, as the route defaults them. */
 function pageControls(
   h: CommandHandlerIR | QueryHandlerIR,
+  ctx: BoundedContextIR,
 ): { name: string; type: TypeIR; location: "query"; wire: string }[] {
-  if (!routedPagedRun(h)) return [];
   const control = (name: string, of: "int" | "string") => ({
     name,
     type: { kind: "optional", inner: { kind: "primitive", name: of } } as TypeIR,
     location: "query" as const,
     wire: name,
   });
+  if (!routedPagedRun(h))
+    return writtenPageControls(h, ctx).map((c) =>
+      control(c.name, c.type.kind === "primitive" && c.type.name === "int" ? "int" : "string"),
+    );
   return [
     control("page", "int"),
     control("pageSize", "int"),
@@ -137,16 +141,19 @@ export function pageRouteOperationsOf(
   routes: readonly RouteIR[],
   contexts: readonly BoundedContextIR[],
 ): RouteOperation[] {
-  const handlers = new Map(
-    resolvedRouteOperations(routes, contexts).map((r) => [r.operation.id, r.routed.handler]),
+  const resolved = new Map(
+    resolvedRouteOperations(routes, contexts).map((r) => [r.operation.id, r]),
   );
   return routeOperationsOf(routes, contexts).map((operation) => {
-    const h = handlers.get(operation.id);
-    if (!h) return operation;
+    const at = resolved.get(operation.id);
+    if (!at) return operation;
     const own = new Set(operation.params.map((p) => p.name));
     return {
       ...operation,
-      params: [...operation.params, ...pageControls(h).filter((c) => !own.has(c.name))],
+      params: [
+        ...operation.params,
+        ...pageControls(at.routed.handler, at.context).filter((c) => !own.has(c.name)),
+      ],
     };
   });
 }

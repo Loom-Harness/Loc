@@ -25,13 +25,7 @@ import {
   pagedRunReadTakesCurrentUser,
   pagedRunUsesCurrentUser,
 } from "../../../../ir/plan/read-principal.js";
-import {
-  PAGED_DEFAULT_PAGE,
-  PAGED_DEFAULT_PAGE_SIZE,
-  PAGED_MAX_PAGE,
-  PAGED_MAX_PAGE_SIZE,
-  pagedReturn,
-} from "../../../../ir/stdlib/generics.js";
+import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import type { ApiIR, EnrichedBoundedContextIR, RouteIR } from "../../../../ir/types/loom-ir.js";
 import {
   pagedRowRead,
@@ -49,15 +43,15 @@ import { answeredPage, answerLines, answerSchema } from "../handler-answer.js";
 import { pagedListCall, pagedListSchema } from "../paged-list-route.js";
 import {
   requiredParam,
-  SORT_DIR_ZOD,
   serverDefaultCoalesce,
   wireToDomainExpr,
   zodFor,
 } from "../routes-builder.js";
 import { honoWorkflowStmtTarget, renderExprWithParams, takeLine } from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
+import { answerZod } from "./answer-schema.js";
 import { type DispatchBlock, NO_RECORDS } from "./dispatch.js";
-import { pathParamZod, sortZod } from "./request.js";
+import { pageControlZod, pathParamZod, sortZod } from "./request.js";
 import { entityPagedReturn, maskBind, routedProblemResponseLines } from "./responses.js";
 import { type AnsweredBody, planRouteAnswers } from "./route-answers.js";
 import { routeBody, startBody } from "./route-body.js";
@@ -120,14 +114,12 @@ function emitPagedRunHandler(
       const parse = zodFor(p.type, "query");
       return `${p.name}: ${p.default && p.type.kind !== "optional" ? `${parse}.optional()` : requiredParam(parse, p.type)}`;
     }),
-    // Declared upper bounds — see the sibling paged-find schema in
-    // routes-builder.ts (schemathesis F4).
-    `page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE})`,
-    `pageSize: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE_SIZE}).default(${PAGED_DEFAULT_PAGE_SIZE})`,
+    `page: ${pageControlZod("page")}`,
+    `pageSize: ${pageControlZod("pageSize")}`,
     ...(run
       ? [
           `sort: ${sortZod(pagedRunSortColumns(h, ctx))}.default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
-          `dir: ${SORT_DIR_ZOD}`,
+          `dir: ${pageControlZod("dir")}`,
         ]
       : []),
   ];
@@ -135,12 +127,14 @@ function emitPagedRunHandler(
   out.push(`    request: { ${reqParts.join(", ")} },`);
   out.push(`    responses: {`);
   const pagedName = entityPagedReturn(h, ctx)?.name;
+  // An event stream's page has its own union, which no module declares.
+  const loose = stream?.kind === "event-stream-let";
   const historyPage =
     stream?.kind === "history-let"
       ? ref(tsNamed(NODE_MODULES.entityHistory, HISTORY_PAGE_SCHEMA))
       : undefined;
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (list && pagedListSchema(list, h.returnType, ctx)) ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()")} } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (list && pagedListSchema(list, h.returnType, ctx)) ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : loose || !h.returnType ? "z.unknown()" : answerZod(h.returnType, ctx))} } } },`,
   );
   out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);

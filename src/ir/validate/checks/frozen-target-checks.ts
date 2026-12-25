@@ -1140,6 +1140,16 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "result:pagedExtern@queryHandler": {
+    label: "a hand-written (`extern`) query handler that answers a page",
+    backend: (ctx) =>
+      (ctx.queryHandlers ?? [])
+        .filter((h) => h.extern && h.returnType && pagedReturn(h.returnType))
+        .map((h) => ({
+          what: `extern handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+  },
   "result:perArmMatch@entry": {
     label: "an answered `match` whose arms yield different variants of a `T or E` result",
     backend: (ctx) => [

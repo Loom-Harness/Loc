@@ -199,7 +199,7 @@ export function buildProjectionsFile(
  *  shape — the correlation field as an id string, then the state properties. */
 function emitResponseSchemas(p: ProjectionIR): string[] {
   const T = N.type(p.name);
-  const out = [`const ${T}Response = z.object({`];
+  const out = [`export const ${T}Response = z.object({`];
   for (const f of p.wireShape ?? []) {
     if (f.source === "id") out.push(`  ${f.name}: z.string(),`);
     else out.push(`  ${f.name}: ${zodForResponse(f.type, true)},`);

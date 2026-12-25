@@ -21,6 +21,7 @@ import { eachBody } from "../../util/bodies.js";
 import { canonicalDestroy } from "../../util/canonical-lifecycle.js";
 import { findWorkflowBySlug } from "../../util/e2e-workflow-accessor.js";
 import { requestRecordFor } from "../../util/handler-contracts.js";
+import { writtenPageControls } from "../../util/paged-run.js";
 import { apisServedBy, resolveRoutedHandler } from "../../util/routed-handler.js";
 import { walkTestStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -162,7 +163,9 @@ function checkRoutedRecords(
     const record = requestRecordFor(b.param.type, routed.context);
     const sent = call.args[i];
     if (!record || sent?.kind !== "object") continue;
-    const known = record.fields.map((f) => f.name);
+    const known = [...record.fields, ...writtenPageControls(routed.handler, routed.context)].map(
+      (f) => f.name,
+    );
     const unknown = sent.fields.filter((f) => !known.includes(f.name));
     for (const f of unknown)
       diags.push({

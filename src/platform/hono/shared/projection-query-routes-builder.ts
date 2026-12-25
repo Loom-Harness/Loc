@@ -133,7 +133,7 @@ import { API_BASE_PATH } from "../../../util/api-base.js";
 import { snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { requiredParam, wireToDomainExpr, zodFor } from "./routes-builder.js";
-import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
+import { enumSchemaDecls, valueObjectSchemaDecls, wireSchemaRef } from "./wire-schema-decls.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -376,7 +376,7 @@ export function buildQueryProjectionsFile(
     // A column read through a join answers null when the joined row is absent
     // or its field is hidden from the caller (`joinAbsentGuard`).
     const joined = joinReadFieldNames(p);
-    lines.push(`const ${T}Row = z.object({`);
+    lines.push(`export const ${T}Row = z.object({`);
     for (const f of p.wireShape ?? []) {
       const z = f.source === "id" ? "z.string()" : zodForRow(f.type, enumValues);
       lines.push(`  ${f.name}: ${joined.has(f.name) && !isNullishZod(z) ? nullishZod(z) : z},`);
@@ -1936,7 +1936,7 @@ export function zodForRow(t: TypeIR, enumValues: Map<string, string[]>): string 
       return values.length > 0 ? `z.enum([${lits}])` : "z.string()";
     }
     case "valueobject":
-      return "z.unknown()";
+      return wireSchemaRef(t.name);
     case "entity":
       return "z.unknown()";
     case "array":

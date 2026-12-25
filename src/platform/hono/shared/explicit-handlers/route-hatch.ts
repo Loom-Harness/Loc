@@ -28,7 +28,13 @@ import type { Materialised } from "./request.js";
 import { maskBind } from "./responses.js";
 import { type AnsweredBody, exitLines, type RouteAnswers } from "./route-answers.js";
 import type { RequestLocals } from "./route-registration.js";
-import { CURRENT_USER_BIND, externImplRef, type Handler, handlerKebab } from "./shared.js";
+import {
+  CURRENT_USER_BIND,
+  externImplRef,
+  type Handler,
+  handlerKebab,
+  hasDispatchEntry,
+} from "./shared.js";
 
 /** An extern handler's route body: no DSL body — no workflow statements.  The
  *  generated wrapper (`handlerHatch`: gates, unit of work, call, commit, events)
@@ -53,7 +59,7 @@ export function hatchBody(at: {
   const only = materialised.length === 1 ? materialised[0] : undefined;
   const record = only?.kind === "record" ? h.params[0]!.type : undefined;
   const dispatched =
-    hatch.record !== undefined && only?.kind === "record" && record?.kind === "entity";
+    hasDispatchEntry(h, ctx) && only?.kind === "record" && record?.kind === "entity";
   const declaredErrors = hatchDeclaredErrors(hatch);
   const contractType = (name: string): string =>
     refType(tsNamed(contextModules(ctx.name).handlerContract(handlerKebab(h.name)), name));

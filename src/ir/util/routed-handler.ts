@@ -54,6 +54,7 @@ import { aggregateSegment, explicitRouteSlot, routeSlot } from "./api-surface.js
 import { bytesType } from "./bytes-type.js";
 import { emitsRestCreate } from "./canonical-lifecycle.js";
 import { requestRecordFor, routedAbsenceAnswers404 } from "./handler-contracts.js";
+import { writtenPageControls } from "./paged-run.js";
 import { routePathTokens } from "./route-path.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
 import { walkWorkflowStmtsDeep } from "./walk.js";
@@ -425,7 +426,7 @@ export function routedErrorStatuses(
   const paged = routedPagedRun(h);
   const slots = routedRequestSlots(route, h, ctx);
   const hasBody = routeReadsBody(route, h, ctx);
-  const validates = paged || slots.length > 0;
+  const validates = paged || slots.length > 0 || writtenPageControls(h, ctx).length > 0;
   const isQuery = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR);
   const answers = bodyAnswers(h, ctx);
   const routed = routeHandler(route, ctx);

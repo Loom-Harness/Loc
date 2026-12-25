@@ -84,14 +84,10 @@ import { wholeRecord } from "../../../ir/util/request-record.js";
 import { routedParamSource } from "../../../ir/util/routed-handler.js";
 import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
+import { answeredEntities } from "./explicit-handlers/answer-schema.js";
 import type { DispatchBlock } from "./explicit-handlers/dispatch.js";
 import { handlerBodyImports } from "./explicit-handlers/dispatch-files.js";
-import {
-  declaredAnswer,
-  entityPagedReturn,
-  responseEntityOwners,
-  returnEntity,
-} from "./explicit-handlers/responses.js";
+import { entityPagedReturn, responseEntityOwners } from "./explicit-handlers/responses.js";
 import { emitRouteHandler } from "./explicit-handlers/route.js";
 import type { CacheHost } from "./explicit-handlers/shared.js";
 import { answeredFieldTypes } from "./handler-answer.js";
@@ -240,14 +236,11 @@ export function buildExplicitRoutesFile(
         );
       }
     }
-    if (!h.extern && !(h.returnType && pagedReturn(h.returnType))) {
-      const ent = returnEntity(h, ctx);
-      if (ent && !ent.isCollection) {
-        responseImports.set(ent.respName, `${routesModule(ent.agg)}`);
-      }
+    if (h.returnType) {
+      for (const o of answeredEntities(h.returnType, ctx))
+        responseImports.set(`${o.entity}Response`, routesModule(o.agg));
+      bodySchemaSeeds.push(...answeredFieldTypes(h.returnType, ctx));
     }
-    const answer = declaredAnswer(h, ctx);
-    if (answer?.ts === "never") bodySchemaSeeds.push(...answeredFieldTypes(h.returnType!, ctx));
     // An expected-failure result's OpenAPI split: the success arms and each
     // error arm's problem body, declared once per file.
     if (h.returnType?.kind === "union" && entryResult(h)) {
