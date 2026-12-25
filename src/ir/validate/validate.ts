@@ -393,7 +393,7 @@ function validateLoomModelIn(
     // `targets:`, so a ui whose api handles fan out across several is refused
     // rather than emitted half-wired.
     // …and a page reading an aggregate the `targets:` backend does not serve
-    // (typically a `scaffold(subdomains: …)` selecting an unserved subdomain)
+    // (typically a `pages(of: …)` selecting an unserved subdomain)
     // is refused here rather than failing on a generated page.
     validateUiReadsServed(sys, diags);
     validatePageCalls(sys, diags);

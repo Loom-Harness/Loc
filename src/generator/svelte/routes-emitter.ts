@@ -240,7 +240,7 @@ export function emitSveltePagesForUi(ui: UiIR, ctx: SveltePageEmitContext): Map<
   // `app-shell.ts`'s `userHasRootRoute`.  SvelteKit could not honour it at all:
   // both pages compute the same route DIRECTORY, so the emitter threw, on a
   // model that validates clean and generates correctly on React.  Measured on
-  // this tree before this arm (a `with scaffold(...)` ui plus
+  // this tree before this arm (a `has pages(…)` ui plus
   // `page Dashboard { route: "/" }`):
   //
   //   svelte   Error: svelte pages 'Dashboard' and 'Home' both emit to

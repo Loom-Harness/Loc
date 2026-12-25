@@ -41,15 +41,6 @@ language Domain { term Order { plural: Orders } term Note { plural: Notes } }
 
 const PAGES = "ui Web has pages(of: [SalesApi]), home { framework: react }";
 
-/** A Vue ui over the same backend, beside the React one. */
-const withFrozenUi = (src: string): string =>
-  src.replace(
-    "  deployable fe",
-    `  ui Old { framework: vue page P { route: "/" body: Text { "x" } } }
-  deployable old { platform: web, design: shadcnVue, targets: svc, ui: Old, port: 3002 }
-  deployable fe`,
-  );
-
 const pagesOf = (files: Map<string, string>): Map<string, string> =>
   new Map([...files].filter(([path]) => path.startsWith("fe/src/pages/")));
 
@@ -205,9 +196,10 @@ describe("pages(of: [Api])", () => {
 });
 
 describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
-  const audited = system(PAGES)
-    .replace("context Ordering has handlers {", "context Ordering has handlers {")
-    .replace("aggregate Order has crud {", "aggregate Order is changeAudited, has crud {");
+  const audited = system(PAGES).replace(
+    "aggregate Order has crud {",
+    "aggregate Order is changeAudited, has crud {",
+  );
 
   it("reads the history through the api's route to Get<Agg>History", async () => {
     const { model } = await parseString(audited);
@@ -246,8 +238,8 @@ describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
       return r.edits.map((e) => e.newText).join("\n");
     };
     expect(await unfolded(audited)).toContain(paged);
-    // A frozen ui over the same backend reads the list, so everyone does.
-    expect(await unfolded(withFrozenUi(audited))).toContain(list);
+    // A frozen backend answers the list it was frozen with.
+    expect(await unfolded(audited.replace("platform: node", "platform: dotnet"))).toContain(list);
   });
 
   it("reads the Home KPI row through the api's route to Get<Agg>Totals", async () => {

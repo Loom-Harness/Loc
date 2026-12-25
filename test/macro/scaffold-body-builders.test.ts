@@ -650,6 +650,15 @@ describe("scaffoldHome", () => {
     ],
   };
 
+  beforeEach(() =>
+    setDeclaredPlurals(
+      new Map([
+        ["Issue", "Issues"],
+        ["Project", "Projects"],
+      ]),
+    ),
+  );
+
   it("renders one launcher card per sidebar entry, linking its page", () => {
     const body = flat(printExpr(scaffoldHome({ aggregates: 2, workflows: 1 }, links, [], nav)));
     // The sidebar's own labels and pages — not "2 aggregates".

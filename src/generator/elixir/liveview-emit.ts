@@ -168,7 +168,7 @@ export function emitLiveViewPages(args: {
   /** Generate-time source-map recorder (`--sourcemap`).  Records one region
    *  per emitted LiveView module AND per Playwright page object, both
    *  against the page's `origin` — a scaffolded page's origin is a
-   *  `kind:"macro"` ref pointing at its `with scaffold(...)` call site, so
+   *  `kind:"macro"` ref pointing at its `has home` call site, so
    *  this is the macro leg of the source-map milestone. */
   sourcemap?: SourceMapRecorder;
   /** Locales the app ships (source first) with their endonyms, for

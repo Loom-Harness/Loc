@@ -633,7 +633,7 @@ function indent(text: string, prefix: string): string {
 // Per-page unfold — eject ONE scaffolded page's body as
 // `.ddd` source while its siblings stay under the macro.
 //
-// Whole-`ui` unfold (above) removes the `has scaffold(...)` clause and ejects
+// Whole-`ui` unfold (above) removes the `has pages(…)` clause and ejects
 // every page.  Per-page unfold is the finer grain: for a `ui`-target macro
 // call it enumerates the pages the macro *fully* produces (executing the
 // `invokeMacro` composition all the way to the leaf page-builders, unlike the

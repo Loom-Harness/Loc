@@ -1,4 +1,4 @@
-// The frame a `pages(…)` / `scaffold(…)` writes around its pages, as visible
+// The frame a `pages(…)` writes around its pages, as visible
 // source (`unfold` ejects it):
 //
 //   component SessionMenu() { action leave() { signOut() }  body: Button { … } }
@@ -8,8 +8,7 @@
 //     nav: Nav { NavSection { "Ordering", NavLink { Orders.List(), label: plural(Order) } } }
 //   }
 //
-// It is written where `frame:` renders: a ui every host of which is React on the
-// shadcn pack.  A frozen ui keeps its generated shell.  An author's own `frame:`
+// An author's own `frame:`
 // stands, and nothing is written.
 //
 // The menu lists the pages the generated shell lists, a section per context (its

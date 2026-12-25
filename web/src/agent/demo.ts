@@ -36,7 +36,7 @@ export const TASK_TRACKER_DDD = `system TaskTracker {
     }
   }
 
-  ui Board has scaffold(subdomains: [Work]) {
+  ui Board has pages(of: [WorkApi]), home {
   }
 
   storage primary { type: postgres }

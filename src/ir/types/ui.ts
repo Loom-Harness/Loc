@@ -249,7 +249,7 @@ export interface PageIR extends Sourced, ReadGated {
   params: ParamIR[];
   /** Path-with-`:params` from `route: "..."`.  Always set for pages
    *  written in source; scaffold-synthesised pages set it directly in
-   *  the `has scaffold(...)` macro. */
+   *  the `has pages(…)` macro. */
   route?: string;
   /** Optional title expression.  May interpolate state / data refs. */
   title?: ExprIR;

@@ -227,7 +227,7 @@ export function registerMacroExpander(shared: LangiumSharedServices): void {
       const finish = inLanguageOf(projectLanguage(root), () => expandModel(root, doc, shared));
       late.push(() => inLanguageOf(projectLanguage(root), finish));
     }
-    // A `late` macro (`routes(of: S)`, `scaffold(…)`) reads what the other
+    // A `late` macro (`routes(of: S)`, `home`) reads what the other
     // clauses wrote, which may sit in a document listed after its own.
     for (const run of late) run();
   });
@@ -237,7 +237,7 @@ export function registerMacroExpander(shared: LangiumSharedServices): void {
 // Per-document named-declaration inventory.
 //
 // Macro args of kind `ref` / `refList` reference declarations by
-// name (`has scaffold(aggregates: [Order, Customer])`).  By the
+// name (`has pages(of: [SalesApi, StockApi])`).  By the
 // IndexedContent phase — where the expander runs — Langium's
 // linker hasn't resolved cross-references yet, so `ref.ref` is
 // undefined.  We do our own lookup against this inventory built
@@ -347,7 +347,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
   };
   // A later scan wins a name collision: the rest of the workspace first, then
   // the import closure, then this document.  Scanning the closure lets a macro
-  // ref-list argument (e.g. `scaffold(subdomains: [Sales])`) resolve a
+  // ref-list argument (e.g. `pages(of: [SalesApi])`) resolve a
   // `subdomain` declared in another file, which the implicit-system composition
   // then folds into the one project system.  A file outside the closure is no
   // part of the project, so it contributes no fact: a copy of the model would
@@ -1867,7 +1867,7 @@ export function getMacroRefDeps(document: LangiumDocument): MacroRefDeps | undef
  * The expansion pass runs once at IndexedContent — before sibling files may
  * have loaded — and therefore stays silent about unresolved refs.  This runs
  * from the validator on every (re)validation with a workspace-aware inventory,
- * so a cross-file `has scaffold(subdomains: [...])` clears the moment its
+ * so a cross-file `has pages(of: [...])` clears the moment its
  * target file is indexed and a genuinely unknown ref keeps erroring.  The
  * captured `MacroRefDeps` let `ddd-module.ts`'s `isAffected` re-validate a host
  * precisely — when it is still unresolved, or when a file it resolved into
