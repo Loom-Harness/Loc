@@ -139,7 +139,7 @@ describe("node/Drizzle projection `ignoring` emission", () => {
     const allOrders = methodBody(r, "allOrders");
     expect(allOrders).not.toContain(".where(");
     expect(allOrders).toContain(
-      "this.db.select().from(schema.orders).orderBy(asc(schema.orders.id));",
+      "conn.select().from(schema.orders).orderBy(asc(schema.orders.id));",
     );
   });
 

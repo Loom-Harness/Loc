@@ -1,0 +1,50 @@
+// shape: a NAMED rule that reads a `money` or a `datetime` value echoes it in
+// its wire `params` in the form every other answer of that type takes: money as
+// a four-decimal string, a datetime canonical (no fraction on a whole second,
+// at most three digits).  The golden holds the refusal bodies.
+system RuleParamsMoneyTime {
+  subdomain Desk {
+    context Billing has handlers {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
+        total: money
+        dueAt: datetime
+
+        operation discount(by: money) {
+          precondition withinTotal: by <= total
+          total := total - by
+        }
+        operation postpone(to: datetime) {
+          precondition later: to > dueAt
+          dueAt := to
+        }
+      }
+    }
+  }
+
+  api DeskApi has routes(of: Desk)
+  storage primary { type: postgres }
+  resource billingState { for: Billing, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Billing]
+    dataSources: [billingState]
+    serves: DeskApi
+    port: 4000
+  }
+
+  test e2e "a tripped rule echoes money and datetime values as the wire spells them" against d {
+    let i = DeskApi.createInvoice(total: money("10.5"), dueAt: "2026-03-01T12:00:00.120Z")
+    expect(DeskApi.discountInvoice(id: i.id, by: money("12"))).toThrow(422)
+    expect(DeskApi.postponeInvoice(id: i.id, to: "2026-02-01T12:00:00Z")).toThrow(422)
+    expect(DeskApi.getInvoiceById(id: i.id).dueAt).toBe("2026-03-01T12:00:00.120Z")
+    DeskApi.updateInvoice(id: i.id, total: money("9"), dueAt: "2026-04-01T00:00:00Z")
+    let all = DeskApi.listInvoices()
+    expect(all.total).toBe(1)
+    DeskApi.destroyInvoice(id: i.id)
+    expect(DeskApi.getInvoiceById(id: i.id)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Invoice { plural: Invoices }
+}

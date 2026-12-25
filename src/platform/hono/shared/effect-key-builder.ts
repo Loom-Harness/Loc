@@ -5,6 +5,7 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
+import { NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { DELIVERY_ENVELOPE } from "../../../ir/plan/delivery.js";
 import { EFFECT_KEY_HEADER, effectKeyBase, type KeyedBase } from "../../../ir/plan/effect-key.js";
@@ -22,7 +23,7 @@ export const messageKeyBase = (event: string, handler: string): string =>
 export function renderEffectKeys(): string {
   const createHash = ref(tsNamed("node:crypto", "createHash"));
   const randomUUID = ref(tsNamed("node:crypto", "randomUUID"));
-  const context = refType(tsNamed("hono", "Context"));
+  const context = refType(tsNamed(NODE_MODULES.wire, "AnswerContext"));
   // `kind:<digest of the parts>` as source: the prefix is a literal, the rest a call.
   const base = (kind: KeyedBase): string =>
     `\`${effectKeyBase(kind, { handler: "handler", caller: "callerDigest(c)", id: "id" }, (parts) => `\${digest(JSON.stringify([${parts.join(", ")}]))}`)}\``;
@@ -41,7 +42,7 @@ export function renderEffectKeys(): string {
     "",
     "/** For a body a request runs: its key, told apart by handler and caller, so a",
     " *  retry repeats the same effects; a fresh id without one. */",
-    `export function requestKeyBase(c: ${context}, handler: string): string {`,
+    `export function requestKeyBase(c: ${context} & { readonly req: { header(name: string): string | undefined } }, handler: string): string {`,
     `  const id = c.req.header(${JSON.stringify(EFFECT_KEY_HEADER)});`,
     `  return id ? ${base("request-key")} : ${randomUUID}();`,
     "}",

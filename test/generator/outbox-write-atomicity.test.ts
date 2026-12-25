@@ -12,7 +12,9 @@
 // to every runtime gate because the relay drains fine on the happy path
 // (generator-code-review-2026-08-17 finding A3).
 //
-// These are STRUCTURAL, string-level assertions on the emitted save path —
+// A node save is booted instead (`test/behavioral/repository-work.mjs`: an event that
+// cannot be recorded leaves no row); what is read here for node is its dispatcher.
+// The rest are STRUCTURAL, string-level assertions on the emitted save path —
 // the repo's idiom, and the only tier that can see "the insert is inside the
 // transaction construct" without staging a mid-save crash.
 // ---------------------------------------------------------------------------
@@ -129,26 +131,6 @@ const from = (src: string, marker: string): string => {
 // ── node / Hono (drizzle) ───────────────────────────────────────────────────
 
 describe("outbox write atomicity — node/Hono (drizzle)", () => {
-  it("the save transaction itself records the durable events, on its own `tx` handle", async () => {
-    const files = await emit("node");
-    const repo = fileEndingWith(files, "shop/order.repository.ts");
-    const save = from(repo, "async save(order: Order");
-
-    const txOpen = save.indexOf("await this.db.transaction(async (tx) => {");
-    const record = save.indexOf("this.events.recordDurable?.(pendingEvents, tx)");
-    const txClose = save.indexOf("    });");
-    expect(txOpen, "save opens a drizzle transaction").toBeGreaterThan(-1);
-    // THE PROPERTY: the outbox capture sits strictly BETWEEN the transaction
-    // callback's open and its close — i.e. inside it, holding the `tx` handle.
-    expect(record, "durable capture is emitted").toBeGreaterThan(txOpen);
-    expect(record, "durable capture is INSIDE the transaction callback").toBeLessThan(txClose);
-
-    // ...and the post-commit fan-out only sees what the capture handed back,
-    // so a durable event is not ALSO dispatched inline.
-    expect(save).toContain("for (const event of dispatchAfterCommit) {");
-    expect(save).not.toMatch(/of \w+\.pullEvents\(\)/);
-  });
-
   it("the outbox dispatcher writes the row on the transaction handle it is given", async () => {
     const files = await emit("node");
     const wf = fileEndingWith(files, "host/workflows.ts");
@@ -211,63 +193,3 @@ describe("outbox write atomicity — node/Hono (drizzle)", () => {
 });
 
 // ── event-sourced append ────────────────────────────────────────────────────
-
-/** An event-sourced aggregate whose events a durable channel carries — the
- *  append and the outbox rows must commit together. */
-const ES_DURABLE = (platform: string) => `system ES {
-  subdomain D {
-    context Accounts has handlers {
-      event Opened { account: Account id, owner: string }
-      aggregate Account persistedAs: eventLog {
-        owner: string
-        create open(owner: string) { emit Opened { account: id, owner: owner } }
-        apply(e: Opened) { owner := e.owner }
-      }
-      channel AccountLifecycle {
-        carries: Opened
-        delivery: queue
-        retention: work
-      }
-    }
-  }
-  api A has routes(of: D)
-  storage db { type: postgres }
-  resource log { for: Accounts, kind: eventLog, use: db }
-  deployable d {
-    platform: ${platformSource(platform)}
-    contexts: [Accounts]
-    dataSources: [log]
-    serves: A
-    port: 4000
-  }
-}`;
-
-describe("outbox write atomicity — event-sourced append", () => {
-  // Structural: only a crash between the append and a later outbox insert
-  // tells the two placements apart, which no booted tier stages.
-  it("node appends and records the durable events in one transaction", async () => {
-    const files = await generateSystemFiles(ES_DURABLE("node"));
-    const repo = fileEndingWith(files, "accounts/account.repository.ts");
-    const save = from(repo, "async save(account: Account");
-    const txOpen = save.indexOf("await this.db.transaction(async (tx) => {");
-    const insert = save.indexOf("await tx.insert(schema.");
-    const record = save.indexOf("this.events.recordDurable?.(pending, tx)");
-    const dispatch = save.indexOf("for (const event of dispatchAfterCommit) {");
-    expect(txOpen, "the append opens a transaction").toBeGreaterThan(-1);
-    expect(insert).toBeGreaterThan(txOpen);
-    expect(record, "the capture is inside it").toBeGreaterThan(insert);
-    expect(dispatch, "only the rest dispatch after it").toBeGreaterThan(record);
-  });
-
-  it("node (MikroORM) appends and records the durable events in one transaction", async () => {
-    const files = await generateSystemFiles(ES_DURABLE("node { persistence: mikroorm }"));
-    const repo = fileEndingWith(files, "accounts/account.repository.ts");
-    const save = from(repo, "async save(account: Account");
-    const txOpen = save.indexOf("await em.transactional(async (tx) => {");
-    const record = save.indexOf("this.events.recordDurable?.(pending, tx)");
-    const dispatch = save.indexOf("for (const event of dispatchAfterCommit) {");
-    expect(txOpen, "the append opens a transaction").toBeGreaterThan(-1);
-    expect(record, "the capture is inside it").toBeGreaterThan(txOpen);
-    expect(dispatch, "only the rest dispatch after it").toBeGreaterThan(record);
-  });
-});

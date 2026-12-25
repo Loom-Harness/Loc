@@ -27,6 +27,7 @@ import type {
   StmtIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
+import { commandAudited } from "../../../ir/util/command-audited.js";
 import { operationIdOf } from "../../../ir/util/declared-request.js";
 import { branchesContain } from "../../../ir/util/if-normal-form.js";
 import { operationGates } from "../../../ir/util/op-gates.js";
@@ -592,7 +593,7 @@ export function returningOpPersistsChangeset(
     (p) =>
       returningOpHasCommitPath(p, agg, ctx) &&
       (opMutatesState(p) ||
-        p.audited === true ||
+        commandAudited(p) ||
         opHasProvSite(p) ||
         opEmitsEvent(p) ||
         savesLockVersion(agg)),
@@ -866,7 +867,7 @@ export function renderReturningOpFunction(
   // transaction (parity with the non-returning `renderNamedOpFunction` path,
   // and with the node/.NET/Java/Python returning-op instrumentation).
   const hasProv = opHasProvSite(op);
-  const hasAudit = op.audited === true;
+  const hasAudit = commandAudited(op);
   const renderCtx: RenderCtx = {
     thisName: "record",
     contextModule: facadeMod,
@@ -2087,7 +2088,7 @@ export function stagedApplyTail(
     channels,
   );
   const hasProv = opHasProvSite(op);
-  const hasAudit = op.audited === true;
+  const hasAudit = commandAudited(op);
   const after = [
     ...(hasProv ? [`      ${appModule}.Provenance.flush(${appModule}.Repo, traces)`] : []),
     ...(hasAudit

@@ -23,7 +23,9 @@ export function irTypeModules(): string[] {
     join(IR_TYPES_DIR, `${m[1]}.ts`),
   );
   if (mods.length < 10) throw new Error(`loom-ir.ts re-exports only ${mods.length} modules`);
-  return mods;
+  // `lowered.ts` declares IR members too.  The barrel leaves it out so that
+  // only `src/ir/` can name them, not so that a census stops seeing them.
+  return [...mods, join(IR_TYPES_DIR, "lowered.ts")];
 }
 
 /** Every IR declaration module's text, concatenated in barrel order. */

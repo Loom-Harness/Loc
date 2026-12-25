@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does. On top: audited is read through commandAudited: the member left OperationIR, each read is a one-for-one swap. On top: An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
   "reviewUntil": "2027-01-24",
-  "hash": "8b3cd45a14a9d5c49d4a290e0bc316757e0fad82b82dfd5458622ca181a452bf"
+  "hash": "dbd3a057304039d8baac1e58d9a00e036e059bb991bbab3df9bd60f34f5c0937"
 }

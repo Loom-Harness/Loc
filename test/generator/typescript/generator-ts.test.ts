@@ -445,15 +445,10 @@ language Domain { term Cart { plural: Carts } }
       expect(repo).toMatch(
         /requestLog\(\)\.debug\(\{ event: "repository_save", aggregate: "Order", id: order\.id as string \}\)/,
       );
-      // dispatcher: one event_dispatched info per pulled event, naming the
-      // event via its OWN `type` discriminator.  This used to pin
-      // `(event as object).constructor.name`, which read `"Object"` for every
-      // event — events are emitted as interfaces, so there is no subclass to
-      // name (see `event-dispatch-log.test.ts`).  The cast remains for the
-      // corner case where the aggregate declares no events and `pullEvents()`
-      // returns `never[]`.
-      expect(repo).toMatch(
-        /requestLog\(\)\.info\(\{ event: "event_dispatched", event_type: \(event as \{ type: string \}\)\.type, aggregate: "Order", id: order\.id as string \}\)/,
+      // save: the pulled events are raised in the transaction, naming their row; the
+      // log line of each delivery is written where they go out.
+      expect(repo).toContain(
+        'await work.raise(raisedBy(work.caller, pendingEvents, undefined, { aggregate: "Order", id: order.id as string }));',
       );
     });
 
@@ -588,8 +583,10 @@ language Domain { term Order { plural: Orders } }
       expect(routes).toMatch(/\.get\("requestId"\) \?\? ""/);
       // RFC 7807: trace_id rides the x-request-id response header (off the
       // body); each status arm returns an application/problem+json body.
-      expect(routes).toMatch(
-        /"content-type": "application\/problem\+json", "x-request-id": traceId/,
+      // The arms answer through the kit door, which writes the content type.
+      expect(routes).toMatch(/=> answerProblem\(c, status, .*\{ "x-request-id": traceId \}\);/);
+      expect(nodeFile(files, "platform/wire.ts")).toMatch(
+        /"content-type": "application\/problem\+json"/,
       );
       expect(routes).toMatch(
         /return problem\(403, "Forbidden", err\.detail, "problem\.forbidden"\)/,
@@ -669,7 +666,7 @@ language Domain { term Order { plural: Orders } }
     const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
     expect(repo).toMatch(/toWire\(order: Order\): unknown/);
     expect(repo).toMatch(
-      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: Order\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
+      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: StoredOrder\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
   });
 
@@ -728,10 +725,10 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
     // builds a per-parent map keyed by parentId; hydrate looks up
     // the singular row with `?? null`.
     expect(repo).toMatch(
-      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: Order\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
+      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: StoredOrder\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
     expect(repo).toMatch(
-      /const addressRows = await this\.db\.select\(\)\.from\(schema\.addresses\)\.where\(inArray\(schema\.addresses\.parentId, orderIds\)\)/,
+      /const addressRows = await conn\.select\(\)\.from\(schema\.addresses\)\.where\(inArray\(schema\.addresses\.parentId, orderIds\)\)/,
     );
     expect(repo).toMatch(/const shippingByParent = new Map<string, Address>\(\);/);
     expect(repo).toMatch(/shipping: shippingByParent\.get\(orderRow\.id\) \?\? null/);
@@ -1254,7 +1251,7 @@ language Domain { term Order { plural: Orders } }
       // as well as the Hono context (read by route handlers).
       // (`requestContextStore` opens a reactor's event-origin frame — ruling D1.)
       expect(mw).toMatch(
-        /import \{\n {2}requestContext,\n {2}requestContextStore,\n\} from "\.\.\/obs\/als"/,
+        /import \{\n {2}answersToThere,\n {2}requestContext,\n {2}requestContextStore,\n\} from "\.\.\/obs\/als"/,
       );
       expect(mw).toMatch(
         /const ctx = requestContext\(\);\s*\n\s*if \(ctx\) ctx\.currentUser = user;/,

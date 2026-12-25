@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
+  "why": "Projection parameters are read through projectionQueryParams, the plan's list, because params left the ProjectionIR type. On top: An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
   "reviewUntil": "2027-01-24",
-  "hash": "dded9734da10e7c3d5d30c391d0ab1c99d3e79251920ce612b3091703328acb7"
+  "hash": "2cc45efbfe8ceb9ea8e7e31a21b3016f5ef830742abf01d9faef676e7a00e64a"
 }

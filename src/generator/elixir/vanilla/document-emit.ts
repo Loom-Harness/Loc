@@ -60,6 +60,7 @@ import type {
   SystemIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
+import { commandAudited } from "../../../ir/util/command-audited.js";
 import { operationIdOf } from "../../../ir/util/declared-request.js";
 import type { AggPool } from "../../../ir/util/inheritance.js";
 import { singleFieldConstraints } from "../../../ir/util/invariant-classify.js";
@@ -1081,7 +1082,7 @@ export function renderDocNamedOpFunction(
   // embed's SNAKE_CASE struct fields instead, so a document aggregate's audit
   // history disagreed with both its own `GET /{id}` body and the other four
   // backends' snapshots (ledger M-T6.2-s14, document arm).
-  const hasAudit = op.audited === true;
+  const hasAudit = commandAudited(op);
   const appModule = facadeMod.split(".")[0]!;
   const auditBeforeBind = hasAudit
     ? [`    audit_before = ${wireSnapshot("row", true, appModule)}`]
@@ -1304,7 +1305,7 @@ export function renderDocReturningOpFunction(
   const appModule = facadeMod.split(".")[0]!;
   const actorParam = opUsesCurrentUser(op) ? ", current_user \\\\ nil" : "";
 
-  const hasAudit = op.audited === true;
+  const hasAudit = commandAudited(op);
   // One linear body + its persist/return tail.  For a body that branches per
   // path (`op-tree.ts`) this runs once per leaf, over that path as its own
   // linear operation; a linear body is its own single leaf.

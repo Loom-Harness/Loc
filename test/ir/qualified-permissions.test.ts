@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
+import { fieldMask } from "../../src/ir/util/mask-of.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseValid } from "../_helpers/parse.js";
 
@@ -41,7 +42,7 @@ async function lowered(perm: string, home: "Ops" | "Sales") {
     JSON.stringify(v, (k, x) => (k === "origin" || k === "source" ? undefined : x));
   return {
     errors: errors.map((d) => `${d.code}: ${d.message}`),
-    mask: json(agg.fields.find((f) => f.name === "email")?.maskUnless),
+    mask: json(fieldMask(agg.fields.find((f) => f.name === "email")!)),
     gate: json(agg.operations.find((o) => o.name === "close")?.statements),
   };
 }

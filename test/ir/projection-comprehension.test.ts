@@ -13,6 +13,7 @@ import {
   isQueryTimeProjection,
   isSingletonProjection,
 } from "../../src/ir/types/loom-ir.js";
+import { loweredProjection } from "../../src/ir/types/lowered.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { dotnetFile, dotnetHas } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
@@ -69,7 +70,7 @@ const QUERY_TIME = `
 describe("projection comprehension — lowering", () => {
   it("lowers params, source + alias, joins, and selects", async () => {
     const p = await lowerProjection("OrdersInRegion", QUERY_TIME);
-    expect(p.params.map((x) => x.name)).toEqual(["region"]);
+    expect(loweredProjection(p).params.map((x) => x.name)).toEqual(["region"]);
     expect(p.correlationField).toBe("orderId");
     expect(p.query?.source).toBe("Order");
     expect(p.query?.sourceAlias).toBe("o");
@@ -341,7 +342,7 @@ describe("projection comprehension — Hono emission", () => {
     expect(wire).toContain("customerName: customer === undefined ? null : customer.name");
     // The synthesised find lands on the Order repository.
     const repo = dotnetFile(files, "/order.repository.ts");
-    expect(repo).toContain("async ordersView(): Promise<Order[]>");
+    expect(repo).toContain("async ordersView(): Promise<StoredOrder[]>");
   });
 
   it("emits the Python twin — synthesised find + join map + alias select", async () => {

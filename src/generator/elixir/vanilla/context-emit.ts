@@ -31,6 +31,7 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { stmtUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
+import { commandAudited } from "../../../ir/util/command-audited.js";
 import { operationIdOf } from "../../../ir/util/declared-request.js";
 import {
   createBodyParams,
@@ -700,11 +701,11 @@ ${pad}end)`;
     const updateSeam = updateGates
       ? `  def update_${aggSnake}(record, attrs${seamActorArg}${versionedArg}) do
     with ${updateGates.join(",\n         ")} do
-${updateOp?.audited ? auditedWrite("      ") : `      ${repoUpdateCall}`}
+${commandAudited(updateOp) ? auditedWrite("      ") : `      ${repoUpdateCall}`}
     end
   end
 `
-      : updateOp?.audited
+      : commandAudited(updateOp)
         ? `  def update_${aggSnake}(record, attrs${stampActorArg}${versionedArg}) do
 ${auditedWrite("    ")}
   end
@@ -1974,7 +1975,7 @@ function renderNamedOpFunction(
   // row commits atomically with the aggregate update.  Like provenance, `audited`
   // forces the transactional persist tail — a bare changeset pipe has no
   // transaction to record into.  Where both are present they SHARE one transaction.
-  const hasAudit = op.audited === true;
+  const hasAudit = commandAudited(op);
   // An apply step whose op dispatches events, records an audit row or flushes
   // provenance stages that work for the save (`opStagesForSave`).
   const staging = mode === "apply" && opStagesForSave(op);

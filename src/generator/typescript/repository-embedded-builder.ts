@@ -30,7 +30,8 @@ import {
   stampUpdateCall,
 } from "./emit/audit-stamp.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
-import { ownHandle } from "./own-handle.js";
+import { markedWrites, saveOpening, storedRowType } from "./marked-rows.js";
+import { OWN_CALLER, queryMember, workMember } from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { renderTsType } from "./render-expr.js";
@@ -71,9 +72,8 @@ import {
 } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportSlot, repoPortRef } from "./repository-port-builder.js";
-import { projectFieldEntries, saveTransaction } from "./repository-save-builder.js";
+import { projectFieldEntries, STAMP, saveTransaction } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
-import { inRowTenant } from "./row-tenant.js";
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
@@ -85,6 +85,9 @@ import {
 } from "./saved-version.js";
 import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
+
+/** Where `#query` goes once the class that may need it is rendered. */
+const QUERY_SLOT = "  // #query";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -178,7 +181,7 @@ export function buildEmbeddedRepositoryFile(
   // (non-principal) capability `filter` AND-s into every root read as a Drizzle
   // SQL predicate — the same machinery the relational repository uses (DEBT-02).
   // null when the aggregate has no such filter → embedded reads stay identical.
-  const filterPred = contextFilterPredicate(agg, ctx);
+  const filterPred = contextFilterPredicate(agg, ctx, undefined, OWN_CALLER);
 
   // Root-row column entries (reused from the relational save projection)
   // + ref-collection jsonb arrays + one jsonb entry per containment.
@@ -224,8 +227,8 @@ export function buildEmbeddedRepositoryFile(
   // among them) land on the row at this write, as in the relational builder:
   // the insert stamps every column, the update drops the create-only ones.
   const audited = aggregateIsAudited(agg);
-  const inserted = (row: string): string => (audited ? stampInsertCall(agg, row) : row);
-  const updated = (row: string): string => (audited ? stampUpdateCall(agg, row) : row);
+  const inserted = (row: string): string => (audited ? stampInsertCall(agg, row, STAMP) : row);
+  const updated = (row: string): string => (audited ? stampUpdateCall(agg, row, STAMP) : row);
   const emitsDelete = !!canonicalDestroy(agg);
   // A versioned aggregate carries `version` as a projected column entry
   // (`version: aggregate.version`); the guarded path stamps version itself, so
@@ -276,22 +279,15 @@ export function buildEmbeddedRepositoryFile(
   }
   const criterionFns = [...criterionFnByName.values()];
 
-  const bodyStr = lines(
+  const classStr = lines(
     `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
-    `  private readonly db: ${DB};`,
-    `  private readonly events: ${TT.DomainEventDispatcher};`,
-    `  constructor(`,
-    `    db: ${DB},`,
-    `    events: ${TT.DomainEventDispatcher},`,
-    `  ) {`,
-    `    this.db = ${ownHandle(database)};`,
-    `    this.events = events;`,
-    `  }`,
+    ...workMember(database),
     "",
-    `  async findById(id: ${idVar}): Promise<${agg.name} | null> {`,
-    `    const rows = await this.db.select().from(schema.${tableName}).where(${combinePredicate(`eq(schema.${tableName}.id, id)`, filterPred)});`,
+    QUERY_SLOT,
+    `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName}).where(${combinePredicate(`eq(schema.${tableName}.id, id)`, filterPred)}));`,
     `    const row = rows[0];`,
     `    ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: !!row`)}`,
     `    if (!row) return null;`,
@@ -299,7 +295,7 @@ export function buildEmbeddedRepositoryFile(
     `    return ${hydrateRootExpr(agg, "row", ctx)};`,
     `  }`,
     "",
-    `  async getById(id: ${idVar}): Promise<${agg.name}> {`,
+    `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
     // An embedded root keeps queryable columns, so a narrowing write scope is
     // a real SQL pre-guard here — the same one the relational builder emits
     // (F2-ADP-5); nothing is emitted when the write scope does not narrow.
@@ -309,9 +305,9 @@ export function buildEmbeddedRepositoryFile(
     `    return found;`,
     `  }`,
     "",
-    `  async findManyByIds(ids: ${idVar}[]): Promise<${agg.name}[]> {`,
+    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
-    `    const rows = await this.db.select().from(schema.${tableName}).where(${combinePredicate(`inArray(schema.${tableName}.id, ids)`, filterPred)}).orderBy(${drizzleOrderBy(tableName)});`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName}).where(${combinePredicate(`inArray(schema.${tableName}.id, ids)`, filterPred)}).orderBy(${drizzleOrderBy(tableName)}));`,
     `    return rows.map((row) => {`,
     ...hydrateLocals(agg, "row", "      ", ctx),
     `      return ${hydrateRootExpr(agg, "row", ctx)};`,
@@ -320,8 +316,8 @@ export function buildEmbeddedRepositoryFile(
     "",
     // The unbounded list read an explicit list handler calls: every row, under
     // the same read filter as the by-id reads.
-    `  async findAll(): Promise<${agg.name}[]> {`,
-    `    const rows = await this.db.select().from(schema.${tableName})${filterPred ? `.where(${filterPred})` : ""}.orderBy(${drizzleOrderBy(tableName)});`,
+    `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName})${filterPred ? `.where(${filterPred})` : ""}.orderBy(${drizzleOrderBy(tableName)}));`,
     `    return rows.map((row) => {`,
     ...hydrateLocals(agg, "row", "      ", ctx),
     `      return ${hydrateRootExpr(agg, "row", ctx)};`,
@@ -329,10 +325,8 @@ export function buildEmbeddedRepositoryFile(
     `  }`,
     "",
     guarded
-      ? `  async save(aggregate: ${agg.name}${expectedParam(agg)}): Promise<void> {`
-      : versioned
-        ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
-        : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+      ? saveOpening(agg, ctx, expectedParam(agg))
+      : saveOpening(agg, ctx, versioned ? ", expectedVersion?: number" : ""),
     ...attach,
     // The row to write and the version it expects, ahead of the transaction.
     guarded || !versioned ? `    const rootRow = ${rootRow};` : false,
@@ -379,10 +373,6 @@ export function buildEmbeddedRepositoryFile(
     versioned && !guarded && applySavedVersion("    "),
     rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
-    `    for (const event of dispatchAfterCommit) {`,
-    `      ${renderHonoStoreLogCall("eventDispatched", `event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string`)}`,
-    `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
-    `    }`,
     `  }`,
     "",
     // Single-row hard-delete (containments + ref-collections fold into the
@@ -394,11 +384,13 @@ export function buildEmbeddedRepositoryFile(
           ? [...rowVersionDeleteMethod(agg, { idType: idVar, tableName }), ""]
           : [
               `  async delete(id: ${idVar}): Promise<void> {`,
-              `    await this.db.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id));`,
+              `    await this.#query((__conn) => __conn.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id)));`,
               `  }`,
               "",
             ]
       : []),
+    markedWrites(agg, ctx),
+    "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
     toWireMethod(agg, ctx),
@@ -406,7 +398,7 @@ export function buildEmbeddedRepositoryFile(
     // `mask unless` response redaction — the routes call
     // `repo.toWireMasked(row, __maskUser)` for every masked aggregate whatever
     // its saving shape (pairwise F2).
-    ...(aggregateWireMasked(agg) ? [toWireMaskedMethod(agg, ctx.payloads), ""] : []),
+    ...(aggregateWireMasked(agg) ? [toWireMaskedMethod(agg, ctx), ""] : []),
     `}`,
     "",
     // Containment (de)serialisers — parts only; the root uses columns.
@@ -416,6 +408,12 @@ export function buildEmbeddedRepositoryFile(
       entityFromDocFn(p, false, directParentName(agg, p.name, agg.name), ctx),
       "",
     ]),
+  );
+  const bodyStr = classStr.replace(
+    `${QUERY_SLOT}\n`,
+    queryMember(DB, classStr)
+      .map((l) => `${l}\n`)
+      .join(""),
   );
 
   // Everything this module emits: the criterion fns sit outside the class but
@@ -456,13 +454,7 @@ export function buildEmbeddedRepositoryFile(
     voOrEnumImportLine,
     `import * as Ids from "${barrel("ids")}";`,
     tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     audited && stampImportLine(agg, { update: true }),
-    // A principal-referencing WRITE scope binds the ambient accessor in the
-    // `getById` pre-guard (a principal read filter lives in the scope helper), so
-    // key off the emitted body (F2-ADP-5).
-    /\brequireCurrentUser\(/.test(bodyScan) &&
-      `import { requireCurrentUser } from "${authModule("middleware")}";`,
     `import { requestLog } from "${obsModule("als")}";`,
     "",
     `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
@@ -491,7 +483,8 @@ function embeddedFindMethod(
   const whereClause = buildFindWhereClause(agg, find, tableName, ctx, readPred);
   const isArray = find.returnType.kind === "array";
   const isOptional = find.returnType.kind === "optional";
-  const ret = isArray ? `${agg.name}[]` : isOptional ? `${agg.name} | null` : agg.name;
+  const stored = storedRowType(agg, ctx);
+  const ret = isArray ? `${stored}[]` : isOptional ? `${stored} | null` : stored;
   const rowsExpr = isArray ? "result.length" : "result == null ? 0 : 1";
   // Map a loaded row → domain instance (root columns + containment jsonb).
   const mapRow = lines(
@@ -535,7 +528,7 @@ function embeddedFindMethod(
       findParamBindings(find.params),
     );
     return lines(
-      `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(agg.name)}> {`,
+      `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(storedRowType(agg, ctx))}> {`,
       `    const ${L.offset} = (page - 1) * pageSize;`,
       `    const ${L.sortColumns}: ${sortCols.type} = { ${sortCols.entries} };`,
       // `Object.hasOwn`, never a bare index: `sort` is CALLER-supplied, and a
@@ -548,10 +541,10 @@ function embeddedFindMethod(
       // for every OTHER caller of the repository.
       `    const ${L.sortColumn} = Object.hasOwn(${L.sortColumns}, sort) ? ${L.sortColumns}[sort]! : schema.${tableName}.id;`,
       `    const ${L.orderBy} = dir === "desc" ? desc(${L.sortColumn}) : asc(${L.sortColumn});`,
-      `    const ${L.countRows} = await this.db.select({ value: count() }).from(schema.${tableName})${whereClause};`,
+      `    const ${L.countRows} = await this.#query((__conn) => __conn.select({ value: count() }).from(schema.${tableName})${whereClause});`,
       `    const ${L.total} = Number(${L.countRows}[0]?.value ?? 0);`,
       `    const ${L.totalPages} = pageSize > 0 ? Math.ceil(${L.total} / pageSize) : 0;`,
-      `    const rows = await this.db.select().from(schema.${tableName})${whereClause}.orderBy(${L.orderBy}, ${drizzleClientSortTieBreak(tableName)}).limit(pageSize).offset(${L.offset});`,
+      `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName})${whereClause}.orderBy(${L.orderBy}, ${drizzleClientSortTieBreak(tableName)}).limit(pageSize).offset(${L.offset}));`,
       `    const ${L.items} = rows.map(${mapRow});`,
       `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: ${L.total}`)}`,
       `    return ${pagedEnvelopeLiteral(L)};`,
@@ -560,7 +553,7 @@ function embeddedFindMethod(
   }
   return lines(
     `  async ${find.name}(${params}): Promise<${ret}> {`,
-    `    const rows = await this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort)});`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort)}));`,
     `    ${tail}`,
     `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: ${rowsExpr}`)}`,
     `    return result;`,

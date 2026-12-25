@@ -209,7 +209,7 @@ export function renderJavaHistoryMapper(
     // The SAME `mask unless` predicate the entity read applies via
     // `fromMasked`, so history can never disclose a field the entity read would
     // have hidden.
-    const pred = renderJavaExpr(f.maskUnless!, {
+    const pred = renderJavaExpr(f.seenWhen, {
       thisName: "row",
       currentUserExpr: "__viewer",
     });
