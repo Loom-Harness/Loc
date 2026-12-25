@@ -29,6 +29,10 @@ describe("the table", () => {
       line: 'import { answerReplay } from "../platform/wire";',
       admits: ["host/idempotency.ts"],
     },
+    "only the files store": {
+      line: 'import { release } from "../platform/wire";',
+      admits: ["host/files.store.ts"],
+    },
     "only a sign-in module (`platform/auth/`) redirects": {
       line: 'import { answerRedirect } from "../platform/wire";',
       admits: ["platform/auth/handshake.ts"],
