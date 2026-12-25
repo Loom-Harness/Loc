@@ -72,7 +72,7 @@ describe("e2e projection-read surface", () => {
   it("list renders GET /api/projections/<snake> (no key)", async () => {
     const files = await generateSystemFiles(withPlurals(SYS));
     const e2e = files.get("e2e/Shop.e2e.test.ts")!;
-    expect(e2e).toContain("await get(`${base}/api/projections/order_board`)");
+    expect(e2e).toContain("await getRows(`${base}/api/projections/order_board`)");
   });
 
   it("the projection read is not mistaken for an aggregate call", async () => {
