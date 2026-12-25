@@ -1,0 +1,146 @@
+// Whose trail a read lands in, and whom it names.
+//
+//   - an entry belongs to the tenant of the row it is about, and only that
+//     tenant reads it, whoever asked: Cleo of Acme who enters Globex leaves her
+//     entry in Globex's trail, and none in her own;
+//   - a block run as a service principal reads for the person who asked, so the
+//     entry names them and not the service;
+//   - a workflow's instance is the tenant's that started it: nobody else reads
+//     it, so its entry is always in that tenant's trail.
+//
+// What each entry's `actor` holds is the wire golden's claim: no criterion or
+// matcher compares it.
+system ReadAuditTenant {
+  roles { clerk auditor janitor }
+  user { id: string  tenantId: string  role: string }
+  user Janitor { role: janitor }
+  subdomain Shop {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+    }
+    context Sales is readAudited has handlers, multitenancy {
+      policy { read AuditEntry requires currentUser.role == auditor }
+      aggregate Order {
+        title: string
+        create(title: string) { title := title }
+        operation pack() { emit Packed { order: this.id } }
+      }
+      event Packed { order: Order id }
+      workflow Shipment {
+        orderId: Order id
+        create(p: Packed) by p.order { }
+      }
+      queryHandler ShipmentPage(): ShipmentInstance paged {
+        let r = Shipment.instances()
+        return r
+      }
+
+      query OrderOf { order: Order id }
+      queryHandler OrderOfHandler(q: OrderOf): Order {
+        let o = Order.get(q.order)
+        return o
+      }
+
+      command PeekJanitor { order: Order id }
+      commandHandler PeekAsJanitor(cmd: PeekJanitor): int {
+        with currentUser = Janitor {
+          let o = send OrderOf { order: cmd.order }
+          precondition o.title != ""
+        }
+        return 1
+      }
+
+      command PeekInto { org: Directory.Org id  order: Order id }
+      commandHandler PeekIntoOrg(cmd: PeekInto): int {
+        with currentTenant = cmd.org {
+          let o = send OrderOf { order: cmd.order }
+          precondition o.title != ""
+        }
+        return 1
+      }
+
+      // Any tenant's order, read without leaving one's own.
+      criterion Titled(wanted: string) of Order = title == wanted
+      queryHandler OrderAnywhere(title: string): Order {
+        let found = Order.find(Titled(title)) ignoring tenantOwned
+        if let o = found { return o } else { notFound }
+      }
+
+      criterion ReadsOf(row: string) of AuditEntry = targetId == row && kind != change
+      queryHandler Trail(row: string): AuditEntryResponse paged {
+        let r = AuditEntries.all(ReadsOf(row))
+        return r
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route POST "/orders/peek-as-janitor" send Sales.PeekJanitor
+    route POST "/orders/peek-into" send Sales.PeekInto
+    route GET "/orders/anywhere/{title}" -> Sales.OrderAnywhere
+    route GET "/trail/{row}" -> Sales.Trail
+    route GET "/shipment-page" -> Sales.ShipmentPage
+  }
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource state { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, state]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a block run as a service principal reads for the person who asked" against d {
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let o = api.orders.create({ title: "Desk" })
+    expect(api.sales.peekAsJanitor({ order: o.id })).toBe(1)
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
+    expect(api.sales.trail(o.id).total).toBe(1)
+  }
+
+  test e2e "an entry belongs to the tenant of the row it is about" against d {
+    as { id: "gil", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    let o = api.orders.create({ title: "Lamp" })
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(api.sales.peekIntoOrg({ org: "00000000-0000-4000-8000-0000000000b2", order: o.id })).toBe(1)
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
+    expect(api.sales.trail(o.id).total).toBe(0)
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "auditor" }
+    expect(api.sales.trail(o.id).total).toBe(1)
+
+    // The same without entering Globex: the row decides, not where Cleo stands.
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(api.sales.orderAnywhere("Lamp").title).toBe("Lamp")
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
+    expect(api.sales.trail(o.id).total).toBe(0)
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "auditor" }
+    expect(api.sales.trail(o.id).total).toBe(2)
+  }
+
+  test e2e "an instance's entry is in the trail of the tenant that started it" against d {
+    as { id: "gil", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    let o = api.orders.create({ title: "Shelf" })
+    api.orders.pack(o)
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(api.orders.pack(o)).toThrow(404)
+    expect(api.shipment.instance(o)).toThrow(404)
+    expect(api.shipment.instances().count).toBe(0)
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "auditor" }
+    expect(api.sales.trail(o.id).total).toBe(0)
+    expect(api.shipment.instance(o).orderId).toBe(o.id)
+    expect(api.sales.trail(o.id).total).toBe(1)
+    expect(api.sales.shipmentPage().items.first().orderId).toBe(o.id)
+    expect(api.sales.trail(o.id).total).toBe(2)
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
+    expect(api.sales.trail(o.id).total).toBe(0)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Order { plural: Orders }
+}

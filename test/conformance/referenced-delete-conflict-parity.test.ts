@@ -126,8 +126,8 @@ const EXPECTED: Record<
     port: 4105,
     exts: ["_controller.ex"],
     needles: [
-      "fk_error in Ecto.ConstraintError",
-      "fk_error.type == :foreign_key",
+      "error in Ecto.ConstraintError",
+      "error.type == :foreign_key",
       '"Project is still referenced and cannot be deleted."',
     ],
   },

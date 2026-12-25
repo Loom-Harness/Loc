@@ -1,0 +1,6 @@
+{
+  "kind": "flow-through",
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
+  "reviewUntil": "2027-01-23",
+  "hash": "bc07b83abd7f487abe42c7c60fd5b2edc5bf03369d6fa83c76ecb340721361c8"
+}

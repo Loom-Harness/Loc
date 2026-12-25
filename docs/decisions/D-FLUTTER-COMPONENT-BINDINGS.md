@@ -25,7 +25,7 @@ crashes codegen:
 | body renders `DestroyForm` | `DeleteOrderForm(id: id)` |
 | body renders `OperationForm` | `RenameOrderForm(id: id)` |
 | body reads a `currentUser` claim | `Text('${currentUser.email}')` |
-| `state {}` **and** a read | a `StatefulWidget` whose `build` names `orderAll`, the provider local only a `ConsumerWidget` hoists |
+| `state {}` **and** a read | a `StatefulWidget` whose `build` names `orders`, the provider local only a `ConsumerWidget` hoists |
 | an action's `match await` | **no Dart at all** — `renderNotifierStmt` throws its internal floor: "the Flutter Riverpod Notifier emitter cannot render an action statement of kind 'variant-match'" |
 
 So every deferral is honest: emitting instead of deferring produces `Undefined

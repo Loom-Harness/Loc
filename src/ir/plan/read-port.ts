@@ -31,6 +31,7 @@ import type {
 } from "../types/loom-ir.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { hasTenantRegistry } from "../util/tenant-stance.js";
+import { concretes, gatheredRecord, recordMembers } from "./disclosures.js";
 import {
   type GatheredSource,
   gatheredRead,
@@ -57,6 +58,9 @@ export interface ReadPortAggregate<A extends AggregateIR = AggregateIR> {
 export interface ReadPortRows<A extends AggregateIR = AggregateIR> extends ReadPortAggregate<A> {
   /** The members the joins read, once each. */
   members: JoinedMember[];
+  /** The concretes of an abstract base whose rows a reader records: a record
+   *  names the one a row is. */
+  concretes?: string[];
   /** The masks over those members. */
   masks: ReadMask[];
 }
@@ -87,6 +91,7 @@ export function readPorts<C extends BoundedContextIR>(
 ): ReadPort<C>[] {
   const admitted = new Set<string>();
   const joined = new Map<string, { source: GatheredSource; members: JoinedMember[] }[]>();
+  const recorded = new Set<string>();
   const sources = new Map<string, ProjectionIR[]>();
   for (const ctx of contexts) {
     for (const agg of ctx.aggregates) {
@@ -103,7 +108,12 @@ export function readPorts<C extends BoundedContextIR>(
           continue;
         }
         const key = `${source.context}.${source.aggregate.name}`;
-        const members = joinedMembers(p, source.alias!);
+        const row = gatheredRecord(p, ctx, contexts)?.sources.find((s) => s.alias === source.alias);
+        const members = [
+          ...joinedMembers(p, source.alias!),
+          ...(row ? recordMembers(row) : []).map((name) => ({ name, call: false })),
+        ];
+        if (row && source.aggregate.isAbstract) recorded.add(key);
         joined.set(key, [...(joined.get(key) ?? []), { source, members }]);
       }
     }
@@ -131,6 +141,9 @@ export function readPorts<C extends BoundedContextIR>(
           aggregate,
           ...(contract.gate ? { gate: contract.gate } : {}),
           members,
+          ...(recorded.has(`${context.name}.${aggregate.name}`)
+            ? { concretes: concretes(aggregate, context).map((c) => c.name) }
+            : {}),
           masks: contract.masks.filter((m) => members.some((r) => maskCovers(m, r))),
         },
       ];

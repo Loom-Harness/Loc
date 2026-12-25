@@ -1,4 +1,4 @@
-{#snippet {{opCamel}}OpModal(form: LoomForm<{{opPascal}}{{aggregateName}}Request>{{#if recordType}}, record: {{recordType}} | undefined{{/if}})}
+{#snippet __{{opCamel}}Modal__0(form: AppForm<{{opPascal}}{{aggregateName}}Request>{{#if recordType}}, record: {{recordType}} | undefined{{/if}})}
   <Button{{#unless triggerPrimary}} outline{{/unless}} onclick={() => { {{#if recordSeed}}if (record) Object.assign(form.values, {{{recordSeed}}}); {{/if}}{{opCamel}}ModalOpen = true; }}{{#if gateDisabled}} disabled={ {{{gateDisabled}}} } title={ ({{{gateDisabled}}}) ? {{{gateReason}}} : undefined }{{/if}} data-testid="{{slug}}-op-{{opName}}">{{{triggerLabel}}}</Button>
   {#if {{opCamel}}ModalOpen}
     <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50">

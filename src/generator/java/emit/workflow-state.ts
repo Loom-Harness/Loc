@@ -102,14 +102,14 @@ export function renderWorkflowStateEntity(
   // required non-correlation state field (optional fields stay null).  Sets the
   // package-private fields directly (same class), so no setters are exposed.
   const allocateSeeds = requiredStateFields(wf).map(
-    (f) => `        __s.${DOMAIN_NAMES.java.prop(f.name)} = ${javaStateDefault(f, ctx)};`,
+    (f) => `        __state.${DOMAIN_NAMES.java.prop(f.name)} = ${javaStateDefault(f, ctx)};`,
   );
   const allocate = [
     `    public static ${workflowStateClass(wf)} _allocate(${corrIdClass(wf)} ${DOMAIN_NAMES.java.prop(corr)}) {`,
-    `        var __s = new ${workflowStateClass(wf)}();`,
-    `        __s.${DOMAIN_NAMES.java.prop(corr)} = ${DOMAIN_NAMES.java.prop(corr)};`,
+    `        var __state = new ${workflowStateClass(wf)}();`,
+    `        __state.${DOMAIN_NAMES.java.prop(corr)} = ${DOMAIN_NAMES.java.prop(corr)};`,
     ...allocateSeeds,
-    `        return __s;`,
+    `        return __state;`,
     `    }`,
     ``,
   ];

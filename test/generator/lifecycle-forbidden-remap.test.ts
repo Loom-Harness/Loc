@@ -87,7 +87,7 @@ const SPELLINGS: Record<string, Spelling> = {
     declFile: "api/Api/OrdersController.cs",
     createSlice: ["[HttpPost]", "public async Task<ActionResult<CreateOrderResponse>> CreateOrder"],
     destroySlice: ['[HttpDelete("{id}")]', "public async Task<IActionResult> DestroyOrder"],
-    arm: (s, t) => `Problem(context, ${s}, "${t}", "Forbidden", trace_id, "problem.forbidden");`,
+    arm: (s, t) => `Problem(context, ${s}, "${t}", "Forbidden", traceId, "problem.forbidden");`,
   },
   java: {
     declFile: "OrdersController.java",

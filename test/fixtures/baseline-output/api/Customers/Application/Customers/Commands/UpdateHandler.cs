@@ -12,18 +12,18 @@ namespace Api.Customers.Application.Customers.Commands;
 
 public sealed class UpdateHandler : ICommandHandler<UpdateCommand, Unit>
 {
-    private readonly ICustomerRepository _repo;
-    public UpdateHandler(ICustomerRepository repo)
+    private readonly ICustomerRepository _customers;
+    public UpdateHandler(ICustomerRepository customers)
     {
-        _repo = repo;
+        _customers = customers;
     }
 
     public async ValueTask<Unit> Handle(UpdateCommand command, CancellationToken cancellationToken)
     {
-        var aggregate = await _repo.GetByIdAsync(command.Id, cancellationToken)
+        var customer = await _customers.GetByIdAsync(command.Id, cancellationToken)
             ?? throw new AggregateNotFoundException($"Customer {command.Id} not found");
-        aggregate.Update((command.PatchedKeys.Contains("username") ? command.Username : aggregate.Username), (command.PatchedKeys.Contains("email") ? command.Email : aggregate.Email), (command.PatchedKeys.Contains("age") ? command.Age : aggregate.Age));
-        await _repo.SaveAsync(aggregate, RequestContext.Current?.ExpectedVersion, cancellationToken);
+        customer.Update((command.PatchedKeys.Contains("username") ? command.Username : customer.Username), (command.PatchedKeys.Contains("email") ? command.Email : customer.Email), (command.PatchedKeys.Contains("age") ? command.Age : customer.Age));
+        await _customers.SaveAsync(customer, RequestContext.Current?.ExpectedVersion, cancellationToken);
         return Unit.Value;
     }
 }

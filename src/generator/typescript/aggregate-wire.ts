@@ -18,9 +18,20 @@ import { lines } from "../../util/code-builder.js";
 import { lowerFirst } from "../../util/naming.js";
 import { ref } from "../_imports/symbol.js";
 import { refType, tsNamed } from "../_imports/ts.js";
-import { aggregateSnapshotName, aggregateWireName } from "./aggregate-wire-names.js";
+import {
+  aggregateShownName,
+  aggregateSnapshotName,
+  aggregateWireName,
+} from "./aggregate-wire-names.js";
 import { readOnlyRow } from "./gates-builder.js";
 import { aggregateModule, NODE_MODULES } from "./layout.js";
+import {
+  recordsPart,
+  recordsRow,
+  servedParam,
+  servedPartLines,
+  servedRowLines,
+} from "./read-record.js";
 import { wireProjectionEntity } from "./repository-wire-builder.js";
 import { TT } from "./ts-symbols.js";
 
@@ -60,17 +71,36 @@ export function buildAggregateWireFile(
       });
       return [
         "",
-        `export function ${aggregateWireName(p.name)}(${part}: ${domain(p.name)}${inner ? principal : ""}) {`,
+        `export function ${aggregateWireName(p.name)}(${part}: ${domain(p.name)}${inner ? principal : ""}${recordsPart(p, agg, ctx) ? servedParam() : ""}) {`,
+        ...servedPartLines(p, agg, ctx, inner, part),
         `  return ${kit("wire")}(${project});`,
         "}",
       ];
     });
   // Whatever a body holds: a loaded row, one a gated function returned, or the class.
   const root = `${instance}: ${readOnlyRow(agg, ctx)}`;
+  const recorded = recordsRow(agg, ctx);
+  const caller = masked ? principal : "";
   const body = lines(
-    `export function ${aggregateWireName(agg.name)}(${root}${masked ? principal : ""}) {`,
-    `  return ${kit("wire")}(${project(true)});`,
-    "}",
+    ...(recorded
+      ? [
+          "/** What the caller sees of a row, for a check that answers nothing: `answer()`",
+          " *  does not take it, and nothing records it. */",
+          `export function ${aggregateShownName(agg.name)}(${root}${caller}) {`,
+          `  return ${project(true)};`,
+          "}",
+          "",
+          `export function ${aggregateWireName(agg.name)}(${root}${caller}${servedParam()}) {`,
+          `  const __answered = ${kit("wire")}(${aggregateShownName(agg.name)}(${instance}${masked ? ", currentUser" : ""}));`,
+          ...servedRowLines(agg, ctx, instance),
+          "  return __answered;",
+          "}",
+        ]
+      : [
+          `export function ${aggregateWireName(agg.name)}(${root}${caller}) {`,
+          `  return ${kit("wire")}(${project(true)});`,
+          "}",
+        ]),
     ...(masked
       ? [
           "",

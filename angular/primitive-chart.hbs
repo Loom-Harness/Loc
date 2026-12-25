@@ -7,7 +7,7 @@
   pack that wants its own charting component can override `primitive-chart` by
   name — the shared entry is a default, not a ceiling.
 
-  The geometry lives in `LoomChart` (emitted by `angular/chart-runtime.ts` only
+  The geometry lives in `AppChart` (emitted by `angular/chart-runtime.ts` only
   when a page charts), which matters more here than on the other frameworks:
   an Angular template resolves identifiers against the COMPONENT INSTANCE, so
   scale maths inline in a binding would need every helper it touches re-exposed

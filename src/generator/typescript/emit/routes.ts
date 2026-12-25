@@ -18,6 +18,7 @@ import {
 import { contextStaticSubpathRoutes } from "../../../ir/util/api-surface.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
+import { mergedFrom } from "../../../ir/util/merge-contexts.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
   MISSING_FILE_PART_DETAIL,
@@ -65,6 +66,7 @@ import {
   routesModule,
 } from "../layout.js";
 import { openRepository } from "../open-repository.js";
+import { recordsFoldedRows, recordsRow } from "../read-record.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
@@ -501,9 +503,15 @@ export function renderHttpIndex(
   // Polymorphic base reads (aggregate-inheritance.md) — the paged
   // `GET /api/<bases>` of each abstract base whose read is routed, on either
   // persistence adapter.
+  const hosted = mergedFrom(ctx);
   const routedBases = ctx.aggregates.filter((a) => a.isAbstract && !!routedPolymorphicRead(a, ctx));
   const baseImports = routedBases.flatMap(baseRoutesImports);
-  const baseRoutes = routedBases.map(baseRoutesMount);
+  const baseRoutes = routedBases.map((b) =>
+    baseRoutesMount(
+      b,
+      hosted.some((c) => c.aggregates.includes(b) && recordsRow(b, c)),
+    ),
+  );
   const aggregateRoutes = aggregates.map((a) => {
     // Aggregates with a provenanced public operation also receive `db` +
     // `events` so the route can run its save + provenance flush in one
@@ -597,7 +605,7 @@ export function renderHttpIndex(
     ? `  app.route("${API_BASE_PATH}/workflows", ${T.workflowsRoutes}(db, events));`
     : null;
   const projectionMount = hasProjections
-    ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}(db));`
+    ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}(db${hosted.some(recordsFoldedRows) ? ", events" : ""}));`
     : null;
   // Query-time projection router — a second sub-app mounted at the same
   // `/projections` prefix (Hono merges routers by prefix); reads through the

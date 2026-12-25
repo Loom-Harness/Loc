@@ -59,9 +59,9 @@ async function file(name: string): Promise<string> {
 describe("dotnet command bus", () => {
   it("binds a command record to its handler class at compile time", async () => {
     const src = await file("ShipOrderHandlerCommand.cs");
-    expect(src).toContain("file static class ShipOrderHandlerCommandBinding");
+    expect(src).toContain("file static class ShipOrderHandlerCommandHandlerCheck");
     expect(src).toContain("where THandler : ICommandHandler<ShipOrderHandlerCommand, Unit> { }");
-    expect(src).toContain("Handler<ShipOrderHandlerHandler>();");
+    expect(src).toContain("Requires<ShipOrderHandlerHandler>();");
   });
 
   it("binds a query record to its handler class with the result type", async () => {
@@ -69,10 +69,10 @@ describe("dotnet command bus", () => {
     expect(src).toContain(
       "where THandler : IQueryHandler<GetOrderCarrierHandlerQuery, string> { }",
     );
-    expect(src).toContain("Handler<GetOrderCarrierHandlerHandler>();");
+    expect(src).toContain("Requires<GetOrderCarrierHandlerHandler>();");
   });
 
   it("adds no binding to a handler no record is dispatched through", async () => {
-    expect(await file("LegacyShipCommand.cs")).not.toContain("Binding");
+    expect(await file("LegacyShipCommand.cs")).not.toContain("HandlerCheck");
   });
 });

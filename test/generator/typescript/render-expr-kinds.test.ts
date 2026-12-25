@@ -268,13 +268,13 @@ describe("ts renderTsExpr — A4 collection transformation ops", () => {
 
   it("renders `sortBy(λ)` as an ascending spread-and-sort", () => {
     expect(renderTsExpr(mc("sortBy", [idLambda]))).toBe(
-      "[...(this._items)].sort((__a, __b) => { const ka = ((x) => x)(__a), kb = ((x) => x)(__b); const c = ka < kb ? -1 : ka > kb ? 1 : 0; return c; })",
+      "[...(this._items)].sort((__a, __b) => { const __keyA = ((x) => x)(__a); const __keyB = ((x) => x)(__b); const c = __keyA < __keyB ? -1 : __keyA > __keyB ? 1 : 0; return c; })",
     );
   });
 
   it("renders `sortBy(λ, true)` descending (flips the comparator)", () => {
     expect(renderTsExpr(mc("sortBy", [idLambda, litBool("true")]))).toBe(
-      "[...(this._items)].sort((__a, __b) => { const ka = ((x) => x)(__a), kb = ((x) => x)(__b); const c = ka < kb ? -1 : ka > kb ? 1 : 0; return -c; })",
+      "[...(this._items)].sort((__a, __b) => { const __keyA = ((x) => x)(__a); const __keyB = ((x) => x)(__b); const c = __keyA < __keyB ? -1 : __keyA > __keyB ? 1 : 0; return -c; })",
     );
   });
 
@@ -363,13 +363,13 @@ describe("ts renderTsExpr — A4 reductions min(λ)/max(λ)", () => {
   // (same money special-case as min/max).  A non-money projection stays native.
   it("renders a money `sortBy(λ)` via decimal.js `.lt`/`.gt` (native `<` mis-sorts Decimals)", () => {
     expect(renderTsExpr(mc("sortBy", [moneyLambda]))).toBe(
-      "[...(this._items)].sort((__a, __b) => { const ka = ((x) => x.price)(__a), kb = ((x) => x.price)(__b); const c = ka.lt(kb) ? -1 : ka.gt(kb) ? 1 : 0; return c; })",
+      "[...(this._items)].sort((__a, __b) => { const __keyA = ((x) => x.price)(__a); const __keyB = ((x) => x.price)(__b); const c = __keyA.lt(__keyB) ? -1 : __keyA.gt(__keyB) ? 1 : 0; return c; })",
     );
   });
 
   it("renders a descending money `sortBy(λ, true)` via `.lt`/`.gt`", () => {
     expect(renderTsExpr(mc("sortBy", [moneyLambda, litBool("true")]))).toBe(
-      "[...(this._items)].sort((__a, __b) => { const ka = ((x) => x.price)(__a), kb = ((x) => x.price)(__b); const c = ka.lt(kb) ? -1 : ka.gt(kb) ? 1 : 0; return -c; })",
+      "[...(this._items)].sort((__a, __b) => { const __keyA = ((x) => x.price)(__a); const __keyB = ((x) => x.price)(__b); const c = __keyA.lt(__keyB) ? -1 : __keyA.gt(__keyB) ? 1 : 0; return -c; })",
     );
   });
 });

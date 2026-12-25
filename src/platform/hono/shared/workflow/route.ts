@@ -84,6 +84,7 @@ import { type CountedEntry, countedEntryLines } from "./counted.js";
 import {
   entryErrorTest,
   entryResultLines,
+  serializedInTransaction,
   serializedResult,
   taggedEntryValue,
   workflowResultTs,
@@ -457,6 +458,15 @@ function routeResult(r: RouteFacts, ind: string): string[] {
   return [`${ind}workflowResult = ${value};`];
 }
 
+/** The answer serialized in the start's own transaction, where its reads are recorded:
+ *  their entries commit or roll back with it.  Undefined where nothing is recorded, or
+ *  the body writes nothing. */
+function answerInWrite({ wf, ctx, result, er, home, writePoint }: RouteFacts) {
+  return result && writePoint.steps.some((st) => st.kind === "commit")
+    ? serializedInTransaction(result.type, wf.name, er, ctx, home ?? ctx.name)
+    : undefined;
+}
+
 /** The body's statements and its one write, in the plan's order.  The
  *  transaction callback closes at the commit; only the spelling of each step is
  *  Hono's. */
@@ -470,6 +480,7 @@ function routeWrites(r: RouteFacts): string[] {
   const inTx = writePoint.transaction === "held";
   const commits = steps.some((st) => st.kind === "commit");
   const handle = commits ? "tx" : "db";
+  const recordedInTx = answerInWrite(r);
   // The body's own indent, and the write point's.
   const bodyInd = inTx ? "      " : "    ";
   const ind = commits ? "      " : "    ";
@@ -498,7 +509,7 @@ function routeWrites(r: RouteFacts): string[] {
     durableCapture: () => [
       `${ind}workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, tx)) ?? workflowEvents));`,
     ],
-    result: () => routeResult(r, ind),
+    result: () => [...routeResult(r, ind), ...(recordedInTx?.inTx ?? []).map((l) => `${ind}${l}`)],
     commit: (st) => [
       `    }${transactionOpts(r.level, usingMikro)});`,
       ...(st.entry ? caughtRollback : []),
@@ -520,6 +531,7 @@ function routeWrites(r: RouteFacts): string[] {
   // would announce writes a later statement rolls back.  A throw skips the
   // flush.  Durable capture (`recordDurable`) is delegated straight through, so
   // the outbox row still commits with `tx`.
+  if (recordedInTx) out.push(...recordedInTx.before.map((l) => `    ${l}`));
   if (commits) out.push(`    const __deferred = ${T.deferredDispatcher}(events);`);
   // The `try` spans the body, so a `fail` before the transaction opens leaves
   // through the same catch.
@@ -641,9 +653,12 @@ function routeAnswer(r: RouteFacts): string[] {
     // A failed start wrote no instance.
     out.push(er ? `    if (!(${entryErrorTest(er)})) ${announce.trim()}` : `  ${announce}`);
   }
-  const answer = result
-    ? serializedResult(result.type, ctx, r.home ?? ctx.name)
-    : { pre: [], value: "" };
+  const recordedInTx = answerInWrite(r);
+  const answer = recordedInTx
+    ? { pre: [], value: recordedInTx.value }
+    : result
+      ? serializedResult(result.type, wf.name, ctx, r.home ?? ctx.name)
+      : { pre: [], value: "" };
   if (dispatch) {
     // What the start answers (`startAnswer`): the create's result, else the
     // started instance's id, else nothing.
