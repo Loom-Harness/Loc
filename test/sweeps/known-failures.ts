@@ -54,20 +54,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /uses '\w+Schema'/,
     cells: ["return/{workflow,startedWorkflow}.aggregateOrError"],
   },
-  {
-    issue: "#7927",
-    what: "two contexts' projections share a name",
-    error:
-      /(?:query-projections|host\/services|a\/routes)\.ts:\d+ TS(?:2300|2308|2323|2352|2393|2451) /,
-    cells: ["contexts/projection.*"],
-  },
-  {
-    issue: "#7927",
-    what: "the same: one `sameWire` and one `readQuerySame` serve both contexts' rows",
-    error:
-      /host\/query-projections\.ts:\d+ TS2345 .*(?:type 'Left' is not assignable to parameter of type 'Right'|Handler<Env, "\/same")/s,
-    cells: ["contexts/projection.{same,different}"],
-  },
 
   // ── Node: `currentUser` ─────────────────────────────────────────────────
   {

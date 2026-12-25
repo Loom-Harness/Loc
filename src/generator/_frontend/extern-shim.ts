@@ -77,6 +77,18 @@ export function externComponentUserSpecifier(
   return `${upToSrc(externComponentDir(framework))}${externModuleRel(externPath)}`;
 }
 
+/** The user's module as a file below the project root: the `from` path under
+ *  `src/`, `.tsx` unless it names an extension. */
+export function externTsxUserFile(externPath: string): string {
+  const rel = externModuleRel(externPath);
+  return `src/${/\.(tsx|jsx|ts|js)$/.test(rel) ? rel : `${rel}.tsx`}`;
+}
+
+/** The import specifier the user's module uses for a component's props. */
+export function externComponentPropsAlias(name: string): string {
+  return `@/components/${EXTERN_DIR}/${name}.props`;
+}
+
 /** Rebase a relative specifier written for a file directly in the framework's
  *  component directory (`../api/order`) onto a file in the extern directory,
  *  one level deeper.  Bare and alias specifiers (`$lib/…`, `decimal.js`) are
@@ -188,11 +200,4 @@ export function externFrameWrapperFromPages(name: string): string {
 /** The wrapper's import of the user's module at the `from` path. */
 export function externFrameUserSpecifier(externPath: string): string {
   return `${upToSrc(EXTERN_FRAME_DIR)}${externModuleRel(externPath).replace(/\.(tsx|jsx|ts|js)$/, "")}`;
-}
-
-/** The user's module as a file below the project root: the `from` path under
- *  `src/`, `.tsx` unless it names an extension. */
-export function externFrameUserFile(externPath: string): string {
-  const rel = externModuleRel(externPath);
-  return `src/${/\.(tsx|jsx|ts|js)$/.test(rel) ? rel : `${rel}.tsx`}`;
 }

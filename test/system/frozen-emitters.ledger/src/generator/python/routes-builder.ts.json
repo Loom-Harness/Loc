@@ -1,6 +1,6 @@
 {
-  "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
+  "kind": "byte-identical",
+  "why": "The delete-refused built-in is named Referenced; the frozen emitters look its status up by the new name and spell it in comments (#8601)",
   "reviewUntil": "2027-01-24",
-  "hash": "636aae704b3b8b0ca30bfc042ec1af4699dd5417db292e4a0022144a0e579d52"
+  "hash": "2f2fbc8351647ba1498f87993a31b8b6c0551dd6ffdc64c71e75f145bb44fe52"
 }

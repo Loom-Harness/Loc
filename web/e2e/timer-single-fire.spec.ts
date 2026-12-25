@@ -1,7 +1,7 @@
 // `every:` timers in the playground fire once per period (decision
 // D-TIMER-SINGLE-FIRE).  The cross-deployable example — two Node deployables
 // on one PGlite — gains an `every: 2s` timer in `ordersSvc`'s context whose
-// tick creates one saga row.  Under `infra: "in-process"` each poll runs the
+// tick creates one row.  Under `infra: "in-process"` each poll runs the
 // same `__loom_timer` claim as compose, on the storage's single connection, so
 // the tick neither deadlocks nor fires twice in a period.  Needs real internet,
 // like multi-deployable-ui.spec.ts.
@@ -31,15 +31,13 @@ test("an every: timer fires once per period", async ({ page }) => {
     const source = await readEditorSource(page);
     const edited = source
       .replace(
-        "      aggregate Order has crud {",
-        "      aggregate Sweep { note: string }\n" +
-          "      event SweepTick { sweep: Sweep id, at: datetime }\n" +
+        "      aggregate Order is optimisticallyConcurrent, has crud {",
+        "      aggregate Sweep has crud { firedAt: datetime }\n" +
+          "      event SweepTick { at: datetime }\n" +
           "      workflow SweepRun {\n" +
-          "        sweep: Sweep id\n" +
-          "        firedAt: datetime\n" +
-          "        create(t: SweepTick) by t.sweep { firedAt := t.at }\n" +
+          "        on(t: SweepTick) { send CreateSweep { firedAt: t.at } }\n" +
           "      }\n" +
-          "      aggregate Order has crud {",
+          "      aggregate Order is optimisticallyConcurrent, has crud {",
       )
       .replace("  storage pg", "  timerSource sweep { for: SweepTick, every: 2s }\n\n  storage pg");
     expect(edited).toContain("timerSource sweep");
@@ -71,7 +69,7 @@ test("an every: timer fires once per period", async ({ page }) => {
         "SELECT CASE WHEN count(*) = count(DISTINCT floor(extract(epoch FROM fired_at) * 1000 / " +
           `${PERIOD_MS})) AND count(*) >= ${WINDOW_PERIODS - 3} THEN 'single-fire-ok' ` +
           "ELSE 'fires=' || count(*) || ' periods=' || count(DISTINCT floor(extract(epoch FROM fired_at) * 1000 / " +
-          `${PERIOD_MS})) END AS verdict FROM orders.sweep_run`,
+          `${PERIOD_MS})) END AS verdict FROM orders.sweep`,
       );
     await page.getByTestId("btn-run-sql").click();
     await expect(page.getByTestId("sql-result")).toContainText("single-fire-ok", { timeout: 30_000 });

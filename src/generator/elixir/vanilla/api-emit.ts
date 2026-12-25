@@ -994,8 +994,8 @@ ${createCuBind}    case ${ctxModule}.create_${aggSnake}(params${createActor}) do
   // `Ecto.ConstraintError` (type `:foreign_key`).  Left unhandled that is a
   // 500 against the 409 the OpenAPI declares, and against what every other
   // backend serves.  So rescue the ConstraintError and serve the resolved
-  // `ReferencedInUse` status (409 by
-  // default, or the `httpStatus ReferencedInUse -> <Code>` override).  A non-FK
+  // `Referenced` status (409 by
+  // default, or the `httpStatus Referenced -> <Code>` override).  A non-FK
   // constraint can't fire on a delete, so any other type reraises (keeps its
   // 500).  Mirrors the Hono 23503 → 409 arm.
   const referencedInUseStatus = exStatus("referenced-in-use", ctx.structuralErrorStatuses);

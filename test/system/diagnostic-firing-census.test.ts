@@ -764,7 +764,7 @@ system S {
   resource tasksState { for: TasksCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
   deployable tasksApi { platform: node, contexts: [TasksCtx], dataSources: [tasksState], serves: TasksApi, port: 3002 }
-  ui Web { page Board { route: "/board"
+  ui Web { page Overview { route: "/overview"
     action go() { match await NotesApi.createNote(title: "x", colour: "r") { } }
     body: Stack { Button { "Go", onClick: go } } } }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { NotesApi: api }, port: 3001 }
@@ -803,7 +803,7 @@ system S {
   resource tasksState { for: TasksCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
   deployable tasksApi { platform: node, contexts: [TasksCtx], dataSources: [tasksState], serves: TasksApi, port: 3002 }
-  ui Web { page Board { route: "/board"
+  ui Web { page Overview { route: "/overview"
     action go() { match await NotesApi.createNot(title: "x") { } }
     body: Stack { Button { "Go", onClick: go } } } }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { NotesApi: api }, port: 3001 }
@@ -818,7 +818,7 @@ system S {
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
-  ui Web { page Board { route: "/board"
+  ui Web { page Overview { route: "/overview"
     action go() { NotesApi.createNote(title: "x") }
     body: Stack { Button { "Go", onClick: go } } } }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { NotesApi: api }, port: 3001 }
@@ -833,7 +833,7 @@ system S {
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
-  ui Web { page Board { route: "/board"
+  ui Web { page Overview { route: "/overview"
     state { blocked: bool = true }
     action go() { blocked := !(can NotesApi.createNote("x")) }
     body: Stack { Button { "Go", onClick: go } } } }
@@ -882,7 +882,7 @@ system S {
     aggregate Note has crud { title: string }
   } }
   api NotesApi has routes(of: Notes)
-  ui Web { page Board { route: "/board"
+  ui Web { page Overview { route: "/overview"
     use notes = NotesApi
     body: Stack { Text { "x" } } } }
 }
@@ -3771,7 +3771,7 @@ system AccumOptional {
   subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id, n: int }
-    projection Board keyed by order {
+    projection Overview keyed by order {
       order: Order id
       seen: int?
       on(e: OrderPlaced) { seen += e.n }
@@ -3882,7 +3882,7 @@ system NoStart {
   subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
-    projection Board keyed by order {
+    projection Overview keyed by order {
       order: Order id
       placedAt: datetime
       on(e: OrderPlaced) { placedAt := e.at }
@@ -3890,7 +3890,7 @@ system NoStart {
   } }
 }`,
   // A fill step naming no projection.
-  "loom.projection-fill-invalid": `migration "add-board" { Missing empty }
+  "loom.projection-fill-invalid": `migration "add-overview" { Missing empty }
 ${repoOnly("    aggregate Thing has crud { name: string }")}`,
   // A projection joining a context of another subdomain (row 504).
   "loom.projection-foreign-source": `
@@ -3908,7 +3908,7 @@ system KeyAssign {
   subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id }
-    projection Board keyed by order {
+    projection Overview keyed by order {
       order: Order id
       placed: bool
       on(e: OrderPlaced) { order := e.order  placed := true }
@@ -3982,7 +3982,7 @@ system S {
       published event Accepted { quote: Quote id }
       channel L { carries: Accepted  delivery: broadcast  retention: ephemeral }
       policy { allow local on Quote as q when currentUser.role == customer where q.customerId == currentUser.customerId }
-      projection Board keyed by quote {
+      projection Overview keyed by quote {
         quote: Quote id
         on(e: Accepted) { }
       }
@@ -4108,7 +4108,7 @@ system S {
     workflow Settle {
       order: Order id
       st: string
-      on(e: OrderPaid) { st := "paid" }
+      on(e: OrderPaid) by e.order { st := "paid" }
     }
   } }
 }`,
@@ -4160,6 +4160,13 @@ system S {
     "system S { subdomain M { context C has handlers {\n" +
     "  aggregate Order { code: string }\n" +
     "  workflow Tally eventSourced {\n    count: int\n  }\n} } }",
+
+  // The old order is the point of this fixture, so keep it as written.
+  "loom.removed-extern-last":
+    "system S { subdomain M { context C {\n" +
+    "  command Ping { n: int }\n" +
+    "  commandHandler OnPing(cmd: Ping): int requires cmd.n > 0 " +
+    "extern;\n} } }",
 
   // `implements` is the point of this fixture, so keep it as written.
   "loom.removed-implements":
@@ -6176,7 +6183,7 @@ system S {
   deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
   ui Web {
     framework: react
-    page Board { route: "/board"  body: QueryView { of: Order.all, data: rows => Text { "x" } } }
+    page Overview { route: "/overview"  body: QueryView { of: Order.all, data: rows => Text { "x" } } }
   }
   deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
 }`,

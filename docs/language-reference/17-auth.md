@@ -1267,10 +1267,9 @@ Every entry writes one structured `tenant-override` log line (provider, value, s
 An event that carries `tenantOwned` — written `event X is tenantOwned { … }`, or applied by its context's `has multitenancy` — is a tenant event: it carries the tenant of the row it is raised on, else the raiser's. Every other event is shared (tenant-less) and carries no tenant. A reaction to a timer tick or to a shared event is a **tenant-less body**: it runs as the system principal with no tenant, so it does tenant work — create a tenant-owned row, raise a tenant event, send — only inside a tenant scope block. Inside `with currentTenant = x { … }` the body runs as the system principal in tenant `x`: a registry row's id is its own tenant, a tenant-owned row (read under `ignoring tenantOwned`) carries its `tenantId`. What the block creates or changes is saved at its end, inside that tenant.
 
 ```ddd
-event NightTick { run: NightRun id  at: datetime }   // shared: carries no tenant
+event NightTick { at: datetime }   // shared: carries no tenant
 workflow nightly {
-  run: NightRun id
-  create(t: NightTick) by t.run {
+  on(t: NightTick) {
     let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
       with currentTenant = o.tenantId { send CreateReminder { invoice: o.number } }

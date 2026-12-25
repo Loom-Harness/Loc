@@ -97,7 +97,7 @@ describe("aggregatesHaveUniqueKeys", () => {
 // The two FK-violation presence gates (M-T9.17 slice 2, completed in wave C3
 // packet 3f).  Both halves of one Postgres constraint: a cross-aggregate `X id`
 // becomes an `ON DELETE RESTRICT` FK column, so a DELETE of a referenced row
-// trips 23503 (→ `ReferencedInUse`, 409) and a WRITE naming an absent row trips
+// trips 23503 (→ `Referenced`, 409) and a WRITE naming an absent row trips
 // it too (→ the domain-floor 422).  A false negative is the 500 the doc comments
 // record (java gated the whole advice on `unique` keys; every backend wrote its
 // 23503 arm on the delete path only).  Fixtures are PARSED + lowered, not

@@ -646,7 +646,7 @@ export class SavePreconditionError extends Error {
     ? `/** A delete the request asked for hit a row another row still names (its
  *  foreign key is \`ON DELETE RESTRICT\`) — raised by a command handler's
  *  \`Repo.remove(o)\`.  The per-router catch answers it with the resolved
- *  \`ReferencedInUse\` status; \`message\` is the problem detail. */
+ *  \`Referenced\` status; \`message\` is the problem detail. */
 export class ReferencedInUseError extends Error {
   constructor(aggregate: string) {
     super(\`${referencedDeleteAnswer().detail("${aggregate}")}\`);

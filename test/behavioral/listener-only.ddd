@@ -24,6 +24,9 @@ system ListenerOnly {
       published event NoteFiled { note: Note id  text: string }
       channel Filed { carries: [NoteFiled]  retention: log }
     }
+  }
+  // Its own subdomain: the api `desk` serves covers only what `desk` hosts.
+  subdomain Records {
     context Archive has handlers, multitenancy {
       aggregate Copy is optimisticallyConcurrent { text: string  create(text: string) { text := text } }
       command KeepCopy { text: string }

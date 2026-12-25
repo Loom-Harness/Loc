@@ -82,6 +82,30 @@ async function instanceListProbe(page, origin) {
   return why;
 }
 
+/** The start form, sent from the browser, lands on the started instance's
+ *  page. */
+async function startFormProbe(page, origin) {
+  const order = await post(origin, "/orders", {
+    code: "SO-9",
+    total: { amount: "1", currency: "EUR" },
+  });
+  await page.goto(`${origin}/workflows/ship`);
+  await page.getByTestId("workflow-ship-input-order").click();
+  await page.getByTestId(`workflow-ship-input-order-option-${order.id}`).click();
+  await page.getByTestId("workflow-ship-input-fee").fill("2.5");
+  await page.getByTestId("workflow-ship-submit").click();
+  const want = `/workflows/ship/instances/${order.id}`;
+  const why = [];
+  await page
+    .waitForURL(`${origin}${want}`, { timeout: 15000 })
+    .catch(() => why.push(`the start form landed on ${page.url()}, want ${want}`));
+  await page
+    .getByTestId("ship-instance-fee")
+    .waitFor({ timeout: 15000 })
+    .catch(() => why.push("the page the start form opened shows no instance"));
+  return why;
+}
+
 /** Problems found, `[]` when the page is right. */
 export async function instanceViewProbe(page, origin) {
   const why = [];
@@ -128,5 +152,7 @@ export async function instanceViewProbe(page, origin) {
   if (await page.getByTestId("ship-instance").count()) why.push("an unknown id shows rows");
 
   why.push(...(await instanceListProbe(page, origin)));
+  // Last: the list probe counts the instances.
+  why.push(...(await startFormProbe(page, origin)));
   return why;
 }
