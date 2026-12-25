@@ -96,6 +96,44 @@ describe("a field no read answers", () => {
     ]);
   });
 
+  // The rows a handler answers whole; a workflow's instance has its own case.  `has handlers` declares the
+  // records itself, so the author's own stand alone here.
+  it.each([
+    [
+      "an aggregate",
+      `response NoteResponse { text: string  pin: string }
+      queryHandler Q(note: Note id): NoteResponse { let n = Note.get(note)  return n }`,
+      ["loom.payload-response-field Work/NoteResponse"],
+    ],
+    [
+      "a part",
+      `response LineResponse { size: int  maker: string }
+      queryHandler Q(note: Note id): LineResponse[] { let n = Note.get(note)  return n.lines }`,
+      ["loom.payload-response-field Work/LineResponse"],
+    ],
+    [
+      "a projection",
+      `projection P keyed by note { note: Note id  tone: string secret  on(r: Rung) { tone := r.tone } }
+      response Tone { tone: string }
+      queryHandler Q(note: Note id): Tone[] { let r = P.all()  return r.map(x => Tone { tone: x.tone }) }`,
+      ["loom.mask-flow Work/Q"],
+    ],
+  ])("cannot be named by a record %s is answered as", async (_, context, at) => {
+    const { model: ast, errors } = await parseString(
+      model(context)
+        .replace("Work has handlers", "Work")
+        .replace(
+          "aggregate Note has crud { text: string",
+          `aggregate Note { text: string  pin: string secret
+            contains lines: Line[]  entity Line { size: int  maker: string secret }`,
+        )
+        .replace(/api WorkApi.*/, 'api WorkApi { route GET "/q/{note}" -> Work.Q }'),
+    );
+    expect(errors).toEqual([]);
+    const hits = validateLoomModel(await toLoomModel(ast)).filter((d) => d.severity === "error");
+    expect(hits.map((d) => `${d.code} ${d.source}`)).toEqual(at);
+  });
+
   it.each([
     ["the workflow's own state", WATCH],
     [
