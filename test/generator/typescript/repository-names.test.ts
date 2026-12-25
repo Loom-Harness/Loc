@@ -26,9 +26,9 @@ describe("a model type named like a generated one keeps its name in the reposito
     expect(await moduleOf(landing, name, "c/h.repository.ts")).toContain(`type _${name} = {`);
   });
 
-  it("the ports module keeps the exported port and aliases the aggregate it names", async () => {
+  it("the ports module keeps the exported port and names no aggregate class", async () => {
     const text = await moduleOf("aggregate", "ORepositoryPort", "c/repository-ports.ts");
     expect(text).toContain("export interface ORepositoryPort {");
-    expect(text).toMatch(/\bORepositoryPort as _ORepositoryPort\b/);
+    expect(text).not.toMatch(/^import .*"\.\/(o|oRepositoryPort)";$/m);
   });
 });

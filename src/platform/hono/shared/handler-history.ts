@@ -18,11 +18,12 @@ import type { LiveWorkflowStmtTarget } from "../../../generator/_workflow/stmt-t
 import { historyStoreName } from "../../../generator/typescript/emit/history-store.js";
 import { historyStoreModule } from "../../../generator/typescript/layout.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
-import { type AnnouncingSave, announcementPlan } from "../../../ir/plan/after-save.js";
+import type { AnnouncingSave } from "../../../ir/plan/after-save.js";
 import { leavesLineage } from "../../../ir/plan/handler-audit.js";
 import type { ObservedOperation } from "../../../ir/plan/handler-observation.js";
 import type { SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
+import type { BodyActs } from "./body-acts.js";
 
 /** Where the rows go and how a repository projects an aggregate. */
 export interface HistoryScope {
@@ -31,12 +32,14 @@ export interface HistoryScope {
   readonly handle: string;
   /** Repository name → the variable that holds it (`repoHandles`). */
   readonly handleOf: (repoName: string) => string;
+  /** What each save persists, and the row it takes. */
+  readonly acts: BodyActs;
 }
 
 export interface HandlerAnnouncer {
   /** `target`, saving and announcing what each statement writes. */
   wrap(target: LiveWorkflowStmtTarget): LiveWorkflowStmtTarget;
-  /** The queues the rendered body fills, declared ahead of it.  Ask once the
+  /** What the rendered body fills and uses, declared ahead of it.  Ask once the
    *  body is rendered. */
   queues(indent: string): string[];
   /** The exit saves, each followed by what it announces. */
@@ -46,14 +49,14 @@ export interface HandlerAnnouncer {
 /** Lines at an indent chosen when they are placed. */
 type Lines = (indent: string) => string[];
 
-/** The announcer of a handler body whose end saves are `saves`. */
+/** The announcer of a handler body. */
 export function handlerAnnouncer(
   ctx: Pick<BoundedContextIR, "name" | "aggregates">,
   stmts: readonly WorkflowStmtIR[],
-  saves: readonly SaveEntry[],
   scope: HistoryScope,
 ): HandlerAnnouncer {
-  const plan = announcementPlan(stmts, saves);
+  const { acts } = scope;
+  const { plan } = acts;
   const lineage = leavesLineage(stmts, ctx);
   /** What each write announces after its save, until the save is rendered. */
   const held = new Map<WorkflowStmtIR, Lines[]>();
@@ -89,7 +92,7 @@ export function handlerAnnouncer(
   };
 
   const saveLines = (e: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[] => [
-    `${indent}await ${scope.handleOf(e.repoName)}.save(${DOMAIN_NAMES.ts.binding(e.name)});`,
+    ...acts.save(e, at, indent),
     ...announce(at, indent),
     ...(lineage(e)
       ? [`${indent}await ${history(e.aggName)}.lineage(${DOMAIN_NAMES.ts.binding(e.name)});`]
@@ -114,58 +117,47 @@ export function handlerAnnouncer(
   return {
     exitSaves: (owed, indent) =>
       owed.flatMap((e) => saveLines(e, plan.atEnd(stmts, e.name), indent)),
-    queues: (indent) =>
-      [...queued].map((s) => `${indent}const ${queue(s)}: (() => Promise<void>)[] = [];`),
+    queues: (indent) => [
+      ...acts.ownWork(indent),
+      ...acts.declarations(indent),
+      ...[...queued].map((s) => `${indent}const ${queue(s)}: (() => Promise<void>)[] = [];`),
+    ],
     wrap: (target) => ({
       ...target,
       saveBefore: (entries, indent) => entries.flatMap((e) => saveLines(e, plan.early(e), indent)),
-      // Each block's saves are rendered into its body, so the target finds none
-      // left to add.
+      // Each block's saves are rendered into its body.
       forEach: (st, indent, body) =>
-        target.forEach(
-          { ...st, savesPerIteration: [] },
-          indent,
-          saved(body, st.body, st.savesPerIteration, indent),
-        ),
+        target.forEach(st, indent, saved(body, st.body, st.savesPerIteration, indent)),
       if: (st, indent, then, other) =>
         target.if(
-          { ...st, savesInElse: [], savesInThen: [] },
+          st,
           indent,
           saved(then, st.thenBody, st.savesInThen, indent),
           saved(other, st.elseBody, st.savesInElse, indent),
         ),
       ifLet: (st, indent, then, other) =>
         target.ifLet(
-          { ...st, savesInElse: [], savesInThen: [] },
+          st,
           indent,
           saved(then, st.thenBody, st.savesInThen, indent),
           saved(other, st.elseBody, st.savesInElse, indent),
         ),
       variantMatch: (st, indent, arms, other) =>
         target.variantMatch(
-          { ...st, arms: st.arms.map((a) => ({ ...a, savesInArm: [] })), savesInElse: [] },
+          st,
           indent,
           st.arms.map((a, i) => saved(arms[i]!, a.body, a.savesInArm, indent)),
           saved(other, st.elseBody, st.savesInElse, indent),
         ),
       withTenant: (st, indent, body) =>
-        target.withTenant(
-          { ...st, savesInScope: [] },
-          indent,
-          saved(body, st.body, st.savesInScope, indent),
-        ),
+        target.withTenant(st, indent, saved(body, st.body, st.savesInScope, indent)),
       withUser: (st, indent, body) =>
-        target.withUser(
-          { ...st, savesInScope: [] },
-          indent,
-          saved(body, st.body, st.savesInScope, indent),
-        ),
+        target.withUser(st, indent, saved(body, st.body, st.savesInScope, indent)),
       observe: (op: ObservedOperation, indent, st) => {
+        // The gated function announces the operation itself, once it is allowed.
+        if (op.event !== "aggregateCreated") return [];
         const subject = `${DOMAIN_NAMES.ts.binding(op.subject)}.id as string`;
-        const fields =
-          op.event === "aggregateCreated"
-            ? `aggregate: ${JSON.stringify(op.aggregate)}, id: ${subject}`
-            : `aggregate: ${JSON.stringify(op.aggregate)}, op: ${JSON.stringify(op.op)}, id: ${subject}`;
+        const fields = `aggregate: ${JSON.stringify(op.aggregate)}, id: ${subject}`;
         const line: Lines = (i) => [
           `${i}${renderHonoStoreLogCall(op.event, fields, T.requestLog)}`,
           `${i}${T.recordDomainOperation}(${JSON.stringify(op.aggregate)}, ${JSON.stringify(op.op)});`,

@@ -26,6 +26,9 @@ export interface AnnouncingSave {
   /** Some write stands in a block nested in the save's list: every write of
    *  this save queues its announcement (they keep one order). */
   readonly queued: boolean;
+  /** The last write has run whenever the save does.  One in a block that the save
+   *  stands outside of (a loop's body, a branch) may not have. */
+  readonly lastRan: boolean;
   /** Unique within the body. */
   readonly index: number;
 }
@@ -53,6 +56,7 @@ interface Scope {
 interface Site {
   readonly writes: WorkflowStmtIR[];
   queued: boolean;
+  lastRan: boolean;
   readonly index: number;
 }
 
@@ -66,7 +70,7 @@ export function announcementPlan(
   const of = new Map<WorkflowStmtIR, Site[]>();
   const all: Site[] = [];
   const site = (): Site => {
-    const s: Site = { index: all.length, queued: false, writes: [] };
+    const s: Site = { index: all.length, lastRan: true, queued: false, writes: [] };
     all.push(s);
     return s;
   };
@@ -107,6 +111,7 @@ export function announcementPlan(
       const found = saveIn(s, i, name);
       if (found) {
         if (s !== scope) found.queued = true;
+        found.lastRan = s === scope;
         sites = [found];
         break;
       }

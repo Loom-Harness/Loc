@@ -1776,6 +1776,14 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "refineClauseFor/takeSingleFieldChain screen with classifyForWire + refineRenderable before rendering; renderRefineExpr has no other production caller. (src/generator/zod-refine.ts:320, :338-339)",
   },
 
+  "src/platform/hono/shared/body-acts.ts#aggregate": {
+    invariant:
+      "The name comes off a create, call, delete or save of the body, which lowering resolved in the body's own context; a cross-context one is refused before generation.",
+  },
+  "src/platform/hono/shared/body-acts.ts#save": {
+    invariant:
+      "`saves-at-exit` plans a save only for a row the body created or called an operation on, and either one leaves a result here.",
+  },
   "src/platform/hono/shared/explicit-handlers-builder.ts#buildExplicitRoutesFile": {
     invariant:
       "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists, and that list holds every served route's `routedStart`, so a route reaching a start always finds its entry.",
@@ -1898,6 +1906,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/workflow/state.ts#tenantOfUser": {
     invariant:
       "Instances carry a tenant only under a `tenancy using`, and there `tenantSourceOf` answers a source for every deployable: a claim, which names the member, or a header or path, which turns the tenant-switch gate on and with it the operating tenant.",
+  },
+  "src/platform/hono/shared/workflow/statements.ts#act": {
+    invariant:
+      "Every builder of a body passes `acts` unless its statements hold no create, call or delete; only a statement of one of those kinds asks.",
   },
   "src/platform/hono/shared/workflow/statements.ts#historyLet": {
     invariant:

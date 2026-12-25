@@ -81,7 +81,7 @@ const DROPS: readonly {
   {
     undo: "a trail is read by the id of another row the held one names",
     at: HISTORY,
-    after: "async trail(row: Member)",
+    after: "async trail(row: LoadedMember | ChangedMember | NewMember)",
     from: /String\(row\.id\)/,
     to: "String(row.inviter.id)",
     found: /#openMemberHistory: queries tenant rows and takes no scope/,
@@ -89,7 +89,7 @@ const DROPS: readonly {
   {
     undo: "a trail is read by any id, not by a row the caller holds",
     at: HISTORY,
-    after: "async trail(row: Member)",
+    after: "async trail(row: LoadedMember | ChangedMember | NewMember)",
     from: /String\(row\.id\)/,
     to: '"01J"',
     found: /#openMemberHistory: queries tenant rows and takes no scope/,
@@ -98,8 +98,16 @@ const DROPS: readonly {
     undo: "a trail takes the id of a row and no row",
     at: HISTORY,
     after: "async trail(",
-    from: /row: Member\)/,
+    from: /row: LoadedMember \| ChangedMember \| NewMember\)/,
     to: "row: { id: string; tenantId: string })",
+    found: /#openMemberHistory: queries tenant rows and takes no scope/,
+  },
+  {
+    undo: "a trail takes a row nobody marked",
+    at: HISTORY,
+    after: "async trail(",
+    from: /row: LoadedMember \| ChangedMember \| NewMember\)/,
+    to: "row: Member)",
     found: /#openMemberHistory: queries tenant rows and takes no scope/,
   },
   {
