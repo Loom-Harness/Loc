@@ -157,10 +157,18 @@ const listKind = (type: TypeIR | undefined): "list" | "optional" | undefined =>
     : type?.kind === "optional" && type.inner.kind === "array"
       ? "optional"
       : undefined;
-/** `&&` on the list itself, so `tsc` still narrows it where the model has asked whether
- *  it is there. */
-const copyOf = (text: string, kind: "list" | "optional"): string =>
-  kind === "list" ? `[...${text}]` : `(${text} && [...${text}])`;
+/** A member path, which may be written twice. */
+const MEMBER_PATH = /^[\w$]+(?:\??\.[\w$]+)*$/;
+
+/** A copy of an optional list.  On a member path `&&` tests the list itself, so `tsc`
+ *  still narrows it where the model has asked whether it is there; any other expression
+ *  is evaluated once. */
+const copyOf = (text: string, kind: "list" | "optional"): string => {
+  if (kind === "list") return `[...${text}]`;
+  return MEMBER_PATH.test(text)
+    ? `(${text} && [...${text}])`
+    : `((held) => held && [...held])(${text})`;
+};
 
 /** The value of a field of `type` taken from `text`, which somebody else may hold: a
  *  list is copied, so neither can change the other's. */
