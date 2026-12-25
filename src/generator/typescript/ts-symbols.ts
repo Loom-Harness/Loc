@@ -99,6 +99,8 @@ const TS_SYM = {
   sqlOf: tsNamed(NODE_MODULES.store, "sqlOf"),
   ambientWork: tsNamed(NODE_MODULES.ambientWork, "ambientWork"),
   dispatcherOf: tsNamed(NODE_MODULES.ambientWork, "dispatcherOf"),
+  inTenant: tsNamed(NODE_MODULES.ambientWork, "inTenant"),
+  asPrincipal: tsNamed(NODE_MODULES.ambientWork, "asPrincipal"),
   deliveryOf: tsNamed(NODE_MODULES.delivery, "deliveryOf"),
   requestCaller: tsNamed(authModule("callers"), "requestCaller"),
   holdWork: tsNamed(authModule("callers"), "holdWork"),

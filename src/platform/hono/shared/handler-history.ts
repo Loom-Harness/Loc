@@ -118,7 +118,6 @@ export function handlerAnnouncer(
     exitSaves: (owed, indent) =>
       owed.flatMap((e) => saveLines(e, plan.atEnd(stmts, e.name), indent)),
     queues: (indent) => [
-      ...acts.ownWork(indent),
       ...acts.declarations(indent),
       ...[...queued].map((s) => `${indent}const ${queue(s)}: (() => Promise<void>)[] = [];`),
     ],

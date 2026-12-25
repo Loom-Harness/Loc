@@ -196,7 +196,7 @@ export function routeBody(at: {
   const head: string[] = [];
   head.push(...counted.lines);
   const out: string[] = [];
-  const stores = storeScope(h.statements, inTx);
+  const stores = storeScope(inTx);
   const { handle } = stores;
   // An `emit` collects onto `workflowEvents`, raised once the body has succeeded.
   const hasEmit = workflowEmits(h.statements).length > 0;

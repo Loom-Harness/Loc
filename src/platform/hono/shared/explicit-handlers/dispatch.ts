@@ -225,7 +225,7 @@ export function entryHandlerBody(
   out.push(`    let ${REFUSED} = undefined as ${refusalType(er, ctx)} | undefined;`);
   const inTx: string[] = [];
   if (hasEmit) inTx.push(`      const workflowEvents: Events.DomainEvent[] = [];`);
-  const stores = storeScope(h.statements, true);
+  const stores = storeScope(true);
   const readScope = readScopeOf(ctx, handleOf);
   const scope = handlerScope(
     h,

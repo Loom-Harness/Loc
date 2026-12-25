@@ -39,6 +39,8 @@ export interface WorkPlan {
   readonly signIn: boolean;
   /** An event may be raised in another tenant, for a partner. */
   readonly crossTenant: boolean;
+  /** A body runs as another principal, or the system declares one. */
+  readonly principals: boolean;
   /** It keeps state in several databases. */
   readonly several: boolean;
 }
@@ -56,7 +58,7 @@ function renderAmbientWork(plan: WorkPlan): string {
           `import { anonymousScope, type Db, principalScope, reactionScope } from "${NODE_MODULES.store}";`,
           `import { unboundedWork, type Work } from "${NODE_MODULES.work}";`,
           `import type { SignedIn } from "${authModule("callers")}";`,
-          `import { currentEventOrigin } from "${authModule("middleware")}";`,
+          `import { currentEventOrigin${plan.principals ? ", runAsPrincipal" : ""}, runInOrg } from "${authModule("middleware")}";`,
           `import type { User } from "${authModule("user-types")}";`,
         ]
       : [
@@ -97,5 +99,39 @@ function renderAmbientWork(plan: WorkPlan): string {
     "export function dispatcherOf(work: Work<unknown>): { dispatch(event: { readonly type: string }): Promise<void> } {",
     `  return { dispatch: (event) => work.raise([{ event, origin: ${plan.signIn ? "currentEventOrigin()" : "null"} }]) };`,
     "}",
+    ...(plan.signIn ? renderFrames(plan) : []),
   )}\n`;
+}
+
+/** The two `with` blocks as `callers.ts` has them, for as long as something a block
+ *  calls still reads the ambient frame: they open that frame too. */
+function renderFrames(plan: WorkPlan): string[] {
+  const frame = (name: string, doc: string, first: string, run: string): string[] => [
+    "",
+    `/** ${doc}, in its ambient frame. */`,
+    `export function ${name}<T>(`,
+    "  work: Work<SignedIn>,",
+    `  ${first},`,
+    "  entry: { site: string },",
+    "  body: (work: Work<SignedIn>) => Promise<T>,",
+    "): Promise<T> {",
+    `  return work.run((db) => ${run}, entry, () => body(work.as(ambientCaller())), db));`,
+    "}",
+  ];
+  return [
+    ...frame(
+      "inTenant",
+      "`with currentTenant = org { … }`: the same caller, working in `org`",
+      "org: unknown",
+      "runInOrg(org",
+    ),
+    ...(plan.principals
+      ? frame(
+          "asPrincipal",
+          "`with currentUser = Janitor | cause { … }`: another principal",
+          'principal: { service: string } | "cause"',
+          "runAsPrincipal(principal",
+        )
+      : []),
+  ];
 }

@@ -4,6 +4,7 @@ import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
 import { NODE_MODULES } from "../../../../generator/typescript/layout.js";
+import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { type BodyEntry, bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
 import { byIdLoadScope } from "../../../../ir/plan/index.js";
 import { gatesAheadOfCount } from "../../../../ir/plan/rate-limit.js";
@@ -14,6 +15,7 @@ import type {
   WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
 import { bodyActs } from "../body-acts.js";
+import { WORK } from "../body-frame.js";
 import {
   collectReposForWorkflow,
   mergeHandlerReadRepoRepos,
@@ -69,8 +71,7 @@ export function countedEntryLines(
     statements: h.statements,
     saves: h.savesAtExit,
     params: h.params,
-    handle: "db",
-    events: "events",
+    work: WORK,
     handleOf,
   });
   const target = honoWorkflowStmtTarget(
@@ -94,7 +95,15 @@ export function countedEntryLines(
     ...renderWorkflowStmtChunks(gates, target, pad).flat(),
     ...target.gatesAhead(h.statements, pad),
   ];
-  const own = [...acts.open(repos, pad), ...acts.ownWork(pad)];
+  const opened = acts.open(repos, pad);
+  // A workflow's start is handed no `work` yet.
+  const named = new RegExp(`\\b${WORK}\\b`).test([...opened, ...rendered].join("\n"));
+  const own = [
+    ...(env.door === "start" && named
+      ? [`${pad}const ${WORK} = ${T.ambientWork}(db, events);`]
+      : []),
+    ...opened,
+  ];
   return {
     gates: gates.length,
     counts: true,

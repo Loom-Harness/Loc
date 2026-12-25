@@ -191,7 +191,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: kit("ambientWork"),
-    names: ["ambientWork", "dispatcherOf"],
+    names: ["ambientWork", "dispatcherOf", "inTenant", "asPrincipal"],
     only: ["onTheBridge", "test"],
     why: "a new module takes the `work` of its entry; the list of those that do not yet only shrinks",
   },

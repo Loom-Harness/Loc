@@ -1,7 +1,6 @@
 // How a handler's body acts on an aggregate's rows: through the functions of the
 // aggregate's gates module, never on the row itself.
 //
-//   const work = ambientWork(tx, __deferred);
 //   const order = await orders.getById(cmd.id);
 //   const changedOrder = await shipOrder(work, order, cmd.carrier);
 //   await orders.save(changedOrder);
@@ -12,7 +11,7 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
-import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
+import { DOMAIN_NAMES, tsRepoHandle } from "../../../generator/_symbols/plan.js";
 import {
   destroyEntryGates,
   destroyPauses,
@@ -22,7 +21,6 @@ import {
 } from "../../../generator/typescript/gates-builder.js";
 import { aggregateGatesModule } from "../../../generator/typescript/layout.js";
 import { openOnWork } from "../../../generator/typescript/open-repository.js";
-import { T } from "../../../generator/typescript/ts-symbols.js";
 import {
   type AnnouncementPlan,
   type AnnouncingSave,
@@ -38,6 +36,8 @@ import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
 import type { RequiresStmtIR } from "../../../ir/util/op-gates.js";
 import { walkWorkflowStmtsDeep } from "../../../ir/util/walk.js";
 import { upperFirst } from "../../../util/naming.js";
+import { blankTsLiterals } from "../../../util/ts-scan.js";
+import { WORK } from "./body-frame.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -51,11 +51,8 @@ export interface ActEnv {
   readonly statements: readonly WorkflowStmtIR[];
   readonly saves: readonly SaveEntry[];
   readonly params: readonly { readonly name: string }[];
-  /** The handle and the dispatcher the body's repositories are opened over. */
-  readonly handle: string;
-  readonly events: string;
-  /** The variable that holds the body's `work`, when it is handed one. */
-  readonly work?: string;
+  /** The variable that holds the body's `work`. */
+  readonly work: string;
   readonly handleOf: (repoName: string) => string;
   /** The version check of the row that statement `loadIndex` loads: it runs between
    *  the gates of the act on that row and the act. */
@@ -67,12 +64,12 @@ export interface ActEnv {
 
 export interface BodyActs {
   readonly plan: AnnouncementPlan;
-  /** The variable of the `work` the body is handed, if it is. */
-  readonly work?: string;
+  /** The variable that holds the body's `work`. */
+  readonly work: string;
   /** The body's `work`, and its repositories opened on it. */
   open(repos: readonly { aggName: string; repoName: string }[], indent: string): string[];
-  /** The body's `work` when it asks for one and opens no repository. */
-  ownWork(indent: string): string[];
+  /** The repositories the lines of a `with` block name, opened for its caller. */
+  reopen(lines: readonly string[], indent: string): string[];
   /** Declared ahead of the body.  Ask once the body is rendered. */
   declarations(indent: string): string[];
   /** The gates of later calls that run next to the load `at`, before or after it.
@@ -97,6 +94,10 @@ export interface BodyActs {
   save(entry: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[];
 }
 
+/** The acts of a body that is only `gates`, on the `work` it is handed. */
+export const gateActs = (ctx: BoundedContextIR, gates: readonly WorkflowStmtIR[]): BodyActs =>
+  bodyActs({ ctx, statements: gates, saves: [], params: [], work: WORK, handleOf: tsRepoHandle });
+
 /** Renders the statements an act runs between its gates and itself. */
 type Between = (st: WorkflowStmtIR, indent: string) => string[];
 
@@ -113,18 +114,13 @@ export function bodyActs(env: ActEnv): BodyActs {
     taken.add(n);
     return n;
   };
-  const work = env.work ?? free("work");
-  // A body that opens no repository may still ask a gate.
-  let declared = env.work !== undefined;
-  let used = false;
-  const workLine = (indent: string): string => {
-    declared = true;
-    return `${indent}const ${work} = ${T.ambientWork}(${env.handle}, ${env.events});`;
-  };
-  const theWork = (): string => {
-    used = true;
-    return work;
-  };
+  const { work } = env;
+  const opened: { aggName: string; repoName: string }[] = [];
+  const opens = (repos: typeof opened, indent: string): string[] =>
+    repos.map(
+      (r) =>
+        `${indent}const ${env.handleOf(r.repoName)} = ${openOnWork(`${r.aggName}Repository`, work)};`,
+    );
 
   const aggregate = (name: string) => {
     const agg = ctx.aggregates.find((a) => a.name === name);
@@ -237,20 +233,20 @@ export function bodyActs(env: ActEnv): BodyActs {
 
   return {
     plan,
-    ...(env.work === undefined ? {} : { work: env.work }),
+    work,
     checksVersionInAct: checksIn !== undefined,
-    open: (repos, indent) =>
-      repos.length === 0
-        ? []
-        : [
-            ...(env.work === undefined ? [workLine(indent)] : []),
-            ...repos.map(
-              (r) =>
-                `${indent}const ${env.handleOf(r.repoName)} = ${openOnWork(`${r.aggName}Repository`, work)};`,
-            ),
-          ],
+    open: (repos, indent) => {
+      opened.push(...repos);
+      return opens([...repos], indent);
+    },
+    reopen: (lines, indent) => {
+      const text = blankTsLiterals(lines.join("\n"));
+      return opens(
+        opened.filter((r) => new RegExp(`\\b${env.handleOf(r.repoName)}\\b`).test(text)),
+        indent,
+      );
+    },
     runsInAct: (st) => moved.has(st),
-    ownWork: (indent) => (used && !declared ? [workLine(indent)] : []),
     declarations: (indent) => [
       ...[...shared.values()].map((v) => `${indent}let ${v.name}: ${v.type} | undefined;`),
     ],
@@ -273,7 +269,7 @@ export function bodyActs(env: ActEnv): BodyActs {
           ...(whole
             ? [
                 `${indent}await ${fn(call.aggName, early.name)}(${[
-                  theWork(),
+                  work,
                   ...(call.kind === "op-call" && early.takesParams ? call.args.map(render) : []),
                 ].join(", ")});`,
               ]
@@ -284,7 +280,7 @@ export function bodyActs(env: ActEnv): BodyActs {
     },
 
     create: (st, input, indent) => [
-      `${indent}const ${N.binding(st.name)} = await ${fn(st.aggName, names(st.aggName).create)}(${theWork()}, ${input});`,
+      `${indent}const ${N.binding(st.name)} = await ${fn(st.aggName, names(st.aggName).create)}(${work}, ${input});`,
     ],
 
     call: (st, args, render, indent) => {
@@ -301,7 +297,7 @@ export function bodyActs(env: ActEnv): BodyActs {
       const held = results.get(st);
       const isShared = [...shared.values()].some((v) => v.name === held);
       const call = `await ${fn(st.aggName, own.run)}`;
-      const given = [theWork(), rowOf(st), ...passed];
+      const given = [work, rowOf(st), ...passed];
       if (op.returnType) {
         const result = st.result ? N.binding(st.result.name) : undefined;
         if (held && isShared) {
@@ -326,7 +322,7 @@ export function bodyActs(env: ActEnv): BodyActs {
     remove: (st, row, render, indent) =>
       act(
         `await ${env.handleOf(st.repoName)}.remove(await ${fn(st.aggName, names(st.aggName).destroy)}`,
-        [theWork(), row],
+        [work, row],
         st,
         render,
         ")",

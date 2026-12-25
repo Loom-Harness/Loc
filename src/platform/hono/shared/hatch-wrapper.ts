@@ -39,6 +39,7 @@ import type {
 import type { EntryResult } from "../../../ir/util/entry-result.js";
 import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
+import { gateActs } from "./body-acts.js";
 import { inTransaction, raiseCollected, WORK } from "./body-frame.js";
 import { refusalAnswers } from "./handler-answer.js";
 import { hatchResultTs } from "./hatch-result.js";
@@ -105,6 +106,16 @@ export function renderHatchWrapper(
           new Map(env.paramExprs),
           byIdLoadScope({ statements: step.gates, savesAtExit: [] }, ctx),
           "db",
+          "this",
+          undefined,
+          undefined,
+          true,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          gateActs(ctx, step.gates),
         );
         out.push(...renderWorkflowStmtChunks(step.gates, target, "    ").flat());
         if (env.count) out.push(env.count);

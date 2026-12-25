@@ -45,6 +45,7 @@ import {
 } from "../../../../ir/util/paged-run.js";
 import { type RoutedParamSource, routedParamBindings } from "../../../../ir/util/routed-handler.js";
 import { blankTsLiterals } from "../../../../util/ts-scan.js";
+import { gateActs } from "../body-acts.js";
 import { WORK } from "../body-frame.js";
 import { commandMiddlewareLines } from "../command-entry.js";
 import { answeredPage, answerLines, answerSchema } from "../handler-answer.js";
@@ -190,6 +191,15 @@ function emitPagedRunHandler(
         byIdLoadScope({ statements: gates, savesAtExit: [] }, ctx),
         "db",
         "this",
+        undefined,
+        undefined,
+        true,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        gateActs(ctx, gates),
       ),
       "    ",
     ).flat(),
