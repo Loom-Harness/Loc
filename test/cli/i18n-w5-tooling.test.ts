@@ -21,8 +21,10 @@ import {
 import { readNamespaceDir, writeNamespaceDir } from "../../src/cli/i18n/tree.js";
 import { InvalidModelError } from "../../src/cli/project.js";
 import { joinCatalog } from "../../src/i18n/namespace.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 
-const model = (opts: { order: string; migration?: string; page?: string }) => `
+const model = (opts: { order: string; migration?: string; page?: string }) =>
+  bindUiApis(`
   system S {
     subdomain M {
       context Sales has handlers {
@@ -39,7 +41,7 @@ const model = (opts: { order: string; migration?: string; page?: string }) => `
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
   ${opts.migration ?? ""}
-`;
+`);
 
 let tmp: string;
 let ddd: string;
@@ -99,11 +101,12 @@ describe("ddd i18n sync - renames reach the overrides and the stale sidecar", ()
   });
 
   it("carries nothing for an unqualified step that two contexts both satisfy", async () => {
-    const two = (name: string, migration = "") => `
+    const two = (name: string, migration = "") =>
+      bindUiApis(`
       system S {
         subdomain M {
-          context Sales { aggregate ${name} { qty: int  invariant qtyBound: qty >= 0 } }
-          context Billing { aggregate ${name} { qty: int  invariant qtyBound: qty >= 0 } }
+          context Sales has handlers { aggregate ${name} { qty: int  invariant qtyBound: qty >= 0 } }
+          context Billing has handlers { aggregate ${name} { qty: int  invariant qtyBound: qty >= 0 } }
         }
         storage pg { type: postgres }
         resource stSales { for: Sales, kind: state, use: pg }
@@ -111,7 +114,7 @@ describe("ddd i18n sync - renames reach the overrides and the stale sidecar", ()
         deployable api { platform: node, contexts: [Sales], dataSources: [stSales], port: 3000, serves: none }
         deployable bill { platform: node, contexts: [Billing], dataSources: [stBilling], port: 3002, serves: none }
       }
-      ${migration}`;
+      ${migration}`);
     write(two("Order"));
     await runI18nInit(ddd, "fr", { dir });
     writeNamespaceDir(
@@ -185,9 +188,10 @@ describe("ddd i18n export - source locations", () => {
 });
 
 describe("ddd i18n extract - action bodies", () => {
-  const plain = (action: string) => `
+  const plain = (action: string) =>
+    bindUiApis(`
     system S {
-      subdomain M { context Sales { aggregate Order has crud { qty: int } } }
+      subdomain M { context Sales has handlers { aggregate Order has crud { qty: int } } }
       ui WebApp {
         page Hello {
           route: "/hello"
@@ -199,7 +203,7 @@ describe("ddd i18n extract - action bodies", () => {
       resource apiSales { for: Sales, kind: state, use: apiPg }
       deployable api { platform: node, contexts: [Sales], dataSources: [apiSales], port: 3000, serves: none }
       deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
-    }`;
+    }`);
 
   it("catalogues a label(…) that only an action body uses", async () => {
     write(plain("action done() { toast(label(Order.qty)) }"));

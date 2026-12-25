@@ -1,15 +1,13 @@
 // A page's call on an api operation (`SalesApi.shipOrder(carrier: c)`).
 //
-// Three refusals, each read off the `pageCallsOf` plan fact:
+// Two refusals, each read off the `pageCallsOf` plan fact:
 //   - the api routes no operation of that name;
 //   - an argument that is positional, names no parameter, or leaves a
-//     required parameter out;
-//   - the api is not one the page's backend serves (the reach check): a page
-//     calls only the operations the apis served by the deployable it is
-//     generated against route.
+//     required parameter out.
+// That the page's backend serves the api is checked on the deployable's
+// binding (`loom.ui-binding-*`), which every api a ui names must have.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { descriptorFor } from "../../../platform/metadata.js";
 import {
   formArmForeignReads,
   formResultSitesOf,
@@ -24,7 +22,6 @@ import {
 import type { DeclaredSystemIR, ExprIR, TypeIR } from "../../types/loom-ir.js";
 import { listReadCallName } from "../../util/api-surface.js";
 import { pageRouteOperationsOf } from "../../util/route-operations.js";
-import { apisServedBy } from "../../util/routed-handler.js";
 import { walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -403,34 +400,6 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
         message: diagMessage("loom.api-call-argument#href", { site: l.site }),
         source: `${ui.name}/${l.site}`,
       });
-    }
-    // Reach: the apis the ui's backend serves.
-    const reachable = calls.filter((c) => c.resolved);
-    if (reachable.length === 0) continue;
-    for (const d of sys.deployables) {
-      const selfHosted = !descriptorFor(d.platform).isFrontend;
-      const mounts = [d.uiName, ...(d.hostedUiNames ?? [])].includes(ui.name);
-      if (!mounts) continue;
-      const backend = selfHosted ? d : sys.deployables.find((t) => t.name === d.targetName);
-      if (!backend) continue;
-      const served = new Set(apisServedBy(backend, sys.apis).map((a) => a.name));
-      for (const c of reachable) {
-        if (served.has(c.api)) continue;
-        once({
-          severity: "error",
-          code: "loom.api-call-unserved",
-          message: diagMessage("loom.api-call-unserved", {
-            site: c.site,
-            api: c.api,
-            operation: c.operation,
-            ui: ui.name,
-            deployable: d.name,
-            backend: backend.name,
-            served: [...served].sort().join(", ") || "(none)",
-          }),
-          source: `${d.name}/${ui.name}`,
-        });
-      }
     }
   }
 }

@@ -28,14 +28,25 @@ const emitted = async (source: string, file: string): Promise<string> =>
 
 type LimitBody = (maxFor: (path: string) => number) => Parameters<Hono["use"]>[1];
 
-async function limitBody(): Promise<LimitBody> {
-  const js = ts.transpileModule(await emitted(PLAIN, "platform/problem-details.ts"), {
+async function moduleOf(file: string, local: Record<string, unknown> = {}): Promise<unknown> {
+  const js = ts.transpileModule(await emitted(PLAIN, file), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const require = createRequire(import.meta.url);
-  const mod = { exports: {} as { limitBody: LimitBody } };
+  const external = createRequire(import.meta.url);
+  const require = (id: string) => local[id] ?? external(id);
+  const mod = { exports: {} };
   new Function("require", "module", "exports", js)(require, mod, mod.exports);
-  return mod.exports.limitBody;
+  return mod.exports;
+}
+
+async function limitBody(): Promise<LimitBody> {
+  const wire = await moduleOf("platform/wire.ts");
+  const params = await moduleOf("kernel/problem-params.ts");
+  const problems = await moduleOf("platform/problem-details.ts", {
+    "./wire": wire,
+    "../kernel/problem-params": params,
+  });
+  return (problems as { limitBody: LimitBody }).limitBody;
 }
 
 /** An app that echoes how many bytes its handler read. */

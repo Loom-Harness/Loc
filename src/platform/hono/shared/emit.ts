@@ -168,6 +168,7 @@ import {
   routesApiOf,
   schedulerFile,
 } from "../../../generator/typescript/layout.js";
+import { portRowTypes } from "../../../generator/typescript/marked-rows.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import {
   type ReadScopeSpec,
@@ -344,7 +345,7 @@ import {
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
 import { renderFileAddress } from "./file-address.js";
-import { buildFilesStore } from "./files-store-builder.js";
+import { buildFilesStore, buildFilesWire } from "./files-store-builder.js";
 import { answeredParts, answersInstance, contextRecordWires } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { renderClaimDelivery, renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
@@ -397,7 +398,7 @@ function valueObjectInvariantErrorTs(domainFloorCodes: boolean): string {
  *  a named rule, its identity-key code. */
 export class ValueObjectInvariantError extends DomainError {
   readonly valueObject: string;
-  constructor(valueObject: string, message: string, code?: string, params?: Record<string, unknown>) {
+  constructor(valueObject: string, message: string, code?: string, params?: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))}) {
     super(message, "invariant", code, "", params);
     this.name = "ValueObjectInvariantError";
     this.valueObject = valueObject;
@@ -411,8 +412,8 @@ export class ValueObjectInvariantError extends DomainError {
 export class ValueObjectInvariantError extends DomainError {
   readonly valueObject: string;
   readonly code: string | undefined;
-  readonly params: Record<string, unknown> | undefined;
-  constructor(valueObject: string, message: string, code?: string, params?: Record<string, unknown>) {
+  readonly params: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))} | undefined;
+  constructor(valueObject: string, message: string, code?: string, params?: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))}) {
     super(message, "invariant");
     this.name = "ValueObjectInvariantError";
     this.valueObject = valueObject;
@@ -450,11 +451,11 @@ function domainErrorTs(domainFloorCodes: boolean): string {
   readonly pointer: string | undefined;
   /** The values of the identifiers the rule reads — the wire \`params\` a
    *  client fills the rule's message placeholders from. */
-  readonly params: Record<string, unknown> | undefined;
+  readonly params: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))} | undefined;
   /** The refusal's wire class code: the domain floor, or the
    *  arithmetic-overflow class a checked integer result raises. */
   readonly problemCode: string;
-  constructor(message: string, kind?: DomainErrorKind, code?: string, pointer?: string, params?: Record<string, unknown>, problemCode: string = ${JSON.stringify(wireCode("domain-floor"))}) {
+  constructor(message: string, kind?: DomainErrorKind, code?: string, pointer?: string, params?: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))}, problemCode: string = ${JSON.stringify(wireCode("domain-floor"))}) {
     super(message);
     this.name = "DomainError";
     this.kind = kind;
@@ -526,11 +527,7 @@ export function domainFloorProblem(c: Context, err: unknown, status: number, tit
   const code = err.code ?? ${JSON.stringify(wireCode("domain-floor"))};
   const params = err.params;
   const entry = { pointer: ${pointer}, message: err.message, code, ...(params ? { params } : {}) };
-  return c.body(
-    JSON.stringify({ type: "about:blank", title, status, detail: err.message, instance: c.req.path, code, ...(params ? { params } : {}), errors: [entry] }),
-    status as ${wireStatus("field-invalid")},
-    { "content-type": "application/problem+json", "x-request-id": traceId },
-  );
+  return ${ref(tsNamed(NODE_MODULES.wire, "answerProblem"))}(c, status as ${wireStatus("field-invalid")}, { title, detail: err.message, code, params, errors: [entry] }, { "x-request-id": traceId });
 }
 `;
 }
@@ -841,17 +838,18 @@ function issueCode(issue: ZodIssueLike): string {
   return ${JSON.stringify(fieldCode("rule"))};
 }
 
-/** The \`errors[].params\` of an issue — the values its message names. */
-function issueParams(input: unknown, issue: ZodIssueLike): Record<string, unknown> | undefined {
+/** The \`errors[].params\` of an issue — the values its message names.  They are
+ *  read off the parsed request, so they pass \`echoedParams\`. */
+function issueParams(input: unknown, issue: ZodIssueLike): ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))} | undefined {
   const params = issue.params;
-  if (params?.${TS_RUNTIME.issueValues}) return params.${TS_RUNTIME.issueValues};
+  if (params?.${TS_RUNTIME.issueValues}) return ${ref(tsNamed(NODE_MODULES.problemParamsType, "echoedParams"))}(params.${TS_RUNTIME.issueValues});
   if (issue.message === ${JSON.stringify(fieldFixedMessage("integer-range"))}) return ${JSON.stringify(INTEGER_RANGE_PARAMS)};
   if (!params?.${TS_RUNTIME.issueReads} || params.${TS_RUNTIME.issueReads}.length === 0) return undefined;
   const owner = valueAt(input, params.${TS_RUNTIME.issuePointed} ? issue.path.slice(0, -1) : issue.path);
   if (owner === null || typeof owner !== "object") return undefined;
   const named: Record<string, unknown> = {};
   for (const name of params.${TS_RUNTIME.issueReads}) named[name] = (owner as Record<string, unknown>)[name];
-  return named;
+  return ${ref(tsNamed(NODE_MODULES.problemParamsType, "echoedParams"))}(named);
 }
 
 /** Default Zod-validation hook.  When a route's request validator
@@ -881,18 +879,16 @@ export function defaultHook(result: { success: boolean; data?: unknown; error?: 
     const params = issueParams(result.data, issue);
     return { pointer, message: issue.message, code: issueCode(issue), ...(params ? { params } : {}) };
   });
-  return c.body(
-    JSON.stringify({
-      type: "about:blank",
+  return ${ref(tsNamed(NODE_MODULES.wire, "answerProblem"))}(
+    c,
+    ${wireStatus("field-invalid")},
+    {
       title: ${JSON.stringify(wireTitle("field-invalid"))},
-      status: ${wireStatus("field-invalid")},
       detail: ${JSON.stringify(wireFixedDetail("field-invalid"))},
-      instance: c.req.path,
       code: ${JSON.stringify(wireCode("field-invalid"))},
       errors,
-    }),
-    ${wireStatus("field-invalid")},
-    { "content-type": "application/problem+json", "x-request-id": traceId },
+    },
+    { "x-request-id": traceId },
   );
 }
 
@@ -983,7 +979,7 @@ const TYPED_CODES: ReadonlySet<string> = new ${jsGlobal("Set")}([${typedCodes.jo
 /** A refusal body's \`params\` member: the values given, else — for a refusal
  *  that concerns one aggregate — the identity key of the aggregate the request
  *  path addresses; absent when there is neither. */
-export function problemParams(code: string, path: string, params?: Record<string, unknown>): { params?: Record<string, unknown> } {
+export function problemParams(code: string, path: string, params?: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))}): { params?: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))} } {
   if (params) return { params };
   if (!TYPED_CODES.has(code)) return {};
   const segments = path.split("/").filter((s) => s !== "");
@@ -1126,11 +1122,7 @@ export function replyWith(
     // A Location outside the allowed origins is an open redirect: refused.
     if (!redirectAllowed(c, headers["location"] ?? "", spec.redirect.origins)) {
       c.get("log")?.error({ event: "redirect_not_allowed", status: ${wireStatus("internal")} });
-      return c.body(
-        JSON.stringify({ type: "about:blank", title: ${JSON.stringify(wireTitle("internal"))}, status: ${wireStatus("internal")}, detail: ${JSON.stringify(wireFixedDetail("internal"))}, instance: c.req.path, code: ${JSON.stringify(REDIRECT_NOT_ALLOWED_CODE)} }),
-        ${wireStatus("internal")},
-        { "content-type": "application/problem+json" },
-      );
+      return ${ref(tsNamed(NODE_MODULES.wire, "answerProblem"))}(c, ${wireStatus("internal")}, { title: ${JSON.stringify(wireTitle("internal"))}, detail: ${JSON.stringify(wireFixedDetail("internal"))}, code: ${JSON.stringify(REDIRECT_NOT_ALLOWED_CODE)} });
     }
     return c.body(null, status as never, headers);
   }
@@ -1340,9 +1332,21 @@ export function generateTypeScriptForContexts(
     subdomains: system.sys.subdomains,
     apis: system.sys.apis,
   });
+  // The storage type each resource is kept in: the client module its helpers
+  // are imported from.
+  const storeType = new Map(system.sys.storages.map((s) => [s.name, s.type] as const));
+  const resourceSourceTypes = new Map<string, string>();
+  for (const r of system.sys.dataSources) {
+    const st = storeType.get(r.storageName);
+    if (st) resourceSourceTypes.set(r.name, st);
+  }
   const out = new TsOutputMap(
     "hono/shared/emit",
-    nodeModuleResolver(contexts, (c) => routesApiOf(layout, c)),
+    nodeModuleResolver(
+      contexts,
+      (c) => routesApiOf(layout, c),
+      (r) => resourceSourceTypes.get(r),
+    ),
   );
   const authRequired = !!(system.deployable.auth?.required && system.sys.user);
   // A hand-written handler's plan reads the host to decide whether the caller
@@ -1487,6 +1491,7 @@ export function generateTypeScriptForContexts(
   // carriage rides on a named aggregate rule the same way.
   const emitVoInvariant = hasValueObjectInvariants(merged);
   const emitDomainFloorCodes = nodeHasDomainFloorMessages(merged);
+  out.set(NODE_FILES.problemParamsType, kitFile("node", NODE_FILES.problemParamsType));
   out.set(
     NODE_FILES.errors,
     errorsTs(
@@ -1714,20 +1719,6 @@ export function generateTypeScriptForContexts(
       ]),
     );
   }
-  // resourceName → sourceType, so a body that issues a resource-op can import
-  // its `<resource>$<verb>` helper from the right client module.
-  // Hoisted out of the workflow block: the EXPLICIT-HANDLER leg needs the same
-  // map.  A `commandHandler` / `queryHandler` body is one of the two sites the
-  // IR gate (`loom.resource-op-outside-workflow`) declares LEGAL for a
-  // resource-op, but `buildExplicitRoutesFile` derived no resource import, so
-  // the router emitted a bare `salesFiles$put(...)` → TS2304 in the generated
-  // project.  One map, both call sites, so they cannot drift.
-  const resourceSourceTypes = new Map<string, string>();
-  const storeType = new Map(system.sys.storages.map((s) => [s.name, s.type] as const));
-  for (const r of system.sys.dataSources) {
-    const st = storeType.get(r.storageName);
-    if (st) resourceSourceTypes.set(r.name, st);
-  }
   // The typed command bus: one dispatch module and one bus per hosted context
   // whose request records have a handler.  Built ahead of the workflows file,
   // whose `send` dispatches through these entries.
@@ -1760,8 +1751,6 @@ export function generateTypeScriptForContexts(
     dispatch: buildContextDispatchFile(
       ctx,
       contexts,
-      resourceSourceTypes,
-      usingMikro,
       hatchHost,
       databaseOfContext(ctx.name),
       sentRecords,
@@ -1810,7 +1799,6 @@ export function generateTypeScriptForContexts(
     const workflowsContent = buildWorkflowsFile(
       merged,
       systemTables,
-      resourceSourceTypes,
       workflowOpFragments,
       resolveStreamContext,
       usingMikro,
@@ -1959,8 +1947,6 @@ export function generateTypeScriptForContexts(
       api,
       api.routes,
       contexts,
-      resourceSourceTypes,
-      usingMikro,
       hatchHost,
       { sys: system.sys, deployable: system.deployable },
       emitTrace,
@@ -2006,6 +1992,7 @@ export function generateTypeScriptForContexts(
         principalHasId: authRequired && !!system.sys.user && !!actorIdField(system.sys.user),
       }),
     );
+    out.set(NODE_FILES.filesWire, buildFilesWire());
   }
   // The by-id read cache (`src/ir/plan/cache.ts`): one module per deployable,
   // imported by `host/app.ts` so its eviction wraps every repository.
@@ -2486,7 +2473,10 @@ export function generateTypeScriptForContexts(
       }
       // Derive this aggregate's repository PORT from the concrete just emitted
       // (audit S7) — pooled into `domain/repository-ports.ts` below.
-      portSpecs.push({ aggName: agg.name, members: portMembersFromSource(repoContent) });
+      portSpecs.push({
+        aggName: agg.name,
+        members: portMembersFromSource(repoContent, portRowTypes(agg, ctx)),
+      });
       // Routes file — dispatched through the deployable's resolved style
       // adapter (the layered StyleAdapter by default; size-1 menu, so the
       // same object).

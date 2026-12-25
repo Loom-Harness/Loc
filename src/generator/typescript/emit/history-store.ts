@@ -40,7 +40,9 @@ import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { gateNames } from "../gates-builder.js";
 import {
+  aggregateGatesModule,
   aggregateModule,
   authModule,
   barrel,
@@ -169,9 +171,13 @@ function openerLines(
   usingMikro: boolean,
   actors: HistoryActorHosts | undefined,
 ): string[] {
-  // The type of the row every member takes.  A freshly created aggregate has it
-  // too; a type only a repository read answers belongs here once there is one.
-  const row = refType(tsNamed(aggregateModule(agg.name), agg.name));
+  // Every member takes the row as a body holds it.  Only a repository or a gated function
+  // marks one, so nobody can make up a row to read the history of.
+  const names = gateNames(agg, ctx);
+  const row = [names.loaded, names.changed, names.fresh]
+    .map((name) => refType(tsNamed(aggregateGatesModule(agg.name), name)))
+    .join(" | ");
+  const instance = refType(tsNamed(aggregateModule(agg.name), agg.name));
   const type = JSON.stringify(agg.name);
   const insert = (pad: string, members: readonly string[]) => [
     usingMikro
@@ -189,7 +195,7 @@ function openerLines(
           "    /** Record the lineage the row's operations left, in the transaction of",
           "     *  its save. */",
           `    async lineage(row: ${row}): Promise<void> {`,
-          "      const lineage = row.drainLineage();",
+          `      const lineage = (row as unknown as ${instance}).drainLineage();`,
           `      const request = ${T.requestContext}();`,
           "      for (const entry of lineage) {",
           ...insert("        ", lineageRowMembers(agg, "entry", "row", "request")),

@@ -168,7 +168,7 @@ describe("fix-hints", () => {
 
   it("web-deployable-missing-ui: appends `ui: <Name>` (single ui, round-trip clean)", async () => {
     const SYS = `system S {
-  context Sales { aggregate Order is optimisticallyConcurrent { total: int } }
+  context Sales has handlers { aggregate Order is optimisticallyConcurrent { total: int } }
   ui Web has scaffold(subdomains: [Sales]) {}
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
@@ -205,9 +205,40 @@ describe("fix-hints", () => {
     expect(after.some((d) => (d.data as { code?: string })?.code === "parsing-error")).toBe(false);
   });
 
+  it.each([
+    ["the bare mount", "ui: Web,", "ui: Web { SalesApi: api, AdminApi: api },"],
+    ["one entry short", "ui: Web { SalesApi: api }", "ui: Web { SalesApi: api, AdminApi: api }"],
+    ["`hosts:`, which has no block", "hosts: [Web]", "ui: Web { SalesApi: api, AdminApi: api }"],
+  ])("ui-binding-missing: writes the whole clause over %s", async (_label, mount, clause) => {
+    const src = `system S {
+  subdomain D { context Sales has handlers { aggregate Order has crud { total: int } } }
+  api SalesApi has routes(of: D)
+  api AdminApi has routes(of: D)
+  ui Web { page P { route: "/" body: Stack { Text { SalesApi.Order.all.isLoading }, Text { AdminApi.Order.all.isLoading } } } }
+  storage primary { type: postgres }
+  resource st { for: Sales, kind: state, use: primary }
+  deployable api { platform: node contexts: [Sales] dataSources: [st] serves: [SalesApi, AdminApi] port: 3000 }
+  deployable web { platform: web design: mantine targets: api ${mount} port: 3001 }
+}`;
+    const { doc, model, diagnostics } = await parseString(src);
+    const report = buildValidateReport({
+      modelPath: "m.ddd",
+      langiumDiagnostics: diagnostics,
+      doc,
+      irDiagnostics: [],
+      model,
+    });
+    const hint = report.diagnostics.find((d) => d.code === "loom.ui-binding-missing");
+    const applied = await applyPatches(src, [hint?.fixHint?.patch as ModelPatch]);
+    expect(applied.ok).toBe(true);
+    expect(applied.text).toBe(src.replace(mount, clause));
+    const { diagnostics: after } = await parseString(applied.text);
+    expect(after.filter((d) => d.severity === 1)).toEqual([]);
+  });
+
   it("deployable-missing-ui: offers a `choose` when several ui blocks exist", async () => {
     const SYS = `system S {
-  context Sales { aggregate Order is optimisticallyConcurrent { total: int } }
+  context Sales has handlers { aggregate Order is optimisticallyConcurrent { total: int } }
   ui Web has scaffold(subdomains: [Sales]) {}
   ui Admin has scaffold(subdomains: [Sales]) {}
   storage primary { type: postgres }

@@ -161,16 +161,18 @@ const SCAFFOLD: Case = {
       api SalesApi has routes(of: Sales)
       ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
         framework: vue
-        api Sales: SalesApi
         page ShopPage {
           route: "/shop"
           title: "Shop"
+          state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
           body: Stack {
             QueryView {
-              of: Sales.Product.all,
+              of: SalesApi.Product.all(pageNum, 20, sortKey, sortDir),
+              paged: true,
               data: rows => Table {
-                rows: rows,
-                Column { "Name", o => Text { o.name } }
+                rows: rows.items,
+                page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+                Column { "Name", o => Text { o.name }, sortable: true, field: "name" }
               }
             }
           }
@@ -183,7 +185,7 @@ const SCAFFOLD: Case = {
         platform: web
         design: vuetify
         targets: api
-        ui: WebApp { Sales: api }
+        ui: WebApp { SalesApi: api }
         port: 3003
       }
     }
@@ -275,7 +277,6 @@ const GRID: Case = {
       api SalesApi has routes(of: Sales)
       ui WebApp {
         framework: vue
-        api Sales: SalesApi
         page CustomerGrid {
           route: "/customers"
           title: "Customers"
@@ -283,7 +284,7 @@ const GRID: Case = {
           body: Stack {
             Heading { "Customers", level: 1 },
             Text { \`Selected: {selectedIds.length}\` },
-            QueryView { of: Sales.Customer.all, data: rows => DataGrid {
+            QueryView { of: SalesApi.Customer.all, data: rows => DataGrid {
               Column { "Name", o => o.name, sortable: true, filterable: true },
               Column { "Sequence", o => o.sequence, sortable: true },
               Column { "Spend", o => o.spend, sortable: true },
@@ -305,7 +306,7 @@ const GRID: Case = {
         platform: web
         design: vuetify
         targets: api
-        ui: WebApp { Sales: api }
+        ui: WebApp { SalesApi: api }
         port: 3003
       }
     }

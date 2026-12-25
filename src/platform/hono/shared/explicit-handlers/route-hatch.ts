@@ -24,7 +24,7 @@ import {
   renderHatchWrapper,
 } from "../hatch-wrapper.js";
 import { takeLine } from "../workflow-builder.js";
-import { dispatchFunction, dispatchName, entryArg } from "./dispatch.js";
+import { dispatchFunction, dispatchRef, entryArg } from "./dispatch.js";
 import type { Materialised } from "./request.js";
 import { maskBind } from "./responses.js";
 import { type AnsweredBody, exitLines, type RouteAnswers } from "./route-answers.js";
@@ -91,8 +91,8 @@ export function hatchBody(at: {
     ...(h.rateLimit ? { count: takeLine(h.rateLimit, ctx, paramExprs, "    ", dispatched) } : {}),
   });
   if (dispatched && only?.kind === "record" && record?.kind === "entity") {
-    const dispatch = dispatchFunction(ctx.name, record.name, only, wrapper);
-    const call = `${dispatchName(record.name)}(${WORK}, ${DOMAIN_NAMES.ts.binding(only.name)}${entryArg(h, ctx)})`;
+    const dispatch = dispatchFunction(h, ctx, record.name, only, wrapper);
+    const call = `${dispatchRef(ctx.name, record.name)}(${WORK}, ${DOMAIN_NAMES.ts.binding(only.name)}${entryArg(h, ctx)})`;
     if (hasReturn) {
       // The entry rolled a declared error back and returned it.
       out.push(

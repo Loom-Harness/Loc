@@ -118,7 +118,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
     extra: (files) => {
       const crate = region(
         read(files, "warehouse/dispatch.ts"),
-        "export async function dispatchDestroyCrateCommand(",
+        "export async function dispatchDestroyCrate(",
         "\n}\n",
       );
       const order = [

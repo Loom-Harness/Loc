@@ -141,12 +141,12 @@ describe("folded projection `requires` gate", () => {
     const dispatch = await fileEndingWith("node", GATE, "orders/dispatch.ts");
     const list = routes.slice(routes.indexOf('operationId: "listOrderBook"'));
     expect(list.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
-    expect(list.indexOf("await readOrderBookRows(work)")).toBeGreaterThan(list.indexOf(NODE_GUARD));
+    expect(list.indexOf("await readOrderBookPage(work, ")).toBeGreaterThan(
+      list.indexOf(NODE_GUARD),
+    );
     // On the by-key route a gate that ran after the lookup would let a denied
     // caller distinguish "forbidden" from "no such key".
-    const byKey = dispatch.slice(
-      dispatch.indexOf("export async function dispatchGetOrderBookQuery("),
-    );
+    const byKey = dispatch.slice(dispatch.indexOf("export async function dispatchGetOrderBook("));
     expect(byKey.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
     expect(byKey.indexOf("await readOrderBookRow(work, query.key)")).toBeGreaterThan(
       byKey.indexOf(NODE_GUARD),

@@ -10,7 +10,7 @@ import { parseString } from "../_helpers/parse.js";
 // ---------------------------------------------------------------------------
 
 const MODEL = `system Shop {
-  context Sales {
+  context Sales has handlers {
     valueObject Cost { amount: int }
     aggregate Order is optimisticallyConcurrent { total: int }
     enum Status { Open }
@@ -24,7 +24,7 @@ const MODEL = `system Shop {
  *  are `UiMember`/`AreaMember`s and system-scoped, never context members, which
  *  is why the old `OutlineContext.pages` was permanently empty. */
 const UI_MODEL = `system Shop {
-  context Sales {
+  context Sales has handlers {
     aggregate Order is optimisticallyConcurrent { total: int }
   }
   ui Admin {

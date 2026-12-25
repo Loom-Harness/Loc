@@ -14,6 +14,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -35,7 +36,7 @@ function runCli(args: string[]): { stdout: string; stderr: string; status: numbe
 /** The field-test model, reduced to the two names the "rename" moves: an
  *  operation (whose .NET handler is what broke `dotnet build`) and a page. */
 function source(opts: { operation: string; page: string }): string {
-  return `
+  return bindUiApis(`
 system S {
   subdomain M {
     context Tracking has handlers {
@@ -53,7 +54,6 @@ system S {
   api TrackingApi has routes(of: M)
 
   ui WebApp {
-    api Tracking: TrackingApi
     page ${opts.page} {
       route: "/board"
       title: "Board"
@@ -77,12 +77,12 @@ system S {
   deployable webApp {
     platform: web
     targets: api
-    ui: WebApp { Tracking: api }
+    ui: WebApp
     port: 3001
     design: mantine
   }
 }
-`;
+`);
 }
 
 const tmpRoots: string[] = [];

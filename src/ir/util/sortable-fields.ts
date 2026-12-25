@@ -14,13 +14,14 @@
 //
 // Shared across every backend's route/repo emitter, so the accepted sort keys
 // agree across backends.  The scaffolded SERVER-paged list page marks only these
-// columns `sortable:` — the macro runs on the AST, so it carries an AST-side twin
-// (`serverSortable` in src/macros/stdlib/scaffold/_body-builders.ts), pinned
+// columns `sortable:` — the macro runs on the AST, so it reads an AST-side twin
+// (`serverSortable` in src/language/server-sortable.ts), pinned
 // equal to this list by test/macro/scaffold-sortable-allowlist.test.ts.  Change
 // one, change both; never widen this list to match a frontend — that is the leak.
 
 import { storedEventField } from "../../util/builtin-aggregates.js";
 import type { AggregateIR } from "../types/loom-ir.js";
+import { fieldMask } from "./mask-of.js";
 
 /** The ordered list of field names a paged list may be sorted by — `id` first,
  *  then the declared scalar and enum properties in declaration order.  Always
@@ -43,7 +44,7 @@ export function sortableFields(agg: AggregateIR): string[] {
     if (f.name === storedEvent) continue;
     const access = f.access ?? "editable";
     if (access === "token" || access === "secret" || access === "internal") continue;
-    if (f.maskUnless || f.provenanced) continue;
+    if (fieldMask(f) || f.provenanced) continue;
     if (f.type.kind === "primitive" || f.type.kind === "enum") out.push(f.name);
   }
   return out;

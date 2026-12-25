@@ -2,13 +2,12 @@
 
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
-import { renderHonoStoreLogCall } from "../../../../generator/_obs/render-hono.js";
 import { statementSubRegions } from "../../../../generator/_trace/sourcemap.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
 import type { OpFragment } from "../../../../generator/typescript/emit/aggregate.js";
 import { obsModule } from "../../../../generator/typescript/layout.js";
 import { STORE_WORK } from "../../../../generator/typescript/open-repository.js";
-import { T } from "../../../../generator/typescript/ts-symbols.js";
+import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { crossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import {
   DELIVERY_ENVELOPE,
@@ -49,6 +48,7 @@ import {
   NO_CROSS_ORG,
   renderOrderKey,
   repoHandles,
+  storeLog,
 } from "./shared.js";
 import { allocateLiteral } from "./state.js";
 import { honoWorkflowStmtTarget, portKeyLines } from "./statements.js";
@@ -78,7 +78,7 @@ function emitReactionWrapper(
           `    if (__eventId !== undefined && !(await ${WORK}.run((db) => ${T.claimDelivery}(db, ${JSON.stringify(consumerKey)}, __eventId)))) return;`,
         ];
   return [
-    `export async function ${fn}(${database === undefined ? WORK : "__given"}: ${STORE_WORK}, ${paramName}: Events.${eventName}): Promise<void> {`,
+    `export async function ${fn}(${database === undefined ? WORK : "__given"}: ${STORE_WORK}, ${paramName}: ${TT.Events}.${eventName}): Promise<void> {`,
     ...onDatabaseLine("__given", database, "  "),
     ...(consumerKey === undefined
       ? []
@@ -125,7 +125,7 @@ function continueInstance(
     ...(runs.length > 0
       ? runs
       : [
-          `    ${renderHonoStoreLogCall("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
+          `    ${storeLog("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
         ]),
     `    return;`,
     `  }`,
@@ -142,7 +142,7 @@ function applyFunction(
   const lines = [...currentUserLine(body, "  "), ...withoutUnread(body)];
   const work = new RegExp(`\\b${WORK}\\b`).test(lines.join("\n")) ? WORK : "_work";
   return [
-    `async function ${fn}Apply(${work}: ${STORE_WORK}, ${paramName}: Events.${eventName}): Promise<void> {`,
+    `async function ${fn}Apply(${work}: ${STORE_WORK}, ${paramName}: ${TT.Events}.${eventName}): Promise<void> {`,
     ...lines,
     `}`,
   ];
@@ -211,12 +211,12 @@ export function emitHandlerFn(
   // database, are keyed under the id of the message that started it, so a
   // redelivery repeats the same keys (`EFFECT_KEY_BASES`).
   if (apiCallSteps(statements).length > 0)
-    out.push(`  beginEffectKeys(${messageKeyBase(paramName, handlerKey)});`);
+    out.push(`  ${T.beginEffectKeys}(${messageKeyBase(paramName, handlerKey)});`);
   if (sendsOfBody)
     out.push(...sendKeyLines(statements, sendsOfBody, messageKeyBase(paramName, handlerKey), "  "));
   const persisted = !isStatelessWorkflow(wf);
   const hasEmit = workflowEmits(statements).length > 0;
-  if (hasEmit) out.push(`  const workflowEvents: Events.DomainEvent[] = [];`);
+  if (hasEmit) out.push(`  const workflowEvents: ${TT.Events}.DomainEvent[] = [];`);
   const noParams = new Map<string, string>();
   let thisName = "this";
   if (persisted) {
@@ -228,7 +228,7 @@ export function emitHandlerFn(
     // A row stored before instances carried a tenant is never resumed
     // (`INSTANCE_UNKNOWN_TENANT`); the event that would have continued it says
     // so.
-    const unresumed = renderHonoStoreLogCall(
+    const unresumed = storeLog(
       "instanceUnresumed",
       `workflow: "${wf.name}", event_type: "${eventName}", key: __key`,
     );
@@ -259,7 +259,7 @@ export function emitHandlerFn(
       out.push(`  if (!state) {`);
       if (scoped) out.push(`    if (${legacy}) {`, `      ${unresumed}`, `    }`);
       out.push(
-        `    ${renderHonoStoreLogCall("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
+        `    ${storeLog("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
       );
       out.push(`    return;`);
       out.push(`  }`);
@@ -362,10 +362,10 @@ export function emitEventSourcedHandlerFn(
   // database, are keyed under the id of the message that started it, so a
   // redelivery repeats the same keys (`EFFECT_KEY_BASES`).
   if (apiCallSteps(statements).length > 0)
-    out.push(`  beginEffectKeys(${messageKeyBase(paramName, handlerKey)});`);
+    out.push(`  ${T.beginEffectKeys}(${messageKeyBase(paramName, handlerKey)});`);
   if (sendsOfBody)
     out.push(...sendKeyLines(statements, sendsOfBody, messageKeyBase(paramName, handlerKey), "  "));
-  out.push(`  const workflowEvents: Events.DomainEvent[] = [];`);
+  out.push(`  const workflowEvents: ${TT.Events}.DomainEvent[] = [];`);
   const noParams = new Map<string, string>();
   out.push(
     `  const __key = ${renderOrderKey(workflowOrderKey(wf, correlation, paramName) as ListenerOrderKey, noParams)};`,
@@ -378,7 +378,7 @@ export function emitEventSourcedHandlerFn(
   if (workflowInstanceRowScope(wf)) {
     out.push(`  if (!__stored.started && (await __run.predatesTenants(__key as string))) {`);
     out.push(
-      `    ${renderHonoStoreLogCall("instanceUnresumed", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
+      `    ${storeLog("instanceUnresumed", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
     );
     out.push(`  }`);
   }
@@ -386,7 +386,7 @@ export function emitEventSourcedHandlerFn(
     // A continuation needs a started saga — an empty stream means none exists.
     out.push(`  if (!__stored.started) {`);
     out.push(
-      `    ${renderHonoStoreLogCall("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
+      `    ${storeLog("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
     );
     out.push(`    return;`);
     out.push(`  }`);

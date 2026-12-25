@@ -12,6 +12,8 @@ import type { MessageEntry } from "./_shared.js";
 export const segments = ["removed"] as const;
 
 export const messages = {
+  "loom.removed-ui-api-param": (p: { name: unknown; api: unknown }) =>
+    `a ui declares no api: a page names the api itself. Delete \`api ${p.name}: ${p.api}\`, write \`${p.api}.…\` where the pages say \`${p.name}.…\`, and bind it on the deployable by its own name (\`ui: Web { ${p.api}: … }\`) or not at all.`,
   "loom.removed-ui-channel": (p: { name: unknown; ctx: unknown }) =>
     `a ui has no \`channel\` parameter: it listens to published events directly. Delete \`channel ${p.name}: …\` and write each handler as \`on ${p.ctx}.<Event>(e) { … }\`.`,
   "loom.removed-as-tenant": () =>

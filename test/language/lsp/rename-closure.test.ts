@@ -19,7 +19,6 @@ const MODEL = `system Shop {
   user { id: string  role: string  permissions: string[] }
   api SalesApi has routes(of: Core)
   ui WebApp has scaffold(subdomains: [Core], api: [SalesApi]) {
-    api Sales: SalesApi
     on Sales.ReceiptIssued(e) { }
   }
   subdomain Core {
@@ -87,7 +86,7 @@ const MODEL = `system Shop {
   resource st { for: Sales, kind: state, use: primary }
   channelSource cs { for: Lifecycle, use: bus }
   deployable backend { platform: node, contexts: [Sales], dataSources: [st], channels: [cs], serves: SalesApi, port: 3000, auth: required }
-  deployable web { platform: web, design: shadcn, targets: backend, ui: WebApp { Sales: backend }, port: 3001 }
+  deployable web { platform: web, design: shadcn, targets: backend, ui: WebApp { SalesApi: backend }, port: 3001 }
   test e2e "item round-trips" against backend verifies TC_1 {
     let i = api.items.create({ title: "a", state: "Draft", price: { amount: 1, currency: "EUR" } })
     expect(api.items.getById(i).title).toBe("a")

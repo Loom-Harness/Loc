@@ -22,10 +22,8 @@ import { builtinDocumentOf, builtinsFor } from "./builtin-libraries.js";
 import { composedFor, projectNodes } from "./composed-roots.js";
 import {
   type Aggregate,
-  type Api,
   type EntityPart,
   isAggregate,
-  isApi,
   isBoundedContext,
   isChannel,
   isComponent,
@@ -47,11 +45,11 @@ import {
   type Model,
   type PayloadDecl,
   type Ui,
-  type UiApiParam,
   type UiNotification,
 } from "./generated/ast.js";
 import { localDeclarations } from "./local-decl.js";
 import { namedTypePosition, positionAdmits } from "./type-positions.js";
+import { apisInScope } from "./ui-apis.js";
 
 /** An index manager that counts the changes to the symbols it holds. */
 export interface VersionedIndex {
@@ -185,7 +183,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
       // payloads stay context-scoped (they are not globally exported, so they
       // don't leak across contexts).  So when the arm sits in a UI union-variant
       // position, add the payload/error decls of the bounded contexts the
-      // enclosing ui's `api X: Y` handles bind to — the page can only match errors
+      // enclosing ui's named apis serve — the page can only match errors
       // from contexts it actually talks to.  Additive over `localScope`, so the
       // `else` form and the success arm keep resolving exactly as before.
       if (namedTypePosition(context.container) === "union-variant") {
@@ -606,24 +604,15 @@ function workflowCreateResultOwner(namedType: AstNode | undefined): AstNode | un
   return owner?.$type === "WorkflowCreateDecl" ? owner : undefined;
 }
 
-/** Every payload/error decl reachable through a UI's `api X: Y` handles — each
- *  `UiApiParam` resolves to its `Api`, whose `routes(of: <Subdomain>)` subdomain contains
- *  the bounded contexts whose context-local `error`/`payload` types a `match
- *  await` arm in this UI may name.  Used to widen the union-variant arm scope
- *  without exporting context payloads globally (they must not leak across
- *  contexts — see `collectExportedSymbols`). */
+/** Every payload/error decl a UI's pages reach: a page names any api of its
+ *  system (`SalesApi.shipOrder`), whose `routes(of: <Subdomain>)` subdomain
+ *  contains the bounded contexts whose context-local `error`/`payload` types a
+ *  `match await` or `onResult:` arm may name.  Used to widen the union-variant
+ *  arm scope without exporting context payloads globally (they must not leak
+ *  across contexts — see `collectExportedSymbols`). */
 function uiBoundContextPayloads(ui: Ui): PayloadDecl[] {
   const out: PayloadDecl[] = [];
-  const apis: Api[] = [];
-  for (const m of ui.members) {
-    if (m.$type !== "UiApiParam") continue;
-    const api = (m as UiApiParam).apiRef?.ref;
-    if (api) apis.push(api);
-  }
-  // A page that names an api directly (`SalesApi.shipOrder`, `onResult: r => match r { … }`)
-  // reaches every api of the project.
-  for (const m of projectNodes(ui).filter(isApi)) if (!apis.includes(m)) apis.push(m);
-  for (const api of apis) {
+  for (const api of apisInScope(ui)) {
     const subdomain = apiCoveredSubdomain(api);
     if (!subdomain) continue;
     for (const node of AstUtils.streamAllContents(subdomain)) {

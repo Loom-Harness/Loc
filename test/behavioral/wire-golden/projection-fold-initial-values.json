@@ -40,19 +40,25 @@
       "method": "GET",
       "path": "/api/projections/article_stats",
       "status": 200,
-      "body": [
-        {
-          "articleRef": "<uuid>",
-          "bonus": 6,
-          "flagged": false,
-          "label": "",
-          "lastSeen": null,
-          "note": null,
-          "spent": "0.0000",
-          "tags": [],
-          "views": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "articleRef": "<uuid>",
+            "bonus": 6,
+            "flagged": false,
+            "label": "",
+            "lastSeen": null,
+            "note": null,
+            "spent": "0.0000",
+            "tags": [],
+            "views": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 4,

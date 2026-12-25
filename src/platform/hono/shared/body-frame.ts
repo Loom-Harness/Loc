@@ -6,7 +6,8 @@
 //     await work.raise(raisedBy(work.caller, workflowEvents));
 //   });
 
-import { openOnWork } from "../../../generator/typescript/open-repository.js";
+import { openOnWork, repositoryRef } from "../../../generator/typescript/open-repository.js";
+import { handedRepoRef } from "../../../generator/typescript/repository-port-builder.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import type { IsolationLevel } from "../../../ir/types/loom-ir.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
@@ -44,7 +45,8 @@ export function bodyStores(handleOf: (repoName: string) => string): BodyStores {
   const opened: Repos[number][] = [];
   const opens = (repos: Repos, pad: string): string[] =>
     repos.map(
-      (r) => `${pad}const ${handleOf(r.repoName)} = ${openOnWork(`${r.aggName}Repository`, WORK)};`,
+      (r) =>
+        `${pad}const ${handleOf(r.repoName)}: ${handedRepoRef(r.aggName)} = ${openOnWork(repositoryRef(r.aggName), WORK)};`,
     );
   return {
     open(repos, pad) {
@@ -59,7 +61,7 @@ export function bodyStores(handleOf: (repoName: string) => string): BodyStores {
   };
 }
 
-const OPENED = /^(\s*)const (\w+) = new \S+Repository\(__work\);$/;
+const OPENED = /^(\s*)const (\w+): \S+ = new \S+\(__work\);$/;
 
 /** `lines` without the repositories nobody reads in their scope: a `with` block and a
  *  transaction open those they use themselves. */

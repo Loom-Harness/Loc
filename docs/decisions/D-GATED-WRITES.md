@@ -24,8 +24,15 @@ change a row:
   by itself.
 - `onAllowed` runs between the gates and the act: the `If-Match` check of an
   entry, so 403 comes before 409. It exists only where a gate runs.
+- A statement between a load and its act (`precondition x.addr != null`) stays in the
+  body, where it proves the act's arguments. The act's gates then also run right
+  after the load, so 403 still comes before that statement's 422.
 - "Operation invoked" is logged and counted inside the function, after the
   gates: a refused act was not invoked.
+- A body holds its repository as `Handed<Aggregate>Repository`
+  (`<context>/repository-ports.ts`): the reads answer read-only rows, `insert`,
+  `save` and `remove` take only what the table above names, and there is no delete
+  by id. A domain service is handed the reads alone.
 - A generated body casts no row, and imports neither an aggregate's class nor a
   caller maker.
 

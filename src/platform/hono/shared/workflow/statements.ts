@@ -317,26 +317,6 @@ export function honoWorkflowStmtTarget(
           (h) => hoistedGateLine(h, indent),
           indent,
         );
-  const preconditionLines = (
-    st: Extract<WorkflowStmtIR, { kind: "precondition" }>,
-    indent: string,
-  ): string[] => {
-    // A named precondition also hands up the values it read (the wire `params`).
-    const params = st.message ? tsRuleParams(st, renderArg) : undefined;
-    return [
-      `${indent}if (!(${renderArg(st.expr)})) throw new ${T.DomainError}(${workflowPreconditionThrowArgs(st, JSON.stringify("precondition"), nodeRulePointer)}${params ? `, ${params}` : ""});`,
-    ];
-  };
-  const requiresLines = (st: RequiresStmtIR, indent: string): string[] => [
-    `${indent}if (!(${gatePredicate(st.expr, renderArg(gateForAnyPrincipal(st.expr)))})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.source}`)});`,
-  ];
-  // What stands between a load and the act on its row, which the act runs.
-  const betweenLines = (st: WorkflowStmtIR, indent: string): string[] =>
-    st.kind === "precondition"
-      ? preconditionLines(st, indent)
-      : st.kind === "requires"
-        ? requiresLines(st, indent)
-        : [];
   return {
     gatesAhead: (statements, indent) =>
       statements.flatMap((st) => gatesAtLoad(gates.beforeLoad(st), false, indent)),
@@ -344,8 +324,16 @@ export function honoWorkflowStmtTarget(
     ...(sends ? honoSendLeaf(sends, renderArg) : {}),
     // A workflow body changes no row; a handler's saves are its announcer's.
     saveBefore: () => [],
-    precondition: (st, indent) => (acts?.runsInAct(st) ? [] : preconditionLines(st, indent)),
-    requires: (st, indent) => (acts?.runsInAct(st) ? [] : requiresLines(st, indent)),
+    precondition: (st, indent) => {
+      // A named precondition also hands up the values it read (the wire `params`).
+      const params = st.message ? tsRuleParams(st, renderArg, undefined, ctx) : undefined;
+      return [
+        `${indent}if (!(${renderArg(st.expr)})) throw new ${T.DomainError}(${workflowPreconditionThrowArgs(st, JSON.stringify("precondition"), nodeRulePointer)}${params ? `, ${params}` : ""});`,
+      ];
+    },
+    requires: (st, indent) => [
+      `${indent}if (!(${gatePredicate(st.expr, renderArg(gateForAnyPrincipal(st.expr)))})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.source}`)});`,
+    ],
     emit: (st, indent) => {
       const fieldList = [
         `type: "${st.eventName}"`,
@@ -408,14 +396,11 @@ export function honoWorkflowStmtTarget(
       ];
     },
     opCall: (st, indent) => {
-      return [
-        ...tenantGuardLines(st, indent),
-        ...act(st).call(st, st.args.map(renderArg), betweenLines, indent),
-      ];
+      return [...tenantGuardLines(st, indent), ...act(st).call(st, st.args.map(renderArg), indent)];
     },
     repoDelete: (st, indent) => [
       ...tenantGuardLines(st, indent),
-      ...act(st).remove(st, renderArg(st.entity), betweenLines, indent),
+      ...act(st).remove(st, renderArg(st.entity), indent),
     ],
     exprLet: (st, indent) => [
       ...tenantGuardLines(st, indent),

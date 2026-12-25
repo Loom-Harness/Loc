@@ -121,11 +121,17 @@
       "method": "GET",
       "path": "/api/workflows/receiving/instances",
       "status": 200,
-      "body": [
-        {
-          "crateId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "crateId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 12,
@@ -224,7 +230,7 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingTenant": null,
@@ -424,7 +430,7 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingTenant": null,

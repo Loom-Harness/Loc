@@ -78,7 +78,7 @@ describe("an error variant discards the operation's writes", () => {
     expect(slice(handler, 'case "Account": {', "break;")).toContain(
       "await accounts.save(changedAccount);",
     );
-    const fn = slice(src, "export async function dispatchWithdrawAccountCommand(", "\n}\n");
+    const fn = slice(src, "export async function dispatchWithdrawAccount(", "\n}\n");
     // Thrown inside the transaction, so neither the write nor its event stays.
     expectBefore(fn, "await work.transaction(async (work) => {", "throw rollback;");
     expectBefore(fn, "throw rollback;", "\n  })");

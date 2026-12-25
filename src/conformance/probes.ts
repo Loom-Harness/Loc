@@ -819,7 +819,7 @@ class Generator {
     if (!found) return [];
     return responseMaskedFields(found.agg, found.ctx.payloads ?? []).map((f) => ({
       name: f.name,
-      ...(f.maskUnless ? { pred: f.maskUnless } : {}),
+      pred: f.seenWhen,
     }));
   }
 
@@ -1745,13 +1745,12 @@ class Generator {
       // A change-audited row's history shows its values as recorded, under the
       // gate of `read AuditEntry`: it masks nothing.
       const payloads = found.ctx.payloads ?? [];
-      const masked = (
+      const masked =
         point.kind === "history" && maskedHistoryFields(payloads, found.agg).length === 0
           ? []
-          : responseMaskedFields(found.agg, payloads)
-      ).filter((f) => f.maskUnless);
+          : responseMaskedFields(found.agg, payloads);
       for (const field of masked) {
-        const pred = field.maskUnless!;
+        const pred = field.seenWhen;
         const rule: ProbeRule = {
           kind: "mask",
           statement: `mask: ${point.aggregate}.${field.name} mask unless ${printGateExpr(pred)}`,

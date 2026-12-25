@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { messageKey } from "../../../src/generator/_walker/i18n-extract.js";
 import { validateTranslation } from "../../../src/i18n/icu.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -21,7 +22,8 @@ const KEY = messageKey(
 
 /** The static-bundle frameworks render on `platform: web`; flutter is its own
  *  platform.  Either way the ui names its framework. */
-const system = (framework: string, pack: string): string => `
+const system = (framework: string, pack: string): string =>
+  bindUiApis(`
   system Shop {
     api ShopApi has routes(of: Catalog)
     subdomain Catalog {
@@ -33,7 +35,6 @@ const system = (framework: string, pack: string): string => `
     resource s { for: Cat, kind: state, use: db }
     ui WebApp {
       framework: ${framework}
-      api Shop: ShopApi
       page Home {
         route: "/"
         state { count: int = 0 }
@@ -43,10 +44,10 @@ const system = (framework: string, pack: string): string => `
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
     deployable web {
       platform: ${framework === "flutter" ? "flutter" : "web"} ${pack ? `design: "${pack}"` : designClauseFor(framework === "flutter" ? "flutter" : "web")} targets: api
-      ui: WebApp { Shop: api } port: 3005
+      ui: WebApp port: 3005
     }
   }
-`;
+`);
 
 function fileEnding(files: Map<string, string>, suffix: string): string {
   const hit = [...files].find(([p]) => p.endsWith(suffix));

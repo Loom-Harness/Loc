@@ -6,6 +6,7 @@
 // `index.html`, API client and format helpers read.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const UI_BODY = `
@@ -20,7 +21,9 @@ const system = (
   design: string,
   uiBody = UI_BODY,
   i18n = "",
-): string => `
+  scaffold = " has scaffold(subdomains: [S], api: [DemoApi])",
+): string =>
+  bindUiApis(`
   system Demo {${i18n}
     subdomain S {
       context C has handlers {
@@ -28,16 +31,16 @@ const system = (
       }
     }
     api DemoApi has routes(of: S)
-    ui Web has scaffold(subdomains: [S], api: [DemoApi]) {
+    ui Web${scaffold} {
       framework: ${framework}
-      api Ops: DemoApi${uiBody}
+      ${uiBody}
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable web { platform: web, targets: api, ui: Web { Ops: api }, design: ${design}, port: 3001 }
+    deployable web { platform: web, targets: api, ui: Web, design: ${design}, port: 3001 }
   }
-`;
+`);
 
 const catalogsFor = (...locales: string[]): Map<string, Record<string, string>> =>
   new Map(locales.map((l) => [l, {}]));
@@ -392,9 +395,7 @@ describe("one locale for text, formatting and the API", () => {
       page Home { route: "/home" state { q: string = "" } body: Stack { Text { q } } }`;
       const design = { vue: "vuetify", svelte: "flowbite", angular: "angularMaterial" }[framework];
       // The scaffold's own pages carry text, so use a hand-written ui.
-      const src = system(framework, design, off)
-        .replace("ui Web has scaffold(subdomains: [S], api: [DemoApi]) {", "ui Web {")
-        .replace(/\n\s*framework: \w+/, `\n      framework: ${framework}`);
+      const src = system(framework, design, off, "", "");
       const files = await generateSystemFiles(src);
       expect(file(files, "src/lib/locale.ts")).toBeUndefined();
       expect(file(files, "src/lib/locale.svelte.ts")).toBeUndefined();
@@ -426,9 +427,7 @@ describe("LocaleSwitcher primitive", () => {
     ["angular", "angularMaterial", "src/lib/locale-switcher.ts"],
   ] as const) {
     it(`${framework}: ships the locale runtime when the switcher is the only i18n-relevant thing`, async () => {
-      const src = system(framework, design, alone)
-        .replace("ui Web has scaffold(subdomains: [S], api: [DemoApi]) {", "ui Web {")
-        .replace(/\n\s*framework: \w+/, `\n      framework: ${framework}`);
+      const src = system(framework, design, alone, "", "");
       const files = await generateSystemFiles(src);
       expect(file(files, runtime)).toBeDefined();
       expect(file(files, "i18n.ts")).toBeDefined();

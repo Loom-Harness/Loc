@@ -37,7 +37,7 @@ const BANK = `
       }
     }
     subdomain Marketing {
-      context Promo {
+      context Promo has handlers {
         aggregate Campaign is optimisticallyConcurrent, has crud {
           name: string
           derived display: string = name

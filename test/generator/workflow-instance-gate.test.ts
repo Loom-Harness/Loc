@@ -107,7 +107,9 @@ describe("workflow instance-read gate", () => {
     const dispatch = await fileEndingWith("node", READ_GATE, "orders/dispatch.ts");
     const list = routes.slice(routes.indexOf('operationId: "listFulfilmentInstances"'));
     expect(list.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
-    expect(list.indexOf("readFulfilmentInstances(work)")).toBeGreaterThan(list.indexOf(NODE_GUARD));
+    expect(list.indexOf("readFulfilmentInstancePage(work, ")).toBeGreaterThan(
+      list.indexOf(NODE_GUARD),
+    );
     const byKey = dispatch.slice(dispatch.indexOf("export async function dispatchGet"));
     expect(byKey.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
     expect(byKey.indexOf("readFulfilmentInstance(work, ")).toBeGreaterThan(

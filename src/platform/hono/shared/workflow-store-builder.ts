@@ -3,7 +3,7 @@
 // The only module that reads or writes an instance: a saga's state row, or the
 // event stream an event-sourced workflow folds.  Two openers per workflow:
 //
-//   openFulfilmentInstances(db, caller).all() / .get(id)     // what a caller may read
+//   openFulfilmentInstances(db, caller).all() / .page(page, size) / .get(id)   // what a caller may read
 //   openFulfilmentRun(db, caller).load(key) / .save(state)   // the one a body works on
 //   openLedgerRun(db, caller).load(key) / .append(key, …)    // … of an event-sourced one
 //
@@ -33,6 +33,7 @@ import {
   mikroWorkflowRowClass,
 } from "../../../generator/typescript/emit/mikroorm.js";
 import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { memoryPageLines, storePageLines } from "../../../generator/typescript/list-page.js";
 import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import {
@@ -54,10 +55,12 @@ import type {
   FieldIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
+import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { WORK } from "./body-frame.js";
+import { eachOn, onLines } from "./store-on-work.js";
 import {
   emitWorkflowFoldHelpers,
   emitWorkflowStreamSerializers,
@@ -190,35 +193,6 @@ const holdLine = (wf: WorkflowIR, scoped: boolean): string =>
 const realHandle = (usingMikro: boolean): string =>
   usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
 
-/** The opened store's `on`: one call to the database, on the workflow's own.  An
- *  `EntityManager` answers a row it has loaded before from memory: on a fork of its own
- *  a call reads what is stored, still in the caller's transaction. */
-function onLines(wf: WorkflowIR, { usingMikro, databaseOf }: WorkflowStoreArgs): string[] {
-  const database = databaseOf(wf);
-  const there = database === undefined ? "work" : `work.on(${JSON.stringify(database)})`;
-  const conn = `${T.sqlOf}<${realHandle(usingMikro)}>(db)${usingMikro ? ".fork({ keepTransactionContext: true })" : ""}`;
-  return [
-    `  const on = <R>(call: (conn: ${realHandle(usingMikro)}) => Promise<R>): Promise<R> =>`,
-    `    ${there}.run(async (db) => call(${conn}));`,
-  ];
-}
-
-/** A rendered store whose members run on `conn`, each in a call of its own. */
-function eachOn(store: readonly string[]): string[] {
-  const out: string[] = [];
-  let member = false;
-  for (const line of store.flatMap((l) => l.split("\n"))) {
-    if (/^ {4}(?:async )?\w+\(.*\{$/.test(line)) {
-      member = true;
-      out.push(line.replace(/^ {4}async /, "    "), "      return on(async (conn) => {");
-    } else if (member && line === "    },") {
-      member = false;
-      out.push("      });", line);
-    } else out.push(member && line !== "" ? `  ${line}` : line);
-  }
-  return out;
-}
-
 /** The tenants whose instances a caller reads, their own first: nobody reads a row
  *  whose tenant is unknown, and a tenant-less one only through a header gate on token
  *  permissions. */
@@ -242,7 +216,7 @@ function instancesHead(
   return [
     `/** The ${wf.name} instances${scope ? ` the caller of \`work\` may read: its tenant's own${scope.tenantlessReadable ? ", and those no tenant started" : ""}` : ""}. */`,
     `export function ${instancesOpener(wf)}(work: ${STORE_WORK}) {`,
-    ...onLines(wf, args),
+    ...onLines(args.databaseOf(wf), realHandle(args.usingMikro), args.usingMikro),
     ...(scope ? [callerLine, readableTenants(scope)] : []),
     "  return {",
   ];
@@ -256,7 +230,7 @@ function runHead(
   return [
     `/** The ${wf.name} instances a body works on${scope ? ", in the tenant the caller works in" : ""}. */`,
     `export function ${runOpener(wf)}(work: ${STORE_WORK}) {`,
-    ...onLines(wf, args),
+    ...onLines(args.databaseOf(wf), realHandle(args.usingMikro), args.usingMikro),
     ...(scope ? [callerLine, "  const tenant = tenantOf(caller);"] : []),
     "  return {",
   ];
@@ -296,6 +270,9 @@ function streamStore(
           `    all(): Promise<${state}[]> {`,
           `      return ${h.loadAll}(conn${scope ? ", tenants" : ""});`,
           "    },",
+          ...(pagedListReads(ctx).workflows.has(wf.name)
+            ? memoryPageLines(state, `${h.loadAll}(conn${scope ? ", tenants" : ""})`)
+            : []),
           `    async get(key: string): Promise<${state} | undefined> {`,
           ...(scope
             ? [
@@ -418,6 +395,27 @@ function rowStore(
                 : `      return rows.map((row) => (${inState}));`,
             ]),
         "    },",
+        ...(pagedListReads(ctx).workflows.has(wf.name)
+          ? storePageLines(
+              {
+                rowType: state,
+                source: usingMikro ? rowClass : table,
+                where: !scope
+                  ? undefined
+                  : usingMikro
+                    ? `{ ${tenant}: { $in: tenants } }`
+                    : `${T.inArray}(${table}.${tenant}, tenants)`,
+                order: [corr, ...(tenant ? [tenant] : [])],
+                rows:
+                  own.length > 0
+                    ? `rows.map((row) => { ${own.join(" ")} return ${inState}; })`
+                    : inState === "row"
+                      ? "rows"
+                      : `rows.map((row) => (${inState}))`,
+              },
+              usingMikro,
+            )
+          : []),
         `    async get(key: string): Promise<${state} | undefined> {`,
         // A key can name the caller's own instance and a tenant-less one; the
         // empty name sorts last.

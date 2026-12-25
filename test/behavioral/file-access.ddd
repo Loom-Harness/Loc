@@ -58,8 +58,8 @@ system FileAccess {
       // The second row takes a key the first one holds in the same transaction.
       workflow holdTwice transactional {
         create(f: File) {
-          send CreateEmbCommand { title: "first", body: f }
-          send CreateEmbCommand { title: "second", body: f }
+          send CreateEmb { title: "first", body: f }
+          send CreateEmb { title: "second", body: f }
         }
       }
       projection LedProof keyed by led {

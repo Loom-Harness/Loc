@@ -65,13 +65,13 @@ system NotFoundDecl {
 
       workflow spend transactional {
         create(walletId: Wallet id, amount: decimal) {
-          send DebitWalletCommand { id: walletId, amount: amount }
+          send DebitWallet { id: walletId, amount: amount }
         }
       }
       workflow spendByRef transactional {
         create(ref: string, amount: decimal) {
           if let w = Wallet.find(WalletsByRef(ref)) {
-            send DebitWalletCommand { id: w.id, amount: amount }
+            send DebitWallet { id: w.id, amount: amount }
           } else {
             notFound
           }
@@ -79,7 +79,7 @@ system NotFoundDecl {
       }
       workflow jot transactional {
         create(text: string) {
-          send CreateNoteCommand { text: text }
+          send CreateNote { text: text }
         }
       }
     }

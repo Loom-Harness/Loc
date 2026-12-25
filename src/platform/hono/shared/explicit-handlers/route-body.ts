@@ -5,7 +5,7 @@ import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
-import { T } from "../../../../generator/typescript/ts-symbols.js";
+import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { branchAnswer } from "../../../../ir/plan/branch-answer.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
 import { crossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
@@ -59,7 +59,7 @@ import {
   countedEntry,
   type DispatchBlock,
   dispatchFunction,
-  dispatchName,
+  dispatchRef,
   entryArg,
   entryGatePlan,
   entryHandlerBody,
@@ -196,7 +196,7 @@ export function routeBody(at: {
   const out: string[] = [];
   // An `emit` collects onto `workflowEvents`, raised once the body has succeeded.
   const hasEmit = workflowEmits(h.statements).length > 0;
-  if (hasEmit) out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
+  if (hasEmit) out.push(`    const workflowEvents: ${TT.Events}.DomainEvent[] = [];`);
   // Load → mutate → save body, rendered through the shared Hono workflow stmt
   // target (handlers carry no `this` state, so the default `thisName` is inert).
   const readScope = readScopeOf(ctx, handleOf);
@@ -330,7 +330,7 @@ export function routeBody(at: {
 }
 
 /** A route's `ETag` from the version its body carried out in `__cc`. */
-const ROW_ETAG_LINE = `    __c.header("etag", versionETag(__cc.${ROW_VERSION_FIELD}!));`;
+const ROW_ETAG_LINE = `    __c.header("etag", ${T.versionETag}(__cc.${ROW_VERSION_FIELD}!));`;
 
 /** An expected-failure handler's body (`T or E`): the dispatch entry, or the
  *  route itself, runs it and answers the tagged result; the route answers each
@@ -374,9 +374,9 @@ function failureBody(at: {
       !!routeCc?.sendsETag,
       records,
     );
-    dispatch = dispatchFunction(ctx.name, recordParam.name, onlyParam, body);
+    dispatch = dispatchFunction(h, ctx, recordParam.name, onlyParam, body);
     out.push(
-      `    const handlerResult = await ${dispatchName(recordParam.name)}(${WORK}, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${entryArg(h, ctx)}${routeCc ? ", __cc" : ""});`,
+      `    const handlerResult = await ${dispatchRef(ctx.name, recordParam.name)}(${WORK}, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${entryArg(h, ctx)}${routeCc ? ", __cc" : ""});`,
       ...refusalAnswers(er, ctx, "handlerResult"),
       ...(routeCc?.sendsETag ? [ROW_ETAG_LINE] : []),
       ...exitLines(answers, "handlerResult"),

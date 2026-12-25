@@ -1,6 +1,6 @@
 {
   "kind": "byte-identical",
-  "why": "The derived operation list moves to ir/util/derived-operations.ts; only import paths change (frozen-output lock unchanged)",
-  "reviewUntil": "2027-01-23",
-  "hash": "926a7a8d0c0843f788288bc988ff197a4bdb653e5babce2c18875aa0cae45b2f"
+  "why": "main's derived-operations import move merged with reading audited and field masks through ir/util accessors; same output",
+  "reviewUntil": "2027-01-24",
+  "hash": "b5b74ba707cb5f88bf216287fbd126488b1c26edbebda2781fab8de9d8a3dbcb"
 }

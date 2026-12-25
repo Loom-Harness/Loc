@@ -92,7 +92,7 @@ export async function run() {
     }));
     const last = (await rows()).at(-1);
     check("owner: another tenant's caller leaves the row's tenant as the owner",
-      last.tenant_id === A1 && last.actor.homeOrg === B1 && last.actor.id === "sam" && last.correlation_id === "req-sam", last);
+      last.tenant_id === A1 && last.actor.homeTenant === B1 && last.actor.id === "sam" && last.correlation_id === "req-sam", last);
     const stored = await lineages();
     check("lineage: one drained write is stored once", stored.length === 1 && stored[0].field === "total" && stored[0].actor_id === "sam", stored);
     check("lineage: it holds the ids of the request", stored[0].correlation_id === "req-sam" && stored[0].scope_id === "s-sam", stored);

@@ -63,8 +63,11 @@ export interface BodyActs extends BodyStores {
   /** Declared ahead of the body.  Ask once the body is rendered. */
   declarations(indent: string): string[];
   /** The gates of later calls that run next to the load `at`, before or after it.
-   *  Those an act runs itself, with nothing in between, are left to it; `inline`
-   *  renders one its function does not hold. */
+   *  Those of an act that directly follows its load are left to it.  With a statement
+   *  in between they run here: the caller is refused before that statement is judged,
+   *  and the statement stays where it proves what the act's arguments read
+   *  (`precondition x.addr != null  x.tag(x.addr.city)`).  `inline` renders one its
+   *  function does not hold. */
   gatesAtLoad(
     hoisted: readonly HoistedGate[],
     after: boolean,
@@ -72,14 +75,11 @@ export interface BodyActs extends BodyStores {
     inline: (h: HoistedGate) => string,
     indent: string,
   ): string[];
-  /** The statement stands between a load and the act on its row, and the act runs it
-   *  after its gates. */
-  runsInAct(st: WorkflowStmtIR): boolean;
   /** The version check runs in an act, so the load is not followed by it. */
   readonly checksVersionInAct: boolean;
   create(st: Create, input: string, indent: string): string[];
-  call(st: Call, args: readonly string[], between: Between, indent: string): string[];
-  remove(st: Remove, row: string, between: Between, indent: string): string[];
+  call(st: Call, args: readonly string[], indent: string): string[];
+  remove(st: Remove, row: string, indent: string): string[];
   /** The save `entry` with what `at` says it persists. */
   save(entry: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[];
 }
@@ -87,9 +87,6 @@ export interface BodyActs extends BodyStores {
 /** The acts of a body that is only `gates`, on the `work` it is handed. */
 export const gateActs = (ctx: BoundedContextIR, gates: readonly WorkflowStmtIR[]): BodyActs =>
   bodyActs({ ctx, statements: gates, saves: [], params: [], handleOf: tsRepoHandle });
-
-/** Renders the statements an act runs between its gates and itself. */
-type Between = (st: WorkflowStmtIR, indent: string) => string[];
 
 export function bodyActs(env: ActEnv): BodyActs {
   const { ctx, statements } = env;
@@ -163,9 +160,8 @@ export function bodyActs(env: ActEnv): BodyActs {
     return (later ? stored.get(st.target) : undefined) ?? N.binding(st.target);
   };
 
-  /** Per top-level act on a row a statement of the body loads by id: what stands
-   *  between the two, all of which the act can run after its gates. */
-  const between = new Map<WorkflowStmtIR, readonly WorkflowStmtIR[]>();
+  /** Each top-level act that directly follows the load by id of its row, with the
+   *  load's index: it runs its gates and the load's version check itself. */
   const loads = new Map<WorkflowStmtIR, number>();
   statements.forEach((st, c) => {
     const row =
@@ -174,20 +170,10 @@ export function bodyActs(env: ActEnv): BodyActs {
         : st.kind === "repo-delete" && st.entity.kind === "ref"
           ? st.entity.name
           : undefined;
+    const load = statements[c - 1];
     if (row === undefined || !pauses(st)) return;
-    let l = c - 1;
-    while (l >= 0) {
-      const s = statements[l]!;
-      if (s.kind === "repo-let" && s.name === row) break;
-      if (s.kind !== "requires" && s.kind !== "precondition") return;
-      l--;
-    }
-    const load = statements[l];
-    if (load?.kind !== "repo-let" || load.op !== "load") return;
-    between.set(st, statements.slice(l + 1, c));
-    loads.set(st, l);
+    if (load?.kind === "repo-let" && load.op === "load" && load.name === row) loads.set(st, c - 1);
   });
-  const moved = new Set([...between.values()].flat());
   const checksIn =
     env.versionCheck && [...loads].find(([, index]) => index === env.versionCheck!.loadIndex)?.[0];
 
@@ -202,15 +188,11 @@ export function bodyActs(env: ActEnv): BodyActs {
     head: string,
     args: readonly string[],
     st: WorkflowStmtIR,
-    render: Between,
     tail: string,
     indent: string,
   ): string[] => {
     const inner = `${indent}  `;
-    const after = [
-      ...(checksIn === st ? env.versionCheck!.lines(inner) : []),
-      ...(between.get(st) ?? []).flatMap((s) => render(s, inner)),
-    ];
+    const after = checksIn === st ? env.versionCheck!.lines(inner) : [];
     if (after.length === 0) return [`${indent}${head}(${args.join(", ")})${tail};`];
     const wait = after.some((l) => /\bawait\b/.test(l)) ? "async " : "";
     return [`${indent}${head}(${args.join(", ")}, ${wait}() => {`, ...after, `${indent}})${tail};`];
@@ -220,14 +202,13 @@ export function bodyActs(env: ActEnv): BodyActs {
     plan,
     ...stores,
     checksVersionInAct: checksIn !== undefined,
-    runsInAct: (st) => moved.has(st),
     declarations: (indent) => [
       ...[...shared.values()].map((v) => `${indent}let ${v.name}: ${v.type} | undefined;`),
     ],
 
     gatesAtLoad: (hoisted, after, render, inline, indent) => {
       const byCall = new Map<HoistedGate["call"], RequiresStmtIR[]>();
-      for (const h of hoisted.filter((x) => !(after && between.has(x.call))))
+      for (const h of hoisted.filter((x) => !(after && loads.has(x.call))))
         byCall.set(h.call, [...(byCall.get(h.call) ?? []), h.gate]);
       return [...byCall].flatMap(([call, gates]) => {
         const early = callEntryGates(call);
@@ -257,7 +238,7 @@ export function bodyActs(env: ActEnv): BodyActs {
       `${indent}const ${N.binding(st.name)} = await ${fn(st.aggName, names(st.aggName).create)}(${work}, ${input});`,
     ],
 
-    call: (st, args, render, indent) => {
+    call: (st, args, indent) => {
       const op = lookupOp(ctx, st.aggName, st.op)!;
       const own = names(st.aggName).operation.get(st.op)!;
       const patched = mergePatchArgs(ctx, st);
@@ -277,7 +258,7 @@ export function bodyActs(env: ActEnv): BodyActs {
         if (held && isShared) {
           const answer = free("acted");
           return [
-            ...act(`const ${answer} = ${call}`, given, st, render, "", indent),
+            ...act(`const ${answer} = ${call}`, given, st, "", indent),
             `${indent}${held} = ${answer}.row;`,
             ...(result ? [`${indent}const ${result} = ${answer}.result;`] : []),
           ];
@@ -287,18 +268,17 @@ export function bodyActs(env: ActEnv): BodyActs {
           ...(result ? [result === "result" ? result : `result: ${result}`] : []),
         ];
         const bind = parts.length > 0 ? `const { ${parts.join(", ")} } = ` : "";
-        return act(`${bind}${call}`, given, st, render, "", indent);
+        return act(`${bind}${call}`, given, st, "", indent);
       }
       const bind = held ? (isShared ? `${held} = ` : `const ${held} = `) : "";
-      return act(`${bind}${call}`, given, st, render, "", indent);
+      return act(`${bind}${call}`, given, st, "", indent);
     },
 
-    remove: (st, row, render, indent) =>
+    remove: (st, row, indent) =>
       act(
         `await ${env.handleOf(st.repoName)}.remove(await ${fn(st.aggName, names(st.aggName).destroy)}`,
         [work, row],
         st,
-        render,
         ")",
         indent,
       ),

@@ -36,6 +36,7 @@ import type {
   ExprIR,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { loweredUniqueKey } from "../../types/lowered.js";
 import { manualIndexObstacle } from "../../util/index-column.js";
 import { resolveDataSourceForAggregate } from "../../util/resolve-datasource.js";
 import { hasTenantOwned } from "../../util/tenant-stance.js";
@@ -71,7 +72,7 @@ function coveredColumns(
   // `unique (...)` leading columns (§4) + manual `resource index:` leading
   // columns targeting this aggregate (§3.2).
   for (const uk of agg.uniqueKeys ?? []) {
-    if (uk.columns[0]) covered.add(snake(uk.columns[0]));
+    if (loweredUniqueKey(uk).columns[0]) covered.add(snake(loweredUniqueKey(uk).columns[0]));
   }
   const ds = resolveDataSourceForAggregate(agg, ctx, sys);
   for (const mi of ds?.manualIndexes ?? []) {

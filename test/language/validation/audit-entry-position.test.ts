@@ -4,12 +4,14 @@
 
 import { describe, expect, it } from "vitest";
 import { validate } from "../../../src/api/index.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 
 const SRC = (
   audited: boolean,
   ret = "AuditEntry[]",
   body = "let h = Order.history(orderId)\n return h",
-) => `
+) =>
+  bindUiApis(`
 system S {
   subdomain Sales {
     context Ordering has handlers {
@@ -26,7 +28,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
   deployable d { platform: node contexts: [Ordering] dataSources: [st] serves: A port: 4000 }
-}`;
+}`);
 
 async function messages(src: string): Promise<{ code: string; message: string }[]> {
   return (await validate(src)).diagnostics

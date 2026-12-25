@@ -70,11 +70,13 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { isShorthandProjection, PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
+import { loweredUniqueKey } from "../types/lowered.js";
 import { apiSubdomains } from "../util/api-scope.js";
 import { explicitRouteSlot } from "../util/api-surface.js";
 import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { isTpcConcrete, isTphConcrete } from "../util/inheritance.js";
+import { fieldMask } from "../util/mask-of.js";
 import { MEMBERSHIP_ACTIVE_KEY, membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
@@ -1072,11 +1074,11 @@ export function enrichContext(
     const functions = inheritedFunctionsFor(a);
     const invariants = inheritedInvariantsFor(a);
     const own = a.uniqueKeys ?? [];
-    const ownKeys = new Set(own.map((uk) => uk.columns.join(",")));
+    const ownKeys = new Set(own.map((uk) => loweredUniqueKey(uk).columns.join(",")));
     const inherited =
       isTpcConcrete(a, ctx.aggregates) || isTphConcrete(a, ctx.aggregates)
         ? inheritedUniqueKeysFor(a, new Set<string>()).filter(
-            (uk) => !ownKeys.has(uk.columns.join(",")),
+            (uk) => !ownKeys.has(loweredUniqueKey(uk).columns.join(",")),
           )
         : [];
     if (
@@ -1650,6 +1652,7 @@ function enrichProjection(
   }
   for (const f of forApiRead(fields)) {
     if (f.name === corr) continue;
+    const mask = fieldMask(f);
     wireShape.push({
       name: f.name,
       type: f.type,
@@ -1658,7 +1661,7 @@ function enrichProjection(
       access: f.access ?? "editable",
       // The row's read contract: a masked column is null for a caller the
       // mask refuses, so every consumer of the shape types it nullable.
-      ...(f.maskUnless ? { maskUnless: f.maskUnless } : {}),
+      ...(mask ? { maskUnless: mask } : {}),
     });
   }
   return { ...proj, wireShape };

@@ -18,7 +18,6 @@ system Shop {
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp {
-    api Sales: SalesApi
     page P {
       route: "/"
       state { name: string = ""  age: int = 1  secret: string = ""  bio: string = ""  enabled: bool = true  kind: string = "a" }
@@ -33,7 +32,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: "shadcn@v4" targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: "shadcn@v4" targets: api ui: WebApp port: 3000 }
 }
 `;
 

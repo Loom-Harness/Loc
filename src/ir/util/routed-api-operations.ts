@@ -52,7 +52,7 @@ export function routedApiOperations(
   }
   const at = (op: ApiOperationIR): readonly number[] => {
     const agg = ctx.aggregates.findIndex((a) => a.name === op.aggregate);
-    const member = ctx.aggregates[agg]!.operations.findIndex((o) => o === op.operation);
+    const member = op.operation ? ctx.aggregates[agg]!.operations.indexOf(op.operation) : -1;
     const rank = { create: 0, getById: 1, destroy: 2, operation: 3, gateProbe: 3, find: 4 };
     return [agg, rank[op.kind], member, op.kind === "gateProbe" ? 1 : 0];
   };

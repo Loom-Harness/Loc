@@ -39,7 +39,7 @@ describe("a handler save inside a branch drains its lineage", () => {
     const key = [...files.keys()].find((k) => k.endsWith("yard/dispatch.ts"));
     expect(key, "no dispatch module").toBeDefined();
     const src = files.get(key!)!;
-    const start = src.indexOf("export async function dispatchRetotalParcelCommand(");
+    const start = src.indexOf("export async function dispatchRetotalParcel(");
     expect(start, "no retotal dispatch").toBeGreaterThan(-1);
     const fn = src.slice(start, src.indexOf("\nexport ", start + 1));
     const save = fn.indexOf("await parcels.save(changedParcel);");

@@ -41,8 +41,8 @@ system AuthArray {
       }
       workflow turnOff {
         create(name: string) {
-          let item: Item id = send CreateItemCommand { name: name, active: true }
-          send DeactivateItemCommand { id: item }
+          let item: Item id = send CreateItem { name: name, active: true }
+          send DeactivateItem { id: item }
         }
       }
     }

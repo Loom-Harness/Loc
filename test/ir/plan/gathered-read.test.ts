@@ -54,7 +54,7 @@ system S {
         select name = c.name
       }
     }
-    context Accounts {
+    context Accounts has handlers {
       aggregate Organization is optimisticallyConcurrent, has crud { name: string }
       policy { write Organization requires currentUser.role == admin }
     }

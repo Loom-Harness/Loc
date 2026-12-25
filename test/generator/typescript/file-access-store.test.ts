@@ -133,6 +133,7 @@ async function load(): Promise<Store> {
       userOf: () => current,
     },
     "../platform/store": { sqlOf: (handle: unknown) => handle },
+    "../platform/wire": { release: (object: unknown) => object },
     "../platform/file-address": { fileAddress: (key: string) => `/api/files/${key}` },
     "../kernel/errors": { DomainError: class extends Error {} },
     "./ids": { DocId: (id: string) => id },

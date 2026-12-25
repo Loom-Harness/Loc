@@ -2,13 +2,13 @@
 
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
+import type { LogEventKey } from "../../../../generator/_obs/log-events.js";
+import { renderHonoStoreLogCall } from "../../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME, tsRepoHandle } from "../../../../generator/_symbols/plan.js";
 import { NODE_MODULES } from "../../../../generator/typescript/layout.js";
-import {
-  renderTsExpr,
-  type TsRenderContext,
-} from "../../../../generator/typescript/render-expr.js";
-import { TT } from "../../../../generator/typescript/ts-symbols.js";
+import type { TsRenderContext } from "../../../../generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
+import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import type { ListenerOrderKey } from "../../../../ir/plan/delivery.js";
 import {
   reposNeeded,
@@ -32,11 +32,15 @@ import { noticeType } from "../../../../util/read-model-notice.js";
 import { raiseCollected, WORK } from "../body-frame.js";
 import type { SendRendering, SentRecord } from "../workflow-send-builder.js";
 
+/** A log line through the request's store, its accessor imported by use. */
+export const storeLog = (event: LogEventKey, fields: string): string =>
+  renderHonoStoreLogCall(event, fields, T.requestLog);
+
 /** The `db` handle's TS type in an emitted workflow function signature —
  *  `EntityManager` under the MikroORM adapter (`persistence: mikroorm`), the
  *  Drizzle `NodePgDatabase` otherwise.  Threaded from `buildWorkflowsFile`. */
 export const wfDbType = (usingMikro: boolean): string =>
-  usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
+  usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
 
 /** True when a body holds a workflow `send`. */
 function hasSend(statements: readonly WorkflowStmtIR[]): boolean {
@@ -73,14 +77,6 @@ export interface StartDispatch {
 
 /** The drizzle const of the transactional outbox (`schema.<const>`). */
 export const OUTBOX = TS_RUNTIME.outboxTable;
-
-export function workflowBodyStmts(wf: WorkflowIR): WorkflowStmtIR[] {
-  const creates = wf.creates ?? [];
-  return [
-    ...(creates.length > 0 ? creates.flatMap((c) => c.statements) : wf.statements),
-    ...(wf.subscriptions ?? []).flatMap((o) => o.statements),
-  ];
-}
 
 /** Announce an instance's key through the dispatcher, which holds it until the
  *  write commits (`workflowNotice`, `http/realtime.ts`). */
@@ -179,7 +175,7 @@ export function renderExprWithParams(
   // dispatcher handler passes the loaded state-row local so
   // `this.<field>` renders as `state.field` (persisted correlation).
   void paramExprs;
-  return renderTsExpr(e, { thisName, ...readScope });
+  return renderModuleExpr(e, { thisName, ...readScope });
 }
 
 /** Build the read-repo resolver for a workflow's `reading`-tier domain-service

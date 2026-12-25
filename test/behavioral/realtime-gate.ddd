@@ -32,11 +32,11 @@ system RealtimeGateSys {
         touched: int
         on(e: NoteTouched) { touched := touched + 1 }
       }
-      queryHandler orderRows(): OrderBoard[] {
+      queryHandler orderRows(): OrderBoard paged {
         let rows = OrderBoard.all()
         return rows
       }
-      queryHandler noteRows(): NoteBoard[] {
+      queryHandler noteRows(): NoteBoard paged {
         let rows = NoteBoard.all()
         return rows
       }
@@ -67,7 +67,6 @@ system RealtimeGateSys {
     route GET "/note-board" -> Orders.noteRows
   }
   ui Web {
-    api Sales: SalesApi
     page Boards {
       route: "/boards"
       use orders = SalesApi.orderRows()
@@ -78,7 +77,7 @@ system RealtimeGateSys {
     on Shipment.updated(k) { toast("shipment " + k)  refetch(Shipment) }
     on Followup.updated(k) { refetch(Followup) }
   }
-  deployable web { platform: web  design: shadcn  targets: d  ui: Web { Sales: d }  port: 4001  auth: ui }
+  deployable web { platform: web  design: shadcn  targets: d  ui: Web { SalesApi: d }  port: 4001  auth: ui }
   deployable d {
     platform: node
     contexts: [Orders]

@@ -33,7 +33,7 @@ describe("tenancy — AST validation", () => {
         user { id: guid  email: string }
         subdomain Billing {
           tenancy using Organization
-          context Accounts {
+          context Accounts has handlers {
             aggregate Organization is optimisticallyConcurrent { name: string }
           }
         }
@@ -86,7 +86,7 @@ describe("tenancy — AST validation", () => {
         user { id: guid  email: string  tenantId: string }
         subdomain Billing {
           tenancy using Organization
-          context Accounts {
+          context Accounts has handlers {
             aggregate Organization is optimisticallyConcurrent { name: string }
             aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
           }

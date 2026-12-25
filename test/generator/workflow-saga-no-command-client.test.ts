@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import type { WorkflowIR } from "../../src/ir/types/loom-ir.js";
 import { frontendRequestNames } from "../../src/ir/util/request-names.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -20,7 +21,8 @@ const SYS = (opts: {
   design?: string;
   /** Add a hand-written page hosting `WorkflowForm(runs: replicatePolicies)`. */
   page?: boolean;
-}) => `
+}) =>
+  bindUiApis(`
   system R { subdomain S { context A has handlers {
     aggregate P has crud { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
     aggregate R2 { p: P id }
@@ -50,7 +52,7 @@ const SYS = (opts: {
     deployable web { platform: ${WEB_FRAMEWORKS.has(opts.target) ? "web" : opts.target}, targets: api, ui: W, port: 3001${opts.design ? `, design: ${opts.design}` : designClauseFor(WEB_FRAMEWORKS.has(opts.target) ? "web" : opts.target)} }`
     }
   }
-`;
+`);
 
 /** The four static-bundle frontends emit a `workflows.ts` API module. */
 const MODULE_FRONTENDS = [

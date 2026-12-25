@@ -9,7 +9,6 @@ system ElxConcat {
   resource st { for: C, kind: state, use: db }
   ui App {
     framework: phoenixLiveView
-    api C: A
     page Home {
       route: "/"
       state { flag: bool = false  who: string = "me"  other: string = "you"  n: int = 1 }
@@ -26,7 +25,7 @@ system ElxConcat {
     contexts: [C]
     dataSources: [st]
     serves: A
-    ui: App { C: app }
+    ui: App
     port: 4000
   }
 }

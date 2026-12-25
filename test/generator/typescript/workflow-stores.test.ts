@@ -30,7 +30,7 @@ system Bare {
         total: int
         create(e: Charged) by e.bill { total := e.n }
       }
-      workflow Poke { create(e: Charged) { send ChargeBillCommand { id: e.bill, n: 1 } } }
+      workflow Poke { create(e: Charged) { send ChargeBill { id: e.bill, n: 1 } } }
     }
   }
   api BillingApi has routes(of: Core)
@@ -81,13 +81,13 @@ describe("the workflow instances' store", () => {
   ])("tells a row from before tenants where rows carry one (mikro: %s)", (mikro) => {
     const on = "(work: Work<StoreCaller>)";
     expect(openers(owned, mikro)).toEqual({
-      [`openTabInstances${on}`]: ["all", "get"],
+      [`openTabInstances${on}`]: ["all", "page", "get"],
       [`openTabRun${on}`]: ["load", "predatesTenants", "save"],
-      [`openJournalInstances${on}`]: ["all", "get"],
+      [`openJournalInstances${on}`]: ["all", "page", "get"],
       [`openJournalRun${on}`]: ["load", "predatesTenants", "append"],
-      [`openNoticeInstances${on}`]: ["all", "get"],
+      [`openNoticeInstances${on}`]: ["all", "page", "get"],
       [`openNoticeRun${on}`]: ["load", "predatesTenants", "save"],
-      [`openDigestInstances${on}`]: ["all", "get"],
+      [`openDigestInstances${on}`]: ["all", "page", "get"],
       [`openDigestRun${on}`]: ["load", "predatesTenants", "append"],
     });
   });
@@ -95,7 +95,7 @@ describe("the workflow instances' store", () => {
   it.each([false, true])("and not where they carry none (mikro: %s)", (mikro) => {
     // `Poke` keeps no instance, so it has no opener.
     expect(openers(bare, mikro)).toEqual({
-      "openTabInstances(work: Work<StoreCaller>)": ["all", "get"],
+      "openTabInstances(work: Work<StoreCaller>)": ["all", "page", "get"],
       "openTabRun(work: Work<StoreCaller>)": ["load", "save"],
     });
   });

@@ -118,7 +118,7 @@ system S { user { id: string } }`;
 
 /** Batch 3's system-level sample: `theme`, a `ui` with an `api`
  *  binding, and a deployable's `platform:` / `ui:` clauses. */
-const SYSTEM_SYNTAX = `context C {
+const SYSTEM_SYNTAX = `context C has handlers {
   aggregate Order { code: string }
   command PlaceCmd { code: string }
   commandHandler place(cmd: PlaceCmd) { }
@@ -129,7 +129,6 @@ api OrdApi has routes(of: C) {
 system S {
   theme { primary: "#3b82f6" }
   ui Web {
-    api Orders: OrdApi
     page Home {
       route: "/"
       body: Text { "hi" }
@@ -297,7 +296,7 @@ system S {
   user { id: guid  orgId: string }
   subdomain M {
     tenancy using Org
-    context C {
+    context C has handlers {
       aggregate Org is tenantRegistry has crud { name: string  derived display: string = name }
       aggregate Doc is tenantOwned has crud { title: string }
     }

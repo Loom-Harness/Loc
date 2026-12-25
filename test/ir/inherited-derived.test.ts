@@ -32,7 +32,7 @@ const model = (layout: string) => `
     resource st { for: C, kind: state, use: pg${layout} }
     ui W has scaffold(subdomains: [D], api: [A]) { }
     deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
-    deployable web { platform: web, targets: api, ui: W, design: shadcn, port: 3001 }
+    deployable web { platform: web, targets: api, ui: W { A: api }, design: shadcn, port: 3001 }
   }
 `;
 

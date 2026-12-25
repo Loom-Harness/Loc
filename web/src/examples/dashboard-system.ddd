@@ -90,8 +90,6 @@ system DashboardShop {
     resource ordersState { for: Orders, kind: state, use: primarySql }
 
     ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-        api Sales: SalesApi
-
         area Ops {
             page Dashboard {
                 route: "/dashboard"
@@ -99,7 +97,7 @@ system DashboardShop {
                 body: Stack {
                     Heading { "Sales dashboard", level: 1 },
                     QueryView {
-                        of: Sales.SalesTotals,
+                        of: SalesApi.SalesTotals,
                         loading: Skeleton { count: 3 },
                         error: Alert { "Couldn't load sales totals" },
                         empty: Empty { "No confirmed orders yet." },
@@ -124,7 +122,7 @@ system DashboardShop {
                     },
                     Divider { },
                     QueryView {
-                        of: Sales.OrderVolume,
+                        of: SalesApi.OrderVolume,
                         data: v => Group {
                             Stat { "All orders", v.total },
                             Stat { "Avg lines", v.avgLines },
@@ -166,7 +164,7 @@ system DashboardShop {
         platform: web
         design: mantine
         targets: api
-        ui: WebApp { Sales: api }
+        ui: WebApp { SalesApi: api }
         port: 3000
     }
 }

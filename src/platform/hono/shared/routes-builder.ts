@@ -85,6 +85,7 @@ import { bytesType } from "../../../ir/util/bytes-type.js";
 import { emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
 import { partsChildrenFirst } from "../../../ir/util/containment-parent.js";
 import type { ClassifyContext, SingleFieldPattern } from "../../../ir/util/invariant-classify.js";
+import { wireMaskable } from "../../../ir/util/mask-of.js";
 import { isMergePatchUpdate, ruleMembers } from "../../../ir/util/merge-patch.js";
 import {
   enumPool,
@@ -624,7 +625,7 @@ export function emitResponseDtoSchema(
       // takes, so the OpenAPI required set agrees with the other backends
       // (a nullable property is not required on any of them).
       const z = zodForResponse(wf.type, wf.optional);
-      const masked = wf.maskUnless !== undefined && !isNullishZod(z) ? nullishZod(z) : z;
+      const masked = wireMaskable(wf) && !isNullishZod(z) ? nullishZod(z) : z;
       lines.push(`  ${wf.name}: ${masked},`);
     }
   }
@@ -991,8 +992,12 @@ export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "b
 /** Response-side zod for a `TypeIR`.  Decimals are exposed as strings on
  *  the wire (JSON loses precision); datetimes as ISO strings; ids as
  *  plain strings.  Every other shape mirrors the request side. */
-export function zodForResponse(t: TypeIR, optional: boolean): string {
-  const z = zodForResponseInner(t);
+export function zodForResponse(
+  t: TypeIR,
+  optional: boolean,
+  entitySchema: EntitySchemaName = ownEntitySchema,
+): string {
+  const z = zodForResponseInner(t, entitySchema);
   // `zodForResponseInner` already appends `.nullish()` for a nullable type;
   // only add it for an `optional` field whose type isn't already nullable,
   // so an optional `T?` field doesn't emit `.nullish().nullish()`.
@@ -1000,10 +1005,19 @@ export function zodForResponse(t: TypeIR, optional: boolean): string {
   return optional && !alreadyNullable ? nullishZod(z) : z;
 }
 
-export function zodForResponseInner(t: TypeIR): string {
+/** How a module names the `<Entity>Response` schema of an aggregate or part. */
+export type EntitySchemaName = (entity: string) => string;
+
+/** In the routes file that declares it. */
+const ownEntitySchema: EntitySchemaName = (entity) => `${entity}Response`;
+
+export function zodForResponseInner(
+  t: TypeIR,
+  entitySchema: EntitySchemaName = ownEntitySchema,
+): string {
   const info = wireTypeInfo(t, "response");
-  if (info.isNullable) return nullishZod(zodForResponseInner(peelNullable(t)));
-  if (info.isCollection) return `z.array(${zodForResponseInner(peelCollection(t))})`;
+  if (info.isNullable) return nullishZod(zodForResponseInner(peelNullable(t), entitySchema));
+  if (info.isCollection) return `z.array(${zodForResponseInner(peelCollection(t), entitySchema)})`;
   switch (info.refKind) {
     case "primitive":
       return RESPONSE_PRIMITIVE[info.primitive!];
@@ -1013,13 +1027,13 @@ export function zodForResponseInner(t: TypeIR): string {
     case "valueObject":
       return wireSchemaRef(info.base);
     case "entity":
-      return `${info.base}Response`;
+      return entitySchema(info.base);
     case "provenanced":
       // `{ value, lineage }` — the value's own response zod plus the shared
       // nullable `ProvenanceLineage` object, keyed off the carrier's member
       // list so this route schema and every other target name the same two keys.
       return `z.object({ ${provenancedEntries(
-        zodForResponseInner(info.carried!),
+        zodForResponseInner(info.carried!, entitySchema),
         // Lazy: `.nullable()` on the registered schema itself would make the
         // shared component nullable (`nullishZod`).
         `z.lazy(() => ${provenanceLineageRef()}).nullable()`,

@@ -42,12 +42,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
 
   // ── Node: what an entry answers or receives ─────────────────────────────
   {
-    issue: "#7785",
-    what: "a workflow answers a record whose schemas it does not declare",
-    error: /uses '\w+Schema'/,
-    cells: ["return/{workflow,startedWorkflow}.aggregateOrError"],
-  },
-  {
     issue: "#7927",
     what: "two contexts' projections share a name",
     error:
@@ -58,7 +52,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#7927",
     what: "the same: one `sameWire` and one `readQuerySame` serve both contexts' rows",
     error:
-      /host\/query-projections\.ts:\d+ TS2345 .*(?:type 'Left' is not assignable to parameter of type 'Right'|Handler<Env, "\/same")/s,
+      /host\/query-projections\.ts:\d+ TS2345 .*(?:type 'StoredLeft' is not assignable to parameter of type 'Right'|Handler<Env, "\/same")/s,
     cells: ["contexts/projection.{same,different}"],
   },
 
@@ -77,11 +71,11 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error:
       /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2322|2339|2345|2349|2448|2451|2454|2698|2721|7006|7022|18047) /,
     cells: [
-      "name/{workflowLet,workflowParam}.{body,deferredDispatcher,requestLog,requireJsonContentType}",
+      "name/{workflowLet,workflowParam}.body",
       "name/{workflowLet,workflowParam}.tx",
       "name/reactorLet.state",
       "name/commandHandlerLet.tx",
-      "name/handlerParam.{deferredDispatcher,params,requireJsonContentType,tx}",
+      "name/handlerParam.{params,tx}",
       "name/queryHandlerLet.params",
       "name/pagedHandlerParam.{hRepository,result}",
     ],
@@ -109,28 +103,13 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /host\/workflows\.store\.ts:\d+ TS(?:2339|2345) .*PgSchema<"c">/s,
     cells: ["lowered/workflow.CSchema"],
   },
-  {
-    issue: "#8294",
-    what: "an adapter's factory is imported beside a function of its name",
-    error: /platform\/resources\/ports\.ts:\d+ TS2(?:440|554|741) /,
-    cells: ["lowered/adapter.CallPort"],
-  },
 
   // ── Node: a type name the modules it lands in already hold ──────────────
   {
     issue: "#8065",
     what: "an author's type named like one the workflows module also holds",
     error: /^(?:host\/app|host\/boot|host\/workflows)\.ts:\d+ TS\d+ /,
-    cells: [
-      "landing/event.NoopDomainEventDispatcher",
-      "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,DeliveryTarget,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,OutboxClaim,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError}",
-    ],
-  },
-  {
-    issue: "#8065",
-    what: "an author's type named like one the bus also holds",
-    error: /^(?:c\/bus)\.ts:\d+ TS\d+ /,
-    cells: ["landing/commandRecord.{BusRequest,NodePgDatabase}"],
+    cells: ["landing/event.NoopDomainEventDispatcher"],
   },
 
   // ── React on shadcn ─────────────────────────────────────────────────────

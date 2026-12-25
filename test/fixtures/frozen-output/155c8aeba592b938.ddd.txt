@@ -10,7 +10,6 @@ system Shop {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page Browse {
       route: "/browse"
       title: "Browse"
@@ -19,11 +18,11 @@ system Shop {
         Field("Name", bind: chosen),
         match {
           chosen != "" => QueryView {
-            of: Shop.Topic.all,
+            of: ShopApi.Topic.all,
             data: rows => For { each: rows, t => Text { t.name } }
           }
           else => QueryView {
-            of: Shop.Product.all,
+            of: ShopApi.Product.all,
             data: rows => For { each: rows, p => Text { p.name } }
           }
         }
@@ -31,7 +30,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: flutter targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: flutter targets: api ui: WebApp { ShopApi: api } port: 3005 }
 }
 
 language Domain {

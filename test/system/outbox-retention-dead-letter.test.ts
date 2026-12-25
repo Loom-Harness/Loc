@@ -16,7 +16,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const standalone = (deployable: string) => `
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order has crud {
         customerId: string
         status: string
@@ -42,7 +42,7 @@ system Acme {
 const broker = (platform: string) => `
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order has crud {
         customerId: string
         status: string
@@ -61,7 +61,7 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
     }

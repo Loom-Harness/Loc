@@ -10,7 +10,7 @@
 // arguments and result, which the generated contract modules declare.
 
 import { CLOSE, OPEN } from "../../../generator/_imports/symbol.js";
-import { refType, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js";
+import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
@@ -20,10 +20,13 @@ import {
   authModule,
   barrel,
   contextModules,
-  repositoryModule,
   resourceModule,
 } from "../../../generator/typescript/layout.js";
-import { openOnWork } from "../../../generator/typescript/open-repository.js";
+import {
+  openOnWork,
+  repositoryRef,
+  repositorySymbol,
+} from "../../../generator/typescript/open-repository.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
@@ -123,7 +126,7 @@ export function renderHatchWrapper(
       case "unit-of-work": {
         inTx = step.transaction.holdsTransaction;
         level = step.transaction.level;
-        if (hatch.ctx.emit) out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
+        if (hatch.ctx.emit) out.push(`    const workflowEvents: ${TT.Events}.DomainEvent[] = [];`);
         break;
       }
       case "call": {
@@ -228,7 +231,7 @@ function nothingReturned(hatch: HandlerHatch, promised: string, pad: string): st
 function callLines(hatch: HandlerHatch, env: HatchWrapperEnv, pad: string): string[] {
   const owner = JSON.stringify(hatch.owner);
   const repos = hatch.ctx.repositories.map(
-    (r) => `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${openOnWork(`${r.aggName}Repository`, WORK)}`,
+    (r) => `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${openOnWork(repositoryRef(r.aggName), WORK)}`,
   );
   // Typed locals rather than literals in the call: a body that declares its
   // own, narrower type for either argument still accepts a member the model
@@ -280,8 +283,7 @@ export function renderHatchContract(
 ): { decl: string; requestType: string } {
   const hasUser = hatch.ctx.principal;
   const repos = hatch.ctx.repositories.map(
-    (r) =>
-      `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${refType(tsNamed(`${repositoryModule(r.aggName)}`, `${r.aggName}Repository`))}`,
+    (r) => `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${refType(repositorySymbol(r.aggName))}`,
   );
   const decl = [
     `/** What the hand-written body reaches: this context's repositories (inside the`,
@@ -292,9 +294,7 @@ export function renderHatchContract(
     repos.length > 0
       ? `  repositories: { ${repos.join("; ")} };`
       : `  repositories: Record<string, never>;`,
-    ...(hatch.ctx.emit
-      ? [`  emit(event: ${refType(tsNamespace(barrel("events"), "Events"))}.DomainEvent): void;`]
-      : []),
+    ...(hatch.ctx.emit ? [`  emit(event: ${TT.Events}.DomainEvent): void;`] : []),
     ...(hasUser ? [`  currentUser?: ${refType(tsNamed(authModule("user-types"), "User"))};`] : []),
     ...portLines(hatch, ctx),
     `}`,

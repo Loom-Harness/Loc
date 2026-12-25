@@ -366,7 +366,7 @@ The served document names an operation by the handler its route reaches, so two 
 
 ```ddd
 api OrdersApi has routes(of: Sales) {
-  route POST "/settle/{id}" send Sales.SettleOrderCommand   // loom.route-operation-duplicate
+  route POST "/settle/{id}" send Sales.SettleOrder   // loom.route-operation-duplicate
 }
 ```
 
@@ -653,7 +653,7 @@ ChannelRetention: ephemeral | log | work
 A `channel` (declared *inside a context*) is the **publisher contract**: which events it `carries:`, the `delivery:` semantics (`broadcast` fan-out vs `queue` competing-consumers), the `retention:` profile (`ephemeral` / `log` / `work`; required, with no default — `loom.channel-retention-missing` — because it decides whether the carried events' listeners are durable: an event carried only by `ephemeral` channels has at-most-once listeners, server-side ones included, and `work` / `log` keep them durable), and an optional partition `key:` (which must be a field of *every* carried event — `loom.channel-key-missing-field`). A `channelSource` (system-level) is its **physical binding** — the messaging twin of `resource`, mapping the channel `for:` to a `storage` that realises it.
 
 ```ddd
-context Orders {
+context Orders has handlers {
   event OrderPlaced { orderId: string, total: money }
   event OrderShipped { orderId: string }
   channel Lifecycle {

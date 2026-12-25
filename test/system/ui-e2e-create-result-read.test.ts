@@ -53,7 +53,6 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-    api Sales: SalesApi
   }
   deployable api {
     platform: node
@@ -66,7 +65,7 @@ system Shop {
     platform: web
     design: mantine
     targets: api
-    ui: WebApp { Sales: api }
+    ui: WebApp { SalesApi: api }
     port: 3000
   }
   test e2e "read the row the form just created" against web {

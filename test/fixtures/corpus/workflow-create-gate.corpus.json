@@ -24,7 +24,9 @@
       "route:GET /api/workflows/grant_on_submit/instances/{id}": "getById",
       "route:GET /api/workflows/receipt_on_submit/instances": "autoFindAll",
       "route:GET /api/workflows/receipt_on_submit/instances/{id}": "getById",
+      "route:POST /api/budgets/{id}/assign": "domainOp",
       "route:POST /api/budgets/{id}/spend": "domainOp",
+      "route:POST /api/budgets/{id}/take": "domainOp",
       "route:POST /api/orgs": "tenantRegistryRow",
       "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
       "route:POST /api/receipts": "create"
@@ -60,11 +62,15 @@
     "explicitHandler GET /api/receipts/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/requests": "sharedTenancyIdentity",
     "explicitHandler GET /api/requests/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/budgets/{id}/assign": "sharedTenancyIdentity",
     "explicitHandler POST /api/budgets/{id}/spend": "sharedTenancyIdentity",
+    "explicitHandler POST /api/budgets/{id}/take": "sharedTenancyIdentity",
     "explicitHandler POST /api/budgets/{id}/update": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "explicitHandler POST /api/requests/{id}/submit": "sharedTenancyIdentity",
+    "explicitHandler POST /api/budgets/assign-sponsor": "sharedTenancyIdentity",
     "explicitHandler POST /api/budgets/spend-some": "sharedTenancyIdentity",
+    "explicitHandler POST /api/budgets/take-twice": "sharedTenancyIdentity",
     "find GET /api/badges": "sharedTenancyIdentity",
     "find GET /api/budgets": "sharedTenancyIdentity",
     "find GET /api/grants": "sharedTenancyIdentity",
@@ -77,10 +83,18 @@
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "getById GET /api/receipts/{id}": "sharedTenancyIdentity",
     "getById GET /api/requests/{id}": "sharedTenancyIdentity",
+    "operation POST /api/budgets/{id}/assign": "sharedTenancyIdentity",
     "operation POST /api/budgets/{id}/spend": "sharedTenancyIdentity",
+    "operation POST /api/budgets/{id}/take": "sharedTenancyIdentity",
     "operation POST /api/budgets/{id}/update": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "operation POST /api/requests/{id}/submit": "sharedTenancyIdentity",
     "workflow POST /api/workflows/both": "contradictoryGates"
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "a bare `null` literal: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
   }
 }

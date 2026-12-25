@@ -149,6 +149,19 @@ function candidateSelects({ agg, ctx }: Holder, sys: SystemIR, key: string): str
   });
 }
 
+/** `host/files.wire.ts`: what an upload answers, the value a `File` field takes. */
+export function buildFilesWire(): string {
+  return `${lines(
+    "// Auto-generated.",
+    tsImportSlot(NODE_MODULES.wire),
+    "",
+    "/** A stored file as its uploader is told of it.  Its address follows from its key. */",
+    "export function fileWire(file: { key: string; contentType: string; size: number }) {",
+    `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({ url: ${fileUrlExpr("file")}, key: file.key, contentType: file.contentType, size: file.size });`,
+    "}",
+  )}\n`;
+}
+
 export function buildFilesStore(o: FilesStoreOptions): string {
   const holders = holdersOf(o.contexts);
   const fn = (name: string): string =>
@@ -222,6 +235,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       tsImportSlot("@mikro-orm/postgresql"),
       ...holders.map((h) => tsImportSlot(repositoryModule(h.agg.name))),
       tsImportSlot(NODE_MODULES.errors),
+      tsImportSlot(NODE_MODULES.wire),
       "",
       ...FILE_KEY_DIGEST_TS,
       "",
@@ -244,7 +258,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "  const uuid = randomUUID();",
       `  const key = \`\${digest(uuid, ${tenantOf})}~\${digest(uuid, ${idOf})}~\${uuid}\`;`,
       `  await ${put}(key, bytes, contentType);`,
-      `  return { url: ${T.fileAddress}(key), key, contentType, size: bytes.byteLength };`,
+      "  return { key, contentType, size: bytes.byteLength };",
       "}",
       "",
       "interface FileRef { url: string; key: string; contentType: string; size: number }",
@@ -312,7 +326,9 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "/** The stored object `key`, for a caller entitled to it; else null, the",
       " *  same answer as for a key that names nothing. */",
       `export async function downloadFile(work: ${STORE_WORK}, key: string) {`,
-      `  return (await mayRead(work, key)) ? await ${get}(key) : null;`,
+      "  if (!(await mayRead(work, key))) return null;",
+      `  const object = await ${get}(key);`,
+      `  return object && ${ref(tsNamed(NODE_MODULES.wire, "release"))}(object);`,
       "}",
     ) + "\n"
   );

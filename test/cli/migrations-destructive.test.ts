@@ -33,7 +33,7 @@ function runCli(args: string[]): { stdout: string; stderr: string; status: numbe
 const V1 = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent { total: int }
     }
   }
@@ -50,7 +50,7 @@ language Domain { term Order { plural: Orders } }
 const V2 = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent { total: int  status: string }
     }
   }

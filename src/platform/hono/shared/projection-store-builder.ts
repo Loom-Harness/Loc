@@ -3,7 +3,7 @@
 // One pair of functions per projection, and the only module that reads or writes
 // its rows:
 //
-//   openTotals(work).all() / .get(key)                               // the reads
+//   openTotals(work).all() / .page(page, size) / .get(key)           // the reads
 //   foldIntoTotals(work, key, …)                                    // one event's fold
 //
 // Both are for the caller of `work`: a projection whose rows carry a tenant
@@ -15,6 +15,7 @@ import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES, tsTableConst } from "../../../generator/_symbols/plan.js";
 import { mikroProjectionRowClass } from "../../../generator/typescript/emit/mikroorm.js";
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { storePageLines } from "../../../generator/typescript/list-page.js";
 import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
 import { T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -30,8 +31,10 @@ import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { isFlattenedValueObject } from "../../../ir/plan/value-object-columns.js";
 import type { EnrichedBoundedContextIR, ExprIR, ProjectionIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
+import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { lines } from "../../../util/code-builder.js";
 import { WORK } from "./body-frame.js";
+import { eachOn, onLines } from "./store-on-work.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -135,28 +138,26 @@ function renderStore(
 
   const database = databaseOf(p);
   const there = database === undefined ? "work" : `work.on(${JSON.stringify(database)})`;
-  // Under MikroORM a read runs on a fork of its own: the manager answers a row it has
-  // loaded before from memory.
-  const conn = `${TS.sqlOf}<${real}>(db)${usingMikro ? ".fork({ keepTransactionContext: true })" : ""}`;
   const reads = usingMikro
     ? [
-        `    all(): Promise<${type}Row[]> {`,
-        `      return on(async (conn) => (await conn.find(${rowClass}, ${tenancy ? "visible" : "{}"})) as ${type}Row[]);`,
+        `    async all(): Promise<${type}Row[]> {`,
+        `      return (await conn.find(${rowClass}, ${tenancy ? "visible" : "{}"})) as ${type}Row[];`,
         "    },",
-        `    get(key: string): Promise<${type}Row | undefined> {`,
-        `      return on(async (conn) => ((await conn.findOne(${rowClass}, { ${corr}: key${tenancy ? ", ...visible" : ""} })) ?? undefined) as ${type}Row | undefined);`,
+        `    async get(key: string): Promise<${type}Row | undefined> {`,
+        `      return ((await conn.findOne(${rowClass}, { ${corr}: key${tenancy ? ", ...visible" : ""} })) ?? undefined) as ${type}Row | undefined;`,
         "    },",
       ]
     : [
-        `    all(): Promise<${type}Row[]> {`,
-        `      return on(async (conn) => (await conn.select().from(${table})${tenancy ? ".where(visible)" : ""}) as ${type}Row[]);`,
+        `    async all(): Promise<${type}Row[]> {`,
+        `      return (await conn.select().from(${table})${tenancy ? ".where(visible)" : ""}) as ${type}Row[];`,
         "    },",
-        `    get(key: string): Promise<${type}Row | undefined> {`,
-        `      return on(async (conn) => (await conn.select().from(${table}).where(${
+        `    async get(key: string): Promise<${type}Row | undefined> {`,
+        `      const rows = await conn.select().from(${table}).where(${
           tenancy
             ? `${TS.and}(${TS.eq}(${table}.${corr}, key), visible)`
             : `${TS.eq}(${table}.${corr}, key)`
-        }).limit(1))[0] as ${type}Row | undefined);`,
+        }).limit(1);`,
+        `      return rows[0] as ${type}Row | undefined;`,
         "    },",
       ];
 
@@ -173,9 +174,23 @@ function renderStore(
           visibleRows(tenancy, foldReadRungs(p.name, ctx), table, usingMikro),
         ]
       : []),
-    `  const on = <R>(call: (conn: ${real}) => Promise<R>): Promise<R> => ${there}.run((db) => call(${conn}));`,
+    ...onLines(database, real, usingMikro),
     "  return {",
-    ...reads,
+    ...eachOn([
+      ...reads,
+      ...(pagedListReads(ctx).projections.has(p.name)
+        ? storePageLines(
+            {
+              rowType: `${type}Row`,
+              source: usingMikro ? rowClass : table,
+              where: tenancy ? "visible" : undefined,
+              order: corr ? [corr] : [],
+              rows: `rows as ${type}Row[]`,
+            },
+            usingMikro,
+          )
+        : []),
+    ]),
     "  };",
     "}",
     "",

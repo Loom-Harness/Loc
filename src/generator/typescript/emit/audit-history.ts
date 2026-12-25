@@ -45,7 +45,7 @@ export function renderPrincipalCopyModule(copy: readonly PrincipalCopyEntry[]): 
       case "member":
         return `user.${s.member} ?? null`;
       case "home":
-        return "homeOrgOf(user)";
+        return "homeTenantOf(user)";
       case "systemId":
         return JSON.stringify(s.value);
       case "flag":
@@ -69,12 +69,12 @@ export function renderPrincipalCopyModule(copy: readonly PrincipalCopyEntry[]): 
       "const homes = new WeakMap<object, unknown>();",
       "",
       "/** Give the principal of a new frame the home tenant of the person behind it. */",
-      "export function keepHomeOrg(principal: object, home: unknown): void {",
+      "export function keepHomeTenant(principal: object, home: unknown): void {",
       "  homes.set(principal, home ?? null);",
       "}",
       "",
       "/** The tenant `user`'s token belongs to. */",
-      "export function homeOrgOf(user: Record<string, unknown>): unknown {",
+      "export function homeTenantOf(user: Record<string, unknown>): unknown {",
       `  return homes.has(user) ? homes.get(user) : (user.${member} ?? null);`,
       "}",
       "",

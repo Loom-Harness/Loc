@@ -10,8 +10,9 @@ import {
   SCHEMA_NAMES,
 } from "../../../../generator/_symbols/plan.js";
 import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
+import { PAGE_PARAMS, pageEnvelope } from "../../../../generator/typescript/list-page.js";
 import { STORE_WORK } from "../../../../generator/typescript/open-repository.js";
-import { renderTsExpr } from "../../../../generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T as TS } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
 import { instanceLadder, ladderPredicates } from "../../../../ir/plan/gate-ladder.js";
@@ -46,8 +47,9 @@ export function emitInstanceResponseSchemas(wf: WorkflowIR): string[] {
 
 /** `read<Wf>Instances` / `read<Wf>Instance` — the module-scope readers both
  *  instance routes and a body's instance read call: what the store
- *  (`host/workflows.store.ts`) lets the caller read. */
-export function emitInstanceReaders(wf: WorkflowIR): string[] {
+ *  (`host/workflows.store.ts`) lets the caller read.  `paged` adds
+ *  `read<Wf>InstancePage`, for a handler that answers the list `paged`. */
+export function emitInstanceReaders(wf: WorkflowIR, paged: boolean): string[] {
   const store = openWorkflowInstances(wf, "work");
   const type = workflowStateType(wf);
   return [
@@ -55,6 +57,15 @@ export function emitInstanceReaders(wf: WorkflowIR): string[] {
     `  return ${store}.all();`,
     `}`,
     ``,
+    ...(paged
+      ? [
+          `export async function ${instancePageReaderName(wf)}(work: ${STORE_WORK}, ${PAGE_PARAMS}) {`,
+          `  const { rows, total } = await ${store}.page(page, pageSize);`,
+          `  return ${pageEnvelope("rows")};`,
+          `}`,
+          ``,
+        ]
+      : []),
     `export function ${instanceReaderName(wf)}(work: ${STORE_WORK}, id: string): Promise<${type} | undefined> {`,
     `  return ${store}.get(id);`,
     `}`,
@@ -64,6 +75,11 @@ export function emitInstanceReaders(wf: WorkflowIR): string[] {
 /** `read<Wf>Instances` — the instance list reader. */
 export function instancesReaderName(wf: { name: string }): string {
   return `read${DOMAIN_NAMES.ts.type(wf.name)}Instances`;
+}
+
+/** `read<Wf>InstancePage` — one page of the instances, by key. */
+export function instancePageReaderName(wf: { name: string }): string {
+  return `read${DOMAIN_NAMES.ts.type(wf.name)}InstancePage`;
 }
 
 /** `read<Wf>Instance` — the by-correlation-id instance reader. */
@@ -104,7 +120,7 @@ export function emitInstanceRoutes(
       );
     }
     gl.push(
-      `${pad}if (!(${renderTsExpr(gate)})) throw new ${TS.ForbiddenError}(${JSON.stringify(
+      `${pad}if (!(${renderModuleExpr(gate)})) throw new ${TS.ForbiddenError}(${JSON.stringify(
         `Forbidden: workflow ${wf.name} instances`,
       )});`,
     );

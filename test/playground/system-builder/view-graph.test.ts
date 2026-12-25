@@ -485,7 +485,7 @@ describe("Model v2 — view-graph per level", () => {
   it("system view surfaces deployable bindings as edges", () => {
     const SRC_D = `system S {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent {
       }
     }

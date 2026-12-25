@@ -50,13 +50,42 @@ system WorkflowCreateGate {
         operation spend(by: int) requires currentUser.role == hr && amount > 0 {
           amount := amount - by
         }
+        sponsor: string?
+        owner: string?
+        operation assign(to: string) requires currentUser.role == hr { owner := to }
+        operation take(by: int): int requires currentUser.role == hr {
+          amount := amount - by
+          return amount
+        }
       }
       policy IsHr(): bool = currentUser.role == hr
       command SpendSome { id: Budget id  by: int }
       commandHandler SpendSomeHandler(cmd: SpendSome) {
         let b = Budget.get(cmd.id)
-        precondition b.amount >= cmd.by
+        precondition Funds.left(b) >= cmd.by
         b.spend(cmd.by)
+      }
+      // A service takes and answers a row it cannot change.
+      domainService Funds {
+        operation left(b: Budget): int { return b.amount }
+        operation named(id: Budget id): Budget { return Budget.get(id) }
+      }
+      // The precondition proves the argument of the act that follows it.
+      command AssignSponsor { id: Budget id }
+      commandHandler AssignSponsorHandler(cmd: AssignSponsor) {
+        let b = Budget.get(cmd.id)
+        precondition b.sponsor != null
+        b.assign(b.sponsor)
+      }
+      // Locals named as the generated code would name its own.
+      command TakeTwice { id: Budget id }
+      commandHandler TakeTwiceHandler(cmd: TakeTwice): int {
+        let seen = Funds.named(cmd.id)
+        precondition Funds.left(seen) > 2
+        let row = Budget.get(cmd.id)
+        let changedRow = row.take(1)
+        let acted = row.take(2)
+        return changedRow - acted
       }
       event RequestSubmitted is tenantOwned { request: Request id  title: string }
       channel DeskEvents {
@@ -67,25 +96,25 @@ system WorkflowCreateGate {
       workflow GrantOnSubmit {
         request: Request id
         create(e: RequestSubmitted) by e.request {
-          send CreateGrantCommand { title: e.title }
+          send CreateGrant { title: e.title }
         }
       }
       workflow ReceiptOnSubmit {
         request: Request id
         create(e: RequestSubmitted) by e.request {
-          send CreateReceiptCommand { title: e.title }
+          send CreateReceipt { title: e.title }
         }
       }
       workflow Granting {
-        create(title: string) { send CreateGrantCommand { title: title } }
+        create(title: string) { send CreateGrant { title: title } }
       }
       workflow Badging {
-        create(title: string) { send CreateBadgeCommand { title: title } }
+        create(title: string) { send CreateBadge { title: title } }
       }
       // The workflow's own gate admits the clerk; the create's still refuses.
       workflow Both {
         create(title: string) requires currentUser.id == "carl" {
-          send CreateGrantCommand { title: title }
+          send CreateGrant { title: title }
         }
       }
     }
@@ -93,6 +122,8 @@ system WorkflowCreateGate {
 
   api DeskApi has routes(of: Core) {
     route POST "/budgets/spend-some" send Desk.SpendSome
+    route POST "/budgets/assign-sponsor" send Desk.AssignSponsor
+    route POST "/budgets/take-twice" send Desk.TakeTwice
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
@@ -151,6 +182,20 @@ system WorkflowCreateGate {
     // `hr` may not read the note, so may not write it; the rest of a patch goes through.
     expect(api.budgets.update(b, { note: "n" })).toThrow(403)
     api.budgets.update(b, { amount: 7 })
+    expect(api.budgets.getById(b).amount).toBe(7)
+  }
+
+  test e2e "a refused caller learns nothing of the value a precondition proves for the operation" against d {
+    as { id: "hanna", tenantId: "umbrella", role: "hr" }
+    let b = api.budgets.create({ amount: 10 })
+    as { id: "carl", tenantId: "umbrella", role: "clerk" }
+    expect(api.desk.assignSponsorHandler({ id: b.id })).toThrow(403)
+    as { id: "hanna", tenantId: "umbrella", role: "hr" }
+    expect(api.desk.assignSponsorHandler({ id: b.id })).toThrow(422)
+    api.budgets.update(b, { sponsor: "ann" })
+    api.desk.assignSponsorHandler({ id: b.id })
+    expect(api.budgets.getById(b).owner).toBe("ann")
+    expect(api.desk.takeTwiceHandler({ id: b.id })).toBe(2)
     expect(api.budgets.getById(b).amount).toBe(7)
   }
 }

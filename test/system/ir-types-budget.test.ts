@@ -53,9 +53,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // whole level), a row rule's `crossTenant` mark (absent = a share), an event's
   // `crossTenant` mark (absent = a tenant event), a channel's key, a
   // union payload's variants, a monomorphized payload's carrier, a domain
-  // service op's return and its `origin` (absent on a synthesised op), a retrieval's criterion, the `declaredPublished`
-  // mark on an event, enum, value object and record (absent = internal to its
-  // context), the shared `Bypassing`
+  // service op's return and its `origin` (absent on a synthesised op), a retrieval's criterion,
+  // the shared `Bypassing`
   // stance, `readsDefaultDenied`, `readsBeforeWrites` (absent on a frozen
   // backend's view of the context), and the enrichment-derived maps and sibling
   // pools (absent on a loose, single-context lowering), a seed row's
@@ -65,7 +64,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `joinsTenancy` with its registry (absent on a context that writes no
   // `has multitenancy`, or names none), and a context's own `readObservers`
   // (absent when it declares none).
-  "context.ts": 35,
+  "context.ts": 30,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -77,7 +76,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `tenant` source (absent when it declares no `tenant:` clause) and its
   // `adapterNames` (absent when it binds no adapter, so a model without ports
   // lowers to the IR it always did).
-  "deployment.ts": 23,
+  "deployment.ts": 21,
 
   // `exists` carries `forWrite` (only on `for write`), `read` (only in an
   // in-app gate position; a query-position quantifier has no read) and
@@ -87,7 +86,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // page's api call carries `paged` only on a list read that answers one page and
   // `responseType` only on an explicit route, `answersId` only on a `create` call,
   // `tenantLink` only on a link to a link-only route in a ui with a tenant
-  // switcher, and `startsWorkflow` only on a workflow's start route named as a
+  // switcher, `startsWorkflow` only on a workflow's start route named as a
   // `WorkflowForm` operand; a literal carries `origin` only where it is the
   // unknown-permission sentinel, and an `object` `absent` only
   // where a constructed command leaves an optional field out.  A
@@ -102,7 +101,13 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `FieldIR.exposed` is set only where the author wrote the opt-out.  A field's
   // `subjectField` is absent unless its `sensitive(…)` is written `of <field>`.
   // `OperationIR.rateLimit`: present only under a `rateLimited(…)` clause.
-  "members.ts": 17,
+  "members.ts": 16,
+  // `Masked.maskUnless`: absent on every field that declares no `mask unless`.
+  // An event's `capabilities` is absent when it carries none, and the
+  // `declaredPublished` mark on an event, enum, value object and record when
+  // the declaration is internal to its context.  A resource binding's
+  // `keyPrefix` and `ttl` are absent when not declared.
+  "lowered.ts": 5,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -206,7 +211,8 @@ describe("IR types — per-module line budget", () => {
       .split("\n")
       .filter((l) => l.trim() !== "" && !l.startsWith("//"));
     expect(code.every((l) => /^export \* from "\.\/[\w-]+\.js";$/.test(l))).toBe(true);
-    expect(irTypeModules().length).toBe(code.length);
+    // Every module the barrel names, and `lowered.ts`, which it must not.
+    expect(irTypeModules().length).toBe(code.length + 1);
   });
 
   it("the scanner counts optional members, not optional parameters", () => {

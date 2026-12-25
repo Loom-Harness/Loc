@@ -1,9 +1,9 @@
 import { ref } from "../../../generator/_imports/symbol.js";
-import { tsNamed } from "../../../generator/_imports/ts.js";
+import { type TsDeclaration, tsLocal, tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
 import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
-import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { EFFECT_KEY_SEPARATOR } from "../../../ir/plan/effect-key.js";
 import { sendEffectStep, sendsIn } from "../../../ir/plan/workflow-sends.js";
@@ -90,8 +90,8 @@ export function structuralResultTs(t: TypeIR, records: readonly PayloadIR[]): st
           const inline = own(v);
           if (inline) return `({ type: ${tag} } & ${inline})`;
           return isScalarVariant(v)
-            ? `{ type: ${tag}; value: ${renderTsType(v)} }`
-            : `({ type: ${tag} } & ${renderTsType(v)})`;
+            ? `{ type: ${tag}; value: ${renderModuleType(v)} }`
+            : `({ type: ${tag} } & ${renderModuleType(v)})`;
         })
         .join(" | ")})`;
     case "primitive":
@@ -103,7 +103,7 @@ export function structuralResultTs(t: TypeIR, records: readonly PayloadIR[]): st
     case "none":
     case "slot":
     case "action":
-      return own(t) ?? renderTsType(t);
+      return own(t) ?? renderModuleType(t);
     default: {
       const unreachable: never = t;
       return unreachable;
@@ -150,15 +150,22 @@ export function sendKeyLines(
     : [];
 }
 
+const SEND_ON_DATABASE = "sendOnDatabase";
+
 /** `sendOnDatabase`: one send to another database of the deployable, run once
  *  under its effect key (`sendOnce`, `send-result-store-builder.ts`).  The
  *  handler's events go out once its transaction there has committed; a key that
  *  answers a stored result raises none. */
-export function sendOnDatabaseLines(): string[] {
+export const sendOnDatabaseDecl = (): TsDeclaration => ({
+  name: SEND_ON_DATABASE,
+  lines: sendOnDatabaseLines(),
+});
+
+function sendOnDatabaseLines(): string[] {
   return [
     `/** Run one send on database \`database\` under its effect key \`key\`, or answer the`,
     ` *  result a run under the same key stored. */`,
-    `function sendOnDatabase<T>(${WORK}: ${STORE_WORK}, database: ${TT.DatabaseName}, key: string, send: (${WORK}: ${STORE_WORK}) => Promise<T>): Promise<T> {`,
+    `function ${SEND_ON_DATABASE}<T>(${WORK}: ${STORE_WORK}, database: ${TT.DatabaseName}, key: string, send: (${WORK}: ${STORE_WORK}) => Promise<T>): Promise<T> {`,
     `  return ${T.sendOnce}(${WORK}.on(database), key, send);`,
     `}`,
   ];
@@ -184,7 +191,7 @@ export function honoSendLeaf(
 
   /** What a `let r = send …` binds: the answer of `run` in domain form. */
   const inDomain = (type: TypeIR, sent: SentRecord, run: string): string =>
-    `${sent.revive ? `(${sent.revive})` : ""}(${run}) as unknown as ${sent.resultTs ?? renderTsType(type)}`;
+    `${sent.revive ? `(${sent.revive})` : ""}(${run}) as unknown as ${sent.resultTs ?? renderModuleType(type)}`;
 
   const bound = (
     result: { name: string; type: TypeIR },
@@ -224,7 +231,7 @@ export function honoSendLeaf(
         const sep = JSON.stringify(
           `${EFFECT_KEY_SEPARATOR}${sendEffectStep(st)}${EFFECT_KEY_SEPARATOR}`,
         );
-        const run = `await sendOnDatabase(${WORK}, ${JSON.stringify(sent.database)}, ${key}, (${WORK}) => ${dispatch}(${WORK}, ${recordLiteral(st, sent)}))`;
+        const run = `await ${ref(tsLocal(SEND_ON_DATABASE))}(${WORK}, ${JSON.stringify(sent.database)}, ${key}, (${WORK}) => ${dispatch}(${WORK}, ${recordLiteral(st, sent)}))`;
         const keyLine = `${indent}const ${key} = __sendBase + ${sep} + __sendPosition++;`;
         if (!st.result) return [...gate, keyLine, `${indent}${run};`];
         return [...gate, keyLine, ...bound(st.result, sent, run, indent)];

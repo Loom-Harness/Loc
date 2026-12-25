@@ -1,0 +1,5 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#b9608f3809 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
+  "test/system/diagnostic-firing-census.test.ts#b9608f3809 :: nobody-knows": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
+  "test/system/diagnostic-firing-census.test.ts#b9608f3809 :: unknown{unresolved-name}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

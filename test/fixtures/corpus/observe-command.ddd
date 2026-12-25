@@ -41,13 +41,13 @@ system ObserveCommandSys {
 
       workflow Restock {
         create(title: string) {
-          send CreateOrderCommand { title: title, qty: 9 }
+          send CreateOrder { title: title, qty: 9 }
         }
       }
 
       workflow Echo {
         on(e: Bumped) {
-          send CreateOrderCommand { title: "echo", qty: 0 }
+          send CreateOrder { title: "echo", qty: 0 }
         }
       }
 

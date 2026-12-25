@@ -61,17 +61,13 @@ export const SAVE_WRITER_ATTR = "_save_writer";
 
 /** True when a repository write of `agg` takes the version the client named:
  *  some precondition compares a `token` field against the stored row. */
-export function takesExpectedVersion(
-  agg: Pick<AggregateIR, "fields" | "savePreconditions">,
-): boolean {
+export function takesExpectedVersion(agg: AggregateIR): boolean {
   return savePreconditionTokenField(agg) !== undefined;
 }
 
 /** True when the aggregate must remember its pre-stamp values: a guarded update
  *  reads a writer field and an `onUpdate` stamp may rewrite one before save. */
-export function capturesSaveWriter(
-  agg: Pick<AggregateIR, "fields" | "savePreconditions" | "contextStamps">,
-): boolean {
+export function capturesSaveWriter(agg: AggregateIR): boolean {
   return savePreconditionWriterFields(agg, "update").length > 0 && hasStamp(agg, "update");
 }
 

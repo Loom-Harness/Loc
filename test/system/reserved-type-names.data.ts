@@ -18,6 +18,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // The kit's request context, logger and tracing wiring (`kit/node/platform/obs`);
     // those units bind no model name.
     "Logger",
+    "ProblemParams",
     "RequestContext",
     // The outbox's store (`platform/outbox.store.ts`) binds no model name.
     "OutboxFailure",

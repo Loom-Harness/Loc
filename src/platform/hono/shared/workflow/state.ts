@@ -4,6 +4,7 @@ import { numericEncode } from "../../../../generator/_numeric/target.js";
 import { tsTodayCalendarDate } from "../../../../generator/typescript/codec-spelling.js";
 import { storedValueObject } from "../../../../generator/typescript/emit/value-objects.js";
 import { TS_NUMERIC } from "../../../../generator/typescript/numeric-codec.js";
+import { domainTypeRef } from "../../../../generator/typescript/render-module-expr.js";
 import { requiredStateFields, stateZero } from "../../../../ir/plan/index.js";
 import type { BoundedContextIR, TypeIR, WorkflowIR } from "../../../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../../../ir/util/reachable-types.js";
@@ -81,7 +82,7 @@ function defaultLiteralFor(t: TypeIR, ctx: BoundedContextIR): string {
       const args = (vo?.fields ?? []).map((f) =>
         f.optional || f.type.kind === "optional" ? "null" : defaultLiteralFor(f.type, ctx),
       );
-      return storedValueObject(vo, z.name, args.join(", "));
+      return storedValueObject(vo, domainTypeRef(z.name), args.join(", "));
     }
     default:
       return `""`;

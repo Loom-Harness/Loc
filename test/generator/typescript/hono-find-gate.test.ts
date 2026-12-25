@@ -40,7 +40,7 @@ async function routesFile(readClause: string): Promise<string> {
   };
   const route = file("api/routes.ts");
   expect(route).toContain('path: "/tickets/by_subject",');
-  expect(route).toContain("dispatchGetTicketBySubjectQuery(work, query");
+  expect(route).toContain("dispatchGetTicketBySubject(work, query");
   const dispatch = file("tickets/dispatch.ts");
   if (readClause.includes("currentUser")) {
     expect(route).toContain('.get("currentUser")');

@@ -7,7 +7,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system Sys {
   subdomain Sales {
-    context Sales { aggregate Order is optimisticallyConcurrent { name: string } }
+    context Sales has handlers { aggregate Order is optimisticallyConcurrent { name: string } }
   }
   storage pg    { type: postgres }
   storage files { type: s3,    config: { region: "eu-central-1", bucket: "app-files" } }
@@ -63,7 +63,7 @@ describe("hono resource-client emission", () => {
   it("emits nothing extra for a postgres-only deployable (byte-identical path)", async () => {
     const postgresOnly = `
 system Sys {
-  subdomain Sales { context Sales { aggregate Order is optimisticallyConcurrent { name: string } } }
+  subdomain Sales { context Sales has handlers { aggregate Order is optimisticallyConcurrent { name: string } } }
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
   deployable api { platform: node, contexts: [Sales], dataSources: [salesState], port: 3000, serves: none

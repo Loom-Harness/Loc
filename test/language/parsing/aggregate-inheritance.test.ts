@@ -42,7 +42,7 @@ function aggs(model: Model): Aggregate[] {
 describe("aggregate inheritance — grammar (I1)", () => {
   it("parses an abstract base and a concrete subtype that extends it", async () => {
     const { model, errors } = await parse(`
-      context Parties {
+      context Parties has handlers {
         abstract aggregate Party { name: string }
         aggregate Customer extends Party { creditLimit: decimal }
       }
@@ -64,7 +64,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
 
   it("parses an inheritanceUsing: { … } map entry per hierarchy member", async () => {
     const { model, errors } = await parse(`
-      context Parties {
+      context Parties has handlers {
         abstract aggregate Party { name: string }
         aggregate Person extends Party { born: int }
       }
@@ -84,7 +84,7 @@ language Domain { term Party { plural: Parties } term Person { plural: Persons }
 
   it("refuses an inheritanceUsing entry for an event-sourced aggregate", async () => {
     const { errors } = await parse(`
-      context Parties {
+      context Parties has handlers {
         abstract aggregate Party { name: string }
         aggregate Ledger extends Party persistedAs: eventLog { n: int }
       }
@@ -128,7 +128,7 @@ describe("aggregate inheritance — IR threading (I1)", () => {
   const SRC = `
 system Sys {
   subdomain Sales {
-    context Parties {
+    context Parties has handlers {
       abstract aggregate Party is optimisticallyConcurrent { name: string }
       aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
     }
@@ -448,7 +448,7 @@ describe("aggregate inheritance — field inheritance into wireShape (I2 foundat
   const SRC = `
 system Sys {
   subdomain Sales {
-    context Parties {
+    context Parties has handlers {
       abstract aggregate Party is optimisticallyConcurrent { name: string email: string }
       aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
     }
@@ -473,7 +473,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     const SRC2 = `
 system Sys {
   subdomain Sales {
-    context Parties {
+    context Parties has handlers {
       abstract aggregate Party is optimisticallyConcurrent { name: string }
       aggregate Customer extends Party is optimisticallyConcurrent { name: string tier: int }
     }
@@ -533,7 +533,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     const SHARED = `
 system Sys {
   subdomain Sales {
-    context Parties {
+    context Parties has handlers {
       abstract aggregate Party is optimisticallyConcurrent { name: string }
       aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
     }
@@ -554,7 +554,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     const DEFAULTED = `
 system Sys {
   subdomain Sales {
-    context Parties {
+    context Parties has handlers {
       abstract aggregate Party is optimisticallyConcurrent { name: string }
       aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
     }

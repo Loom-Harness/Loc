@@ -5,8 +5,6 @@
     } }
     api SalesApi has routes(of: M)
     ui WebApp {
-      api Sales: SalesApi
-
       page Home { route: "/" body: Text { "home" } }
       page AnyEdit { route: "/:kind/:id/edit" body: Text { "any" } }
       page ThingEdit { route: "/things/:id/edit" body: Text { "thing" } }
@@ -14,7 +12,7 @@
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 3000 }
-    deployable web { platform: feliz design: corporate targets: api ui: WebApp { Sales: api } port: 3005 }
+    deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
   }
 
 language Domain {

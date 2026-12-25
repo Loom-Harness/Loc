@@ -19,6 +19,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { StmtIR } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
 /** Parse → assert no AST errors → lower → enrich → validate; return only the
@@ -42,13 +43,14 @@ async function buildPage(source: string) {
 
 // A system with an aggregate carrying a PUBLIC mutating `confirm()` operation,
 // a repository finder, and an api-handle binding (`C.Order.*`) so the await
-// check's Pattern E (`Order.confirm`) and Pattern B (`C.Order.confirm`) both
+// check's Pattern E (`Order.confirm`) and Pattern B (`CApi.Order.confirm`) both
 // have a resolvable target.
 const withApi = (
   action: string,
   extra = "",
   body = `body: Stack { Button { "Go", onClick: go } }`,
-) => `
+) =>
+  bindUiApis(`
   system Demo {
     subdomain S {
       context C has handlers {
@@ -62,7 +64,6 @@ const withApi = (
     }
     api CApi has routes(of: S)
     ui Web {
-      api C: CApi
       ${extra}
       page P {
         route: "/p"
@@ -77,11 +78,11 @@ const withApi = (
       platform: web
       design: mantine
       targets: api
-      ui: Web { C: api }
+      ui: Web
       port: 3001
     }
   }
-`;
+`);
 
 describe("action→action lowering (Fix 1)", () => {
   it('lowers a bare sibling-action call to `target: "action"` (not private-operation)', async () => {
@@ -222,8 +223,8 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
     expect(d!.severity).toBe("error");
   });
 
-  it("ERRORS on the api-handle-rooted form (Pattern B `C.Order.confirm(o)`)", async () => {
-    const diags = await actionDiags(withApi(`action go(o: Order id) { C.Order.confirm(o) }`));
+  it("ERRORS on the api-handle-rooted form (Pattern B `CApi.Order.confirm(o)`)", async () => {
+    const diags = await actionDiags(withApi(`action go(o: Order id) { CApi.Order.confirm(o) }`));
     expect(diags).toContain("loom.missing-effect-marker");
   });
 
@@ -245,7 +246,7 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
   });
 
   it("does NOT flag an `await`-marked op (the explicit, handled form)", async () => {
-    // `match await C.Order.place() { … }` is the Stage-2 effect form — the
+    // `match await CApi.Order.place() { … }` is the Stage-2 effect form — the
     // awaited subject is ACCEPTED (no missing-effect-marker), unlike the bare
     // `Order.place()` call above.
     const diags = await actionDiags(`
@@ -261,12 +262,11 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
         }
         api CApi has routes(of: S) { httpStatus Failed -> 422 }
         ui Web {
-          api C: CApi
           page P {
             route: "/orders/:id"
             state { msg: string = "" }
             action go() {
-              match await C.Order.place() {
+              match await CApi.Order.place() {
                 Order o => { msg := o.code }
                 Failed f => { msg := f.reason }
               }
@@ -281,7 +281,7 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
           platform: web
           design: mantine
           targets: api
-          ui: Web { C: api }
+          ui: Web { CApi: api }
           port: 3001
         }
       }
@@ -303,7 +303,6 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
         }
         api CApi has routes(of: S)
         ui Web {
-          api C: CApi
           page P {
             route: "/p"
             action go(o: Order id) { Order.touch(o) }
@@ -317,7 +316,7 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
           platform: web
           design: mantine
           targets: api
-          ui: Web { C: api }
+          ui: Web
           port: 3001
         }
       }
@@ -423,18 +422,17 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
         subdomain M { context C has handlers { aggregate Order is optimisticallyConcurrent { status: string } } }
         api CApi has routes(of: M)
         ui WebApp {
-          api C: CApi
           component OrderGrid(orders: Order[], onPick: action(Order)) extern from "widgets/order-grid"
           page Board {
             route: "/board"
             state { note: string = "" }
-            body: OrderGrid { orders: C.Order.all, onPick: o => { note := o.status } }
+            body: OrderGrid { orders: CApi.Order.all, onPick: o => { note := o.status } }
           }
         }
         storage p { type: postgres }
         resource cs { for: C, kind: state, use: p }
         deployable api { platform: node, contexts: [C], dataSources: [cs], serves: CApi, port: 3000 }
-        deployable web { platform: web design: mantine  targets: api  ui: WebApp { C: api }  port: 3001 }
+        deployable web { platform: web design: mantine  targets: api  ui: WebApp { CApi: api }  port: 3001 }
       }
     `);
     expect(diags).not.toContain("loom.effect-in-lambda");
@@ -448,13 +446,12 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
         subdomain M { context C has handlers { aggregate Order is optimisticallyConcurrent { status: string } } }
         api CApi has routes(of: M)
         ui WebApp {
-          api C: CApi
           component OrderGrid(orders: Order[], onPick: action(Order)) extern from "widgets/order-grid"
           page Board {
             route: "/board"
             state { note: string = "" }
             body: Stack {
-              OrderGrid { orders: C.Order.all, onPick: o => { note := o.status } },
+              OrderGrid { orders: CApi.Order.all, onPick: o => { note := o.status } },
               Button { "x", onClick: e => { note := "y" } }
             }
           }
@@ -462,7 +459,7 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
         storage p { type: postgres }
         resource cs { for: C, kind: state, use: p }
         deployable api { platform: node, contexts: [C], dataSources: [cs], serves: CApi, port: 3000 }
-        deployable web { platform: web design: mantine  targets: api  ui: WebApp { C: api }  port: 3001 }
+        deployable web { platform: web design: mantine  targets: api  ui: WebApp { CApi: api }  port: 3001 }
       }
     `);
     expect(diags).toContain("loom.effect-in-lambda");
@@ -476,7 +473,7 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
 
   it("fires on an inline remote mutation, block form (`onClick: e => { Order.confirm() }`)", async () => {
     const diags = await lambdaDiags(
-      withApi(``, ``, `body: Stack { Button { "Go", onClick: e => { C.Order.confirm() } } }`),
+      withApi(``, ``, `body: Stack { Button { "Go", onClick: e => { CApi.Order.confirm() } } }`),
     );
     expect(diags).toContain("loom.effect-in-lambda");
   });
@@ -485,7 +482,7 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
     // No block — the mutation rides the expression body; still an effect in the
     // view (a value lambda's expression is a render, never a remote write).
     const diags = await lambdaDiags(
-      withApi(``, ``, `body: Stack { Button { "Go", onClick: e => C.Order.confirm() } }`),
+      withApi(``, ``, `body: Stack { Button { "Go", onClick: e => CApi.Order.confirm() } }`),
     );
     expect(diags).toContain("loom.effect-in-lambda");
   });
@@ -514,7 +511,7 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
     // await-floor diagnostic, `loom.missing-effect-marker`, not this one).
     const diags = await lambdaDiags(
       withApi(
-        `action confirmIt() { C.Order.confirm() }`,
+        `action confirmIt() { CApi.Order.confirm() }`,
         ``,
         `body: Stack { Button { "Go", onClick: confirmIt } }`,
       ),
