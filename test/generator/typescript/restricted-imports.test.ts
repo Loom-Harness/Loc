@@ -25,6 +25,10 @@ describe("the table", () => {
       line: 'import { sqlOf } from "../platform/store";',
       admits: ["sales/totals.store.ts", "sales/order.repository.ts"],
     },
+    "only the request-key middleware": {
+      line: 'import { answerReplay } from "../platform/wire";',
+      admits: ["host/idempotency.ts"],
+    },
     "only a sign-in module (`platform/auth/`) redirects": {
       line: 'import { answerRedirect } from "../platform/wire";',
       admits: ["platform/auth/handshake.ts"],
@@ -40,6 +44,10 @@ describe("the table", () => {
     "only the host app (`host/app.ts`, the metrics exposition) answers text": {
       line: 'import { answerText } from "../platform/wire";',
       admits: ["host/app.ts"],
+    },
+    "only the request-key store": {
+      line: 'import { storedAnswer } from "../platform/wire";',
+      admits: ["platform/idempotency.store.ts"],
     },
     "only a gates module": {
       line: 'import { gatedAsync } from "../platform/gate";',
