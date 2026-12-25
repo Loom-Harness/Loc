@@ -84,13 +84,13 @@ describe("the workflow instances' store", () => {
     const reads = "(db: Db, within: PrincipalScope<User>)";
     const runs = "(db: Db, within: PrincipalScope<User> | ReactionScope<User>)";
     expect(openers(owned, mikro)).toEqual({
-      [`openTabInstances${reads}`]: ["all", "get"],
+      [`openTabInstances${reads}`]: ["all", "page", "get"],
       [`openTabRun${runs}`]: ["load", "predatesTenants", "save"],
-      [`openJournalInstances${reads}`]: ["all", "get"],
+      [`openJournalInstances${reads}`]: ["all", "page", "get"],
       [`openJournalRun${runs}`]: ["load", "predatesTenants", "append"],
-      [`openNoticeInstances${reads}`]: ["all", "get"],
+      [`openNoticeInstances${reads}`]: ["all", "page", "get"],
       [`openNoticeRun${runs}`]: ["load", "predatesTenants", "save"],
-      [`openDigestInstances${reads}`]: ["all", "get"],
+      [`openDigestInstances${reads}`]: ["all", "page", "get"],
       [`openDigestRun${runs}`]: ["load", "predatesTenants", "append"],
     });
   });
@@ -98,7 +98,7 @@ describe("the workflow instances' store", () => {
   it.each([false, true])("takes no scope where rows carry no tenant (mikro: %s)", (mikro) => {
     // `Poke` keeps no instance, so it has no opener.
     expect(openers(bare, mikro)).toEqual({
-      "openTabInstances(db: Db)": ["all", "get"],
+      "openTabInstances(db: Db)": ["all", "page", "get"],
       "openTabRun(db: Db)": ["load", "save"],
     });
   });

@@ -173,7 +173,8 @@ export function validateUnpagedListReads(sys: DeclaredSystemIR, diags: LoomDiagn
     for (const { h, found } of lists)
       diags.push({
         severity: "error",
-        ...found,
+        code: found.code,
+        message: found.message,
         source: `${ctx.name}/${h.name}`,
         origin: ctx.origin,
       });

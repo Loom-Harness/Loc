@@ -107,7 +107,7 @@ system PagedLists {
 
   test e2e "instances and projection rows are answered as pages" against d {
     let shop = api.shops.create({ name: "North" })
-    api.orders.create({ code: "a", total: 10, shop: shop })
+    let first = api.orders.create({ code: "a", total: 10, shop: shop })
     api.orders.create({ code: "b", total: 20, shop: shop })
     api.orders.create({ code: "a", total: 30, shop: shop })
     api.orders.create({ code: "z", total: 500, shop: shop })
@@ -131,6 +131,16 @@ system PagedLists {
 
     // The reads `has handlers` writes answer the same page.
     expect(api.selling.listShippingInstances().total).toBe(4)
+    expect(api.selling.listOrdersByCode().total).toBe(3)
+    expect(api.selling.listOrders().total).toBe(4)
+    expect(api.selling.listShops().total).toBe(1)
+
+    // One row of each.
+    expect(api.selling.getOrderById({ id: first.id }).code).toBe("a")
+    expect(api.selling.getShopById({ id: shop.id }).name).toBe("North")
+    expect(api.selling.getPlacements({ key: first.id }).worth).toBe(10)
+    expect(api.selling.getShippingInstance({ id: first.id }).worth).toBe(10)
+    expect(api.selling.getAuditInstance({ id: first.id }).seen).toBe(10)
 
     // A test's own list reads answer the rows of every page.
     expect(api.shipping.instances().length).toBe(4)
