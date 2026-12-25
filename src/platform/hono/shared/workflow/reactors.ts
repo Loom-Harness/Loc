@@ -2,12 +2,11 @@
 
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
-import { renderHonoStoreLogCall } from "../../../../generator/_obs/render-hono.js";
 import { statementSubRegions } from "../../../../generator/_trace/sourcemap.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
 import type { OpFragment } from "../../../../generator/typescript/emit/aggregate.js";
 import { obsModule } from "../../../../generator/typescript/layout.js";
-import { openRepository } from "../../../../generator/typescript/open-repository.js";
+import { openRepository, repositoryRef } from "../../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../../generator/typescript/own-handle.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { crossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
@@ -43,6 +42,7 @@ import {
   RUN_SCOPE,
   renderOrderKey,
   repoHandles,
+  storeLog,
   transactionOpts,
   wfDbType,
 } from "./shared.js";
@@ -75,7 +75,7 @@ function emitReactionWrapper(
     `export async function ${fn}(`,
     `  ${database === undefined ? "db" : "__given"}: ${wfDbType(usingMikro)},`,
     `  events: ${TT.DomainEventDispatcher},`,
-    `  ${paramName}: Events.${eventName},`,
+    `  ${paramName}: ${TT.Events}.${eventName},`,
     `): Promise<void> {`,
     ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`]),
   ];
@@ -84,7 +84,7 @@ function emitReactionWrapper(
       `  const __eventId = (${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey};`,
     );
   }
-  out.push(`  const __deferred = deferredDispatcher(events);`);
+  out.push(`  const __deferred = ${T.deferredDispatcher}(events);`);
   // The claim runs on the reaction's own transaction.
   const claimed =
     consumerKey === undefined
@@ -99,7 +99,7 @@ function emitReactionWrapper(
     out.push(
       `  await db.transaction(async (__tx) => {`,
       ...claimed,
-      `    const __db = __tx as unknown as ${TT.NodePgDatabase}<typeof schema>;`,
+      `    const __db = __tx as unknown as ${TT.NodePgDatabase}<typeof ${TT.schema}>;`,
     );
     out.push(`    await ${fn}Apply(__db, __deferred, ${paramName});`, `  }${txOpts});`);
   }
@@ -138,7 +138,7 @@ function continueInstance(
     ...(runs.length > 0
       ? runs
       : [
-          `    ${renderHonoStoreLogCall("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
+          `    ${storeLog("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
         ]),
     `    return;`,
     `  }`,
@@ -219,7 +219,7 @@ export function emitHandlerFn(
   out.push(`async function ${fn}Apply(`);
   out.push(`  db: ${wfDbType(usingMikro)},`);
   out.push(`  events: ${TT.DomainEventDispatcher},`);
-  out.push(`  ${paramName}: Events.${eventName},`);
+  out.push(`  ${paramName}: ${TT.Events}.${eventName},`);
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
   out.push(...portKeyLines(statements, paramName, handlerKey));
@@ -227,12 +227,12 @@ export function emitHandlerFn(
   // database, are keyed under the id of the message that started it, so a
   // redelivery repeats the same keys (`EFFECT_KEY_BASES`).
   if (apiCallSteps(statements).length > 0)
-    out.push(`  beginEffectKeys(${messageKeyBase(paramName, handlerKey)});`);
+    out.push(`  ${T.beginEffectKeys}(${messageKeyBase(paramName, handlerKey)});`);
   if (sendsOfBody)
     out.push(...sendKeyLines(statements, sendsOfBody, messageKeyBase(paramName, handlerKey), "  "));
   const persisted = !isStatelessWorkflow(wf);
   const hasEmit = workflowEmits(statements).length > 0;
-  if (hasEmit) out.push(`  const workflowEvents: Events.DomainEvent[] = [];`);
+  if (hasEmit) out.push(`  const workflowEvents: ${TT.Events}.DomainEvent[] = [];`);
   const noParams = new Map<string, string>();
   let thisName = "this";
   if (persisted) {
@@ -245,7 +245,7 @@ export function emitHandlerFn(
     // A row stored before instances carried a tenant is never resumed
     // (`INSTANCE_UNKNOWN_TENANT`); the event that would have continued it says
     // so.
-    const unresumed = renderHonoStoreLogCall(
+    const unresumed = storeLog(
       "instanceUnresumed",
       `workflow: "${wf.name}", event_type: "${eventName}", key: __key`,
     );
@@ -276,7 +276,7 @@ export function emitHandlerFn(
       out.push(`  if (!state) {`);
       if (scoped) out.push(`    if (${legacy}) {`, `      ${unresumed}`, `    }`);
       out.push(
-        `    ${renderHonoStoreLogCall("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
+        `    ${storeLog("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
       );
       out.push(`    return;`);
       out.push(`  }`);
@@ -287,7 +287,7 @@ export function emitHandlerFn(
   const handleOf = repoHandles([statements], [{ name: paramName }]);
   for (const r of reactorRepos) {
     out.push(
-      `  const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, "db", "events")};`,
+      `  const ${handleOf(r.repoName)} = ${openRepository(repositoryRef(r.aggName), "db", "events")};`,
     );
   }
   const stmtChunks = renderWorkflowStmtChunks(
@@ -401,7 +401,7 @@ export function emitEventSourcedHandlerFn(
   out.push(`async function ${fn}Apply(`);
   out.push(`  db: ${wfDbType(usingMikro)},`);
   out.push(`  events: ${TT.DomainEventDispatcher},`);
-  out.push(`  ${paramName}: Events.${eventName},`);
+  out.push(`  ${paramName}: ${TT.Events}.${eventName},`);
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
   out.push(...portKeyLines(statements, paramName, handlerKey));
@@ -409,10 +409,10 @@ export function emitEventSourcedHandlerFn(
   // database, are keyed under the id of the message that started it, so a
   // redelivery repeats the same keys (`EFFECT_KEY_BASES`).
   if (apiCallSteps(statements).length > 0)
-    out.push(`  beginEffectKeys(${messageKeyBase(paramName, handlerKey)});`);
+    out.push(`  ${T.beginEffectKeys}(${messageKeyBase(paramName, handlerKey)});`);
   if (sendsOfBody)
     out.push(...sendKeyLines(statements, sendsOfBody, messageKeyBase(paramName, handlerKey), "  "));
-  out.push(`  const workflowEvents: Events.DomainEvent[] = [];`);
+  out.push(`  const workflowEvents: ${TT.Events}.DomainEvent[] = [];`);
   const noParams = new Map<string, string>();
   out.push(
     `  const __key = ${renderOrderKey(workflowOrderKey(wf, correlation, paramName) as ListenerOrderKey, noParams)};`,
@@ -426,7 +426,7 @@ export function emitEventSourcedHandlerFn(
   if (workflowInstanceRowScope(wf)) {
     out.push(`  if (!__stored.started && (await __run.predatesTenants(__key as string))) {`);
     out.push(
-      `    ${renderHonoStoreLogCall("instanceUnresumed", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
+      `    ${storeLog("instanceUnresumed", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
     );
     out.push(`  }`);
   }
@@ -434,7 +434,7 @@ export function emitEventSourcedHandlerFn(
     // A continuation needs a started saga — an empty stream means none exists.
     out.push(`  if (!__stored.started) {`);
     out.push(
-      `    ${renderHonoStoreLogCall("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
+      `    ${storeLog("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
     );
     out.push(`    return;`);
     out.push(`  }`);
@@ -451,7 +451,7 @@ export function emitEventSourcedHandlerFn(
   const handleOf = repoHandles([statements], [{ name: paramName }]);
   for (const r of reactorRepos) {
     out.push(
-      `  const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, "db", "events")};`,
+      `  const ${handleOf(r.repoName)} = ${openRepository(repositoryRef(r.aggName), "db", "events")};`,
     );
   }
   const stmtChunks = renderWorkflowStmtChunks(
