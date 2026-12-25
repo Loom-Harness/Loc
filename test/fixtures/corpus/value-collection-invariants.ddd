@@ -40,21 +40,21 @@ system ValueCollectionInvariants {
   }
 
   test e2e "a value collection's element invariants are enforced" against d {
-    let ok = api.ruleSets.create({ name: "ok", conditions: [
-      { op: "Scale", lower: 1, upper: 5 },
-      { op: "Equals", lower: 0, label: "x" }
-    ] })
-    expect(api.ruleSets.getById(ok).conditions.count()).toBe(2)
+    let ok = RulesApi.createRuleSet(name: "ok", conditions: [
+      { op: Scale, lower: 1, upper: 5 },
+      { op: Equals, lower: 0, label: "x" }
+    ])
+    expect(RulesApi.getRuleSetById(id: ok.id).conditions.count()).toBe(2)
 
-    expect(api.ruleSets.create({ name: "inverted", conditions: [{ op: "Scale", lower: 5, upper: 1 }] })).toThrow(422)
-    expect(api.ruleSets.create({ name: "negative", conditions: [{ op: "Equals", lower: -1 }] })).toThrow(422)
-    expect(api.ruleSets.update(ok, { name: "ok", conditions: [{ op: "Scale", lower: 3, upper: 3 }] })).toThrow(422)
+    expect(RulesApi.createRuleSet(name: "inverted", conditions: [{ op: Scale, lower: 5, upper: 1 }])).toThrow(422)
+    expect(RulesApi.createRuleSet(name: "negative", conditions: [{ op: Equals, lower: -1 }])).toThrow(422)
+    expect(RulesApi.updateRuleSet(id: ok.id, name: "ok", conditions: [{ op: Scale, lower: 3, upper: 3 }])).toThrow(422)
 
-    let kept = api.ruleSets.getById(ok)
+    let kept = RulesApi.getRuleSetById(id: ok.id)
     expect(kept.conditions.count()).toBe(2)
-    expect(api.ruleSets.all().total).toBe(1)
-    api.ruleSets.destroy(ok)
-    expect(api.ruleSets.getById(ok)).toThrow(404)
+    expect(RulesApi.listRuleSets().total).toBe(1)
+    RulesApi.destroyRuleSet(id: ok.id)
+    expect(RulesApi.getRuleSetById(id: ok.id)).toThrow(404)
   }
 }
 

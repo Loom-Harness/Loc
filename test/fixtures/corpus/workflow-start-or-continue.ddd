@@ -30,18 +30,18 @@ system WorkflowStartOrContinue {
   }
 
   test e2e "the second event continues the instance the first one started" against d {
-    let item = api.items.create({ qty: 1 })
-    api.items.restock(item, { n: 2 })
-    expect(api.restock.instance(item).restocks).toBe(1)
-    api.items.restock(item, { n: 3 })
-    expect(api.restock.instance(item).restocks).toBe(2)
-    api.items.restock(item, { n: 4 })
-    let run = api.restock.instance(item)
+    let item = ShopApi.createItem(qty: 1)
+    ShopApi.restockItem(id: item.id, n: 2)
+    expect(ShopApi.getRestockInstance(id: item.id).restocks).toBe(1)
+    ShopApi.restockItem(id: item.id, n: 3)
+    expect(ShopApi.getRestockInstance(id: item.id).restocks).toBe(2)
+    ShopApi.restockItem(id: item.id, n: 4)
+    let run = ShopApi.getRestockInstance(id: item.id)
     expect(run.restocks).toBe(3)
     expect(run.lastN).toBe(4)
-    expect(api.restock.instances().count()).toBe(1)
-    expect(api.items.getById(item).qty).toBe(10)
-    expect(api.items.all().items.length).toBe(1)
+    expect(ShopApi.listRestockInstances().items.count()).toBe(1)
+    expect(ShopApi.getItemById(id: item.id).qty).toBe(10)
+    expect(ShopApi.listItems().items.length).toBe(1)
   }
 }
 

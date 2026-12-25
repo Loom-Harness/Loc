@@ -408,6 +408,53 @@
     {
       "seq": 18,
       "method": "GET",
+      "path": "/api/projections/orders_under?max=20",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "a"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/projections/shop_orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "a",
+            "shopName": "North"
+          },
+          {
+            "code": "b",
+            "shopName": "North"
+          },
+          {
+            "code": "a",
+            "shopName": "North"
+          },
+          {
+            "code": "z",
+            "shopName": "North"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
       "path": "/api/orders",
       "status": 200,
       "body": {
@@ -444,7 +491,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 21,
       "method": "GET",
       "path": "/api/shops",
       "status": 200,
@@ -462,14 +509,14 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 22,
       "method": "GET",
       "path": "/api/shipped-worth",
       "status": 200,
       "body": 564
     },
     {
-      "seq": 21,
+      "seq": 23,
       "method": "GET",
       "path": "/api/projections/shipping_totals",
       "status": 200,
@@ -479,7 +526,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 24,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -491,7 +538,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 25,
       "method": "GET",
       "path": "/api/shops/{id}",
       "status": 200,
@@ -501,7 +548,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 26,
       "method": "GET",
       "path": "/api/projections/placements/{id}",
       "status": 200,
@@ -511,7 +558,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 27,
       "method": "GET",
       "path": "/api/workflows/shipping/instances/{id}",
       "status": 200,
@@ -521,7 +568,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 28,
       "method": "GET",
       "path": "/api/workflows/audit/instances/{id}",
       "status": 200,
@@ -531,69 +578,9 @@
       }
     },
     {
-      "seq": 27,
-      "method": "GET",
-      "path": "/api/workflows/shipping/instances",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "order": "<uuid>",
-            "worth": 10
-          },
-          {
-            "order": "<uuid>",
-            "worth": 20
-          },
-          {
-            "order": "<uuid>",
-            "worth": 30
-          },
-          {
-            "order": "<uuid>",
-            "worth": 500
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 4,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 28,
-      "method": "GET",
-      "path": "/api/workflows/audit/instances",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "order": "<uuid>",
-            "seen": 10
-          },
-          {
-            "order": "<uuid>",
-            "seen": 20
-          },
-          {
-            "order": "<uuid>",
-            "seen": 30
-          },
-          {
-            "order": "<uuid>",
-            "seen": 500
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 4,
-        "totalPages": 1
-      }
-    },
-    {
       "seq": 29,
       "method": "GET",
-      "path": "/api/projections/placements",
+      "path": "/api/workflows/shipping/instances",
       "status": 200,
       "body": {
         "items": [
@@ -623,6 +610,66 @@
     {
       "seq": 30,
       "method": "GET",
+      "path": "/api/workflows/audit/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "order": "<uuid>",
+            "seen": 10
+          },
+          {
+            "order": "<uuid>",
+            "seen": 20
+          },
+          {
+            "order": "<uuid>",
+            "seen": 30
+          },
+          {
+            "order": "<uuid>",
+            "seen": 500
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/projections/placements",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "order": "<uuid>",
+            "worth": 10
+          },
+          {
+            "order": "<uuid>",
+            "worth": 20
+          },
+          {
+            "order": "<uuid>",
+            "worth": 30
+          },
+          {
+            "order": "<uuid>",
+            "worth": 500
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
       "path": "/api/projections/cheap_orders",
       "status": 200,
       "body": {
@@ -653,7 +700,135 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/projections/order_board",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "a",
+            "order": "<uuid>"
+          },
+          {
+            "code": "b",
+            "order": "<uuid>"
+          },
+          {
+            "code": "a",
+            "order": "<uuid>"
+          },
+          {
+            "code": "z",
+            "order": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/projections/order_board",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "a",
+            "order": "<uuid>"
+          },
+          {
+            "code": "b",
+            "order": "<uuid>"
+          },
+          {
+            "code": "a",
+            "order": "<uuid>"
+          },
+          {
+            "code": "z",
+            "order": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/projections/picked?codes=z",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "a",
+            "order": "<uuid>",
+            "picked": "z"
+          },
+          {
+            "code": "b",
+            "order": "<uuid>",
+            "picked": "z"
+          },
+          {
+            "code": "a",
+            "order": "<uuid>",
+            "picked": "z"
+          },
+          {
+            "code": "z",
+            "order": "<uuid>",
+            "picked": "z"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/projections/picked?codes=y&codes=z",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "a",
+            "order": "<uuid>",
+            "picked": "y"
+          },
+          {
+            "code": "b",
+            "order": "<uuid>",
+            "picked": "y"
+          },
+          {
+            "code": "a",
+            "order": "<uuid>",
+            "picked": "y"
+          },
+          {
+            "code": "z",
+            "order": "<uuid>",
+            "picked": "y"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 37,
       "method": "PATCH",
       "path": "/api/shops",
       "status": 405,
@@ -667,7 +842,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 38,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -681,7 +856,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 39,
       "method": "POST",
       "path": "/api/shops",
       "status": 400,
@@ -695,7 +870,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 40,
       "method": "GET",
       "path": "/api/projections/placements/{id}",
       "status": 404,
@@ -709,7 +884,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 41,
       "method": "GET",
       "path": "/api/workflows/shipping/instances/{id}",
       "status": 404,
@@ -723,7 +898,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 42,
       "method": "GET",
       "path": "/api/workflows/audit/instances/{id}",
       "status": 404,
@@ -737,7 +912,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 43,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -748,7 +923,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 44,
       "method": "POST",
       "path": "/api/shops",
       "status": 201,
@@ -757,7 +932,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 45,
       "method": "GET",
       "path": "/api/shipments?page=1&pageSize=2",
       "status": 403,
@@ -771,7 +946,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 46,
       "method": "GET",
       "path": "/api/shipments?page=1&pageSize=2",
       "status": 200,
@@ -793,7 +968,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 47,
       "method": "GET",
       "path": "/api/shipments?page=2&pageSize=2",
       "status": 403,
@@ -807,7 +982,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 48,
       "method": "GET",
       "path": "/api/shipments?page=2&pageSize=2",
       "status": 200,
@@ -829,7 +1004,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 49,
       "method": "GET",
       "path": "/api/shipments?page=3&pageSize=2",
       "status": 403,
@@ -843,7 +1018,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 50,
       "method": "GET",
       "path": "/api/shipments?page=3&pageSize=2",
       "status": 200,
@@ -856,7 +1031,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 51,
       "method": "GET",
       "path": "/api/audits?page=1&pageSize=2",
       "status": 403,
@@ -870,7 +1045,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 52,
       "method": "GET",
       "path": "/api/audits?page=1&pageSize=2",
       "status": 200,
@@ -892,7 +1067,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 53,
       "method": "GET",
       "path": "/api/audits?page=2&pageSize=2",
       "status": 403,
@@ -906,7 +1081,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 54,
       "method": "GET",
       "path": "/api/audits?page=2&pageSize=2",
       "status": 200,
@@ -928,7 +1103,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 55,
       "method": "GET",
       "path": "/api/audits?page=3&pageSize=2",
       "status": 403,
@@ -942,7 +1117,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 56,
       "method": "GET",
       "path": "/api/audits?page=3&pageSize=2",
       "status": 200,
@@ -955,7 +1130,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 57,
       "method": "GET",
       "path": "/api/placed?page=1&pageSize=2",
       "status": 403,
@@ -969,7 +1144,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 58,
       "method": "GET",
       "path": "/api/placed?page=1&pageSize=2",
       "status": 200,
@@ -991,7 +1166,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 59,
       "method": "GET",
       "path": "/api/placed?page=2&pageSize=2",
       "status": 403,
@@ -1005,7 +1180,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 60,
       "method": "GET",
       "path": "/api/placed?page=2&pageSize=2",
       "status": 200,
@@ -1027,7 +1202,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 61,
       "method": "GET",
       "path": "/api/placed?page=3&pageSize=2",
       "status": 403,
@@ -1041,7 +1216,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 62,
       "method": "GET",
       "path": "/api/placed?page=3&pageSize=2",
       "status": 200,
@@ -1054,7 +1229,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 63,
       "method": "GET",
       "path": "/api/cheap?page=1&pageSize=2",
       "status": 403,
@@ -1068,7 +1243,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 64,
       "method": "GET",
       "path": "/api/cheap?page=1&pageSize=2",
       "status": 200,
@@ -1094,7 +1269,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 65,
       "method": "GET",
       "path": "/api/cheap?page=2&pageSize=2",
       "status": 403,
@@ -1108,7 +1283,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 66,
       "method": "GET",
       "path": "/api/cheap?page=2&pageSize=2",
       "status": 200,
@@ -1128,7 +1303,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 67,
       "method": "GET",
       "path": "/api/cheap?page=3&pageSize=2",
       "status": 403,
@@ -1142,7 +1317,7 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 68,
       "method": "GET",
       "path": "/api/cheap?page=3&pageSize=2",
       "status": 200,
@@ -1155,7 +1330,7 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 69,
       "method": "GET",
       "path": "/api/under?max=25&page=1&pageSize=2",
       "status": 403,
@@ -1169,7 +1344,7 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 70,
       "method": "GET",
       "path": "/api/under?max=25&page=1&pageSize=2",
       "status": 200,
@@ -1189,7 +1364,7 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 71,
       "method": "GET",
       "path": "/api/under?max=25&page=2&pageSize=2",
       "status": 403,
@@ -1203,7 +1378,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 72,
       "method": "GET",
       "path": "/api/under?max=25&page=2&pageSize=2",
       "status": 200,
@@ -1216,7 +1391,7 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 73,
       "method": "GET",
       "path": "/api/under?max=25&page=3&pageSize=2",
       "status": 403,
@@ -1230,7 +1405,7 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 74,
       "method": "GET",
       "path": "/api/under?max=25&page=3&pageSize=2",
       "status": 200,
@@ -1243,7 +1418,7 @@
       }
     },
     {
-      "seq": 69,
+      "seq": 75,
       "method": "GET",
       "path": "/api/with-shop?page=1&pageSize=2",
       "status": 403,
@@ -1257,7 +1432,7 @@
       }
     },
     {
-      "seq": 70,
+      "seq": 76,
       "method": "GET",
       "path": "/api/with-shop?page=1&pageSize=2",
       "status": 200,
@@ -1279,7 +1454,7 @@
       }
     },
     {
-      "seq": 71,
+      "seq": 77,
       "method": "GET",
       "path": "/api/with-shop?page=2&pageSize=2",
       "status": 403,
@@ -1293,7 +1468,7 @@
       }
     },
     {
-      "seq": 72,
+      "seq": 78,
       "method": "GET",
       "path": "/api/with-shop?page=2&pageSize=2",
       "status": 200,
@@ -1315,7 +1490,7 @@
       }
     },
     {
-      "seq": 73,
+      "seq": 79,
       "method": "GET",
       "path": "/api/with-shop?page=3&pageSize=2",
       "status": 403,
@@ -1329,7 +1504,7 @@
       }
     },
     {
-      "seq": 74,
+      "seq": 80,
       "method": "GET",
       "path": "/api/with-shop?page=3&pageSize=2",
       "status": 200,
@@ -1342,7 +1517,7 @@
       }
     },
     {
-      "seq": 75,
+      "seq": 81,
       "method": "GET",
       "path": "/api/by-code?page=1&pageSize=2",
       "status": 403,
@@ -1356,7 +1531,7 @@
       }
     },
     {
-      "seq": 76,
+      "seq": 82,
       "method": "GET",
       "path": "/api/by-code?page=1&pageSize=2",
       "status": 200,
@@ -1378,7 +1553,7 @@
       }
     },
     {
-      "seq": 77,
+      "seq": 83,
       "method": "GET",
       "path": "/api/by-code?page=2&pageSize=2",
       "status": 403,
@@ -1392,7 +1567,7 @@
       }
     },
     {
-      "seq": 78,
+      "seq": 84,
       "method": "GET",
       "path": "/api/by-code?page=2&pageSize=2",
       "status": 200,
@@ -1410,7 +1585,7 @@
       }
     },
     {
-      "seq": 79,
+      "seq": 85,
       "method": "GET",
       "path": "/api/by-code?page=3&pageSize=2",
       "status": 403,
@@ -1424,7 +1599,7 @@
       }
     },
     {
-      "seq": 80,
+      "seq": 86,
       "method": "GET",
       "path": "/api/by-code?page=3&pageSize=2",
       "status": 200,
@@ -1437,7 +1612,119 @@
       }
     },
     {
-      "seq": 81,
+      "seq": 87,
+      "method": "GET",
+      "path": "/api/projections/order_board?page=2&pageSize=2",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/order_board",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 88,
+      "method": "GET",
+      "path": "/api/projections/order_board?page=2&pageSize=2",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "a",
+            "order": "<uuid>"
+          },
+          {
+            "code": "z",
+            "order": "<uuid>"
+          }
+        ],
+        "page": 2,
+        "pageSize": 2,
+        "total": 4,
+        "totalPages": 2
+      }
+    },
+    {
+      "seq": 89,
+      "method": "GET",
+      "path": "/api/projections/picked?codes=a&codes=b&page=1&pageSize=2",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/picked",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 90,
+      "method": "GET",
+      "path": "/api/projections/picked?codes=a&codes=b&page=1&pageSize=2",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "a",
+            "order": "<uuid>",
+            "picked": "a"
+          },
+          {
+            "code": "b",
+            "order": "<uuid>",
+            "picked": "a"
+          }
+        ],
+        "page": 1,
+        "pageSize": 2,
+        "total": 4,
+        "totalPages": 2
+      }
+    },
+    {
+      "seq": 91,
+      "method": "GET",
+      "path": "/api/projections/picked?codes=a&page=1&pageSize=2",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/picked",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 92,
+      "method": "GET",
+      "path": "/api/projections/picked?codes=a&page=1&pageSize=2",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "a",
+            "order": "<uuid>",
+            "picked": "a"
+          },
+          {
+            "code": "b",
+            "order": "<uuid>",
+            "picked": "a"
+          }
+        ],
+        "page": 1,
+        "pageSize": 2,
+        "total": 4,
+        "totalPages": 2
+      }
+    },
+    {
+      "seq": 93,
       "method": "GET",
       "path": "/api/orders",
       "status": 403,
@@ -1451,7 +1738,7 @@
       }
     },
     {
-      "seq": 82,
+      "seq": 94,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -1489,7 +1776,7 @@
       }
     },
     {
-      "seq": 83,
+      "seq": 95,
       "method": "GET",
       "path": "/api/workflows/shipping/instances",
       "status": 403,
@@ -1503,7 +1790,7 @@
       }
     },
     {
-      "seq": 84,
+      "seq": 96,
       "method": "GET",
       "path": "/api/workflows/shipping/instances",
       "status": 200,
@@ -1533,7 +1820,7 @@
       }
     },
     {
-      "seq": 85,
+      "seq": 97,
       "method": "GET",
       "path": "/api/workflows/audit/instances",
       "status": 403,
@@ -1547,7 +1834,7 @@
       }
     },
     {
-      "seq": 86,
+      "seq": 98,
       "method": "GET",
       "path": "/api/workflows/audit/instances",
       "status": 200,
@@ -1577,7 +1864,7 @@
       }
     },
     {
-      "seq": 87,
+      "seq": 99,
       "method": "GET",
       "path": "/api/projections/placements",
       "status": 403,
@@ -1591,7 +1878,7 @@
       }
     },
     {
-      "seq": 88,
+      "seq": 100,
       "method": "GET",
       "path": "/api/projections/placements",
       "status": 200,
@@ -1621,7 +1908,7 @@
       }
     },
     {
-      "seq": 89,
+      "seq": 101,
       "method": "GET",
       "path": "/api/projections/cheap_orders",
       "status": 403,
@@ -1635,7 +1922,7 @@
       }
     },
     {
-      "seq": 90,
+      "seq": 102,
       "method": "GET",
       "path": "/api/projections/cheap_orders",
       "status": 200,
@@ -1667,7 +1954,7 @@
       }
     },
     {
-      "seq": 91,
+      "seq": 103,
       "method": "GET",
       "path": "/api/projections/orders_by_code",
       "status": 403,
@@ -1681,7 +1968,7 @@
       }
     },
     {
-      "seq": 92,
+      "seq": 104,
       "method": "GET",
       "path": "/api/projections/orders_by_code",
       "status": 200,
@@ -1707,7 +1994,7 @@
       }
     },
     {
-      "seq": 93,
+      "seq": 105,
       "method": "GET",
       "path": "/api/projections/shop_orders",
       "status": 403,
@@ -1721,31 +2008,37 @@
       }
     },
     {
-      "seq": 94,
+      "seq": 106,
       "method": "GET",
       "path": "/api/projections/shop_orders",
       "status": 200,
-      "body": [
-        {
-          "code": "a",
-          "shopName": "North"
-        },
-        {
-          "code": "b",
-          "shopName": "North"
-        },
-        {
-          "code": "a",
-          "shopName": "North"
-        },
-        {
-          "code": "z",
-          "shopName": "North"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "a",
+            "shopName": "North"
+          },
+          {
+            "code": "b",
+            "shopName": "North"
+          },
+          {
+            "code": "a",
+            "shopName": "North"
+          },
+          {
+            "code": "z",
+            "shopName": "North"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
     },
     {
-      "seq": 95,
+      "seq": 107,
       "method": "GET",
       "path": "/api/projections/orders_under?max=25",
       "status": 403,
@@ -1759,21 +2052,27 @@
       }
     },
     {
-      "seq": 96,
+      "seq": 108,
       "method": "GET",
       "path": "/api/projections/orders_under?max=25",
       "status": 200,
-      "body": [
-        {
-          "code": "a"
-        },
-        {
-          "code": "b"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "a"
+          },
+          {
+            "code": "b"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
-      "seq": 97,
+      "seq": 109,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 403,
@@ -1787,7 +2086,7 @@
       }
     },
     {
-      "seq": 98,
+      "seq": 110,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 404,
@@ -1804,7 +2103,7 @@
       }
     },
     {
-      "seq": 99,
+      "seq": 111,
       "method": "GET",
       "path": "/api/workflows/shipping/instances/{id}",
       "status": 403,
@@ -1818,7 +2117,7 @@
       }
     },
     {
-      "seq": 100,
+      "seq": 112,
       "method": "GET",
       "path": "/api/workflows/shipping/instances/{id}",
       "status": 404,
@@ -1832,7 +2131,7 @@
       }
     },
     {
-      "seq": 101,
+      "seq": 113,
       "method": "GET",
       "path": "/api/workflows/audit/instances/{id}",
       "status": 403,
@@ -1846,7 +2145,7 @@
       }
     },
     {
-      "seq": 102,
+      "seq": 114,
       "method": "GET",
       "path": "/api/workflows/audit/instances/{id}",
       "status": 404,
@@ -1860,7 +2159,7 @@
       }
     },
     {
-      "seq": 103,
+      "seq": 115,
       "method": "GET",
       "path": "/api/projections/placements/{id}",
       "status": 403,
@@ -1874,7 +2173,7 @@
       }
     },
     {
-      "seq": 104,
+      "seq": 116,
       "method": "GET",
       "path": "/api/projections/placements/{id}",
       "status": 404,
@@ -1888,7 +2187,7 @@
       }
     },
     {
-      "seq": 105,
+      "seq": 117,
       "method": "GET",
       "path": "/api/projections/shipping_totals",
       "status": 403,
@@ -1902,7 +2201,7 @@
       }
     },
     {
-      "seq": 106,
+      "seq": 118,
       "method": "GET",
       "path": "/api/projections/shipping_totals",
       "status": 200,
@@ -1912,7 +2211,7 @@
       }
     },
     {
-      "seq": 107,
+      "seq": 119,
       "method": "GET",
       "path": "/api/shipped-worth",
       "status": 403,
@@ -1926,7 +2225,7 @@
       }
     },
     {
-      "seq": 108,
+      "seq": 120,
       "method": "GET",
       "path": "/api/shipped-worth",
       "status": 200,

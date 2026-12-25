@@ -520,7 +520,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
         return { stmt: { kind: "expression", expr }, envAfter: env };
       }
       // `a.b.c(args)` — chained call.  Two shapes share this path:
-      //   - an e2e body chain (`api.orders.addLine(...)`) whose head is not an
+      //   - an e2e body chain (`SalesApi.addLine(...)`, `ui.orders.addLine(...)`) whose head is not an
       //     in-scope local — receiver stays an `unknown` ref / string types, as
       //     before;
       //   - a `param.op(args)` call on an in-scope aggregate-typed LOCAL
@@ -538,7 +538,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
         // The receiver type entering the final call: the head local's type when
         // the call is directly on the head (`src.withdraw(...)` — the common
         // `param.op()` shape, single tail); intermediate members in a longer
-        // chain (e2e `api.orders.addLine`) stay string-typed as before.
+        // chain (e2e `ui.orders.addLine`) stay string-typed as before.
         let recvType: TypeIR = headLocal?.type ?? stringType;
         for (let i = 0; i < lv.tail.length - 1; i++) {
           recv = {
@@ -559,6 +559,9 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
           receiver: recv,
           member: lastMember,
           args,
+          ...((lv.args ?? []).some((a) => a.name)
+            ? { argNames: (lv.args ?? []).map((a) => a.name || undefined) }
+            : {}),
           receiverType: recvType,
           isCollectionOp: false,
         };

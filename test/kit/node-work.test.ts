@@ -349,6 +349,16 @@ describe("a write apart", () => {
     });
   });
 
+  it("is refused once the work has ended, like every other call", async () => {
+    const log: string[] = [];
+    let kept!: Work<unknown>;
+    await withWork(fake(log), ann, quiet, async (work) => {
+      kept = work;
+    });
+    await expect(record(kept)).rejects.toThrow(/after the work it was opened for ended/);
+    expect(log).toEqual([]);
+  });
+
   it("takes a system caller only", () => {
     // @ts-expect-error a user's rows are never written past their transaction
     const refused = (work: Work<unknown>) => work.apart(ann, async () => {});

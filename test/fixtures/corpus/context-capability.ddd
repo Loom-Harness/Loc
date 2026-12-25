@@ -28,26 +28,26 @@ system ContextCapability {
   }
 
   test e2e "a context's capabilities reach each of its aggregates" against d {
-    let o = api.orders.create({ code: "a", hidden: false })
-    api.orders.update(o, { code: "b" })
-    expect(api.orders.getById(o).edits).toBe(1)
+    let o = A.createOrder(code: "a", hidden: false)
+    A.updateOrder(id: o.id, code: "b")
+    expect(A.getOrderById(id: o.id).edits).toBe(1)
 
     // Named by the context and by the aggregate.
-    let n = api.notes.create({ text: "a", hidden: false })
-    api.notes.update(n, { text: "b" })
-    expect(api.notes.getById(n).edits).toBe(1)
+    let n = A.createNote(text: "a", hidden: false)
+    A.updateNote(id: n.id, text: "b")
+    expect(A.getNoteById(id: n.id).edits).toBe(1)
 
-    let gone = api.orders.create({ code: "c", hidden: true })
-    expect(api.orders.getById(gone)).toThrow(404)
-    expect(api.orders.all().total).toBe(1)
-    let quiet = api.notes.create({ text: "c", hidden: true })
-    expect(api.notes.getById(quiet)).toThrow(404)
-    expect(api.notes.all().total).toBe(1)
+    let gone = A.createOrder(code: "c", hidden: true)
+    expect(A.getOrderById(id: gone.id)).toThrow(404)
+    expect(A.listOrders().total).toBe(1)
+    let quiet = A.createNote(text: "c", hidden: true)
+    expect(A.getNoteById(id: quiet.id)).toThrow(404)
+    expect(A.listNotes().total).toBe(1)
 
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
-    api.notes.destroy(n)
-    expect(api.notes.getById(n)).toThrow(404)
+    A.destroyOrder(id: o.id)
+    expect(A.getOrderById(id: o.id)).toThrow(404)
+    A.destroyNote(id: n.id)
+    expect(A.getNoteById(id: n.id)).toThrow(404)
   }
 }
 

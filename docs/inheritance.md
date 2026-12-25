@@ -162,8 +162,8 @@ serializer, under the caller's principal, and row `filter`s still drop rows (404
 by id). The gates are `polymorphicReadGates` and the masked concretes
 `polymorphicReadMasked`, beside `routedPolymorphicRead`
 (`src/ir/plan/repo-polymorphic.ts`); the operations a routed base serves are
-`polymorphicReadOperations` there, and the e2e DSL's `api.<base>.all()` and
-`api.<base>.getById(id)` (TPH only) resolve against them.
+`polymorphicReadOperations` there, and a page's or a test's call of them (`FleetApi.listVehicles()`, and
+`FleetApi.getVehicleById(id: …)` for TPH) resolves against them.
 
 In a model the base read is a `queryHandler` whose whole body is the one read,
 `Party.all()` or `Party.get(id)`, routed at `GET /<bases>` or

@@ -1,4 +1,0 @@
-subtype-reference.ddd d/yard-api/asset.routes.ts repository site/asset.repository
-subtype-reference.ddd d/yard-api/routes.ts repository site/line.repository
-subtype-reference.ddd d/yard-api/routes.ts repository site/press.repository
-subtype-reference.ddd d/yard-api/routes.ts repository site/van.repository

@@ -40,22 +40,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["type/foldedProjection.money.opt"],
   },
 
-  // ── Node: what an entry answers or receives ─────────────────────────────
-  {
-    issue: "#7927",
-    what: "two contexts' projections share a name",
-    error:
-      /(?:query-projections(?:\.store)?|host\/services|a\/routes)\.ts:\d+ TS(?:2300|2308|2323|2352|2393|2451) /,
-    cells: ["contexts/projection.*"],
-  },
-  {
-    issue: "#7927",
-    what: "the same: one `sameWire` and one `readQuerySame` serve both contexts' rows",
-    error:
-      /host\/query-projections(?:\.store)?\.ts:\d+ TS2345 .*(?:type 'StoredLeft' is not assignable to parameter of type 'Right'|RouteContext<Context<Env, "\/same")/s,
-    cells: ["contexts/projection.{same,different}"],
-  },
-
   // ── Node: an author's name an emitter's own local takes ─────────────────
   {
     issue: "#7733",

@@ -202,6 +202,10 @@ const SORTED = [
   /** A broadcast event of a row-ruled source: a browser receives only its
    *  name and source id (`src/ir/plan/row-ruled-events.ts`). */
   "realtime:rowRuledNotice@channel",
+  /** A `response <W>Instance` record that leaves out the state field its
+   *  workflow is keyed by: the instance is found by a key it is not answered
+   *  with (`instanceWireShape`, `src/ir/enrich/enrichments.ts`). */
+  "record:keylessInstance@workflow",
   /** An `X id unchecked` field of an aggregate or part: the reference is
    *  stored as given — no admission probe, no foreign key — and following it
    *  yields `X?` (`src/ir/plan/ref-scope.ts`). */

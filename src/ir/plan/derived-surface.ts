@@ -13,9 +13,18 @@
 // sending a workflow's implicit `Start<W>` at `POST /workflows/<w>` occupies
 // no slot: the workflow's command route answers it (`startedWorkflow`).
 
-import type { AggregateIR, ApiIR, BoundedContextIR, DeployableIR } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  ApiIR,
+  BoundedContextIR,
+  DeployableIR,
+  TypeIR,
+} from "../types/loom-ir.js";
 import { explicitRouteSlot, routeSlot } from "../util/api-surface.js";
+import { isQueryStringType } from "../util/query-string-type.js";
 import { apisServedBy } from "../util/routed-handler.js";
+import { answersWrittenRoutesOnly } from "../util/written-routes-only.js";
+import { isBaseReadRoute } from "./base-reads.js";
 import { routeContext, startedWorkflow } from "./route-handler.js";
 
 interface SubdomainWithContexts {
@@ -29,7 +38,14 @@ export type DerivedSurface =
   | { readonly mounted: false }
   /** The derived surface is mounted, yielding `slots` to the explicit routes
    *  of the apis `d` serves into the context. */
-  | { readonly mounted: true; readonly api: string; readonly slots: readonly string[] };
+  | {
+      readonly mounted: true;
+      readonly api: string;
+      readonly slots: readonly string[];
+      /** The slots whose written route the surface itself answers: a workflow's
+       *  command route, or an abstract base's reader. */
+      readonly standing: readonly string[];
+    };
 
 export function derivedSurfaceOf(
   d: Pick<DeployableIR, "serves">,
@@ -47,14 +63,19 @@ export function derivedSurfaceOf(
   );
   if (covering.length === 0) return { mounted: false };
   const slots: string[] = [];
+  const standing: string[] = [];
   for (const api of covering) {
+    standing.push(...(api.baseReadSlots ?? []));
     for (const route of api.routes) {
-      if (standsForWorkflowStart(route, contexts)) continue;
       const slot = explicitRouteSlot(route);
+      if (standsForWorkflowStart(route, contexts) || standsForBaseRead(route, contexts)) {
+        standing.push(slot);
+        continue;
+      }
       if (!slots.includes(slot)) slots.push(slot);
     }
   }
-  return { mounted: true, api: covering[0]!.name, slots };
+  return { mounted: true, api: covering[0]!.name, slots, standing };
 }
 
 /** The contexts `d` hosts, as it mounts them: an aggregate of a context no
@@ -68,16 +89,22 @@ export function mountedSurfaceView<
     readonly derivedSurface?: "unmounted" | { readonly api: string };
   },
 >(
-  d: Pick<DeployableIR, "serves">,
+  d: Pick<DeployableIR, "serves"> & Partial<Pick<DeployableIR, "platform">>,
   sys: { readonly apis: readonly ApiIR[]; readonly subdomains: readonly SubdomainWithContexts[] },
   contexts: readonly C[],
 ): C[] {
+  // A live target answers only written routes; a frozen one still mounts every
+  // derived route no written route claims.
+  const writtenOnly = answersWrittenRoutesOnly(d.platform);
   return contexts.map((ctx) => {
     const surface = derivedSurfaceOf(d, sys, ctx.name, contexts);
     if (surface.mounted) {
       return {
         ...ctx,
-        derivedSurface: { api: surface.api },
+        derivedSurface: {
+          api: surface.api,
+          ...(writtenOnly ? { writtenRoutes: surface.standing } : {}),
+        },
         explicitRouteSlots: [...surface.slots],
         aggregates: ctx.aggregates.map((a) => ({ ...a, derivedSurface: { api: surface.api } })),
       };
@@ -99,14 +126,31 @@ export function mountedSurfaceView<
  *  served. */
 export function servesDerivedRoute(
   ctx: {
-    readonly derivedSurface?: "unmounted" | { readonly api: string };
+    readonly derivedSurface?:
+      | "unmounted"
+      | { readonly api: string; readonly writtenRoutes?: readonly string[] };
     readonly explicitRouteSlots?: readonly string[];
   },
   method: string,
   path: string,
+  /** No route can be written for this read, so every target keeps deriving it. */
+  unwritable = false,
 ): boolean {
   if (ctx.derivedSurface === "unmounted") return false;
-  return !(ctx.explicitRouteSlots ?? []).includes(routeSlot(method, path));
+  const slot = routeSlot(method, path);
+  const written = ctx.derivedSurface?.writtenRoutes;
+  if (written !== undefined && !unwritable) return written.includes(slot);
+  return !(ctx.explicitRouteSlots ?? []).includes(slot);
+}
+
+/** A query-time projection with a parameter a query string does not carry
+ *  (`isQueryStringType`): a body cannot pass it on, so no handler and no route
+ *  can be written for it. */
+export function isUnwritableProjectionRead(p: {
+  readonly query?: unknown;
+  readonly params?: readonly { readonly type: TypeIR }[];
+}): boolean {
+  return p.query !== undefined && (p.params ?? []).some((q) => !isQueryStringType(q.type));
 }
 
 /** A context as the surface reads it: its name, and what a sent record
@@ -114,6 +158,15 @@ export function servesDerivedRoute(
 type SurfaceContext = { readonly name: string } & Partial<
   Pick<BoundedContextIR, "payloads" | "commandHandlers" | "queryHandlers" | "workflows">
 >;
+
+function standsForBaseRead(
+  route: ApiIR["routes"][number],
+  contexts: readonly SurfaceContext[],
+): boolean {
+  const ctx = contexts.find((c) => c.name === routeContext(route));
+  // A surface context with no aggregates has no base to read.
+  return ctx !== undefined && "aggregates" in ctx && isBaseReadRoute(route, ctx as never);
+}
 
 function standsForWorkflowStart(
   route: ApiIR["routes"][number],

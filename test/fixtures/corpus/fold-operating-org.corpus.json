@@ -28,7 +28,8 @@
       "route:GET /api/workflows/member_erase_everywhere/instances": "autoFindAll",
       "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById",
       "route:GET /api/me/memberships": "autoFindAll",
-      "route:GET /api/plans/{id}": "getById"
+      "route:GET /api/plans/{id}": "getById",
+      "route:GET /api/projections/my_org": "unwritten"
     }
   },
   "authzGate": {
@@ -59,6 +60,7 @@
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
     "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "explicitHandler GET /api/projections/my_org": "signedInGate",
     "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity"
   },
   "typing": {

@@ -34,7 +34,8 @@
       "route:GET /api/invite_logs/{id}": "getById",
       "route:POST /api/invite_logs": "create",
       "route:POST /api/invite_logs/{id}/update": "crudishUpdate",
-      "route:DELETE /api/invite_logs/{id}": "destroy"
+      "route:DELETE /api/invite_logs/{id}": "destroy",
+      "route:GET /api/projections/my_org": "unwritten"
     }
   },
   "authzGate": {
@@ -74,7 +75,8 @@
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity",
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
-    "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity"
+    "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "explicitHandler GET /api/projections/my_org": "signedInGate"
   },
   "typing": {
     "ir-differs": {

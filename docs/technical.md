@@ -1121,10 +1121,10 @@ calls.  Per-call dispatch:
 
 | DSL form (api) | Lowered to (vitest+fetch) |
 | --- | --- |
-| `api.<aggregate>.create({...})` | `post(\`${base}/api/<plural>\`, {...})` |
-| `api.<aggregate>.getById(idExpr)` | `get(\`${base}/api/<plural>/${idExpr}.id\`)` (`.id` auto-appended for known let-bindings) |
-| `api.<aggregate>.<op>(idExpr, body?)` | `post(\`${base}/api/<plural>/${idExpr}.id/<op_snake>\`, body ?? {})` |
-| `api.<aggregate>.<find>(args)` | `getQuery(\`${base}/api/<plural>/<find_snake>\`, args)` |
+| `SalesApi.createOrder(…)` | `post(\`${base}/api/orders\`, {…})` |
+| `SalesApi.getOrderById(id: o.id)` | `get(\`${base}/api/orders/${o.id}\`)` |
+| `SalesApi.confirmOrder(id: o.id)` | `post(\`${base}/api/orders/${o.id}/confirm\`, {})` |
+| `SalesApi.<handler>(…)` | `route("<METHOD>", …)`, on the path the api writes |
 
 | DSL form (ui — target is react) | Lowered to (Playwright via page objects) |
 | --- | --- |

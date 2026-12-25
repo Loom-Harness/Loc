@@ -34,17 +34,17 @@ system WorkflowReadsAfterDelete {
   }
 
   test e2e "a workflow body reads a row it removed as absent" against d {
-    let kept = api.orders.create({ code: "k" })
-    let d = api.orders.create({ code: "d" })
-    api.deleteThenRead.run({ o: d.id, tip: "1.5" })
-    expect(api.orders.all().total).toBe(1)
+    let kept = ShopApi.createOrder(code: "k")
+    let d = ShopApi.createOrder(code: "d")
+    ShopApi.startDeleteThenRead(o: d.id, tip: "1.5")
+    expect(ShopApi.listOrders().total).toBe(1)
 
     // The remaining derived routes.
-    expect(api.orders.boom(kept, {})).toThrow(422)
-    api.orders.update(kept, { code: "k2" })
-    expect(api.orders.getById(kept).code).toBe("k2")
-    api.orders.destroy(kept)
-    expect(api.orders.all().total).toBe(0)
+    expect(ShopApi.boomOrder(id: kept.id)).toThrow(422)
+    ShopApi.updateOrder(id: kept.id, code: "k2")
+    expect(ShopApi.getOrderById(id: kept.id).code).toBe("k2")
+    ShopApi.destroyOrder(id: kept.id)
+    expect(ShopApi.listOrders().total).toBe(0)
   }
 }
 

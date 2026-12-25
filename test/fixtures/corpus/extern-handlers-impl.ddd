@@ -51,25 +51,25 @@ system ExternHandlerImplSys {
   }
 
   test e2e "an extern handler's gates run before its hand-written body" against d {
-    let before = api.orders.all().items.length
-    expect(api.sales.getQuote("SKU-FORBIDDEN")).toThrow(403)
-    expect(api.sales.placeOrder("blocked")).toThrow(403)
-    expect(api.orders.all().items.length).toBe(before)
-    let placed = api.sales.placeOrder("c-gate")
-    expect(api.orders.ship(placed, { carrier: "none" })).toThrow(403)
-    expect(api.orders.ship(placed, { carrier: "ups" })).toThrow(501)
+    let before = SalesApi.listOrders().items.length
+    expect(SalesApi.getQuote(sku: "SKU-FORBIDDEN")).toThrow(403)
+    expect(SalesApi.placeOrder(customerId: "blocked")).toThrow(403)
+    expect(SalesApi.listOrders().items.length).toBe(before)
+    let placed = SalesApi.placeOrder(customerId: "c-gate")
+    expect(SalesApi.shipOrder(id: placed.id, carrier: "none")).toThrow(403)
+    expect(SalesApi.shipOrder(id: placed.id, carrier: "ups")).toThrow(501)
   }
 
   test e2e "a hand-written extern handler commits its writes and rolls back on a throw" against d {
-    expect(api.sales.getQuote("SKU-1")).toBe("quote:SKU-1")
-    let placed = api.sales.placeOrder("c-1")
-    expect(api.orders.getById(placed).customerId).toBe("c-1")
-    expect(api.orders.getById(placed).status).toBe("placed")
-    let committed = api.orders.all().items.length
+    expect(SalesApi.getQuote(sku: "SKU-1")).toBe("quote:SKU-1")
+    let placed = SalesApi.placeOrder(customerId: "c-1")
+    expect(SalesApi.getOrderById(id: placed.id).customerId).toBe("c-1")
+    expect(SalesApi.getOrderById(id: placed.id).status).toBe("placed")
+    let committed = SalesApi.listOrders().items.length
     // The body saves an order for "boom" and then throws: the answer is the
     // sanitized 500, and the saved row rolled back with the unit of work.
-    expect(api.sales.placeOrder("boom")).toThrow(500)
-    expect(api.orders.all().items.length).toBe(committed)
+    expect(SalesApi.placeOrder(customerId: "boom")).toThrow(500)
+    expect(SalesApi.listOrders().items.length).toBe(committed)
   }
 
   test e2e "a hand-written handler that forgets to await a save stores nothing" against d {
@@ -83,17 +83,17 @@ system ExternHandlerImplSys {
   }
 
   test e2e "a declared error from a hand-written handler answers its status and keeps nothing" against d {
-    let reserved = api.sales.reserve("SKU-1")
-    expect(api.orders.getById(reserved.value).customerId).toBe("reserve:SKU-1")
-    let before = api.orders.all().items.length
+    let reserved = SalesApi.reserve(sku: "SKU-1")
+    expect(SalesApi.getOrderById(id: reserved.value).customerId).toBe("reserve:SKU-1")
+    let before = SalesApi.listOrders().items.length
     // The body saved an order before answering the error: it rolled back.
-    expect(api.sales.reserve("none")).toThrow(409)
-    expect(api.orders.all().items.length).toBe(before)
-    let held = api.sales.hold({ sku: "SKU-2" })
-    expect(api.orders.getById(held.value).customerId).toBe("hold:SKU-2")
-    let afterHold = api.orders.all().items.length
-    expect(api.sales.hold({ sku: "none" })).toThrow(409)
-    expect(api.orders.all().items.length).toBe(afterHold)
+    expect(SalesApi.reserve(sku: "none")).toThrow(409)
+    expect(SalesApi.listOrders().items.length).toBe(before)
+    let held = SalesApi.hold(sku: "SKU-2")
+    expect(SalesApi.getOrderById(id: held.value).customerId).toBe("hold:SKU-2")
+    let afterHold = SalesApi.listOrders().items.length
+    expect(SalesApi.hold(sku: "none")).toThrow(409)
+    expect(SalesApi.listOrders().items.length).toBe(afterHold)
   }
 }
 
