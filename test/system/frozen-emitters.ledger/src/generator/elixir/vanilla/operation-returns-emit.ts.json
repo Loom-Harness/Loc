@@ -2,5 +2,5 @@
   "kind": "flow-through",
   "why": "An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
   "reviewUntil": "2027-01-24",
-  "hash": "784fbbe6b5512690957d736bcd5d0944e548026f2ba8d0b6469a863673529f1c"
+  "hash": "2e123fafb32891ccf0a37854307146e7f38a9e1ce90270d19a5608aab1c4e5d2"
 }

@@ -79,7 +79,6 @@ import {
   opGetById,
   opHandler,
   opList,
-  opOperation,
   opWorkflow,
   opWorkflowInstanceById,
   opWorkflowInstances,

@@ -45,7 +45,7 @@ import { walkExprDeep, walkStmtExprsDeep } from "../../../ir/util/walk.js";
 import { elixirLocal, escapeElixirIdent, snake, upperFirst } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../../../util/row-version.js";
 import { numericEncode } from "../../_numeric/target.js";
-import { camelId, opOperation, opUpdate, ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
+import { camelId, opUpdate, ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
 import type { SourceMapRecorder } from "../../_trace/sourcemap.js";
 import { declarationSubRegion, statementSubRegions } from "../../_trace/sourcemap.js";
 import { type ElixirChannelsCfg, opEmitsDurableEvent } from "../channels-emit.js";

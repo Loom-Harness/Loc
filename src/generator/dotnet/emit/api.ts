@@ -6,7 +6,6 @@ import {
 import type { AggregateIR, RepositoryIR } from "../../../ir/types/loom-ir.js";
 import { type ApiOperationIR, relativeOpPath } from "../../../ir/util/api-surface.js";
 import { canonicalDestroy, emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
-import { operationIdOf, operationNameOf } from "../../../ir/util/declared-request.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../../ir/util/denial-detail.js";
 import { errorStatuses, type OpErrorKind } from "../../../ir/util/openapi-errors.js";
 import {
@@ -27,14 +26,7 @@ import {
   PG_REFERENCED_IN_USE_SQLSTATES,
   PG_UNIQUE_VIOLATION,
 } from "../../_persistence/pg-sqlstate.js";
-import {
-  camelId,
-  type OpIdTokens,
-  opDestroy,
-  opFind,
-  opGetById,
-  opOperation,
-} from "../../_symbols/plan.js";
+import { camelId, type OpIdTokens, opDestroy, opFind, opGetById } from "../../_symbols/plan.js";
 import type { ReturnUnionSpec } from "../cqrs/controller.js";
 import { CS_NAME, sortedCsUsings } from "../cs-symbols.js";
 import { ROLE_ROOT } from "../layout.js";

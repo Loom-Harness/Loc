@@ -48,7 +48,7 @@ import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version
 import { numericEncode } from "../../_numeric/target.js";
 import { renderPhoenixDomainOperation, renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
 import { RFC7807_MEMBERS, type UnionMoneyKey, unionMoneyArms } from "../../_payload/union-wire.js";
-import { camelId, opOperation } from "../../_symbols/plan.js";
+import { camelId } from "../../_symbols/plan.js";
 import { type SourceMapSubRegion, statementSubRegions } from "../../_trace/sourcemap.js";
 import {
   type ElixirChannelsCfg,

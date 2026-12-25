@@ -85,13 +85,7 @@ import {
   wireStatusResolver,
 } from "../../ir/util/wire-policy.js";
 import { type LinesPart, lines } from "../../util/code-builder.js";
-import {
-  pythonIdent,
-  pythonWireIdent,
-  pythonWireNeedsAlias,
-  snake,
-  upperFirst,
-} from "../../util/naming.js";
+import { pythonIdent, pythonWireIdent, pythonWireNeedsAlias, snake } from "../../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../../util/row-version.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { UUID_WIRE_PATTERN } from "../../util/uuid-wire.js";
@@ -106,7 +100,6 @@ import {
   opFind,
   opGetById,
   opList,
-  opOperation,
   SCHEMA_NAMES,
 } from "../_symbols/plan.js";
 import { renderPyCacheHit, renderPyCacheStore } from "./by-id-cache-builder.js";
