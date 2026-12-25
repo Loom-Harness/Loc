@@ -684,8 +684,8 @@ The bare `platform: dotnet` form is unchanged — the block is optional, and an 
 
 | Backend | `persistence:` | Directory layout |
 |---|---|---|
-| `node` | `drizzle` (default), `mikroorm` | by layer — `domain/`, `db/`, `http/` |
-| `dotnet` | `efcore` (default), `dapper` | by layer — `Domain/`, `Application/`, `Infrastructure/`, `Api/` |
+| `node` | `drizzle` (default), `mikroorm` | by context — `<context>/`, `kernel/`, `platform/`, `host/`, and one folder per api |
+| `dotnet` | `efcore` (default), `dapper` | by context — `<Context>/Domain/`, `Application/`, `Infrastructure/`, beside `Kernel/`, `Platform/`, `Host/` |
 | `java` | `jpa` | by context — `<context>/domain/`, `application/`, `persistence/` |
 | `elixir` | `ecto` | by Phoenix context — `lib/<app>/<context>/` |
 | `python` | no adapter menu — the clause is rejected | by context — `app/<context>/`, `app/kernel/`, `app/platform/`, `app/host/` |
@@ -931,7 +931,7 @@ return { ...row, tenantId: currentUser.operatingTenant };
 
 ### The access reason and the access record
 
-A switch to a tenant other than the caller's home tenant needs an `x-access-reason` header (400 without one) and writes a row of the built-in `AccessRecord`, per actor, reason and UTC day, in the operating tenant. The registry's context carries `AccessRecord` wherever the registry has a read rung (`allow on <Registry> when …`); nothing is declared, every read of it answers 403 until a `policy` line gates it, and writing `is accessRecord` on an aggregate is `loom.access-record-builtin`. The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
+A switch to a tenant other than the caller's home tenant, in which the caller holds no active membership, needs an `x-access-reason` header (400 without one) and writes a row of the built-in `AccessRecord`, per actor, reason and UTC day, in the operating tenant. A member switching into their tenant sends no reason and leaves no record. The registry's context carries `AccessRecord` wherever the registry has a read rung (`allow on <Registry> when …`); nothing is declared, every read of it answers 403 until a `policy` line gates it, and writing `is accessRecord` on an aggregate is `loom.access-record-builtin`. The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
 
 ```ddd
 policy {

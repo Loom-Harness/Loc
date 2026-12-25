@@ -842,12 +842,12 @@ system Shop {
   roles { admin grants [membersManage] }
   subdomain Core {
     tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
-    permissions { membersManage }
+    permissions { membersManage, orgFound }
     sensitivity { pii }
     context People has handlers {
       aggregate Org is optimisticallyConcurrent, has crud { name: string }
       aggregate Member is tenantOwned, optimisticallyConcurrent { }
-      policy { write Org requires true }   // any signed-in caller may found a tenant
+      policy { write Org requires currentUser.permissions.contains(permissions.orgFound) }   // founding is a system admin's permission
       // unfold:
       //   command MemberInviteFounder { email: string?  role: string }
       //   commandHandler MemberInviteFounderHandler(cmd: MemberInviteFounder) {

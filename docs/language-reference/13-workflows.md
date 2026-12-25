@@ -27,6 +27,8 @@ Under a tenancy an instance is keyed by (tenant, correlation key), so the same k
 
 ### `requires` on the header — the instance-read gate
 
+The instance list and the by-id read are handlers that `has handlers` writes and `routes(of:)` serves at `GET /workflows/<workflow>/instances` and `…/instances/{id}`; an api that lists no route for them serves neither.
+
 `workflow Name … requires <expr> { … }` guards **those two reads only**, not the commands. It runs before any instance is loaded, so it may reference `currentUser` and constants and nothing else — an instance field or repository call is `loom.workflow-gate-not-current-user`. To gate a *command*, put a `requires` in the `create` body (or on the entry header), where the instance is bound.
 
 ```ddd
@@ -40,11 +42,11 @@ workflow fulfillment requires currentUser.role == supervisor {
 ::: tabs backend
 == node
 ```ts
-// host/workflows.ts — GET /api/workflows/fulfillment/instances
+// <api>/routes.ts — route GET "/workflows/fulfillment/instances", listed by routes(of:)
 const currentUser = (c as unknown as { get(k: "currentUser"): User }).get("currentUser");
-if (!(currentUser.role === "supervisor")) throw new ForbiddenError("Forbidden: workflow fulfillment instances");
-const rows = await db.select().from(schema.fulfillments);
-return c.json(rows as unknown as z.infer<typeof FulfillmentInstanceListResponse>, 200);
+if (!((!currentUser.isSystem) && (currentUser.role === "supervisor"))) throw new ForbiddenError("Forbidden: workflow fulfillment instances");
+const result = await readFulfillmentInstancePage(db, query.page, query.pageSize);
+return c.json(result, 200);
 ```
 == dotnet
 ```csharp

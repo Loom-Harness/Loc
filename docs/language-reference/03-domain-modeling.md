@@ -4,7 +4,7 @@ The core building blocks of a bounded context: `aggregate` roots (and their head
 
 > **Grammar:** `Aggregate`, `ValueObject`, `EntityPart`, `EventDecl`, `EnumDecl`, `Property`, `Containment`, `FieldAccess`, `SensitivityClause`, `Unique`, `CommandHandler`, `QueryHandler` · **Validators:** `loom.bare-aggregate-in-type`, `loom.cross-aggregate-entity-part`, `loom.entity-field-modifier`, `loom.entity-field-optional-collection`, `loom.token-nullable`, `loom.field-default-not-constant`, `loom.version-field-collision`, `loom.unique-unknown-field` / `-duplicate-column` / `-collection-field` / `-valueobject-field` / `-on-event-sourced` / `-missing-tenant-scope`, `loom.resource-layout-on-event-sourced`, `loom.duplicate-field`, `loom.duplicate-enum-value`, `loom.valueobject-shadows-root`, `loom.enum-shadows-root`, `loom.query-handler-saves`, `loom.command-handler-multi-aggregate`, `loom.handler-missing-body` / `loom.extern-handler-has-body`, `loom.route-handler-unresolved` · scope provider in [`src/language/ddd-scope.ts`](../../src/language/ddd-scope.ts) · **See also:** [Members](#members-of-an-aggregate-a-part-and-a-value-object) · **Docs:** [`../capabilities.md`](../capabilities.md)
 
-Every backend reads the same fully-resolved IR, so the table layout is structurally identical across platforms — only the host-language member casing and idiom differ. The tabs below are **real generated output**; one system fixture with a `node`, `dotnet`, `java`, `python`, and `elixir` deployable over the same context (the `Order` aggregate carries `has crud` so the create/update wire exists) produces every tab.
+Every backend reads the same fully-resolved IR, so the table layout is structurally identical across platforms — only the host-language member casing and idiom differ. The tabs below are **real generated output**; one system fixture with a `node`, `dotnet`, `java`, `python`, and `elixir` deployable over the same context (the `Order` aggregate carries `has crud` so the create/update wire exists) produces every tab. The fixture declares its plurals in a top-level [`language`](24-language-dictionary.md) block (`language Shop { term Order { plural: Orders } }`, one `term` per aggregate and part), which is why tables and paths read `orders`; nothing is pluralised by rule, so without one they are spelled as the name is written (`"orders"."order"`, `/api/order`).
 
 ## `aggregate`
 
@@ -12,14 +12,14 @@ An `aggregate` is a consistency root. It owns a table, gets a synthetic `Name id
 
 ```
 (abstract)? aggregate Name (extends Base)?
-    ( persistedAs: eventLog|state )*   // order-independent
-    (with Cap, macro(...))? { members }
+    ( persistedAs: eventLog|state )*            // before any `is` / `has`
+    ( is Cap, …  |  has macro(...), … )* { members }
 ```
 
 - **prefix** — `abstract` (what the declaration *is*; see [Inheritance](08-inheritance-and-polymorphism.md), together with `extends` and the binding's `inheritanceUsing:` map).
 - **header region**, after the name, any order — `persistedAs:` the truth kind (default `state`).
 - **physical layout** is not on the header: `shape: { Cart: document }` (default `relational`; `embedded` folds contained parts into JSONB columns, `document` stores the whole aggregate as one `(id, data, version)` JSONB row) and `inheritanceUsing:` are per-aggregate maps on the context's `resource` binding ([Per-aggregate layout](14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing)). An entry naming a `persistedAs: eventLog` aggregate is rejected, `loom.resource-layout-on-event-sourced`.
-- **`with`** — capabilities and macros mixed in ([Capabilities](11-capabilities-filters-stamps.md), [Macros](22-macros.md)).
+- **`is` / `has`** — capabilities after `is` ([Capabilities](11-capabilities-filters-stamps.md)), macros after `has` ([Macros](22-macros.md)). Either word may repeat, in any order, and a bare name after a comma continues the word before it (`aggregate Note is tenantOwned, timestamped has crud`). There is no `with`.
 
 ```ddd
 context Orders {
@@ -31,7 +31,7 @@ context Orders {
 
 The implicit `id` is a branded/strongly-typed key (`guid` → UUID), the root gets a private constructor + a public `create(...)` factory + a `_create(state)` rehydrator, and a table is emitted with `id` as the primary key.
 
-**A public `create(...)` factory is not a public `POST` route.** Declaring an aggregate gets you a table and read routes; it does not get you a way to put a row in one. Unless something in the model actually constructs it — a declared `create`, `has crud`, an `Agg.create(…)` in a workflow or `commandHandler`, a `seed` row, or an `apply` fold — `POST /api/<plural>` answers `405` and the table can only ever be empty. That is legal (a table fed by a migration or an out-of-band importer is a real design), so it is reported as advice rather than a warning: `loom.aggregate-not-constructible`, under the `Suggestions:` heading, never affecting the exit code. Creating a SUBTYPE writes its base's row, so a base with a constructible subtype is not flagged.
+**A public `create(...)` factory is not a public `POST` route.** Declaring an aggregate gets you a table, and `routes(of:)` prints its read routes; it does not get you a way to put a row in one. Unless something in the model actually constructs it — a declared `create`, `has crud`, an `Agg.create(…)` in a workflow or `commandHandler`, a `seed` row, or an `apply` fold — `POST /api/<plural>` answers `405` and the table can only ever be empty. That is legal (a table fed by a migration or an out-of-band importer is a real design), so it is reported as advice rather than a warning: `loom.aggregate-not-constructible`, under the `Suggestions:` heading, never affecting the exit code. Creating a SUBTYPE writes its base's row, so a base with a constructible subtype is not flagged.
 
 ::: tabs backend
 == node

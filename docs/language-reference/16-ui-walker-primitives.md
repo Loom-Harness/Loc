@@ -475,7 +475,7 @@ Icon(Icons.circle, size: 20.0, semanticLabel: t('page.Display.iconLabel.jnn2zp',
 Image.network("/logo.png", semanticLabel: "Acme logo"),
 ```
 
-`Anchor { to: }` is a **router link** on every frontend (`RouterLink` / `router-link` / `[routerLink]` / `pushNamed`) — give it an in-app path; an external URL belongs in a `menu` link (`link "Docs" -> "https://…"`, [15](15-ui-pages-structure.md)). `Icon` is decorative (`aria-hidden`) unless `label:` names it, which turns it into a `role="img"` and makes the label a translated slot.
+`Anchor { to: }` is a **router link** on every frontend (`RouterLink` / `router-link` / `[routerLink]` / `pushNamed`). It takes a page reference (`Orders.List()`), an in-page anchor (`"#top"`) or an absolute URL (`"https://…"`); an in-app path string is refused, so name the page. `Icon` is decorative (`aria-hidden`) unless `label:` names it, which turns it into a `role="img"` and makes the label a translated slot.
 
 ### A text slot renders a scalar, not a value object
 
@@ -594,12 +594,13 @@ When the linked aggregate ships a `display` (a `derived display` or a plain `dis
 ```ddd
 aggregate Project has crud { name: string  derived display: string = name }
 aggregate Task has crud { title: string  project: Project id }
-ui WebApp has scaffold(subdomains: [Core]) { }
+api CoreApi has routes(of: Core)
+ui WebApp has pages(of: [CoreApi]), home { }
 ```
 
 ```tsx
-// web_app/src/pages/tasks/list.tsx (React, mantine)
-<RouterLink to={`/projects/${ row.project }`}><RefLabel path="/projects/" id={ row.project }><IdValue id={ row.project } /></RefLabel></RouterLink>
+// web/src/pages/task/list.tsx (React, shadcn)
+<RouterLink to={`/project/${ row.project }`}><RefLabel path="/project/" id={ row.project }><IdValue id={ row.project } /></RefLabel></RouterLink>
 ```
 
 `FileLink { a.attachment }` is a native download anchor over a `File` value (`{ url, key, contentType, size }`), null-guarded for `File?`:
@@ -902,14 +903,14 @@ All targets carry the same a11y contract — `role="img"` (`Semantics(image: tru
 
 ## The form family — `CreateForm`, `OperationForm`, `WorkflowForm`, `DestroyForm`
 
-`CreateForm { of: <Aggregate> }` introspects the aggregate's create input and emits one input per field, dispatched by type: `string` → text, `enum` → select, `bool` → switch, `int` → integer input, `money` → a decimal text input holding a `Decimal`, `datetime` → `datetime-local`, `File` → file input, `X id` → a picker over the target's `derived display`. The shell wires the submit to the `create` mutation with zod validation, a success toast, a redirect to the new record, and RFC-7807 field-error mapping. Extra arguments are gated: `fields:` is not a knob (`loom.page-primitive-unknown-arg`), and a hand-written create request is checked field by field (`loom.create-unknown-field`, `loom.create-server-field`, `loom.create-field-type`). The aggregate must serve a create (a `create` member, or `has crud`); a `CreateForm` over one that does not is `loom.create-form-no-create`. A field whose default the server would fill (`now()`, or an expression over `currentUser`) opens pre-filled with that value, stays editable, and is sent as shown: `placedAt: datetime = now()` is stored as the time the form showed. With no signed-in user a `currentUser` default is left blank and the server fills it.
+`CreateForm` introspects an aggregate's create input and emits one input per field. On React with the shadcn pack it names the api's create, `CreateForm { SalesApi.createProduct }`; the other frontends name the aggregate, `CreateForm { of: <Aggregate> }`. Inputs are dispatched by type: `string` → text, `enum` → select, `bool` → switch, `int` → integer input, `money` → a decimal text input holding a `Decimal`, `datetime` → `datetime-local`, `File` → file input, `X id` → a picker over the target's `derived display`. The shell wires the submit to the `create` mutation with zod validation, a success toast, a redirect to the new record, and RFC-7807 field-error mapping. Extra arguments are gated: `fields:` is not a knob (`loom.page-primitive-unknown-arg`), and a hand-written create request is checked field by field (`loom.create-unknown-field`, `loom.create-server-field`, `loom.create-field-type`). The aggregate must serve a create (a `create` member, or `has crud`); a `CreateForm` over one that does not is `loom.create-form-no-create`. A field whose default the server would fill (`now()`, or an expression over `currentUser`) opens pre-filled with that value, stays editable, and is sent as shown: `placedAt: datetime = now()` is stored as the time the form showed. With no signed-in user a `currentUser` default is left blank and the server fills it.
 
 ```ddd
 page ProductNew {
   route: "/products/new"
   body: Stack {
     Heading { "Create product", level: 2 },
-    Card { CreateForm { of: Product, testid: "products-new" } }
+    Card { CreateForm { SalesApi.createProduct, testid: "products-new" } }
   }
 }
 ```
@@ -930,43 +931,38 @@ For `aggregate Product { name: string  visibility: Visibility  active: bool  pri
 ::: tabs frontend
 == react
 ```tsx
+// React, shadcn
 const create = useCreateProduct();
-const { register, handleSubmit, setError, control, formState: { errors } } = useForm<CreateProductFormState, unknown, CreateProductRequest>({
+const form = useForm<CreateProductFormState, unknown, CreateProductRequest>({
   resolver: zodResolver(CreateProductRequest),
-  defaultValues: { name: "", visibility: "Private", active: false, price: new Decimal("0"), createdAt: "", stock: 0 },
+  defaultValues: { name: "", visibility: undefined!, active: false, price: "0", createdAt: "", stock: 0 },
 });
 // …
-<form onSubmit={handleSubmit(async (vals) => {
-  try {
-    const out = await create.mutateAsync(vals);
-    notifications.show({ color: "green", message: "Product created" });
-    navigate(`/products/${out.id}`);
-  } catch (e) {
-    const outcome = applyServerErrors({ error: e, setError, fieldMap: {} as const });
-    // … global / unhandled → red notification
-  }
-})} data-testid="products-new">
-  <Stack gap="md">
-    <TextInput label="Name" {...register("name")} data-testid="products-new-input-name" error={errors.name?.message} />
-    <Controller control={control} name="visibility" render={({ field, fieldState }) => (
-      <Select label="Visibility" data={ ["Private","Internal","Public"] } allowDeselect={false} value={field.value as string} onChange={(v) => field.onChange(v)} error={fieldState.error?.message} />
+<form onSubmit={form.handleSubmit(async (values) => {
+        try {
+          const created = await create.mutateAsync(values);
+          sonnerToast.success(t("chrome.created.Product", "Product created"));
+          navigate(`/product/${created.id}`);
+        } catch (e) {
+          applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
+        }
+      })} data-testid="products-new">
+  <div className="flex flex-col gap-4">
+    <FormField control={form.control} name="name" render={({ field }) => (
+      <FormItem>
+        <FormLabel>{ t("Sales.Product.field.name", "Name") }</FormLabel>
+        <FormControl><Input data-testid="products-new-input-name" {...field} value={(field.value as string) ?? ""} /></FormControl>
+        <FormMessage />
+      </FormItem>
     )} />
-    <Controller control={control} name="active" render={({ field, fieldState }) => (
-      <Switch label="Active" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} error={fieldState.error?.message} />
-    )} />
-    <Controller control={control} name="price" render={({ field, fieldState }) => (
-      <TextInput label="Price" value={field.value instanceof Decimal ? field.value.toString() : String(field.value ?? "0")} onChange={(e) => { try { field.onChange(new Decimal(e.currentTarget.value || "0")); } catch { field.onChange(new Decimal("0")); } }} inputMode="decimal" error={fieldState.error?.message} />
-    )} />
-    <TextInput label="Created At" {...register("createdAt")} type="datetime-local" error={errors.createdAt?.message} />
-    <Controller control={control} name="stock" render={({ field, fieldState }) => (
-      <NumberInput label="Stock" allowDecimal={false} value={field.value as number | "" | undefined} onChange={(v) => field.onChange(typeof v === "number" ? v : Number(v) || 0)} error={fieldState.error?.message} />
-    )} />
-    <Group justify="flex-end" mt="sm">
-      <Button type="submit" loading={ create.isPending } data-testid="products-new-submit">Create</Button>
-    </Group>
-  </Stack>
+    {/* … one FormField per input … */}
+    <FormFailure error={form.formState.errors.root?.submit} testid="products-new-error" />
+    <Button type="submit" disabled={ create.isPending } data-testid="products-new-submit">{t("Sales.Product.op.create", "Create")}</Button>
+  </div>
 </form>
 ```
+
+A refusal that names a field shows under that input; any other shows in the form's own `FormFailure`, with no notification.
 == vue
 ```vue
 <!-- a useAppForm composable drives the same field set -->

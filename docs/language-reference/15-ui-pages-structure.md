@@ -1,6 +1,6 @@
 # 15. UI: pages & structure
 
-The frontend surface: a `ui` block bound to a frontend deployable, holding `page`s (route + body), `component`s (reusable region trees), `store`s (shared client state with a lifetime), reactive `state` / `derived` / `action` members, live-event handlers, an optional explicit `menu`, page-grouping `area`s, and the `has scaffold(...)` macro that synthesises CRUD pages from the domain. Reach for this chapter to learn exactly what a page or component emits — and where the frontends diverge.
+The frontend surface: a `ui` block bound to a frontend deployable, holding `page`s (route + body), `component`s (reusable region trees), `store`s (shared client state with a lifetime), reactive `state` / `derived` / `action` members, live-event handlers, page-grouping `area`s, and the `has scaffold(...)` macro that synthesises CRUD pages from the domain. Reach for this chapter to learn exactly what a page or component emits — and where the frontends diverge.
 
 > **Grammar:** `Ui`, `UiMember`, `UiNotification`, `UiFunction`, `Page`, `PageProp`, `Component`, `ComponentDecl`, `Store`, `StoreDecl`, `StateBlock`, `StateField`, `DerivedProp`, `ActionDecl`, `Area`, `FrameClause`, `SubframeClause` · **Validators:** `loom.web-deployable-missing-ui` (+ `feliz`/`flutter` siblings) · `loom.ui-framework-unhostable` · `loom.ui-binding-unmountable-platform` · `loom.ui-page-path-collision` · `loom.ui-page-slot-collision` · `loom.unresolved-page-ref` · `loom.component-missing-body` · `loom.slot-out-of-position` · `loom.slot-outside-component` · `loom.component-prop-type` · `loom.user-component-deferred-target` · `loom.ui-duplicate-area` · `loom.store-lifetime-invalid` · `loom.store-url-field-invalid` · `loom.store-state-inline-write` · `loom.missing-effect-marker` · `loom.effect-in-lambda` · `loom.instance-effect-needs-route-id` · `loom.op-form-needs-route-id` · **Docs:** [`../page-metamodel.md`](../page-metamodel.md), [`../actions.md`](../actions.md), [`../scaffold-macros.md`](../scaffold-macros.md)
 
@@ -302,14 +302,14 @@ A few shapes render on some frontends only; `loom.ui-body-feature-unsupported` r
 
 ### Effect markers and `match await`
 
-A remote mutating command called from an action carries an invisible async boundary, so it must be **marked**: `match await <api>.<Agg>.<op>(…) { … }`, discriminating the operation's result union.
+A remote mutating command called from an action carries an invisible async boundary, so it must be **marked**: `match await <Api>.<operation>(…) { … }`, discriminating the operation's result union. On React with the shadcn pack the call names the api's operation; the other frontends spell it `<Api>.<Agg>.<op>(…)`.
 
 ```ddd
-page OrderDetail {
+page OrderDetail(id: Order id) {
   route: "/orders/:id"
   state { message: string = "" }
   action confirm() {
-    match await SalesApi.Order.confirm() {
+    match await SalesApi.confirmOrder(id: id) {
       Order o    => { message := o.code }
       Rejected r => { message := r.reason }
     }
@@ -320,21 +320,23 @@ page OrderDetail {
 
 ```tsx
 // src/pages/order-detail.tsx — the marker lowers to await + a tagged-union switch
-const orderConfirm = useConfirmOrder(id ?? "");
-const confirm = async () => {
+const confirmOrder = useConfirmOrder(id ?? "");
+const confirm = async () => { {
   let result: ConfirmOrderResponse;
   try {
-    result = await orderConfirm.mutateAsync({});
+    result = await confirmOrder.mutateAsync({});
   } catch (e) {
     if (e instanceof ApiError) {
       result = { ...(e.body as Record<string, unknown>), type: "Rejected" } as ConfirmOrderResponse;
-    } else { throw e; }
+    } else {
+      throw e;
+    }
   }
   switch (result.type) {
-    case "Order":    { const o = result; setMessage(o.code); break; }
+    case "Order": { const o = result; setMessage(o.code); break; }
     case "Rejected": { const r = result; setMessage(r.reason); break; }
   }
-};
+} };
 ```
 
 The gates around this shape:
@@ -426,7 +428,7 @@ The store gates:
 page OrderConsole {
   route: "/console/:id"
   body: QueryView {
-    of: SalesApi.Order.byId(id),
+    of: SalesApi.getOrderById(id: id),
     single: true,
     loading: Loader {},
     empty: Empty { "Order not found" },
@@ -437,16 +439,18 @@ page OrderConsole {
 ::: tabs frontend
 == react
 ```tsx
-// src/pages/order-console.tsx
+// src/pages/order-console.tsx (React, shadcn)
 export default function OrderConsole() {
   const { id } = useParams<{ id: string }>();
   const order = useOrderById(id);
   return (
     <>
-      { orderById.isLoading && ( <Loader /> ) }
-      { orderById.isError && ( null ) }
+      { order.isLoading && (
+        <Loader2 className="h-4 w-4 animate-spin" role="status" aria-label={t("chrome.loading", "Loading")} />
+      ) }
+      { order.isError && ( null ) }
       { !order.isLoading && !order.isError && !order.data && (
-        <Center mih={200}><Text c="dimmed">Order not found</Text></Center>
+        <div className="flex min-h-[200px] items-center justify-center"><p className="text-sm text-muted-foreground">{t("Web.page.OrderConsole.empty.r9m7fu", "Order not found")}</p></div>
       ) }
       { order.data && ( <OrderActions order={order.data} /> ) }
     </>
@@ -455,7 +459,7 @@ export default function OrderConsole() {
 ```
 == angular
 ```ts
-// src/app/pages/order-console.component.ts — a WALKED component mounts by its own selector
+// src/app/pages/order-console.component.ts (the read is spelled SalesApi.Order.byId(id) here) — a WALKED component mounts by its own selector
 @Component({ imports: [MatProgressSpinnerModule, OrderActions], template: `
   <div>
     @if (orderById.isLoading()) { <mat-progress-spinner mode="indeterminate" diameter="32"></mat-progress-spinner> }
@@ -475,7 +479,7 @@ export class OrderConsoleComponent {
 ```
 ::: end
 
-**Calling the api.** On React with the shadcn pack a page reads and writes through the api declaration, and naming an aggregate, workflow or projection is refused (`loom.ui-read-api-shaped`, `loom.ui-call-api-shaped`): the read above is `of: SalesApi.getOrderById(id: id)`. `use order = SalesApi.getOrderById(id: id)` names a read once, in a page or component; `can SalesApi.shipOrder(id: id)` asks the permission probe; `OperationForm { SalesApi.shipOrder, onResult: … }` submits a write, and a write on a listed row is an `action` with declared parameters. A write whose error case is dropped is `loom.unhandled-result`. See [page-metamodel.md § Calling an api operation](../page-metamodel.md#calling-an-api-operation).
+**Calling the api.** On React with the shadcn pack a page reads and writes through the api declaration, and naming an aggregate, workflow or projection is refused (`loom.ui-read-api-shaped`, `loom.ui-call-api-shaped`). `use order = SalesApi.getOrderById(id: id)` names a read once, in a page or component; `can SalesApi.shipOrder(id: id)` asks the permission probe; `OperationForm { SalesApi.shipOrder, onResult: … }` submits a write, and a write on a listed row is an `action` with declared parameters. A write whose error case is dropped is `loom.unhandled-result`. See [page-metamodel.md § Calling an api operation](../page-metamodel.md#calling-an-api-operation).
 
 On the React, Vue and Svelte targets reads are cached with TanStack Query: a result goes stale after 5 s, and a failed read is retried once. A form or button submit that never reaches the server shows "Could not reach the server. Try again."
 
@@ -778,49 +782,48 @@ Anchor { "Export", href: SalesApi.exportOrders(since: d) }
 
 ## `has scaffold(...)`
 
-`ui WebApp has scaffold(aggregates: [Order]) { … }` is compile-time sugar that synthesises full pages from the domain. Its parameters are reference lists — `subdomains:`, `contexts:`, `aggregates:`, `workflows:`, and `api:` — and the top-level macro just fans out to `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow` (so `unfold` drills in one level at a time). An unknown or mistyped argument is a `loom.macro-arg-*` error. Per aggregate it emits three pages with **walker-stdlib bodies identical to hand-written ones** (`unfold` on a scaffolded page ejects real `.ddd`):
+`ui Web has pages(of: [SalesApi]), home { … }` is compile-time sugar that synthesises full pages from the apis a ui calls. `pages(of:)` takes apis and gives every aggregate they route an `area` with List, New and Detail pages; `home` adds the landing page at `/`; both write the ui's `frame:`. The bodies are **walker-stdlib bodies identical to hand-written ones**, so `unfold` ejects real `.ddd`. An unknown or mistyped argument is a `loom.macro-arg-*` error.
+
+```ddd
+ui Web has pages(of: [SalesApi]), home { framework: react }
+```
 
 | Page | Body |
 |---|---|
-| `<Agg>List` | Breadcrumbs · Toolbar (heading + "New") · `QueryView { of: api.<Agg>.all }` → `Table`, one `Column` per non-collection scalar field. |
-| `<Agg>New` | Breadcrumbs · heading · `Card { CreateForm { of: <Agg> } }` — one input per writable field, client-side validation. |
-| `<Agg>Detail` | Breadcrumbs · heading · `QueryView { of: api.<Agg>.byId(id), single: true }` → field rows + one operation control per `public operation` + a related-entity list per `contains`. |
+| List | Breadcrumbs · Toolbar (heading + "New") · `QueryView { of: SalesApi.listOrders(page: …, pageSize: …, sortKey: …, sortDir: …) }` → `Table`, one `Column` per non-collection scalar field. |
+| New | Breadcrumbs · heading · `Card { CreateForm { SalesApi.createOrder } }` — one input per writable field, client-side validation. |
+| Detail | Breadcrumbs · heading · `QueryView { of: SalesApi.getOrderById(id: id), single: true }` → field rows + one operation control per `public operation` + a related-entity list per `contains`. |
 
-So `scaffold(aggregates: [Order])` alone produces `OrderList`, `OrderNew`, `OrderDetail` — the same output as writing each `page` by hand. The List page (React, Mantine pack):
+`has scaffold(subdomains:, contexts:, aggregates:, workflows:, api:)` picks the same pages by domain declaration instead of by api; on React with the shadcn pack it must name the api it reads through (`loom.scaffold-api-required`), and it fans out to `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow`, so `unfold` drills in one level at a time. The List page (React, shadcn), with no `language` block declaring a plural:
 
 ```tsx
-// src/pages/orders/list.tsx (excerpt) — synthesised by the scaffold macro
+// src/pages/order/list.tsx (excerpt) — synthesised by the scaffold macro
 export default function OrderList() {
   const navigate = useNavigate();
-  const orders = useOrderList();
+  // sortKey / sortDir / pageNum state …
+  const order = useOrderList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
   return (
-    <Stack data-testid="orders-list">
-      <Breadcrumbs>
-        <Anchor component={RouterLink} to="/">Home</Anchor>
-        <Text>Orders</Text>
-      </Breadcrumbs>
-      <Group justify="space-between">
-        <Title order={2}>Orders</Title>
-        <Button onClick={() => navigate("/orders/new")} data-testid="orders-list-create">New order</Button>
-      </Group>
+    <div className="flex flex-col gap-4" data-testid="order-list">
+      {/* Breadcrumbs */}
+      <div className="flex flex-row items-center justify-between gap-4" role="toolbar" aria-label={t("chrome.toolbarActions", "Actions")}>
+        <h2 className="text-2xl font-semibold tracking-tight">{t("Ordering.Order.name.other", "Order")}</h2>
+        <Button onClick={() => navigate("/order/new")} data-testid="order-list-create">{t("Web.page.List.button.i38a1x", "New order")}</Button>
+      </div>
       {/* QueryView arms: Skeleton / Alert / Empty / Table … */}
-      { orders.data && orders.data.length > 0 && (
-        <Table striped highlightOnHover stickyHeader>
-          <Table.Thead><Table.Tr>
-            <Table.Th>ID</Table.Th><Table.Th>Customer Id</Table.Th><Table.Th>Status</Table.Th>
-          </Table.Tr></Table.Thead>
-          <Table.Tbody>
-            { orders.data.map((row) => (
-              <Table.Tr key={row.id} data-testid={"orders-row-" + row.id}>
-                <Table.Td><RouterLink to={`/orders/${row.id}`}><IdValue id={row.id} /></RouterLink></Table.Td>
-                <Table.Td><Text>{row.customerId}</Text></Table.Td>
-                <Table.Td><Text>{row.status}</Text></Table.Td>
-              </Table.Tr>
+      { order.data && order.data.items.length > 0 && (
+        <Table>
+          {/* sortable header, one column per field */}
+          <TableBody>
+            { order.data.items.map((row) => (
+              <TableRow key={ row.id } data-testid={ ("order-row-" + row.id) }>
+                <TableCell><RouterLink to={`/order/${ row.id }`}><IdValue id={ row.id } /></RouterLink></TableCell>
+                <TableCell><p className="text-sm leading-relaxed">{row.code}</p></TableCell>
+              </TableRow>
             )) }
-          </Table.Tbody>
+          </TableBody>
         </Table>
       ) }
-    </Stack>
+    </div>
   );
 }
 ```
@@ -855,11 +858,7 @@ template: `
 ```
 ::: end
 
-`api: [SalesApi]` makes the pages read and write through those apis, which React with the shadcn pack requires. `pages(of: [SalesApi])` builds the list, detail and new pages of every aggregate the apis route, and `home` adds the landing page. A scaffolded `WorkflowForm` shows a payload-typed `create` parameter as a nested field group (`dest.street`, `dest.city`).
-
-```ddd
-ui Web has pages(of: [SalesApi]), home { framework: react }
-```
+A scaffolded `WorkflowForm` shows a payload-typed `create` parameter as a nested field group (`dest.street`, `dest.city`).
 
 Pairing the ui-side `scaffold` with a context-side `dashboard` grows the `Home` page a row of `Stat` tiles bound to that context's singleton dashboard projection (a row count plus a sum per numeric/money field, aggregated in SQL) — both halves derive the projection name from one place, so a tile can't bind a projection the other didn't emit.
 

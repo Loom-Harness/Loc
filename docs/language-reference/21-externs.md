@@ -442,4 +442,4 @@ export const initials: InitialsFn = _impl;
 
 Feliz and Flutter call the function bare from the module the `from` path names; Phoenix/HEEx renders it fully qualified (`<%= Helpers.Format.initials(…) %>`). The function name may not shadow a walker-stdlib primitive (`loom.extern-function-shadows-stdlib` — `function Table(...)` is rejected).
 
-When to reach for `extern`: the *decision* lives outside the model. For a purely internal mutation a plain `operation` is simpler — no extra file, no hook to fill. Keep invariants on the aggregate; `extern` is for the choice, not for relaxing the rules. An extern *operation* that really calls an external service belongs in an `extern commandHandler` instead — see [`../extern.md`](../extern.md) § "Migration".
+When to reach for `extern`: the *decision* lives outside the model. For a purely internal mutation a plain `operation` is simpler — no extra file, no hook to fill. Keep invariants on the aggregate; `extern` is for the choice, not for relaxing the rules. An operation's `extern` is for logic inside the aggregate that Loom cannot express; a body that needs an outside call uses a [port](#port-and-adapter).

@@ -36,25 +36,36 @@ api OrdersApi has routes(of: Sales) {
 }
 ```
 
-The contract mounts under `/api/<aggregate-plural>`; CRUD routes are derived from the aggregate's wire shape:
+An api serves exactly the routes it lists, written by hand or printed by the macros (`has routes(of:)`); nothing is derived from an aggregate. For an `aggregate Order has crud` in `context Orders has handlers`, `routes(of: Sales)` writes this, and `unfold` shows the same lines:
+
+```ddd
+api OrdersApi {
+  route GET    "/orders/{id}"        send Orders.GetOrderById
+  route POST   "/orders"             send Orders.CreateOrder
+  route POST   "/orders/{id}/update" send Orders.UpdateOrder
+  route DELETE "/orders/{id}"        send Orders.DestroyOrder
+  route GET    "/orders"             -> Orders.ListOrders
+}
+```
+
+The routes mount under `/api`, each with its handler's name as operationId. The paths read `orders` because a [`language`](24-language-dictionary.md) block declares that plural; without one they are `/order`. The samples in this chapter declare it.
 
 ::: tabs backend
 == node
 ```ts
-// host/app.ts — the api's aggregates each mount a sub-router under /api
-app.route("/api/orders", orderRoutes(new OrderRepository(db, events)));
-app.route("/api/realtime", realtimeRoutes());   // present only when a channel is declared
+// host/app.ts
+app.route("/api", ordersApiRoutes(db, events));
 
-// <api>/order.routes.ts — derived CRUD, one createRoute() per operation
-createRoute({ method: "post", path: "/",      operationId: "createOrder", /* … */ });
-createRoute({ method: "get",  path: "/{id}",  operationId: "getOrder",    /* … */ });
-createRoute({ method: "get",  path: "/",      operationId: "listOrders",  /* … */ });
+// orders-api/routes.ts — one createRoute() per listed route
+createRoute({ method: "post", path: "/orders",      operationId: "createOrder",  /* … */ });
+createRoute({ method: "get",  path: "/orders/{id}", operationId: "getOrderById", /* … */ });
+createRoute({ method: "get",  path: "/orders",      operationId: "listOrders",   /* … */ });
 ```
 ::: end
 
 ### `route` — the explicit transport binding
 
-Derived CRUD covers the aggregate surface; a `route` binds **one explicit path** to a context-level `commandHandler` / `queryHandler` (chapter 3, [`commandHandler` / `queryHandler`](03-domain-modeling.md#commandhandler--queryhandler)). `HandlerRef` is `<Context>.<Handler>` — an unknown context or handler name is `loom.route-handler-unresolved`.
+The `routes` macro covers the aggregate surface; a hand-written `route` binds **one explicit path** to a context-level `commandHandler` / `queryHandler` (chapter 3, [`commandHandler` / `queryHandler`](03-domain-modeling.md#commandhandler--queryhandler)). `HandlerRef` is `<Context>.<Handler>` — an unknown context or handler name is `loom.route-handler-unresolved`.
 
 ```ddd
 context Orders {
@@ -74,7 +85,7 @@ api OrdersApi has routes(of: Sales) {
 }
 ```
 
-Routes emit only on a deployable that **`serves:` that api**; the derived `/api/<plural>` CRUD of a hosted context mounts only when a served api covers the context's subdomain, so a deployable that hosts a context and serves no api over it mounts none of it — nor its history (`/{id}/history`), projection (`/projections/…`) or workflow (`/workflows/…`) routes.  An explicit route on one of those paths owns the slot, and the derived route is not mounted beside it. A `{brace}` path segment binds a same-named handler parameter as a path param. On a `GET` / `DELETE` route every other parameter is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" -> C.GetOrderByCode` with a `code: string` parameter answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`getHandler`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. An explicit route is matched ahead of the derived `/api/<plural>/{id}` route on every backend.
+Routes emit only on a deployable that **`serves:` that api**: a deployable that hosts a context and serves no api over it answers none of its routes, and that includes history (`/{id}/history`), projection (`/projections/…`) and workflow (`/workflows/…`) routes. A hand-written route on a path `routes(of:)` would print takes that slot, and the macro leaves it out. A `{brace}` path segment binds a same-named handler parameter as a path param. On a `GET` / `DELETE` route every other parameter is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" -> C.GetOrderByCode` with a `code: string` parameter answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`getHandler`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. A literal path is matched ahead of a `/{id}` route on every backend.
 
 ::: tabs backend
 == node
@@ -583,7 +594,7 @@ resource shopState {
 
 ### Reserved table names
 
-Table names starting with `_` belong to the generated runtime — its outbox, inbox, timer, migration and seed tables share the context's schema with the user's tables. A declaration whose derived table would start with `_`, or a `tablePrefix:` starting with `_`, is refused as `loom.persisted-table-reserved`.
+Table names starting with `_` belong to the generated runtime — its outbox, inbox, timer, migration, seed and idempotency tables. On `platform: node` they carry a `__` prefix and live in a schema named after the deployable (`"api"."__outbox"`), apart from the context's own tables; a frozen backend keeps `_outbox`, `_inbox` and the rest unqualified in `public` ([system tables](../migrations.md#system-tables)). A declaration whose derived table would start with `_`, or a `tablePrefix:` starting with `_`, is refused as `loom.persisted-table-reserved`.
 
 ```ddd
 context Billing {

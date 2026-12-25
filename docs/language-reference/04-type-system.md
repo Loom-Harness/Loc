@@ -50,6 +50,8 @@ Most unresolved expressions already have a more specific diagnostic (an unknown 
 
 ## Primitive scalars
 
+The plural names in this chapter's samples (`orders`) come from a `language` block (`term Order { plural: Orders }`); without one a table is spelled as the name is written (`"orders"."order"`) — see [the language dictionary](24-language-dictionary.md).
+
 Eleven primitives: `int`, `long`, `decimal`, `money`, `string`, `bool`, `date`, `datetime`, `guid`, `json`, `File`. Each maps to a host-language type, a wire (DTO) type, and a SQL column per backend. (`duration` is a type in the expression language — the result of `days(3)` or `datetime - datetime` — but not a declarable field type; see [`duration`](#duration--expression-only).) `date` is a calendar day and `datetime` an instant — see [`date`](#date--a-calendar-day).
 
 > **Declined — there is no `time` (time-of-day) scalar.** A time without a date has no defined ordering across a daylight-saving change, so `time` is refused with that reason (`Unknown type 'time'. Loom has no time-of-day type …`) rather than offered as a near miss. Use `datetime` for an instant, or `date` for a calendar day.
@@ -223,7 +225,7 @@ placedAt: (order.placedAt as Date).toISOString().replace(/\.000Z$/, "Z"),
 
 ## `money` — precise column, string on the wire
 
-`money` is **not** `decimal`. It is a distinct primitive with two guarantees: the **column is `DECIMAL(19, 4)`** (`MONEY_WIRE_SCALE`, `src/generator/money-scale.ts`), and the **wire representation is a string at a fixed scale of 4** (`"12.5"`, `"12.50"` and `"12"` all read back as `"12.5000"`, quantized half-even, so `0.12345` reads back as `"0.1234"` and `0.12355` as `"0.1236"`; `round` on `money` and `decimal` is half-even on the exact value on every backend) — never a float, so no JSON-number rounding can corrupt an amount in transit. The matching literal form is `money("10.50")` (a `STRING` argument, never a `DECIMAL`); see [Lexical structure](01-lexical-structure.md). `money` carries no currency. An amount with its currency is the built-in `Money` value object (`{ amount: money, currency: Currency }`, an ISO 4217 enum; both names are reserved) — see its [operators](05-expressions.md#money-and-currency--operators).
+`money` behaves as a `decimal(19, 4)`, and it is **not** bare `decimal`, which has no fixed scale (the two do not mix: `money + decimal` is a type error). It is a distinct primitive with two guarantees: the **column is `DECIMAL(19, 4)`** (`MONEY_WIRE_SCALE`, `src/generator/money-scale.ts`), and the **wire representation is a string at a fixed scale of 4** (`"12.5"`, `"12.50"` and `"12"` all read back as `"12.5000"`, quantized half-even, so `0.12345` reads back as `"0.1234"` and `0.12355` as `"0.1236"`; `round` on `money` and `decimal` is half-even on the exact value on every backend) — never a float, so no JSON-number rounding can corrupt an amount in transit. The matching literal form is `money("10.50")` (a `STRING` argument, never a `DECIMAL`); see [Lexical structure](01-lexical-structure.md). `money` carries no currency. An amount with its currency is the built-in `Money` value object (`{ amount: money, currency: Currency }`, an ISO 4217 enum; both names are reserved) — see its [operators](05-expressions.md#money-and-currency--operators).
 
 ```ddd
 aggregate Invoice {
