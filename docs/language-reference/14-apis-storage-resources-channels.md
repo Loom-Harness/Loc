@@ -213,7 +213,7 @@ An optional **binding block** after the record takes named fields from elsewhere
 
 ```ddd
 command StripeEvent { payload: bytes(max: 64)  signature: string }
-commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature requires true extern;
+commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature extern requires true;
 
 api BillingApi has routes(of: Billing) {
   httpStatus InvalidSignature -> 401
@@ -343,13 +343,16 @@ On node the entry exists for a routed handler. A handler whose result is an expe
 
 A deployable mounts an api's routes only if it `serves:` that api — hosting a context never mounts its routes on its own. Every route of an api carries the api's name as its OpenAPI tag, and declares exactly the error statuses its handler can answer: `400` and `415` where it reads a JSON body, `404` where its body loads a row, `403` where a `requires` gate guards it, `409` where it reads `If-Match`, refuses an operation in the wrong state or deletes a referenced row, `422` where it parses a request part or runs a command. A route that takes no parameter (`operation confirm()`) reads no body and accepts any request, whatever its content type.
 
-A deployable must host what it serves. Serving an api whose `routes(of: …)` subdomain has **none** of its contexts in the deployable's `contexts:`, or one of whose explicit routes targets a context the deployable does not host, is refused with **`loom.serves-context-unhosted`**: that surface would not be mounted. Hosting **some** of the subdomain's contexts is fine — one api can be split across deployables, each serving the hosted part:
+A deployable must host what it serves. Serving an api with a route to a context that is not in the deployable's `contexts:` is refused with **`loom.serves-context-unhosted`**, whether the route is written out or comes from `routes(of: …)`: it would not be mounted. So one api belongs to one deployable. A subdomain whose contexts run in two deployables is written as two subdomains, with an api each:
 
 ```ddd
-api OrdersApi has routes(of: Sales)      // Sales = { Ordering, Shipping }
-deployable ordersSvc { platform: node  contexts: [Ordering]  serves: OrdersApi  … }  // ok
-deployable shipSvc   { platform: node  contexts: [Shipping]  serves: OrdersApi  … }  // ok
-deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi  … }  // loom.serves-context-unhosted
+subdomain Sales    { context Ordering has handlers { … } }
+subdomain Delivery { context Shipping has handlers { … } }
+api OrdersApi   has routes(of: Sales)
+api ShippingApi has routes(of: Delivery)
+deployable ordersSvc { platform: node  contexts: [Ordering]  serves: OrdersApi    … }  // ok
+deployable shipSvc   { platform: node  contexts: [Shipping]  serves: ShippingApi  … }  // ok
+deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi    … }  // loom.serves-context-unhosted
 ```
 
 A ui renders a form only where the server it targets serves what the form reads: a `<X> id` field's picker lists X with `GET /<x>`, so a form over an unrouted list is `loom.ui-aggregate-unserved`.

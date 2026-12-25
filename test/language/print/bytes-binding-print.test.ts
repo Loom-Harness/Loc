@@ -12,7 +12,7 @@ const SRC = `system S {
   subdomain M {
     context C has handlers {
       command Hook { payload: bytes(max: 1024)  extra: bytes(16)?  signature: string }
-      commandHandler OnHook(cmd: Hook): string requires true extern;
+      commandHandler OnHook(cmd: Hook): string extern requires true;
     }
   }
   api A has routes(of: M) {

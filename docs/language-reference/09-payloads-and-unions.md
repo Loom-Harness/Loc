@@ -255,7 +255,7 @@ A domain `error` record is **HTTP-blind** — it carries no status code. The api
 |---|---|---|---|---|
 | `NotFound` | 404 | | `Forbidden` | 403 |
 | `ParseError` | 400 | | `ValidationError` / `DomainError` | 422 |
-| `TransportFailure` / `UnexpectedStatus` / `DeserializeError` | 502 | | `UniquenessConflict` / `ConcurrencyConflict` / `Disallowed` / `ReferencedInUse` | 409 |
+| `TransportFailure` / `UnexpectedStatus` / `DeserializeError` | 502 | | `UniquenessConflict` / `ConcurrencyConflict` / `Disallowed` / `Referenced` | 409 |
 | *(any other, user-declared)* | 500 → `loom.unmapped-error-status` | | | |
 
 The four 409 names are the **structural-conflict built-ins** the framework raises itself (a tripped `unique (…)`, an optimistic-lock miss, a `when` state gate, an FK `RESTRICT`); declaring an `error` with one of those names shadows the framework's status and warns (`loom.reserved-structural-error-name` — a warning, not an error; the model still generates).

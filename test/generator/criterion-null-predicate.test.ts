@@ -1,7 +1,7 @@
 // F-039 — `== null` / `!= null` in a criterion is a null TEST, not a comparison.
 //
-//     criterion OpenSteps()   of Step = answeredAt == null
-//     criterion ClosedSteps() of Step = answeredAt != null
+//     criterion OpenSteps()   of Stage = answeredAt == null
+//     criterion ClosedSteps() of Stage = answeredAt != null
 //
 // is the canonical "still open" / "already answered" filter.  The node backend
 // lowered it through the ordinary comparison arm — `eq(col, null)` /
@@ -27,15 +27,15 @@ const SOURCE = (platform: string) => `
   system NullFilter {
     subdomain S {
       context C has handlers {
-        aggregate Step has crud {
+        aggregate Stage has crud {
           label: string
           answeredAt: datetime?
           derived display: string = label
         }
-        criterion OpenSteps() of Step = answeredAt == null
-        criterion ClosedSteps() of Step = answeredAt != null
-        retrieval PendingSteps() of Step { where OpenSteps() sort: [label asc] }
-        retrieval DoneSteps() of Step { where ClosedSteps() sort: [label asc] }
+        criterion OpenSteps() of Stage = answeredAt == null
+        criterion ClosedSteps() of Stage = answeredAt != null
+        retrieval PendingSteps() of Stage { where OpenSteps() sort: [label asc] }
+        retrieval DoneSteps() of Stage { where ClosedSteps() sort: [label asc] }
       }
     }
     storage primary { type: postgres }
@@ -47,15 +47,15 @@ const SOURCE = (platform: string) => `
 describe("F-039 — a null test in a criterion", () => {
   it("node: emits drizzle `isNull` / `isNotNull`, never `eq(col, null)`", async () => {
     const files = await generateSystemFiles(withPlurals(SOURCE("node")));
-    const repo = files.get("api/c/step.repository.ts")!;
+    const repo = files.get("api/c/stage.repository.ts")!;
 
-    expect(repo).toContain("const openStepsCriterion = () => isNull(schema.steps.answeredAt);");
+    expect(repo).toContain("const openStepsCriterion = () => isNull(schema.stages.answeredAt);");
     expect(repo).toContain(
-      "const closedStepsCriterion = () => isNotNull(schema.steps.answeredAt);",
+      "const closedStepsCriterion = () => isNotNull(schema.stages.answeredAt);",
     );
     // The TS2769 / silent-empty-set spellings.
-    expect(repo).not.toContain("eq(schema.steps.answeredAt, null)");
-    expect(repo).not.toContain("ne(schema.steps.answeredAt, null)");
+    expect(repo).not.toContain("eq(schema.stages.answeredAt, null)");
+    expect(repo).not.toContain("ne(schema.stages.answeredAt, null)");
     // The operators have to be imported, or the fix trades one compile error
     // for another.
     expect(repo).toMatch(/import \{[^}]*\bisNull\b[^}]*\} from "drizzle-orm";/);
@@ -68,12 +68,12 @@ describe("F-039 — a null test in a criterion", () => {
       system Ord {
         subdomain S {
           context C has handlers {
-            aggregate Step is optimisticallyConcurrent, has crud {
+            aggregate Stage is optimisticallyConcurrent, has crud {
               label: string
               derived display: string = label
             }
-            criterion Named() of Step = label == "x"
-            retrieval NamedSteps() of Step { where Named() sort: [label asc] }
+            criterion Named() of Stage = label == "x"
+            retrieval NamedSteps() of Stage { where Named() sort: [label asc] }
           }
         }
         storage primary { type: postgres }
@@ -83,7 +83,7 @@ describe("F-039 — a null test in a criterion", () => {
       }
     `),
     );
-    const repo = files.get("api/c/step.repository.ts")!;
-    expect(repo).toContain('eq(schema.steps.label, "x")');
+    const repo = files.get("api/c/stage.repository.ts")!;
+    expect(repo).toContain('eq(schema.stages.label, "x")');
   });
 });

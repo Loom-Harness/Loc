@@ -860,7 +860,7 @@ export function renderApiExceptionAdvice(
    *  when any of them can fire: gating it on `hasUniqueKeys` alone left a
    *  reference-carrying, unique-free project answering 500 on a
    *  still-referenced delete, where the other four backends — and this project's
-   *  own OpenAPI declaration — say `ReferencedInUse`. */
+   *  own OpenAPI declaration — say `Referenced`. */
   hasReferencedDelete = false,
   /** True when a write here can name a reference row that does not exist (a
    *  cross-aggregate `X id` on the aggregate or on a contained part).  The

@@ -31,7 +31,7 @@ const model = (projection: string, members: string) => `system S {
         ${members}
       }
       event Hired { who: Emp id  start: int ${MASK} }
-      projection Board keyed by who {
+      projection Overview keyed by who {
         who: Emp id
         start: int ${MASK}
         on(h: Hired) { start := h.start }
@@ -93,7 +93,7 @@ describe("the `from` source", () => {
     ["its own field beside a join of itself", from("e.pay", "int", "join Emp as m on e.mentor")],
     [
       "a folded projection's masked column",
-      "projection R { a: int  from Board as b  select a = b.start }",
+      "projection R { a: int  from Overview as b  select a = b.start }",
     ],
   ])("nulls a `select` of %s", async (_, projection) => {
     expect(await row(projection)).toEqual(NULLED);
@@ -101,7 +101,10 @@ describe("the `from` source", () => {
 
   it.each([
     ["an unmasked field", from("e.name", "string")],
-    ["a folded projection's key", "projection R { a: Emp id  from Board as b  select a = b.who }"],
+    [
+      "a folded projection's key",
+      "projection R { a: Emp id  from Overview as b  select a = b.who }",
+    ],
   ])("answers %s to everyone", async (_, projection) => {
     expect(await row(projection)).toEqual(CLEAR);
   });

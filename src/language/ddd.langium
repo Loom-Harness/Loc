@@ -1164,7 +1164,7 @@ ContextMember returns ContextMember:
 // handler).  Layering contracts (queryHandler must not save; a
 // commandHandler may touch only one aggregate) are enforced by the IR
 // validator, not the grammar.
-// An `extern` handler (`commandHandler H(c: C): R requires g extern;`) declares
+// An `extern` handler (`commandHandler H(c: C): R extern requires g;`) declares
 // the signature (params, header gates, return contract) but hands the implementation to a
 // scaffold-once, user-owned impl file the generated dispatch calls (one
 // external-service call around one aggregate).  `'{' … '}' | ';'` is the discriminator (distinct tokens — the
@@ -1175,12 +1175,12 @@ ContextMember returns ContextMember:
 CommandHandler:
     CallableLeadModifiers 'commandHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         (':' returnType=TypeRef)? ('isolation' '(' isolation=IsolationLevel ')')?
-        CallableGates CallableSigModifiers
+        CallableSigModifiers CallableGates
         ( '{' body+=Statement* '}' | ';' );
 
 QueryHandler:
     CallableLeadModifiers 'queryHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
-        ':' returnType=TypeRef CallableGates CallableSigModifiers
+        ':' returnType=TypeRef CallableSigModifiers CallableGates
         ( '{' body+=Statement* '}' | ';' );
 
 EnumDecl:
