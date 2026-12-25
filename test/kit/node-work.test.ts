@@ -324,11 +324,8 @@ describe("a write apart", () => {
 });
 
 describe("several databases", () => {
-  const two = (log: string[]) =>
-    new Map([
-      ["shop", fake(log, "shop ")],
-      ["ledger", fake(log, "ledger ")],
-    ]);
+  const two = (log: string[]) => (name: string) =>
+    ["shop", "ledger"].includes(name) ? fake(log, `${name} `) : undefined;
 
   it("commit each by itself", async () => {
     const log: string[] = [];
@@ -422,10 +419,15 @@ describe("the work of code without an entry", () => {
 
   it("is on a database by name, in an app with several", async () => {
     const log: string[] = [];
-    const stores = (name: string) => fake(log, `${name} `);
-    const work = unboundedWork(fake(log), () => ann, quiet, stores).on("shop");
-    await work.transaction((work) => sql(work, "order"));
-    expect(log).toEqual(["shop 1:begin", "shop 1:order", "shop 1:commit"]);
+    const own = (name: string) => fake(log, `${name} `);
+    const connection = (name: string) => fake(log, `${name} beside `);
+    const work = unboundedWork(fake(log), () => ann, quiet, { own, connection }).on("shop");
+    await work.transaction(async (work) => {
+      // A store of the body says its database again, and is in the transaction.
+      await sql(work.on("shop"), "order");
+      await sql(work.on("ledger"), "bill");
+    });
+    expect(log).toEqual(["shop 1:begin", "shop 1:order", "ledger beside 0:bill", "shop 1:commit"]);
     expect(() => open([]).on("shop")).toThrow("no database 'shop'");
   });
 

@@ -46,7 +46,7 @@ import {
 } from "../../../util/test-reset.js";
 import { TOOLCHAIN_VERSION } from "../../../util/toolchain-version.js";
 import { ref } from "../../_imports/symbol.js";
-import { jsGlobal, tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
 import { baseRoutesImport, baseRoutesMount } from "../base-reader-builder.js";
@@ -917,7 +917,7 @@ export function renderHttpIndex(
         ? [
             "  // One `work` for the request: its caller, the connection, and where its events go.",
             '  app.use("*", (c, next) =>',
-            `    ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(${options.severalDatabases ? `new ${jsGlobal("Map")}(${T.DATABASES}.map(({ name }) => [name, ${T.onDatabase}(name, db)]))` : "db"}, ${T.requestCaller}(c), ${T.deliveryOf}(events), (work) => {`,
+            `    ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(${options.severalDatabases ? `(name) => ${T.onDatabase}(name as never, db)` : "db"}, ${T.requestCaller}(c), ${T.deliveryOf}(events), (work) => {`,
             `      ${T.holdWork}(c, work);`,
             "      return next();",
             "    }),",

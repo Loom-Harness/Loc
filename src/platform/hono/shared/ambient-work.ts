@@ -89,7 +89,7 @@ function renderAmbientWork(plan: WorkPlan): string {
     "  db: H,",
     "  events: Dispatcher<E>,",
     `): Work<${caller}> {`,
-    `  return unboundedWork(db, ${plan.signIn ? "ambientCaller" : "anonymousScope"}, deliveryOf(events)${plan.several ? `, (name) => ${T.onDatabase}(name as never, db)` : ""});`,
+    `  return unboundedWork(db, ${plan.signIn ? "ambientCaller" : "anonymousScope"}, deliveryOf(events)${plan.several ? `, {\n    own: (name) => ${T.onDatabase}(name as never, db),\n    connection: (name) => ${T.databaseHandle}(name as never),\n  }` : ""});`,
     "}",
     "",
     "/** The way back: a dispatcher for code that still takes one, which raises each event",

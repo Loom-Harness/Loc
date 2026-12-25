@@ -45,7 +45,7 @@ export interface Delivery {
 }
 
 /** The connection of each database, by name.  An app with one passes it alone. */
-export type Connections = Db | ReadonlyMap<string, Db>;
+export type Connections = Db | ((name: string) => Db | undefined);
 
 /** What the stores opened within one entry, or one transaction, share. */
 interface Unit {
@@ -232,7 +232,7 @@ class Work<out Caller> extends Handed<Caller> {
   on(name: string): Work<Caller> {
     const within = this.#unit;
     if (within.database === name) return this;
-    const db = this.#connections instanceof Map ? this.#connections.get(name) : undefined;
+    const db = typeof this.#connections === "function" ? this.#connections(name) : undefined;
     if (db === undefined) throw new Error(`no database '${name}'`);
     let there = within.others.get(name);
     if (there === undefined) within.others.set(name, (there = unit(name, undefined, within)));
@@ -259,9 +259,9 @@ class Work<out Caller> extends Handed<Caller> {
     const within = this.#unit;
     const { database } = within;
     const db =
-      this.#connections instanceof Map
-        ? this.#connections.get(database ?? "")
-        : (this.#connections as Db);
+      typeof this.#connections === "function"
+        ? this.#connections(database ?? "")
+        : this.#connections;
     const write = async (): Promise<void> => {
       const own = unit(database);
       try {
@@ -293,7 +293,7 @@ export async function withWork<Caller, T>(
   body: (work: Work<Caller>) => Promise<T>,
 ): Promise<T> {
   const within = unit(undefined);
-  const db = connections instanceof Map ? undefined : (connections as Db);
+  const db = typeof connections === "function" ? undefined : connections;
   try {
     return await body(new Work(connections, db, caller, delivery, within));
   } finally {
@@ -338,13 +338,20 @@ function begin<T>(db: Db, level: string | undefined, body: (tx: Db) => Promise<T
  *  use.  `db` may already be an open transaction, which this cannot see, so nothing is
  *  written apart from here. */
 export function unboundedWork<Caller>(
-  connections: Connections,
+  db: Db,
   caller: () => Caller,
   delivery: Delivery,
-  /** The handle of a database by name, in an app with several. */
-  own?: (name: string) => Db,
+  several?: Several,
 ): Work<Caller> {
-  return new Unbounded(connections, caller, delivery, own);
+  return new Unbounded({ db, name: undefined }, caller, delivery, several);
+}
+
+/** The databases of an app with several. */
+interface Several {
+  /** The handle a body of database `name` runs on: `db`, when it is that one's. */
+  readonly own: (name: string) => Db;
+  /** The connection of database `name`, whatever is open here. */
+  readonly connection: (name: string) => Db;
 }
 
 class Unbounded<out Caller> extends Work<Caller> {
@@ -353,19 +360,22 @@ class Unbounded<out Caller> extends Work<Caller> {
   readonly #on: (name: string) => Work<Caller>;
 
   constructor(
-    connections: Connections,
+    at: { readonly db: Db; readonly name: string | undefined },
     caller: () => Caller,
     delivery: Delivery,
-    own?: (name: string) => Db,
+    several?: Several,
   ) {
-    const db = connections instanceof Map ? undefined : (connections as Db);
-    super(connections, db, undefined as Caller, delivery, unit(undefined));
+    const connections = several?.connection ?? at.db;
+    super(connections, at.db, undefined as Caller, delivery, unit(at.name));
     this.#caller = caller;
-    this.#open = (caller) => new Work(connections, db, caller, delivery, unit(undefined));
-    this.#on = (name) =>
-      own === undefined
-        ? this.#open(caller()).on(name)
-        : new Unbounded(own(name), caller, delivery, own);
+    this.#open = (caller) => new Work(connections, at.db, caller, delivery, unit(at.name));
+    this.#on = (name) => {
+      if (name === at.name) return this;
+      if (several === undefined) return this.#open(caller()).on(name);
+      // Beside a body of one database, another's is its connection.
+      const db = at.name === undefined ? several.own(name) : several.connection(name);
+      return new Unbounded({ db, name }, caller, delivery, several);
+    };
     Object.defineProperty(this, "caller", { get: caller });
   }
 
