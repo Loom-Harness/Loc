@@ -4,16 +4,14 @@
 import { eventHiddenFields, eventPayloadMasks } from "../../../ir/plan/mask-points.js";
 import type { EventIR } from "../../../ir/types/loom-ir.js";
 import { renderTsExpr } from "../render-expr.js";
-import { TT } from "../ts-symbols.js";
+import { T, TT } from "../ts-symbols.js";
 
 /** The function (`(v) => …`, as source) that turns the driver's value of a
  *  stored event into the value a caller reads.  `events` are the events the
  *  row's context declares.  It drops `keys` (the runtime's own) and the fields
  *  no read discloses (`eventHiddenFields`), and redacts each `mask unless` field of the event the object names in
  *  its `type`, unless the caller passes the field's predicate
- *  (`eventPayloadMasks`).  A read with no caller redacts every masked field.
- *  With masks it calls `requireCurrentUser`, which the module it lands in
- *  imports. */
+ *  (`eventPayloadMasks`).  A read with no caller redacts every masked field. */
 export function storedEventReader(keys: readonly string[], events: readonly EventIR[]): string {
   const del = (k: string): string => `delete c[${JSON.stringify(k)}];`;
   const drop = [
@@ -31,7 +29,7 @@ export function storedEventReader(keys: readonly string[], events: readonly Even
   });
   const redact =
     arms.length > 0
-      ? `let currentUser: ${TT.User} | null = null; try { currentUser = requireCurrentUser(); } catch { currentUser = null; } ${arms.join(" else ")} `
+      ? `let currentUser: ${TT.User} | null = null; try { currentUser = ${T.requireCurrentUser}(); } catch { currentUser = null; } ${arms.join(" else ")} `
       : "";
   return `(v) => { const o = typeof v === "string" ? JSON.parse(v) : v; if (o === null || typeof o !== "object" || Array.isArray(o)) return o; const c = { ...(o as Record<string, unknown>) }; ${drop} ${redact}return c; }`;
 }
