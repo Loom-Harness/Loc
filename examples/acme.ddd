@@ -132,7 +132,7 @@ system Acme {
               create(customerId: string, productId: Products.Product id, quantity: int) {
                 precondition quantityMustBePositive: quantity > 0
                   let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
-                  send AddLineOrder { id: order, productId: productId, qty: quantity }
+                  send AddLine { id: order, productId: productId, qty: quantity }
               }
             }
         }

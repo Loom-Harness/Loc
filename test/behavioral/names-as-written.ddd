@@ -28,7 +28,7 @@ system NamesAsWritten {
       }
       workflow restock {
         create(box: Box id, position: int) {
-          send AddSlotBox { id: box, position: position }
+          send AddSlot { id: box, position: position }
         }
       }
     }
