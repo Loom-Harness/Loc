@@ -59,7 +59,7 @@
     "explicitHandler POST /api/members/{id}/revoke": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
-    "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "explicitHandler GET /api/projections/my_org": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity"
   },
   "typing": {

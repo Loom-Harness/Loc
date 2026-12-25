@@ -1994,7 +1994,7 @@ system S {
   deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
   deployable w { platform: web, design: shadcn, targets: d, ui: W { A: d }, port: 4001 }
   test e2e "t" against w {
-    let o = ui.orders.create({ code: "W-1" })
+    let o = ui.orders.create()
   }
 }`),
 

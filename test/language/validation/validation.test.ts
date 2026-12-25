@@ -80,7 +80,7 @@ language Domain { term A { plural: As } }
       system S {
         subdomain M {
           context C has handlers {
-            aggregate Account is optimisticallyConcurrent {
+            aggregate Account is optimisticallyConcurrent, has crud {
               balance: int
               invariant balance >= 0
               derived display: string = "acct"

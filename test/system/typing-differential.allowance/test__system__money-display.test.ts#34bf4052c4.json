@@ -1,3 +1,0 @@
-{
-  "test/system/money-display.test.ts#34bf4052c4 :: ir-differs": {"n": 5, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

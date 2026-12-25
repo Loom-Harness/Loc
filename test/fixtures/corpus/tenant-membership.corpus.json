@@ -55,7 +55,7 @@
     "operation POST /api/members/{id}/rename": "sharedTenancyIdentity",
     "getById GET /api/members/{id}": "maskIsNotAStatus",
     "find GET /api/members": "maskIsNotAStatus",
-    "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "explicitHandler GET /api/projections/my_org": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity",
     "history GET /api/members/{id}/history": "maskIsNotAStatus",
     "explicitHandler GET /api/members/{id}/history": "sharedTenancyIdentity",

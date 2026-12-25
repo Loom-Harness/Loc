@@ -256,9 +256,7 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
       deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
-      ui Web has scaffold(subdomains: [D]) { }
-      deployable w { platform: web targets: d ui: Web port: 3000 design: shadcn }
-      test e2e "addressable" against w {
+      test e2e "addressable" against d {
         let c = ui.claims.create({ title: "x" })
         ui.claims.update(c, { title: "y" })
         expect(ui.claims.getById(c).title).toBe("y")

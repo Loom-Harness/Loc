@@ -75,7 +75,7 @@
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity",
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
-    "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity"
+    "explicitHandler GET /api/projections/my_org": "sharedTenancyIdentity"
   },
   "typing": {
     "ir-differs": {
