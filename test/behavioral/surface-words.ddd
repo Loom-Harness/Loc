@@ -1,7 +1,7 @@
 // The words no other booted fixture writes, each used for what it does: the PUT
 // and PATCH verbs of a route, `urlStyle: literal`, a `token` field, a capability
 // that points at its own host (`Self id`), and an aggregate whose plural is a
-// word the api reads after a dot (`api.requires`).
+// keyword (`listRequires`).
 system SurfaceWords {
   capability nested { parent: Self id? }
   subdomain Work {
