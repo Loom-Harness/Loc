@@ -1,5 +1,7 @@
 # D-TENANCY-SCOPE — the per-aggregate tenancy axis is two values
 
+**Reference:** [ch 17 § Tenancy — `tenancy using <Registry>`](../language-reference/17-auth.md#tenancy--tenancy-using-registry)
+
 **Status:** PINNED.
 
 **Problem.** Earlier drafts of `multi-tenancy-design-note.md` had a three-value

@@ -126,7 +126,6 @@ export function generateMockProject(args: {
       false,
       aggregateRouteTypes(contexts),
       false,
-      false,
       true,
     ),
   );

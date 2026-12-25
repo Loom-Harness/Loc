@@ -16,6 +16,7 @@
 // ---------------------------------------------------------------------------
 
 import type { BoundedContextIR, TypeIR, UserIR, WorkflowIR } from "../types/loom-ir.js";
+import { loweredProjection } from "../types/lowered.js";
 
 /** Every `TypeIR` position in a workflow that can name a foreign aggregate id:
  *  persisted correlation/saga STATE, plus the STARTER PARAMS a command or
@@ -96,7 +97,7 @@ export function hostedContextIdTypeSources(contexts: readonly BoundedContextIR[]
     }
     out.push(...workflowIdTypeSources(c.workflows));
     for (const p of c.projections) {
-      params(p.params);
+      params(loweredProjection(p).params);
       params(p.stateFields);
     }
     for (const h of [...(c.commandHandlers ?? []), ...(c.queryHandlers ?? [])]) {

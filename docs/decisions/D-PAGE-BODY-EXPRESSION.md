@@ -1,5 +1,7 @@
 # D-PAGE-BODY-EXPRESSION — a page body is an expression tree; the statement `if` stays refused on every frontend
 
+**Reference:** [ch 06 § `if` — the boolean branch](../language-reference/06-behavior-and-statements.md#if--the-boolean-branch)
+
 **Status:** applied — the proposed default took effect 2026-09-16 (merged to `main` 2026-09-14 in #2933; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 Raised by wave C2 packet 2f, which was asked to give
 `loom.if-stmt-page-body-unsupported` a mission id or a D-tag.

@@ -290,7 +290,7 @@ The handler must return a declared `response` or `payload` record; a mismatch is
 responses: { 200: { description: "OK", headers: z.object({ "Content-Disposition": z.string() }), content: { "text/csv": { schema: z.string() } } } },
 // …
 const result = await dispatchExportOrders(db, events, q);
-return replyWith(c, result as unknown as Record<string, unknown>, 200, { raw: { field: "content", mediaType: "text/csv", bytes: false }, headers: [], attachment: "name" }) as never;
+return answerReplyBody(c, result, 200, { field: "content", mediaType: "text/csv", bytes: false, headers: [], attachment: "name" });
 ```
 ::: end
 
@@ -319,7 +319,7 @@ A Location is allowed when it is a same-origin path (`/landing/abc`, never `//ho
 // <api>/routes.ts
 responses: { 302: { description: "Found", headers: z.object({ "Location": z.string() }) } },
 // …
-return replyWith(c, result as unknown as Record<string, unknown>, 302, { headers: [["url", "location"]], redirect: { origins: ["https://shop.example"] } }) as never;
+return answerReplyRedirect(c, result, 302, { origins: ["https://shop.example"], headers: [["url", "location"]] });
 ```
 ::: end
 
@@ -386,6 +386,35 @@ On `platform: node`, every command a deployable with a database serves is dedupe
 A request without the header runs as usual. A 5xx answer releases the key, so a retry runs again. Keys are kept at least 24 hours. A running request renews its hold on the key; if its process dies, a retry takes the key over after 30 seconds. A request at `repeatable read` or `serializable` does not renew: one that runs longer than 30 seconds can lose the key to a retry; it is then rolled back, so the change is made once.
 
 On `platform: node` a keyed request and its stored answer commit together: the request runs in one transaction that also writes the answer, so a process that dies leaves both, or neither, and a retry runs once. The transaction runs at the isolation level the handler or workflow declares, and the events the request raised in process go out after the commit. A commit refused at `serializable` or `repeatable read` answers 500 and releases the key, so a retry with the same key runs again. On a deployable that keeps state in several databases, this covers the writes to the database that holds the keys. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
+
+### Request refusals
+
+A request with defects at two stages answers the earlier one. The body is `application/problem+json` with a stable `code`; an api's `httpStatus` mapping retargets the statuses that come from a stdlib error.
+
+| Stage | Refusal | Status | `title` | `errors[]` |
+| --- | --- | --- | --- | --- |
+| transport | no such route / wrong verb | 404 / 405 | reason phrase | — |
+| transport | not `application/json` | 415 | Unsupported Media Type | — |
+| transport | malformed JSON, malformed `If-Match` | 400 | Bad Request | — |
+| schema | a field of the wrong type, out of range, missing, or breaking a request-only rule | 422 | Validation failed | one per field |
+| authorize | no credentials / `requires` | 401 / 403 | Unauthorized / Forbidden | — |
+| load | row absent or outside the read scope | 404 | Not Found | — |
+| state gate | `when` | 409 | Disallowed | — |
+| domain | `precondition`, `invariant`, value object | 422 | Unprocessable Entity | the named rule |
+| persist | stale version, unique key | 409 | Conflict | — |
+| persist | dangling `X id` | 422 | Unprocessable Entity | — |
+
+A missing required field reads `"<field> is required"`, and a malformed `X id` inside well-formed JSON is a 422 at its pointer with `Expected UUID.`. A numeric field accepts only a JSON number and a `money` field only a string.
+
+```ddd
+operation resize(n: int) { precondition n > 0 }
+```
+
+```text
+POST /api/orders/{id}/resize  {"n": "2"}
+{ "title": "Validation failed", "status": 422, "detail": "One or more fields are invalid.",
+  "errors": [{ "pointer": "/n", … }] }
+```
 
 ## `storage`
 
@@ -678,6 +707,12 @@ channelSource lifecycleBus { for: Lifecycle, use: bus }
 | `broadcast` / `log` | kafka | kafka |
 | `queue` / `ephemeral` | redis, rabbitmq | rabbitmq |
 | `queue` / `work` | rabbitmq, kafka | rabbitmq, kafka |
+
+On kafka, a consumer group that is new starts at the **earliest** offset on a work queue (`delivery: queue` or `retention: work`), so nothing published before its first join is lost, and at the **latest** offset on a `retention: log` channel. A group with committed offsets resumes from them.
+
+```ts
+// node — the kafkajs subscription takes `fromBeginning: true` for the work-queue binding
+```
 
 Three codes gate a binding, in order: a storage that is no transport at all is `loom.channelsource-transport-invalid`; a transport that can't realise the profile is `loom.channelsource-incompatible`; a combination the matrix allows but **no shipped driver realises** (e.g. `queue`/`ephemeral` on redis) is `loom.channelsource-not-yet-shipped` — without that gate the generator would silently fall back to in-process dispatch and quietly break the delivery guarantee.
 

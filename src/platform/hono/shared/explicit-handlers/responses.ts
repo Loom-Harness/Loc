@@ -286,22 +286,36 @@ export function routedProblemResponseLines(
   });
 }
 
-/** The `replyWith` spec of a reply plan, as a literal. */
-export function replySpecLiteral(
+/** The kit's reply writer of a plan (`platform/reply.ts`), and what it is told, as a
+ *  literal.  `redirect`: the origins a Location may name, on a redirect. */
+export interface ReplyWriter {
+  readonly fn: "answerReply" | "answerReplyBody" | "answerReplyRedirect";
+  readonly spec: string;
+}
+
+export function replyWriter(
   plan: RouteReplyPlan,
   redirect: readonly string[] | undefined,
-): string {
-  const parts: string[] = [];
-  if (plan.rawBody)
-    parts.push(
-      `raw: { field: ${JSON.stringify(plan.rawBody.field)}, mediaType: ${JSON.stringify(plan.rawBody.mediaType)}, bytes: ${plan.rawBody.bytes} }`,
-    );
-  parts.push(
+): ReplyWriter {
+  const laid = [
     `headers: [${plan.headers.map((hd) => `[${JSON.stringify(hd.field)}, ${JSON.stringify(hd.header.toLowerCase())}]`).join(", ")}]`,
-  );
-  if (plan.attachment) parts.push(`attachment: ${JSON.stringify(plan.attachment)}`);
-  if (redirect) parts.push(`redirect: { origins: ${JSON.stringify(redirect)} }`);
-  return `{ ${parts.join(", ")} }`;
+    ...(plan.attachment ? [`attachment: ${JSON.stringify(plan.attachment)}`] : []),
+  ];
+  const spec = (own: readonly string[]): string => `{ ${[...own, ...laid].join(", ")} }`;
+  if (redirect)
+    return { fn: "answerReplyRedirect", spec: spec([`origins: ${JSON.stringify(redirect)}`]) };
+  if (plan.rawBody) {
+    const { field, mediaType, bytes } = plan.rawBody;
+    return {
+      fn: "answerReplyBody",
+      spec: spec([
+        `field: ${JSON.stringify(field)}`,
+        `mediaType: ${JSON.stringify(mediaType)}`,
+        `bytes: ${bytes}`,
+      ]),
+    };
+  }
+  return { fn: "answerReply", spec: spec([]) };
 }
 
 /** The success response a reply plan declares: the raw body's media type, or

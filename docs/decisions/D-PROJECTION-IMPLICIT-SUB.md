@@ -1,5 +1,7 @@
 # D-PROJECTION-IMPLICIT-SUB — an `on(Event)` handler subscribes in-process whether or not a channel carries the event
 
+**Reference:** [ch 10 § Folded — `keyed by` + `on(e: Event)`](../language-reference/10-repositories-and-queries.md#folded--keyed-by--one-event), [ch 13 § `on(e: Event)` — the event reactor](../language-reference/13-workflows.md#one-event--the-event-reactor)
+
 **Status:** PINNED — **APPLIED** (2026-09-14, wave C2 packet 2f).
 
 **Question.** Does a `projection … { on(e: E) { … } }` whose `E` is carried by no

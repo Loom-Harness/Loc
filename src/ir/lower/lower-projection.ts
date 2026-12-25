@@ -44,13 +44,13 @@ import type {
   FieldIR,
   ProjectionAggregateIR,
   ProjectionAggregateOp,
-  ProjectionIR,
   ProjectionJoinIR,
   ProjectionOnIR,
   ProjectionQueryIR,
   StmtIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import type { LoweredProjectionIR, LoweredProjectionOnIR } from "../types/lowered.js";
 import { joinRefPath, mapVarForPath } from "./id-follow.js";
 import { resolveBypass } from "./lower-capabilities.js";
 import { criterionRefOf, lowerExpr, passType } from "./lower-expr.js";
@@ -70,7 +70,7 @@ import { originFor } from "./origin.js";
  *  The env arrives at context scope; `inProjection` binds `this` to the row so
  *  bare state-field names (`status := Shipped`, or a hybrid `join … on customer`)
  *  resolve as `this`-props. */
-export function lowerProjection(p: Projection, env: Env): ProjectionIR {
+export function lowerProjection(p: Projection, env: Env): LoweredProjectionIR {
   const projEnv = inProjection(env, p);
   const stateFields: FieldIR[] = p.members.filter(isProperty).map((m) => lowerField(m, projEnv));
   const handlers: ProjectionOnIR[] = [];
@@ -331,12 +331,13 @@ function lowerProjectionOn(o: ProjectionOn, projEnv: Env): ProjectionOnIR {
     statements.push(result.stmt);
     bodyEnv = result.envAfter;
   }
-  return {
+  const built: LoweredProjectionOnIR = {
     event: eventName,
     param: o.param,
     ...(correlation ? { correlation } : {}),
     statements,
   };
+  return built;
 }
 
 // `ProjectionMember = ProjectionOn | Property`; the generated `isProjectionOn`

@@ -765,7 +765,7 @@ function emitProjectionRoutes(
     const base = `${API_BASE_PATH}/projections/${slug}`;
     // List.
     const listAt = out.length;
-    out.push(`  app.openapi(`);
+    out.push(`  ${TS.serve}(app,`);
     out.push(`    createRoute({`);
     out.push(`      method: "get",`);
     out.push(`      path: "/${slug}",`);
@@ -800,7 +800,7 @@ function emitProjectionRoutes(
     if (!servesDerivedRoute(ctx, "get", base)) out.splice(listAt);
     // By key.
     const byKeyAt = out.length;
-    out.push(`  app.openapi(`);
+    out.push(`  ${TS.serve}(app,`);
     out.push(`    createRoute({`);
     out.push(`      method: "get",`);
     out.push(`      path: "/${slug}/{key}",`);

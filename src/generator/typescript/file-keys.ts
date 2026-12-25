@@ -2,7 +2,7 @@
 // (`src/ir/plan/file-columns.ts`), and the first line of the save that asks the
 // file store whether the writer may take a new key (`host/files.store.ts`).
 
-import { type FilePath, filePaths } from "../../ir/plan/file-columns.js";
+import { type FilePath, filePaths, raisedFilePaths } from "../../ir/plan/file-columns.js";
 import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { T } from "./ts-symbols.js";
@@ -22,17 +22,23 @@ export const FILE_KEY_DIGEST_TS: readonly string[] = [
   '  createHash("sha256").update(`${uuid}\\0${id}`).digest("hex").slice(0, 32);',
 ];
 
-/** The first statement of the `save` of an aggregate holding a `File`: a key the
- *  stored row does not hold must be one the writer may read, and the file's address,
- *  type and size are written into the row from the server's own record.  It runs
- *  before anything is written or any event is pulled. */
+/** The first statement of the `save` of an aggregate that holds a `File` or sends
+ *  one on in an event: a key the stored row does not hold must be one the writer
+ *  may read, and the file's address, type and size are written into the row and the
+ *  event from the server's own record.  It runs before anything is written or any
+ *  event is pulled. */
 export function attachCheckLines(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
 ): string[] {
   const paths = filePaths(agg, ctx);
-  if (paths.length === 0) return [];
-  const admit = `${T.admitFiles}(${JSON.stringify(rowPaths(paths))}, aggregate, () => this.findById(aggregate.id), db, ${T.NoopDomainEventDispatcher})`;
+  const raised = Object.entries(raisedFilePaths(agg, ctx));
+  if (paths.length === 0 && raised.length === 0) return [];
+  const sent =
+    raised.length === 0
+      ? ""
+      : `, ${JSON.stringify(Object.fromEntries(raised.map(([event, p]) => [event, memberNames(p)])))}`;
+  const admit = `${T.admitFiles}(${JSON.stringify(rowPaths(paths))}, aggregate, () => this.findById(aggregate.id), db, ${T.NoopDomainEventDispatcher}${sent})`;
   // The check only reads, so it raises nothing.
   return [`    await this.work.run((db) => ${admit});`];
 }

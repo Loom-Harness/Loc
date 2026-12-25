@@ -1,5 +1,7 @@
 # D-ONE-SCHEMA — every backend maps the one schema the shared migrations derive
 
+**Reference:** [ch 03 § `valueObject`](../language-reference/03-domain-modeling.md#valueobject)
+
 **Status:** PINNED.
 
 **Problem.** Deployables bound to one postgres `storage` share its database,
