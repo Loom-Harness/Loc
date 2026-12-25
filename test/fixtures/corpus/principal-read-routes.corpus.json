@@ -10,7 +10,7 @@
       "why": "the `retrieval OpenMine` row: the pass leaves one name of its principal-reading `where` unresolved, lowering resolves it"
     }
   },
-  "note": "The route and the repository method decide the principal from the same facts (`src/ir/plan/read-principal.ts`): the method takes `currentUser` when its `where` reads it, and the route also binds it when a run argument, a gate or a `select` does.",
+  "note": "The route and the repository method decide the principal from the same facts (`src/ir/plan/read-signature.ts`): the method takes `currentUser` when its `where` reads it, and the route also binds it when a run argument, a gate or a `select` does.",
   "apiCaller": {
     "uncalled": {
       "route:GET /api/jobs/{id}": "getById",
