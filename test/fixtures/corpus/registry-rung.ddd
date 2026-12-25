@@ -70,62 +70,62 @@ system RegistryRung {
 
   test e2e "support reads every tenant's registry row; a clerk reads none" against d {
     as { id: "root", tenantId: "acme", role: "admin", permissions: [] }
-    let acme = api.orgs.create({ name: "Acme" })
-    let globex = api.orgs.create({ name: "Globex" })
-    expect(api.orgs.all().total).toBe(0)
-    expect(api.orgs.getById(globex)).toThrow(404)
+    let acme = SalesApi.createOrg(name: "Acme")
+    let globex = SalesApi.createOrg(name: "Globex")
+    expect(SalesApi.listOrgs().total).toBe(0)
+    expect(SalesApi.getOrgById(id: globex.id)).toThrow(404)
 
     as { id: "sam", tenantId: "acme", role: "support", permissions: ["ops.manage"] }
-    expect(api.orgs.all().total).toBe(2)
-    expect(api.orgs.getById(globex).name).toBe("Globex")
+    expect(SalesApi.listOrgs().total).toBe(2)
+    expect(SalesApi.getOrgById(id: globex.id).name).toBe("Globex")
 
     // The write rung: support renames another tenant's row; a clerk cannot.
-    api.orgs.update(acme, { name: "Acme Ltd" })
-    expect(api.orgs.getById(acme).name).toBe("Acme Ltd")
+    SalesApi.updateOrg(id: acme.id, name: "Acme Ltd")
+    expect(SalesApi.getOrgById(id: acme.id).name).toBe("Acme Ltd")
     as { id: "cleo", tenantId: "acme", role: "clerk", permissions: [] }
-    expect(api.orgs.update(acme, { name: "Hijack" })).toThrow(403)
+    expect(SalesApi.updateOrg(id: acme.id, name: "Hijack")).toThrow(403)
     // A support caller reads every tenant's registry row through the rung, not
     // the permission: without the role the rung admits nothing.
     as { id: "pat", tenantId: "acme", role: "clerk", permissions: ["ops.manage"] }
-    expect(api.orgs.all().total).toBe(0)
+    expect(SalesApi.listOrgs().total).toBe(0)
     // The rung also asks for a permission: it opens the reads, not the write.
     as { id: "tess", tenantId: "acme", role: "clerk", permissions: ["ops.tenantsRead"] }
-    expect(api.orgs.all().total).toBe(2)
-    expect(api.orgs.getById(globex).name).toBe("Globex")
-    expect(api.orgs.update(acme, { name: "Hijack" })).toThrow(403)
+    expect(SalesApi.listOrgs().total).toBe(2)
+    expect(SalesApi.getOrgById(id: globex.id).name).toBe("Globex")
+    expect(SalesApi.updateOrg(id: acme.id, name: "Hijack")).toThrow(403)
 
     // The access records are the agent's to read: support is refused.
-    expect(api.directory.accesses()).toThrow(403)
+    expect(SalesApi.accesses()).toThrow(403)
     as { id: "ada", tenantId: "acme", role: "agent", permissions: [] }
-    expect(api.directory.accesses().total).toBe(0)
+    expect(SalesApi.accesses().total).toBe(0)
   }
 
   test e2e "every tenant's customers are read in code, behind the permission" against d {
     as { id: "alice", tenantId: "acme", role: "clerk", permissions: [] }
-    let a1 = api.customers.create({ name: "Ann" })
+    let a1 = SalesApi.createCustomer(name: "Ann")
     as { id: "bob", tenantId: "globex", role: "clerk", permissions: [] }
-    let g1 = api.customers.create({ name: "Gus" })
+    let g1 = SalesApi.createCustomer(name: "Gus")
 
     // Each clerk reads only its own tenant's customers, and not the handler.
-    expect(api.customers.all().total).toBe(1)
-    expect(api.customers.getById(a1)).toThrow(404)
-    expect(api.sales.everyOrgCustomers()).toThrow(403)
+    expect(SalesApi.listCustomers().total).toBe(1)
+    expect(SalesApi.getCustomerById(id: a1.id)).toThrow(404)
+    expect(SalesApi.everyOrgCustomers()).toThrow(403)
 
     // Support reads every tenant's customers through the handler only: the
     // scaffolded reads keep the floor.
     as { id: "sam", tenantId: "acme", role: "support", permissions: ["ops.manage"] }
-    expect(api.sales.everyOrgCustomers().length).toBe(2)
-    expect(api.customers.all().total).toBe(1)
-    expect(api.customers.getById(g1)).toThrow(404)
+    expect(SalesApi.everyOrgCustomers().length).toBe(2)
+    expect(SalesApi.listCustomers().total).toBe(1)
+    expect(SalesApi.getCustomerById(id: g1.id)).toThrow(404)
 
     // Writes keep the floor for support too: only the owning tenant changes a row.
-    expect(api.customers.update(g1, { name: "Gail" })).toThrow(404)
-    expect(api.customers.destroy(g1)).toThrow(404)
+    expect(SalesApi.updateCustomer(id: g1.id, name: "Gail")).toThrow(404)
+    expect(SalesApi.destroyCustomer(id: g1.id)).toThrow(404)
     as { id: "bob", tenantId: "globex", role: "clerk", permissions: [] }
-    api.customers.update(g1, { name: "Gail" })
-    expect(api.customers.getById(g1).name).toBe("Gail")
-    api.customers.destroy(g1)
-    expect(api.customers.all().total).toBe(0)
+    SalesApi.updateCustomer(id: g1.id, name: "Gail")
+    expect(SalesApi.getCustomerById(id: g1.id).name).toBe("Gail")
+    SalesApi.destroyCustomer(id: g1.id)
+    expect(SalesApi.listCustomers().total).toBe(0)
   }
 }
 

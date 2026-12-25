@@ -35,5 +35,11 @@
         "reason": "The read leaves out a base getter that calls a function."
       }
     }
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/people": "unwritten",
+      "route:GET /api/people/{id}": "unwritten"
+    }
   }
 }

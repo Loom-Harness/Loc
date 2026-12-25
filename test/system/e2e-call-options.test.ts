@@ -1,12 +1,10 @@
-// The e2e operation call's optional third argument — `{ ifMatch: <version> }`,
-// sent as the `If-Match` precondition header (M-T6.91, src/ir/util/e2e-call-options.ts).
+// `ifMatch:` on a `test e2e` call — the version it sends as the `If-Match`
+// precondition header.
 //
-// Before this, a third argument parsed, validated and was silently DROPPED by
-// the renderer, so a test that meant to send a stale precondition sent none.
-// The runtime half (the stale write really answers RS-40's 409 on every
-// backend) is the `concurrency-conflict` corpus case; this file pins the
-// compile-time contract: the accepted shape renders the header, every other
-// shape is refused rather than dropped.
+// The runtime half (a stale write answers 409 on every backend) is the
+// `concurrency-conflict` corpus case; this file pins the compile-time contract:
+// the argument renders the header, and an operation whose route reads none
+// refuses it.
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles, toLoomModel } from "../_helpers/index.js";
@@ -33,7 +31,7 @@ const sys = (body: string): string => `
       port: 4000
     }
     test e2e "t" against d {
-      let n = api.notes.create({ text: "a" })
+      let n = A.createNote(text: "a")
       ${body}
     }
   }
@@ -49,9 +47,9 @@ async function codesFor(src: string): Promise<string[]> {
     .map((d) => d.code ?? "<uncoded>");
 }
 
-describe("e2e call options — `{ ifMatch: v }`", () => {
+describe("e2e calls — `ifMatch:`", () => {
   it("renders the update POST with the quoted If-Match entity-tag", async () => {
-    const src = sys(`api.notes.update(n, { text: "b" }, { ifMatch: 1 })`);
+    const src = sys(`A.updateNote(id: n.id, text: "b", ifMatch: 1)`);
     expect(await codesFor(src)).toEqual([]);
     const e2e = (await generateSystemFiles(src)).get("e2e/Pad.e2e.test.ts")!;
     expect(e2e).toContain(
@@ -61,27 +59,27 @@ describe("e2e call options — `{ ifMatch: v }`", () => {
     expect(e2e).toContain('"if-match": `"${String(version)}"`');
   });
 
-  it("a suite without the option carries no `postIfMatch` helper", async () => {
-    const e2e = (await generateSystemFiles(sys(`api.notes.update(n, { text: "b" })`))).get(
+  it("a suite without the argument carries no `postIfMatch` helper", async () => {
+    const e2e = (await generateSystemFiles(sys(`A.updateNote(id: n.id, text: "b")`))).get(
       "e2e/Pad.e2e.test.ts",
     )!;
     expect(e2e).not.toContain("postIfMatch");
   });
 
-  it("refuses an options object with any other key, rather than dropping it", async () => {
-    expect(await codesFor(sys(`api.notes.update(n, { text: "b" }, { version: 1 })`))).toEqual([
-      "loom.e2e-call-options",
+  it("refuses any other name, rather than dropping it", async () => {
+    expect(await codesFor(sys(`A.updateNote(id: n.id, text: "b", version: 1)`))).toEqual([
+      "loom.e2e-call-argument",
     ]);
   });
 
-  it("refuses a fourth argument", async () => {
+  it("refuses the argument given twice", async () => {
     expect(
-      await codesFor(sys(`api.notes.update(n, { text: "b" }, { ifMatch: 1 }, { ifMatch: 2 })`)),
-    ).toEqual(["loom.e2e-call-options"]);
+      await codesFor(sys(`A.updateNote(id: n.id, text: "b", ifMatch: 1, ifMatch: 2)`)),
+    ).toEqual(["loom.e2e-call-argument"]);
   });
 
   it("accepts `ifMatch` on a named operation of a versioned aggregate (its contract reads it)", async () => {
-    const src = sys(`api.notes.retitle(n, { text: "b" }, { ifMatch: 1 })`);
+    const src = sys(`A.retitleNote(id: n.id, text: "b", ifMatch: 1)`);
     expect(await codesFor(src)).toEqual([]);
     const e2e = (await generateSystemFiles(src)).get("e2e/Pad.e2e.test.ts")!;
     expect(e2e).toContain(
@@ -110,13 +108,13 @@ describe("e2e call options — `{ ifMatch: v }`", () => {
         resource log { for: C, kind: eventLog, use: pg }
         deployable d { platform: node, contexts: [C], dataSources: [log], serves: A, port: 4000 }
         test e2e "t" against d {
-          let a = api.accounts.create({ owner: "a" })
-          api.accounts.rename(a, { owner: "b" }, { ifMatch: 1 })
+          let a = A.openAccount(owner: "a")
+          A.renameAccount(id: a.id, owner: "b", ifMatch: 1)
         }
       }
     
 language Domain { term Account { plural: Accounts } }
 `;
-    expect(await codesFor(src)).toEqual(["loom.e2e-call-options"]);
+    expect(await codesFor(src)).toEqual(["loom.e2e-call-argument"]);
   });
 });

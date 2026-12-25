@@ -22,6 +22,7 @@
 
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import type { ExprIR, SystemIR } from "../types/loom-ir.js";
+import { loweredSystem } from "../types/lowered.js";
 import { membershipRole } from "./membership-role.js";
 
 /** The principal field the token's permissions arrive in. */
@@ -48,7 +49,7 @@ export interface EffectivePermissionsPlan {
  *  field on the principal, or (without membership) no `role` field to read the
  *  grants of. */
 export function effectivePermissions(sys: SystemIR): EffectivePermissionsPlan | undefined {
-  const roles = sys.roles ?? [];
+  const roles = loweredSystem(sys).roles ?? [];
   const field = sys.user?.fields.find(
     (f) =>
       f.name === PRINCIPAL_PERMISSIONS &&

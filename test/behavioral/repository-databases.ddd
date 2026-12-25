@@ -1,0 +1,32 @@
+// An abstract base whose rows are in the second of a deployable's two databases, for
+// repository-work.mjs.
+system TwoStores {
+  subdomain Core {
+    context Yard has handlers {
+      aggregate Gate is optimisticallyConcurrent has crud { label: string }
+    }
+    context Fleet has handlers {
+      abstract aggregate Vehicle is optimisticallyConcurrent { plate: string }
+      aggregate Car extends Vehicle is optimisticallyConcurrent, has crud { seats: int }
+      aggregate Truck extends Vehicle is optimisticallyConcurrent, has crud { payloadKg: int }
+    }
+  }
+  api CoreApi has routes(of: Core)
+  storage first { type: postgres }
+  storage second { type: postgres }
+  resource yardState { for: Yard, kind: state, use: first }
+  resource fleetState { for: Fleet, kind: state, use: second, inheritanceUsing: { Vehicle: sharedTable } }
+  deployable d {
+    platform: node
+    contexts: [Yard, Fleet]
+    dataSources: [yardState, fleetState]
+    serves: CoreApi
+    port: 4000
+  }
+}
+language Domain {
+  term Gate { plural: Gates }
+  term Vehicle { plural: Vehicles }
+  term Car { plural: Cars }
+  term Truck { plural: Trucks }
+}

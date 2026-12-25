@@ -9,13 +9,11 @@
 // `currentUser.permissions` holds (`src/ir/plan/effective-permissions.ts`).
 
 import type { ExprIR, SystemIR } from "../types/loom-ir.js";
+import { loweredSystem } from "../types/lowered.js";
 
-export function readsTokenPermissionsOnly(
-  gate: ExprIR | undefined,
-  sys: Pick<SystemIR, "roles">,
-): boolean {
+export function readsTokenPermissionsOnly(gate: ExprIR | undefined, sys: SystemIR): boolean {
   if (gate === undefined) return false;
-  const granted = new Set((sys.roles ?? []).flatMap((r) => r.grants));
+  const granted = new Set((loweredSystem(sys).roles ?? []).flatMap((r) => r.grants));
   const admits = (e: ExprIR): boolean => {
     if (e.kind === "paren") return admits(e.inner);
     if (e.kind === "binary")

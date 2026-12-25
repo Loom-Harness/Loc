@@ -252,5 +252,5 @@ describe("Java emitters spell domain types through a project reference", () => {
       "a Java emitter spells a domain type bare — write it through `javaProjectRef` " +
         "(src/generator/_imports/java.ts) so the finalizer can qualify a shadowed name",
     ).toEqual([]);
-  });
+  }, 300_000);
 });

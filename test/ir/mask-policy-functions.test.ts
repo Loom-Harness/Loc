@@ -7,6 +7,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { joinedMembers, maskCovers } from "../../src/ir/plan/gathered-read.js";
 import { echoedParams, readMasks } from "../../src/ir/plan/mask-points.js";
+import { wireMask } from "../../src/ir/util/mask-of.js";
 import { responseWireFor } from "../../src/ir/util/response-wire.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
@@ -82,7 +83,7 @@ describe("a policy function on a masked value", () => {
     expect(refused).toEqual([]);
     const rule = p.invariants.find((i) => i.message !== undefined)!;
     const params = echoedParams(rule, p);
-    expect(params.map((x) => [x.name, x.maskUnless !== undefined])).toEqual([["pay", true]]);
+    expect(params.map((x) => [x.name, x.seenWhen !== undefined])).toEqual([["pay", true]]);
   });
 
   it("hides a `derived` built on it, and a projection column read over a join", async () => {
@@ -91,7 +92,7 @@ describe("a policy function on a masked value", () => {
       "derived rich: bool = Over(this.pay)",
     );
     const rich = responseWireFor(ctx.payloads, p).find((f) => f.name === "rich")!;
-    expect(rich.maskUnless).toBeDefined();
+    expect(wireMask(rich)).toBeDefined();
     const [read] = joinedMembers(ctx.projections[0]!, "p");
     expect(readMasks(p).some((m) => maskCovers(m, read!))).toBe(true);
   });

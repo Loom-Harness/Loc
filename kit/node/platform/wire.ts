@@ -11,6 +11,7 @@ import type {
 } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { JSONParsed } from "hono/utils/types";
+import type { ProblemParams } from "../kernel/problem-params";
 
 // Each mark is a PRIVATE class member, not a symbol key: object spread keeps a
 // symbol key, so `{ ...row, salary: raw }` would still pass as serialized.
@@ -26,6 +27,23 @@ export type Wire<T> = T & Serialized;
 
 /** `T` in full, masked fields included: for the audit trail, never an answer. */
 export type Snapshot<T> = T & Unredacted;
+
+declare class ReleasedMark {
+  private readonly released: true;
+}
+/** A stored object as the file store holds it: its bytes, and the media type
+ *  recorded when it was uploaded. */
+export interface StoredObject {
+  readonly body: Uint8Array;
+  readonly contentType: string;
+}
+/** A stored object its store released to the caller it answers. */
+export type Released = StoredObject & ReleasedMark;
+
+/** Mark a stored object the caller may read.  Only the files store calls it. */
+export function release(object: StoredObject): Released {
+  return object as Released;
+}
 
 export type Scalar = string | number | boolean | null;
 
@@ -66,37 +84,6 @@ export function answer<B, S extends 200 | 201>(
  *  answers only that it happened (201), work accepted for later (202). */
 export function answerEmpty<S extends 201 | 202 | 204>(c: AnswerContext, status: S) {
   return sender(c).body(null, status);
-}
-
-/** A stored object: its bytes, and the media type recorded when it was uploaded. */
-export interface StoredObject {
-  readonly body: Uint8Array;
-  readonly contentType: string;
-}
-
-const MEDIA_TYPE = /^[\w!#$&^.+-]+\/[\w!#$&^.+-]+(?:\s*;[\x20-\x7e]*)?$/;
-/** What a browser shows as it is. */
-const SHOWN = /^(?:image\/(?!svg)[^;]+|audio\/[^;]+|video\/[^;]+|application\/pdf|text\/plain)\s*(?:;|$)/i;
-
-/** Answer a stored object.  Every header a file needs is decided here:
- *
- *   - its type is the recorded one, and no browser guesses another;
- *   - what a browser shows as it is opens in place, anything else is a download;
- *   - nothing keeps a copy: who may read a file changes with the row that holds it.
- *
- *  No recorded answer holds these headers.  The `answer:` checks of
- *  `test/behavioral/file-access.mjs` do, and for `nosniff`, which the app sets on
- *  every response as well, `test/kit/node-wire.test.ts`. */
-export function answerBytes(c: AnswerContext, file: StoredObject): Response {
-  const contentType = MEDIA_TYPE.test(file.contentType)
-    ? file.contentType
-    : "application/octet-stream";
-  return sender(c).body(file.body as Uint8Array<ArrayBuffer>, 200, {
-    "content-type": contentType,
-    "content-disposition": SHOWN.test(contentType) ? "inline" : "attachment",
-    "x-content-type-options": "nosniff",
-    "cache-control": "private, no-store",
-  });
 }
 
 /** A list of serialized rows, or of scalars. */
@@ -140,16 +127,6 @@ export function wireId(id: string): Wire<{ id: string }> {
 export function noValue(member: string): never {
   throw new Error(`cannot answer '${member}': it is required, and the stored row holds no value`);
 }
-
-/** What a problem body may carry: scalars, and plain records and lists of them.
- *  A class instance (an aggregate, a `Decimal`, a `Date`) is none of these. */
-export type ProblemValue =
-  | Scalar
-  | undefined
-  | readonly ProblemValue[]
-  | { readonly [key: string]: ProblemValue };
-
-export type ProblemParams = { readonly [name: string]: ProblemValue };
 
 export interface Problem<F extends ProblemParams = ProblemParams> {
   /** The problem type; `about:blank` when the refusal declares none. */
@@ -206,6 +183,33 @@ export function answerProblem<S extends ContentfulStatusCode, F extends ProblemP
   }) as never;
 }
 
+declare class Stored {
+  private readonly stored: true;
+}
+
+interface AnswerRow {
+  readonly status: number;
+  readonly content_type: string | null;
+  readonly body: string | null;
+}
+
+/** A finished answer as the request-key store read it. */
+export type StoredAnswer = AnswerRow & Stored;
+
+/** Mark a row the request-key store read.  Only that store calls it. */
+export function storedAnswer(row: AnswerRow): StoredAnswer {
+  return row as StoredAnswer;
+}
+
+/** Answer a stored answer again, byte for byte: it left through this door when
+ *  it was first given, and the store finds it for that caller alone. */
+export function answerReplay(stored: StoredAnswer): Response {
+  return new Response(stored.body, {
+    status: stored.status,
+    headers: stored.content_type ? { "content-type": stored.content_type } : {},
+  });
+}
+
 /** Send the caller to another address. */
 export function answerRedirect(c: AnswerContext, location: string) {
   return sender(c).redirect(location);
@@ -239,6 +243,34 @@ export function answerProbeRefusal<S extends 400 | 403 | 503>(
 export function answerText(c: AnswerContext, text: string, contentType: string) {
   if (/json/i.test(contentType)) throw new Error("JSON is answered through answer()");
   return sender(c).text(text, 200, { "Content-Type": contentType });
+}
+
+const MEDIA_TYPE = /^[\w!#$&^.+-]+\/[\w!#$&^.+-]+(?:\s*;[\x20-\x7e]*)?$/;
+/** What a browser shows without running anything in it.  An SVG runs scripts. */
+const SHOWN = /^(?:image\/(?!svg)[^;]+|audio\/[^;]+|video\/[^;]+|application\/pdf|text\/plain)\s*(?:;|$)/i;
+
+/** Answer a stored object the file store released.  Every header a file needs is
+ *  decided here:
+ *
+ *   - its type is the recorded one, and no browser guesses another;
+ *   - a type that can run scripts is saved, not opened: the uploader chose it, and
+ *     opened here it would run as this app;
+ *   - nothing keeps a copy: the next caller at the same address may not read it,
+ *     nor may this one once the row that holds it changes.
+ *
+ *  No recorded answer holds these headers.  The `answer:` checks of
+ *  `test/behavioral/file-access.mjs` do, and for `nosniff`, which the app sets on
+ *  every response as well, `test/kit/node-wire.test.ts`. */
+export function answerBytes(c: AnswerContext, file: Released): Response {
+  const contentType = MEDIA_TYPE.test(file.contentType)
+    ? file.contentType
+    : "application/octet-stream";
+  return sender(c).body(file.body as Uint8Array<ArrayBuffer>, 200, {
+    "content-type": contentType,
+    "content-disposition": SHOWN.test(contentType) ? "inline" : "attachment",
+    "x-content-type-options": "nosniff",
+    "cache-control": "private, no-store",
+  });
 }
 
 /** Push one serialized value onto a server-sent event stream. */

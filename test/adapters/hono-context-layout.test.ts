@@ -11,6 +11,7 @@ import {
   type HonoArtifact,
   NODE_FILES,
   nodeModuleResolver,
+  resourceClientModule,
   unitFolder,
 } from "../../src/generator/typescript/layout.js";
 
@@ -69,7 +70,17 @@ describe("node context layout — virtual modules", () => {
       { name: "Products", aggregates: [{ name: "Product", parts: [] }] },
     ],
     (c) => (c === "Orders" ? "SalesApi" : "CatalogApi"),
+    (r) => (r === "invoices" ? "s3" : undefined),
   );
+
+  it("finds a resource's client by its storage, and refuses a name no resource has", () => {
+    expect(resolve(resourceClientModule("invoices"), "orders/dispatch.ts")).toBe(
+      "~/platform/resources/s3",
+    );
+    expect(() => resolve(resourceClientModule("receipts"), "orders/dispatch.ts")).toThrow(
+      "resource 'receipts' has no client",
+    );
+  });
 
   it("reads a model barrel from the importing file's own context, else the host's", () => {
     expect(resolve("~@ids", "orders/order.ts")).toBe("~/orders/ids");

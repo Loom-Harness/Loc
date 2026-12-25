@@ -88,47 +88,43 @@ system MoneyOps {
   }
 
   test e2e "Money operators on the wire, and a currency mismatch is a 422" against d {
-    let i = api.invoices.create({
-      subtotal: { amount: money("100"), currency: "EUR" },
-      tax: { amount: money("20"), currency: "EUR" },
-      threshold: { amount: money("50"), currency: "EUR" },
-      lines: [{ price: { amount: money("1.50"), currency: "EUR" } }, { price: { amount: money("2.25"), currency: "EUR" } }]
-    })
-    let read = api.invoices.getById(i)
+    let i = BillingApi.createInvoice(subtotal: { amount: money("100"), currency: EUR },
+      tax: { amount: money("20"), currency: EUR },
+      threshold: { amount: money("50"), currency: EUR },
+      lines: [{ price: { amount: money("1.50"), currency: EUR } }, { price: { amount: money("2.25"), currency: EUR } }])
+    let read = BillingApi.getInvoiceById(id: i.id)
     expect(read.total.amount).toBe("120.0000")
-    expect(read.total.currency).toBe("EUR")
+    expect(read.total.currency).toBe(EUR)
     expect(read.half.amount).toBe("50.0000")
     expect(read.taxShare).toBe(0.2)
     expect(read.linesTotal.amount).toBe("3.7500")
     expect(read.linesOrZero.amount).toBe("3.7500")
     expect(read.none.amount).toBe("0.0000")
-    expect(read.none.currency).toBe("USD")
-    expect(read.credit.currency).toBe("EUR")
+    expect(read.none.currency).toBe(USD)
+    expect(read.credit.currency).toBe(EUR)
     expect(read.overThreshold).toBe(true)
     expect(read.sameAsTax).toBe(false)
 
-    expect(api.invoices.addTax(i, { extra: { amount: money("1"), currency: "USD" } })).toThrow(422)
-    api.invoices.addTax(i, { extra: { amount: money("1.50"), currency: "EUR" } })
-    let taxed = api.invoices.getById(i)
+    expect(BillingApi.addTaxInvoice(id: i.id, extra: { amount: money("1"), currency: USD })).toThrow(422)
+    BillingApi.addTaxInvoice(id: i.id, extra: { amount: money("1.50"), currency: EUR })
+    let taxed = BillingApi.getInvoiceById(id: i.id)
     expect(taxed.tax.amount).toBe("21.5000")
 
-    api.invoices.scale(i, { by: 1.5 })
-    let scaled = api.invoices.getById(i)
+    BillingApi.scaleInvoice(id: i.id, by: 1.5)
+    let scaled = BillingApi.getInvoiceById(id: i.id)
     expect(scaled.subtotal.amount).toBe("150.0000")
 
-    let all = api.invoices.all()
+    let all = BillingApi.listInvoices()
     expect(all.items.length).toBe(1)
 
   }
 
   test e2e "A mixed-currency Money sum is a 422" against d {
-    let i = api.invoices.create({
-      subtotal: { amount: money("1"), currency: "EUR" },
-      tax: { amount: money("1"), currency: "EUR" },
-      threshold: { amount: money("1"), currency: "EUR" },
-      lines: [{ price: { amount: money("1"), currency: "EUR" } }, { price: { amount: money("1"), currency: "USD" } }]
-    })
-    expect(api.invoices.getById(i)).toThrow(422)
+    let i = BillingApi.createInvoice(subtotal: { amount: money("1"), currency: EUR },
+      tax: { amount: money("1"), currency: EUR },
+      threshold: { amount: money("1"), currency: EUR },
+      lines: [{ price: { amount: money("1"), currency: EUR } }, { price: { amount: money("1"), currency: USD } }])
+    expect(BillingApi.getInvoiceById(id: i.id)).toThrow(422)
   }
 }
 

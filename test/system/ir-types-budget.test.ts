@@ -45,7 +45,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `rowScopeSplit` is absent where no level rule narrows its rows, and each of
   // its two halves where none narrows that access.  Its `reachSlot` is absent
   // where the reach has a tenant floor to sit on, or no rule narrows a read.
-  "aggregate.ts": 31,
+  // `derivedSurface.writtenRoutes` is absent on a frozen backend's view, which
+  // derives every route.
+  "aggregate.ts": 32,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -53,9 +55,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // whole level), a row rule's `crossTenant` mark (absent = a share), an event's
   // `crossTenant` mark (absent = a tenant event), a channel's key, a
   // union payload's variants, a monomorphized payload's carrier, a domain
-  // service op's return and its `origin` (absent on a synthesised op), a retrieval's criterion, the `declaredPublished`
-  // mark on an event, enum, value object and record (absent = internal to its
-  // context), the shared `Bypassing`
+  // service op's return and its `origin` (absent on a synthesised op), a retrieval's criterion,
+  // the shared `Bypassing`
   // stance, `readsDefaultDenied`, `readsBeforeWrites` (absent on a frozen
   // backend's view of the context), and the enrichment-derived maps and sibling
   // pools (absent on a loose, single-context lowering), a seed row's
@@ -64,8 +65,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // enum, value object and payload (absent on a context's own declaration),
   // `joinsTenancy` with its registry (absent on a context that writes no
   // `has multitenancy`, or names none), and a context's own `readObservers`
-  // (absent when it declares none).
-  "context.ts": 35,
+  // (absent when it declares none).  `derivedSurface.writtenRoutes` is absent on
+  // a frozen backend's view, which derives every route.
+  "context.ts": 31,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -77,7 +79,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `tenant` source (absent when it declares no `tenant:` clause) and its
   // `adapterNames` (absent when it binds no adapter, so a model without ports
   // lowers to the IR it always did).
-  "deployment.ts": 23,
+  "deployment.ts": 21,
 
   // `exists` carries `forWrite` (only on `for write`), `read` (only in an
   // in-app gate position; a query-position quantifier has no read) and
@@ -102,7 +104,14 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `FieldIR.exposed` is set only where the author wrote the opt-out.  A field's
   // `subjectField` is absent unless its `sensitive(…)` is written `of <field>`.
   // `OperationIR.rateLimit`: present only under a `rateLimited(…)` clause.
-  "members.ts": 17,
+  "members.ts": 16,
+  // `Masked.maskUnless`: absent on every field that declares no `mask unless`.
+  // An event's `capabilities` is absent when it carries none, and the
+  // `declaredPublished` mark on an event, enum, value object and record when
+  // the declaration is internal to its context.  A resource binding's
+  // `keyPrefix` and `ttl` are absent when not declared.  A system's `roles`
+  // is absent when it declares no catalogue.
+  "lowered.ts": 6,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -137,7 +146,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // connection (absent = derived by the orchestrator), the system's
   // `adapters` (absent when it declares none) and an adapter's `use:` storage
   // (absent when it reaches no `restApi`).
-  "system.ts": 31,
+  "system.ts": 30,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.  A promise's `sweepNotRun` is absent wherever the
@@ -156,7 +165,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `frame: extern from "<path>"`; `UiIR.subframes`: absent when the ui declares
   // no `subframe:`; `RouteIR.origin`: present only on a route a macro wrote.
   // `UiIR.readModelListeners`: absent when the ui listens to no read model.
-  "ui.ts": 19,
+  // `ApiIR.baseReadSlots`: present only on an emission's view that dropped a
+  // written base read from `routes`.
+  "ui.ts": 20,
 
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote;
   // `CommandHandlerIR.isolation`: present only on `isolation(<level>)`;
@@ -206,7 +217,8 @@ describe("IR types — per-module line budget", () => {
       .split("\n")
       .filter((l) => l.trim() !== "" && !l.startsWith("//"));
     expect(code.every((l) => /^export \* from "\.\/[\w-]+\.js";$/.test(l))).toBe(true);
-    expect(irTypeModules().length).toBe(code.length);
+    // Every module the barrel names, and `lowered.ts`, which it must not.
+    expect(irTypeModules().length).toBe(code.length + 1);
   });
 
   it("the scanner counts optional members, not optional parameters", () => {

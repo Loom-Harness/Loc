@@ -96,79 +96,79 @@ system ForeignIdCheck {
 
   test e2e "a foreign id is saved only when the caller may read the row it names" against d {
     as { id: "gina", tenantId: "globex", role: "manager" }
-    let gamma = api.customers.create({ name: "Gamma" })
+    let gamma = SalesApi.createCustomer(name: "Gamma")
 
     as { id: "mona", tenantId: "acme", role: "manager" }
-    let ada = api.customers.create({ name: "Ada" })
-    let safe = api.vaults.create({ code: "V-1" })
-    let north = api.regions.create({ name: "North" })
+    let ada = SalesApi.createCustomer(name: "Ada")
+    let safe = SalesApi.createVault(code: "V-1")
+    let north = SalesApi.createRegion(name: "North")
 
     // Every reference names a row the manager may read.
-    let lamp = api.orders.create({ item: "lamp", customer: ada.id, vault: safe.id, regions: [north.id] })
-    expect(api.orders.getById(lamp).customer).toBe(ada.id)
+    let lamp = SalesApi.createOrder(item: "lamp", customer: ada.id, vault: safe.id, regions: [north.id])
+    expect(SalesApi.getOrderById(id: lamp.id).customer).toBe(ada.id)
 
     // Another tenant's customer is outside the producer's tenant floor: the
     // save is refused like a missing row.
-    expect(api.orders.create({ item: "desk", customer: gamma.id, regions: [] })).toThrow(422)
-    expect(api.orders.create({ item: "desk", customer: "00000000-0000-4000-8000-000000000001", regions: [] })).toThrow(422)
+    expect(SalesApi.createOrder(item: "desk", customer: gamma.id, regions: [])).toThrow(422)
+    expect(SalesApi.createOrder(item: "desk", customer: "00000000-0000-4000-8000-000000000001", regions: [])).toThrow(422)
     // A global target is checked for existence, element by element.
-    expect(api.orders.create({ item: "desk", customer: ada.id, regions: [north.id, "00000000-0000-4000-8000-000000000002"] })).toThrow(422)
+    expect(SalesApi.createOrder(item: "desk", customer: ada.id, regions: [north.id, "00000000-0000-4000-8000-000000000002"])).toThrow(422)
     // An update re-checks what it writes.
-    expect(api.orders.update(lamp, { customer: gamma.id })).toThrow(422)
+    expect(SalesApi.updateOrder(id: lamp.id, customer: gamma.id)).toThrow(422)
 
     // A clerk of the same tenant: the vault's read gate refuses the clerk, so
     // naming the vault is refused like a missing one; the ungated references
     // still save.
     as { id: "cleo", tenantId: "acme", role: "clerk" }
-    expect(api.orders.create({ item: "chair", customer: ada.id, vault: safe.id, regions: [] })).toThrow(422)
-    let chair = api.orders.create({ item: "chair", customer: ada.id, regions: [north.id] })
-    expect(api.orders.getById(chair).item).toBe("chair")
-    expect(api.vaults.getById(safe)).toThrow(403)
+    expect(SalesApi.createOrder(item: "chair", customer: ada.id, vault: safe.id, regions: [])).toThrow(422)
+    let chair = SalesApi.createOrder(item: "chair", customer: ada.id, regions: [north.id])
+    expect(SalesApi.getOrderById(id: chair.id).item).toBe("chair")
+    expect(SalesApi.getVaultById(id: safe.id)).toThrow(403)
 
     // The producer's own reads agree with what the saves admitted.
     as { id: "mona", tenantId: "acme", role: "manager" }
-    expect(api.customers.getById(ada).name).toBe("Ada")
-    expect(api.customers.all({ sort: "name", dir: "asc" }).total).toBe(1)
-    expect(api.vaults.all().total).toBe(1)
-    expect(api.regions.getById(north).name).toBe("North")
-    expect(api.regions.all({ sort: "name", dir: "asc" }).total).toBe(1)
-    expect(api.orders.all({ sort: "item", dir: "asc" }).total).toBe(2)
-    api.orders.destroy(chair)
-    expect(api.orders.all({ sort: "item", dir: "asc" }).total).toBe(1)
+    expect(SalesApi.getCustomerById(id: ada.id).name).toBe("Ada")
+    expect(SalesApi.listCustomers(sortKey: "name", sortDir: "asc").total).toBe(1)
+    expect(SalesApi.listVaults().total).toBe(1)
+    expect(SalesApi.getRegionById(id: north.id).name).toBe("North")
+    expect(SalesApi.listRegions(sortKey: "name", sortDir: "asc").total).toBe(1)
+    expect(SalesApi.listOrders(sortKey: "item", sortDir: "asc").total).toBe(2)
+    SalesApi.destroyOrder(id: chair.id)
+    expect(SalesApi.listOrders(sortKey: "item", sortDir: "asc").total).toBe(1)
   }
 
   test e2e "a save checks only the references it changes" against d {
     as { id: "mona", tenantId: "acme", role: "manager" }
-    let held = api.safes.create({ label: "held" })
-    let other = api.safes.create({ label: "other" })
-    let file = api.dossiers.create({ note: "new", safe: held.id, spares: [held.id] })
-    api.dossiers.slip(file, { into: held.id })
-    let second = api.dossiers.create({ note: "second", safe: other.id, spares: [] })
-    let ada = api.customers.create({ name: "Ada" })
-    let vault = api.vaults.create({ code: "V-2" })
-    let spare = api.vaults.create({ code: "V-3" })
-    let lamp = api.orders.create({ item: "lamp", customer: ada.id, vault: vault.id, regions: [] })
+    let held = SalesApi.createSafe(label: "held")
+    let other = SalesApi.createSafe(label: "other")
+    let file = SalesApi.createDossier(note: "new", safe: held.id, spares: [held.id])
+    SalesApi.slipDossier(id: file.id, into: held.id)
+    let second = SalesApi.createDossier(note: "second", safe: other.id, spares: [])
+    let ada = SalesApi.createCustomer(name: "Ada")
+    let vault = SalesApi.createVault(code: "V-2")
+    let spare = SalesApi.createVault(code: "V-3")
+    let lamp = SalesApi.createOrder(item: "lamp", customer: ada.id, vault: vault.id, regions: [])
 
     // A clerk reads no safe and no vault, and still edits the rows that name
     // them: the references stay as stored.
     as { id: "cleo", tenantId: "acme", role: "clerk" }
-    api.dossiers.annotate(file, { text: "seen" })
-    api.dossiers.spare(file, { extra: held.id })
-    api.dossiers.slip(file, { into: held.id })
-    api.orders.update(lamp, { item: "lantern" })
-    expect(api.dossiers.getById(file).note).toBe("seen")
-    expect(api.orders.getById(lamp).item).toBe("lantern")
+    SalesApi.annotateDossier(id: file.id, text: "seen")
+    SalesApi.spareDossier(id: file.id, extra: held.id)
+    SalesApi.slipDossier(id: file.id, into: held.id)
+    SalesApi.updateOrder(id: lamp.id, item: "lantern")
+    expect(SalesApi.getDossierById(id: file.id).note).toBe("seen")
+    expect(SalesApi.getOrderById(id: lamp.id).item).toBe("lantern")
 
     // A reference the save changes is checked, in the field, the collection and
     // the part alike.  Another dossier holding the safe admits nothing here, and
     // neither does another field of the same dossier.
-    expect(api.dossiers.move(file, { to: other.id })).toThrow(422)
-    expect(api.dossiers.spare(file, { extra: other.id })).toThrow(422)
-    expect(api.dossiers.slip(file, { into: other.id })).toThrow(422)
-    expect(api.dossiers.spare(second, { extra: other.id })).toThrow(422)
-    expect(api.orders.update(lamp, { vault: spare.id })).toThrow(422)
+    expect(SalesApi.moveDossier(id: file.id, to: other.id)).toThrow(422)
+    expect(SalesApi.spareDossier(id: file.id, extra: other.id)).toThrow(422)
+    expect(SalesApi.slipDossier(id: file.id, into: other.id)).toThrow(422)
+    expect(SalesApi.spareDossier(id: second.id, extra: other.id)).toThrow(422)
+    expect(SalesApi.updateOrder(id: lamp.id, vault: spare.id)).toThrow(422)
     // A new row holds nothing yet, so each of its references is checked.
-    expect(api.dossiers.create({ note: "x", safe: held.id, spares: [] })).toThrow(422)
+    expect(SalesApi.createDossier(note: "x", safe: held.id, spares: [])).toThrow(422)
   }
 }
 

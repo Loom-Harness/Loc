@@ -191,6 +191,15 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { DEFAULT_SOURCE_LOCALE, lit } from "../types/loom-ir.js";
+import type {
+  LoweredAggregateIR,
+  LoweredDataSourceIR,
+  LoweredEnumIR,
+  LoweredEventIR,
+  LoweredPayloadIR,
+  LoweredSystemIR,
+  LoweredValueObjectIR,
+} from "../types/lowered.js";
 import { macroNameOf } from "../types/origin.js";
 import { type ApiOperationIR, operationCallName, routeSlot } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
@@ -219,6 +228,7 @@ import {
   lowerExprInContext,
   setAmbientEnumIndex,
   setModelTextIndex,
+  setProjectRoots,
   setTopLevelFnIndex,
 } from "./lower-expr.js";
 import {
@@ -335,6 +345,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     }
   }
   setAmbientEnumIndex(ambientEnumIndex);
+  setProjectRoots(models);
   setComposedRoles(models);
   setModelTextIndex(buildModelTextIndex(models), models);
   // Project-global index of TOP-LEVEL (ambient) helper `function`s —
@@ -891,9 +902,9 @@ function lowerSystem(
   // A frontend deployable's `contextNames` inheritance from `targets:` is
   // an enrichment, not a structural lowering — see
   // `src/ir/enrich/enrichments.ts`.
-  // E2E test bodies reference the magic `api.<aggregate>.<method>(…)`
-  // chain; resolution happens at render time against the target
-  // deployable's IR.  The lowering env is minimal — bare-name lookups
+  // E2E test bodies call an api by name (`SalesApi.createOrder(…)`);
+  // resolution happens against the target deployable's IR (`plan/e2e-calls.ts`).
+  // The lowering env is minimal — bare-name lookups
   // would mostly be `unknown` anyway because e2e tests don't sit
   // inside a bounded context.  The `user` field carries the system's
   // user block down so that e2e bodies could reference `currentUser`
@@ -906,6 +917,7 @@ function lowerSystem(
   // api test (vitest+fetch).  This avoids reserving a `'ui'` keyword
   // that would shadow the body's `ui.X.Y(...)` identifiers.
   const e2eTests: TestE2EIR[] = [];
+  const apiNames = new Set(members.filter((m): m is Api => m.$type === "Api").map((a) => a.name));
   for (const b of e2eBlocks) {
     const targetName = b.deployable?.ref?.name ?? "";
     const target = deployables.find((d) => d.name === targetName);
@@ -915,14 +927,13 @@ function lowerSystem(
     //   - `dotnet` / `hono` are backend-only → only `api` (vitest+fetch).
     //   - a fullstack platform (Phoenix) can carry EITHER kind, so the
     //     block's own CALL ROOT decides: a body written against `ui.<agg>.…`
-    //     lowers to the Playwright spec, one written against `api.<agg>.…` to
-    //     the fetch spec.
+    //     lowers to the Playwright spec, one that calls an api by name to the
+    //     fetch spec.
     //
     // Emitting BOTH kinds from a fullstack block is never right: the two
-    // renderers read DIFFERENT roots (`matchUiCall` wants `ui`, `matchApiCall`
-    // wants `api`) and every call in a body has exactly one of them, so the
-    // other half would be garbage — `.ui.spec.ts` files calling an undefined
-    // `api`, and `.e2e.test.ts` files calling an undefined `ui`.  Not merely
+    // renderers read DIFFERENT roots (`ui`, or an api's name) and every call in
+    // a body has exactly one of them, so the other half would be garbage —
+    // specs calling a name the file never binds.  Not merely
     // cosmetic: a locator matcher (`toHaveText`, legal in a ui body) makes the
     // api renderer throw outright, which would fail `generate system` on a
     // perfectly valid ui block.
@@ -931,7 +942,7 @@ function lowerSystem(
     if (isFrontendOnly) {
       e2eTests.push(lowerE2E(b, e2eEnv, "ui"));
     } else if (isFullstack) {
-      for (const kind of fullstackE2EKinds(lowerE2E(b, e2eEnv, "api"))) {
+      for (const kind of fullstackE2EKinds(lowerE2E(b, e2eEnv, "api"), apiNames)) {
         e2eTests.push(lowerE2E(b, e2eEnv, kind));
       }
     } else {
@@ -995,7 +1006,7 @@ function lowerSystem(
   const dataSources = members
     // A resource of an unknown kind is already an error; it binds nothing.
     .filter((m): m is Resource => m.$type === "Resource" && menuValue(m, "kind") !== undefined)
-    .map((d): DataSourceIR => {
+    .map((d): LoweredDataSourceIR => {
       // `use:` binds a physical `storage` OR an in-system `api` (M-T4.8).
       // Discriminate here rather than writing the ref name into
       // `storageName` for both — a storage lookup keyed by an api's name
@@ -1070,7 +1081,7 @@ function lowerSystem(
       }),
     );
   const adapters = members.filter(isAdapter).map((a) => lowerAdapter(a, { locals: new Map() }));
-  const built: DeclaredSystemIR = {
+  const built: LoweredSystemIR = {
     name: sys.name,
     subdomains,
     deployables,
@@ -1326,17 +1337,18 @@ function lowerTheme(block: ThemeBlock): ThemeIR {
 /** Which spec kind(s) a `test e2e` block against a FULLSTACK deployable
  *  (`platform: elixir`) lowers to, decided by the call root its body uses.
  *
- *  `ui.<agg>.create(…)` is the Playwright/page-object surface, `api.<agg>
- *  .create(…)` the fetch surface; the two renderers each recognise only their
+ *  `ui.<agg>.create(…)` is the Playwright/page-object surface, a call on an
+ *  api (`SalesApi.createOrder(…)`) the fetch surface; the two renderers each recognise only their
  *  own root, so a body belongs to exactly one of them. A body that names
  *  neither (or, pathologically, both) is left to emit both kinds — the
  *  pre-existing behaviour, and the only answer that cannot silently drop a
  *  test the author wrote. */
-function fullstackE2EKinds(lowered: TestE2EIR): ("api" | "ui")[] {
+function fullstackE2EKinds(lowered: TestE2EIR, apiNames: ReadonlySet<string>): ("api" | "ui")[] {
   const roots = new Set<string>();
   const visitExpr = (e: ExprIR | undefined): void => {
     if (!e) return;
-    if (e.kind === "ref" && (e.name === "ui" || e.name === "api")) roots.add(e.name);
+    if (e.kind === "ref" && e.name === "ui") roots.add("ui");
+    if (e.kind === "ref" && (e.name === "api" || apiNames.has(e.name))) roots.add("api");
     for (const child of exprChildren(e)) visitExpr(child);
   };
   for (const s of lowered.statements) {
@@ -1393,7 +1405,8 @@ function exprChildren(e: ExprIR): (ExprIR | undefined)[] {
 function lowerE2E(block: TestE2E, env: Env, kind: "api" | "ui"): TestE2EIR {
   const principal = lowerTestPrincipal(block.principal);
   const inner = block.body;
-  let curEnv = env;
+  // A bare enum value in a body that speaks JSON is that value's name.
+  let curEnv: Env = kind === "api" ? { ...env, wireValues: true } : env;
   const statements: TestStmtIR[] = [];
   for (const s of inner) {
     if (isExpectStmt(s) && isSettleMatch(s.expr, "toPark")) {
@@ -1880,7 +1893,7 @@ function lowerLoadPath(p: LoadPath): LoadSegmentIR[] {
   return p.segments.map((seg) => ({ name: seg.name, collection: !!seg.collection }));
 }
 
-function lowerEnum(e: EnumDecl): EnumIR {
+function lowerEnum(e: EnumDecl): LoweredEnumIR {
   return {
     name: e.name,
     values: e.values.map((v) => v.name),
@@ -1890,7 +1903,7 @@ function lowerEnum(e: EnumDecl): EnumIR {
   };
 }
 
-function lowerValueObject(vo: ValueObject, env: Env): ValueObjectIR {
+function lowerValueObject(vo: ValueObject, env: Env): LoweredValueObjectIR {
   const inner = inValueObject(env, vo);
   const props = vo.members.filter(isProperty) as Property[];
   return {
@@ -1916,7 +1929,7 @@ function eventCapabilities(e: EventDecl): string[] {
   return [...new Set(names)].sort();
 }
 
-function lowerEvent(e: EventDecl, env: Env): EventIR {
+function lowerEvent(e: EventDecl, env: Env): LoweredEventIR {
   return {
     name: e.name,
     // A field lowers in the context env: its default is what a stored payload
@@ -1937,7 +1950,7 @@ function lowerEvent(e: EventDecl, env: Env): EventIR {
  *    - named union (P4):  `payload Foo = A or B`  → `variants` (each arm lowered
  *      as a type atom), empty `fields`.  The variant set is canonicalized only
  *      for identity/duplicate checks; the lowered list preserves source order. */
-function lowerPayload(p: PayloadDecl, env?: Env): PayloadIR {
+function lowerPayload(p: PayloadDecl, env?: Env): LoweredPayloadIR {
   if (p.variants.length > 0) {
     return {
       name: p.name,
@@ -1976,7 +1989,7 @@ function lowerAggregate(
   env: Env,
   contextLevelCaps: ContextLevelCapabilities = EMPTY_CONTEXT_CAPABILITIES,
   layout: DeclaredLayout = {},
-): AggregateIR {
+): LoweredAggregateIR {
   const inner = inAggregate(env, agg);
   const props = valueProperties(agg.members);
   const containments = lowerContainments(agg.members);

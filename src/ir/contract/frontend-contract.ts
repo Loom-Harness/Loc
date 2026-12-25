@@ -40,9 +40,7 @@ import type {
   EnrichedLoomModel,
   EnrichedSystemIR,
   EnumIR,
-  EventIR,
   ExprIR,
-  FieldIR,
   MessageIR,
   PayloadIR,
   RouteBindingIR,
@@ -52,6 +50,7 @@ import type {
   ValueObjectIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection } from "../types/loom-ir.js";
+import type { LoweredEventIR, LoweredFieldIR, LoweredPayloadIR } from "../types/lowered.js";
 import {
   type ApiOperationIR,
   type ApiOperationParamIR,
@@ -333,7 +332,7 @@ const field = record<ContractField>("ContractField", {
   optional: keep,
   default: exprRule,
 });
-const fieldIR = record<FieldIR>("FieldIR", {
+const fieldIR = record<LoweredFieldIR>("FieldIR", {
   name: keep,
   type: typeRule,
   optional: keep,
@@ -454,6 +453,7 @@ const apiRule = record<ApiIR>("ApiIR", {
   urlStyle: keep,
   errorStatuses: (v) => ({ ...(v as Record<string, number>) }),
   routeStatuses: drop,
+  baseReadSlots: drop,
   routes: list(
     record<RouteIR>("RouteIR", {
       origin: drop,
@@ -484,7 +484,7 @@ const responseRule = record<ContractResponse>("ContractResponse", {
   ),
 });
 
-const payloadRule = record<PayloadIR>("PayloadIR", {
+const payloadRule = record<LoweredPayloadIR>("PayloadIR", {
   name: keep,
   kind: keep,
   fields: list(fieldIR),
@@ -499,7 +499,7 @@ const payloadRule = record<PayloadIR>("PayloadIR", {
   }),
 });
 
-const eventRule = record<EventIR>("EventIR", {
+const eventRule = record<LoweredEventIR>("EventIR", {
   name: keep,
   fields: list(fieldIR),
   origin: drop,

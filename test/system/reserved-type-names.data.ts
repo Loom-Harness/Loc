@@ -25,19 +25,25 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "CreateInput",
     "CronBoss",
     "DomainError",
+    "HandedWork",
     "Loaded",
     "New",
     "ReadOnlyRow",
     "Removed",
     "RequestTransaction",
     "ResultOf",
+    "StoredAnswer",
     "TenantScope",
     "UuidString",
     "Wire",
     // The kit's request context, logger and tracing wiring (`kit/node/platform/obs`);
     // those units bind no model name.
     "Logger",
+    "ProblemParams",
     "RequestContext",
+    // The kit's reply writer (`platform/reply.ts`) binds no model name.
+    "AnswerContext",
+    "Wire",
     // The outbox's store (`platform/outbox.store.ts`) binds no model name.
     "OutboxFailure",
     "OutboxIsolation",
@@ -47,6 +53,12 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // The observer's command frame (`platform/obs/command.ts`) binds no model
     // name either.
     "Command",
+    // The recorded reads (`platform/recording-reads.ts`, `<context>/read-recorder.ts`)
+    // bind no model name; a module that uses one beside a domain type of the
+    // same name imports it under an alias.
+    "HeldRows",
+    "ReadRecorder",
+    "Wire",
     "MiddlewareHandler",
     "RequestLogger",
     "SERVICE_NAME",
@@ -82,18 +94,26 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // The answer door (`platform/wire.ts`) binds no model name.
     "JSONParsed",
     "TypedResponse",
+    // The opaque handle a kit file of the store takes (`platform/settled-writes.ts`)
+    // binds no model name.
+    "Db",
     // The row marks (`platform/row.ts`) bind no model name; a gates module imports
     // it under an alias beside a domain type of the same name.
     "Caller",
     // The unit of work and the callers (`platform/work.ts`,
-    // `platform/auth/callers.ts`) bind no model name.
+    // `platform/auth/callers.ts`, `platform/ambient-work.ts`) bind no model name.
+    "AnonymousScope",
     "Anyone",
     "CallerLookups",
     "Db",
+    "Delivery",
     "PrincipalScope",
     "Raised",
     "ReactionScope",
     "SignedIn",
+    // `platform/audit-stamp.ts` imports it under an alias beside an aggregate of the name.
+    "StampedBy",
+    "StoreCaller",
     "SystemScope",
     "Work",
     // The route door (`platform/route.ts`) binds no model name.
@@ -1198,7 +1218,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
   ],
 };
 
-export const UNDECLARABLE: readonly string[] = ["AuditEntry", "File"];
+export const UNDECLARABLE: readonly string[] = ["AuditEntry", "AuditKind", "File"];
 
 /** A binding the compile proof skips: parked work with an expiry, not a
  *  rationale.  `test/system/reserved-type-names.test.ts` fails it once

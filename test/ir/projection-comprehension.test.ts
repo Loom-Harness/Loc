@@ -13,6 +13,7 @@ import {
   isQueryTimeProjection,
   isSingletonProjection,
 } from "../../src/ir/types/loom-ir.js";
+import { loweredProjection } from "../../src/ir/types/lowered.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { dotnetFile, dotnetHas } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
@@ -69,7 +70,7 @@ const QUERY_TIME = `
 describe("projection comprehension — lowering", () => {
   it("lowers params, source + alias, joins, and selects", async () => {
     const p = await lowerProjection("OrdersInRegion", QUERY_TIME);
-    expect(p.params.map((x) => x.name)).toEqual(["region"]);
+    expect(loweredProjection(p).params.map((x) => x.name)).toEqual(["region"]);
     expect(p.correlationField).toBe("orderId");
     expect(p.query?.source).toBe("Order");
     expect(p.query?.sourceAlias).toBe("o");
@@ -321,8 +322,10 @@ describe("projection comprehension — Hono emission", () => {
     const files = await generateSystemFiles(SYS("node"));
     const qp = dotnetFile(files, "host/query-projections.ts");
     expect(qp, "query-projections file emitted").toBeDefined();
-    // Route + response schema.
-    expect(qp).toContain(`path: "/orders_view"`);
+    // The route is the written one, over the projection's paged reader.
+    const http = dotnetFile(files, "/a/routes.ts");
+    expect(http).toContain(`path: "/projections/orders_view"`);
+    expect(http).toContain("await readQueryOrdersViewPage(");
     expect(qp).toContain(`const OrdersViewResponse = z.array(OrdersViewRow)`);
     // Sources rows via the synthesised repo find (repository-builder.ts).
     expect(qp).toContain("const rows = await repo.ordersView();");
@@ -339,7 +342,7 @@ describe("projection comprehension — Hono emission", () => {
     expect(wire).toContain("customerName: customer === undefined ? null : customer.name");
     // The synthesised find lands on the Order repository.
     const repo = dotnetFile(files, "/order.repository.ts");
-    expect(repo).toContain("async ordersView(): Promise<Order[]>");
+    expect(repo).toContain("async ordersView(): Promise<StoredOrder[]>");
   });
 
   it("emits the Python twin — synthesised find + join map + alias select", async () => {

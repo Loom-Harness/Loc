@@ -1,0 +1,186 @@
+{
+  "case": "read-audit-cache",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/contracts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/contracts/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "title": "Lease"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/contracts/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "title": "Lease"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "GetContractById",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "id",
+              "title"
+            ],
+            "id": "<volatile:key>",
+            "kind": "read",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Contract"
+          },
+          {
+            "action": "GetContractById",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "id",
+              "title"
+            ],
+            "id": "<volatile:key>",
+            "kind": "read",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Contract"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/products",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/products/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "title": "Desk"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/products/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "title": "Desk"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "PATCH",
+      "path": "/api/contracts",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/contracts",
+        "instance": "/api/contracts",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/contracts",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/contracts",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin"
+      }
+    }
+  ]
+}

@@ -29,16 +29,29 @@ import type { EnrichedBoundedContextIR, EnrichedValueObjectIR, EnumIR } from "..
 /** A synthetic context standing for several.  The mark lets a fact that holds
  *  of a declaring context alone refuse the merge. */
 export type MergedContextIR = EnrichedBoundedContextIR & {
-  /** The contexts it stands for, by name. */
-  readonly mergedFrom: readonly string[];
+  /** The contexts it stands for. */
+  readonly mergedFrom: readonly EnrichedBoundedContextIR[];
 };
+
+/** The contexts `ctx` stands for: itself, unless it is a merge. */
+export const mergedFrom = (ctx: EnrichedBoundedContextIR): readonly EnrichedBoundedContextIR[] =>
+  (ctx as Partial<MergedContextIR>).mergedFrom ?? [ctx];
+
+/** The one of them that declares `item`. */
+export function declarerIn(
+  ctx: EnrichedBoundedContextIR,
+  kind: "aggregates" | "projections" | "workflows",
+  item: { readonly name: string },
+): EnrichedBoundedContextIR {
+  return mergedFrom(ctx).find((c) => c[kind].some((x) => x.name === item.name)) ?? ctx;
+}
 
 /** Union enriched bounded contexts into one synthetic merged context (ambient
  *  enums / VOs and built-in services deduped by name, every other member a
  *  plain union). */
 export function mergeContexts(contexts: EnrichedBoundedContextIR[]): MergedContextIR {
   return {
-    mergedFrom: contexts.map((c) => c.name),
+    mergedFrom: contexts,
     name: contexts[0]?.name ?? "merged",
     enums: dedupeByName(contexts.flatMap((c) => c.enums)),
     valueObjects: dedupeByName(contexts.flatMap((c) => c.valueObjects)),
@@ -187,8 +200,16 @@ function mergeErrorStatusOverrides(
 function mergeDerivedSurface(
   contexts: readonly EnrichedBoundedContextIR[],
 ): EnrichedBoundedContextIR["derivedSurface"] {
-  const mounted = contexts.find((c) => typeof c.derivedSurface === "object");
-  if (mounted) return mounted.derivedSurface;
+  const mounted = contexts.flatMap((c) =>
+    typeof c.derivedSurface === "object" ? [c.derivedSurface] : [],
+  );
+  if (mounted.length > 0) {
+    // Every member's written starts stay mounted, not the first member's alone.
+    const starts = mounted.flatMap((s) => s.writtenRoutes ?? []);
+    return mounted.some((s) => s.writtenRoutes !== undefined)
+      ? { ...mounted[0]!, writtenRoutes: [...new Set(starts)] }
+      : mounted[0];
+  }
   return contexts.length > 0 && contexts.every((c) => c.derivedSurface === "unmounted")
     ? "unmounted"
     : undefined;

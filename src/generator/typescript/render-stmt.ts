@@ -1,4 +1,5 @@
 import type {
+  BoundedContextIR,
   ExprIR,
   MessageIR,
   PathIR,
@@ -60,7 +61,10 @@ export interface TraceCtx {
    *  named `precondition` then throws its `<Ctx>.<Owner>.rule.<name>` code and pointer
    *  along with the text.  Every other host (functions, domain services,
    *  event-sourced appliers) keeps the text-only throw. */
-  domainFloorCodes?: boolean;
+  domainFloorCodes?: BoundedContextIR;
+  /** The local an `emit` lands in, for a body with no aggregate to hold its
+   *  events: a read observer's. */
+  raised?: string;
   /** The entity whose members the body reads, for what a `precondition` may
    *  echo in its wire `params` (`tsRuleParams`). */
   owner?: Parameters<typeof tsRuleParams>[2];
@@ -300,7 +304,7 @@ function tsStmtTarget(
         const raise = ref(tsNamed(authModule("middleware"), "raiseInOrg"));
         return `${INDENT}this._events.push(${raise}<${TT.Events}.DomainEvent>(${rx(s.inOrg)}, ${ev}));`;
       }
-      return `${INDENT}this._events.push(${ev});`;
+      return `${INDENT}${traceCtx.raised ?? "this._events"}.push(${ev});`;
     },
 
     call: (s) => {
@@ -450,7 +454,9 @@ function precondition(
   // pointer THROUGH the throw, so the router's domain-floor answer
   // can add the `errors[]` entry the wire rung would have carried.
   const code = traceCtx.domainFloorCodes ? domainFloorCode(message) : undefined;
-  const params = code ? tsRuleParams({ expr }, rx, traceCtx.owner) : undefined;
+  const params = code
+    ? tsRuleParams({ expr }, rx, traceCtx.owner, traceCtx.domainFloorCodes!)
+    : undefined;
   const thrown = code
     ? `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer({ expr }))}${params ? `, ${params}` : ""})`
     : `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition")`;

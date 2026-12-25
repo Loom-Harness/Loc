@@ -10,11 +10,5 @@
     "python",
     "vanilla"
   ],
-  "note": "a frozen target serves every field of these rows and refuses the model",
-  "apiCaller": {
-    "unattributed": [
-      "api.fit.run (no such aggregate)",
-      "api.fitLog.run (no such aggregate)"
-    ]
-  }
+  "note": "a frozen target serves every field of these rows and refuses the model"
 }

@@ -18,8 +18,10 @@
 // Emitted only for an aggregate whose stream a handler of the context reads
 // (`eventStreamReadAggregates`), so every other repository is unchanged.
 
+import { recordedStream } from "../../ir/plan/disclosures.js";
 import { eventStreamReadAggregates } from "../../ir/plan/index.js";
 import { eventPayloadMasks } from "../../ir/plan/mask-points.js";
+import { hasReadObservers } from "../../ir/plan/read-observers.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -31,7 +33,8 @@ import { EVENT_STREAM_META_FIELDS } from "../../util/event-stream.js";
 import { ref } from "../_imports/symbol.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
-import { barrel, eventStreamWireModule, NODE_MODULES } from "./layout.js";
+import { aggregateModule, barrel, eventStreamWireModule, NODE_MODULES } from "./layout.js";
+import { servedArg, servedEventLines, servedParam } from "./read-record.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { canonicalIsoExpr, wireProjectionValue } from "./repository-wire-builder.js";
 import { TT } from "./ts-symbols.js";
@@ -43,9 +46,6 @@ export function eventStreamMasked(events: readonly EventIR[]): boolean {
   return eventPayloadMasks({ events }).length > 0;
 }
 
-/** The caller a masked stream read redacts for: none outside a request. */
-const CALLER_LINE = `    let currentUser: ${TT.User} | null = null; try { currentUser = requireCurrentUser(); } catch { currentUser = null; }`;
-
 /** The repository method a paged event-stream route calls. */
 export const EVENT_STREAM_METHOD = "readEventStream";
 
@@ -56,10 +56,14 @@ const pageTypeName = (agg: string): string => `${agg}EventPage`;
 
 const kit = (name: "wire" | "wirePage"): string => ref(tsNamed(NODE_MODULES.wire, name));
 
+/** Whether a page of `agg`'s stored events is recorded as a read of the row. */
+export const recordsEvents = (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): boolean =>
+  hasReadObservers(ctx) && recordedStream(agg, ctx) !== undefined;
+
 /** `<aggregate>.events.wire.ts`: the serializer of an aggregate whose event
  *  stream a handler of `ctx` reads, or null for any other aggregate. */
 export function buildEventStreamWireFile(
-  agg: Pick<EnrichedAggregateIR, "name" | "appliers">,
+  agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
 ): string | null {
   if (!eventStreamReadAggregates(ctx).has(agg.name)) return null;
@@ -67,7 +71,7 @@ export function buildEventStreamWireFile(
   return lines(
     "// Auto-generated.  Do not edit by hand.",
     "",
-    renderEventStreamWire(agg.name, events, ctx),
+    renderEventStreamWire(agg.name, events, ctx, recordsEvents(agg, ctx) ? agg : undefined),
   );
 }
 
@@ -81,6 +85,8 @@ export function renderEventStreamWire(
   agg: string,
   events: EventIR[],
   ctx: EnrichedBoundedContextIR,
+  /** The aggregate, where its reads are recorded. */
+  recorded?: EnrichedAggregateIR,
 ): string {
   const domainEvent = refType(tsNamed(barrel("events"), "DomainEvent"));
   const meta = EVENT_STREAM_META_FIELDS.map((m) =>
@@ -93,21 +99,39 @@ export function renderEventStreamWire(
     ]),
   );
   const caller = masks.size > 0 ? `, currentUser: ${TT.User} | null` : "";
+  const row = recorded
+    ? `, row: ${refType(tsNamed(aggregateModule(agg), agg))}${servedParam()}`
+    : "";
   const arms = events.flatMap((e) => {
-    const fields = forApiRead(e.fields).map((f) => {
-      const value = wireProjectionValue(`ev.${f.name}`, f.type, ctx, f.optional);
-      const mask = masks.get(e.name)?.get(f.name);
-      if (!mask) return `${f.name}: ${value}`;
+    const passes = (name: string): string | undefined => {
+      const mask = masks.get(e.name)?.get(name);
+      if (!mask) return undefined;
       const pred = renderModuleExpr(mask, { thisName: "this", principalExpr: "currentUser" });
-      return `${f.name}: currentUser !== null && (${pred}) ? ${value} : null`;
+      return `currentUser !== null && (${pred})`;
+    };
+    const shown = forApiRead(e.fields);
+    const fields = shown.map((f) => {
+      const value = wireProjectionValue(`ev.${f.name}`, f.type, ctx, f.optional);
+      const sees = passes(f.name);
+      return sees === undefined ? `${f.name}: ${value}` : `${f.name}: ${sees} ? ${value} : null`;
     });
+    const served = recorded
+      ? servedEventLines(
+          recorded,
+          ctx,
+          e,
+          shown.map((f) => f.name),
+          { event: "ev", row: "row", passes },
+        )
+      : [];
     return [
       `    case ${JSON.stringify(e.name)}:`,
+      ...served.map((l) => `    ${l}`),
       `      return ${kit("wire")}({ ${[`type: ${JSON.stringify(e.name)}`, ...fields, meta].join(", ")} });`,
     ];
   });
   return lines(
-    `export function ${elementWireName(agg)}(ev: ${domainEvent}, occurredAt: Date, version: number${caller}) {`,
+    `export function ${elementWireName(agg)}(ev: ${domainEvent}, occurredAt: Date, version: number${caller}${row}) {`,
     `  switch (ev.type) {`,
     ...arms,
     `    default:`,
@@ -117,9 +141,9 @@ export function renderEventStreamWire(
     "",
     "/** One page of the stream, each event with its log row's two members. */",
     `export function ${pageWireName(agg)}(`,
-    `  page: { readonly items: readonly { readonly event: ${domainEvent}; readonly occurredAt: Date; readonly version: number }[]; readonly page: number; readonly pageSize: number; readonly total: number; readonly totalPages: number }${caller},`,
+    `  page: { readonly items: readonly { readonly event: ${domainEvent}; readonly occurredAt: Date; readonly version: number }[]; readonly page: number; readonly pageSize: number; readonly total: number; readonly totalPages: number }${caller}${row},`,
     `) {`,
-    `  return ${kit("wirePage")}(page, (r) => ${elementWireName(agg)}(r.event, r.occurredAt, r.version${caller ? ", currentUser" : ""}));`,
+    `  return ${kit("wirePage")}(page, (r) => ${elementWireName(agg)}(r.event, r.occurredAt, r.version${caller ? ", currentUser" : ""}${recorded ? `, row${servedArg}` : ""}));`,
     `}`,
     `export type ${pageTypeName(agg)} = ReturnType<typeof ${pageWireName(agg)}>;`,
     "",
@@ -129,11 +153,11 @@ export function renderEventStreamWire(
 /** The method's return type and its last two statements, for both adapters. */
 const pageType = (agg: string): string =>
   refType(tsNamed(eventStreamWireModule(agg), pageTypeName(agg)));
-function answerPageLines(agg: string, masked: boolean): string[] {
+function answerPageLines(agg: string, masked: boolean, recorded = false): string[] {
   const serialize = ref(tsNamed(eventStreamWireModule(agg), pageWireName(agg)));
   return [
     `    const items = rows.map((r) => ({ event: rowToEvent({ type: r.type, data: r.data }), occurredAt: r.occurredAt, version: r.version }));`,
-    `    return ${serialize}({ items, page, pageSize, total, totalPages }${masked ? ", currentUser" : ""});`,
+    `    return ${serialize}({ items, page, pageSize, total, totalPages }${masked ? ", currentUser" : ""}${recorded ? `, row${servedArg}` : ""});`,
   ];
 }
 
@@ -142,16 +166,21 @@ export function drizzleEventStreamMethod(
   aggName: string,
   table: string,
   masked: boolean,
+  recorded: boolean,
 ): string[] {
   const where = `and(eq(schema.${table}.streamType, ${JSON.stringify(aggName)}), eq(schema.${table}.streamId, id as string))`;
   return [
-    `  async ${EVENT_STREAM_METHOD}(id: Ids.${aggName}Id, page: number, pageSize: number): Promise<${pageType(aggName)} | null> {`,
-    `    if (!(await this.findById(id))) return null;`,
-    `    const total = await this.db.$count(schema.${table}, ${where});`,
+    `  async ${EVENT_STREAM_METHOD}(id: Ids.${aggName}Id, page: number, pageSize: number${recorded ? servedParam() : ""}): Promise<${pageType(aggName)} | null> {`,
+    ...(recorded
+      ? [`    const row = await this.findById(id);`, `    if (!row) return null;`]
+      : [`    if (!(await this.findById(id))) return null;`]),
+    `    const total = await this.#query((__conn) => __conn.$count(schema.${table}, ${where}));`,
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,
-    `    const rows = await this.db.select().from(schema.${table}).where(${where}).orderBy(schema.${table}.version).limit(pageSize).offset((page - 1) * pageSize);`,
-    ...(masked ? [CALLER_LINE] : []),
-    ...answerPageLines(aggName, masked),
+    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${table}).where(${where}).orderBy(schema.${table}.version).limit(pageSize).offset((page - 1) * pageSize));`,
+    ...(masked
+      ? [`    const currentUser: ${TT.User} | null = this.work.caller.user ?? null;`]
+      : []),
+    ...answerPageLines(aggName, masked, recorded),
     `  }`,
   ];
 }
@@ -166,11 +195,12 @@ export function mikroEventStreamMethod(
   return [
     `  async ${EVENT_STREAM_METHOD}(id: Ids.${aggName}Id, page: number, pageSize: number): Promise<${pageType(aggName)} | null> {`,
     `    if (!(await this.findById(id))) return null;`,
-    "    const em = this.em.fork({ keepTransactionContext: true });",
-    `    const total = await em.count(${eventRow}, ${where});`,
+    `    const total = await this.#query((em) => em.count(${eventRow}, ${where}));`,
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,
-    `    const rows = await em.find(${eventRow}, ${where}, { orderBy: { version: "ASC" }, limit: pageSize, offset: (page - 1) * pageSize });`,
-    ...(masked ? [CALLER_LINE] : []),
+    `    const rows = await this.#query((em) => em.find(${eventRow}, ${where}, { orderBy: { version: "ASC" }, limit: pageSize, offset: (page - 1) * pageSize }));`,
+    ...(masked
+      ? [`    const currentUser: ${TT.User} | null = this.work.caller.user ?? null;`]
+      : []),
     ...answerPageLines(aggName, masked),
     `  }`,
   ];
