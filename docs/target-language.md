@@ -509,7 +509,7 @@ policy {
 | Writing a registry row | Renaming or deleting a tenant is admitted by the caller's role in that tenant (`allow write on Org when currentUser.role == owner`), and a registry row's own filter keeps it visible to its own tenant only. | today |
 | Creating a registry root | Creating a new organization must be gated: a `write <Registry> requires` gate counts, and so does a `requires` on the create itself; a model with neither is an error. Tenants are created by seed data or by a system admin, so the registry create is gated by a token permission only (a role gate cannot pass, because the new row has no tenant), and there is no self-service tenant sign-up in `version 1`. | today |
 | Absent claim | Unknown in every authorization predicate; a grant admits only on true. | today |
-| `is shareable` | Row sharing to one person of the row's tenant: the share has no tenant grantee and counts only while the grantee operates in the row's tenant, so a plain share never takes a row out of its tenant; with membership, a person grantee must be an active member of the sharing tenant (403 otherwise); masks still apply. A share always shows the row, even to a role limited to its own rows; a write share allows the edit; deny still wins. A shared row is read from the grantee's own tenant: it needs no tenant switch and no access record. | today, changing |
+| `is shareable` | Row sharing to one person of the row's tenant: the share has no tenant grantee and counts only while the grantee operates in the row's tenant, so a plain share never takes a row out of its tenant; with membership, a person grantee must be an active member of the sharing tenant (403 otherwise); masks still apply. A share always shows the row, even to a role limited to its own rows; a write share allows the edit; deny still wins. A shared row is read from the grantee's own tenant: it needs no tenant switch and no access record. | today |
 | `has sharing(partners: Partner)` | `Partner` is the aggregate the tenancy block's `partnership using` entry binds. A tenant grantee must be a partner of the sharing tenant, or the share answers 403. A tenant share counts only while the two tenants are partners: reads, write shares, the share's own visibility and cross-tenant emits stop on an unlink, the share row stays on record, and it counts again on a re-link. Each side checks its own `Partner` row through the tenant floor. `partners:` naming an aggregate no `partnership using` entry binds is an error naming the fix. | today |
 | `mask unless <caller predicate>` | Redacts a field to `null`. | today |
 | `enforcement: denyByDefault \| opt` | `denyByDefault` is the default: an ungated aggregate is refused (403), built-in aggregates included. | today |
@@ -518,7 +518,7 @@ policy {
 
 ### Identity
 
-**Loom is not an identity provider.** It uses one as infrastructure (Keycloak in the generated stack) through the OIDC code flow with PKCE and refresh rotation. That works today.
+**Loom is not an identity provider.** It uses one as infrastructure (Keycloak in the generated stack) through the OIDC code flow with PKCE and refresh rotation. That works today. Signing out ends the session at the identity provider too, through its `end_session_endpoint`; where a provider has none, the next sign-in asks for the password again (`prompt=login`). There is no setting for it in `version 1`.
 
 | Item | Rule | When |
 | --- | --- | --- |
