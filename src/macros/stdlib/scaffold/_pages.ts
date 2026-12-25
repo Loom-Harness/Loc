@@ -6,15 +6,12 @@
 // macros and the top-level composer share one source of truth.
 
 import { AstUtils } from "langium";
-import { diagMessage } from "../../../diagnostics/messages.js";
 import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Api,
-  type Deployable,
   isAggregate,
   isArea,
-  isDeployable,
   isPage,
   isProjection,
   isProperty,
@@ -22,9 +19,9 @@ import {
   isSubdomain,
   type Projection,
 } from "../../../language/generated/ast.js";
-import { apiContexts } from "../../../language/scaffold-api.js";
+import { apiContexts, apisRouting } from "../../../language/scaffold-api.js";
 import { apisOfUi } from "../../../language/ui-apis.js";
-import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
+import { uiReadsThroughApis } from "../../../language/ui-hosts.js";
 import { isMoneyTypeRef } from "../../../util/money-algebra.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
@@ -82,64 +79,19 @@ function firstApiHandle(ui: Ui): string | undefined {
   return apisOfUi(ui)[0]?.name;
 }
 
-/** Every deployable that hosts the ui, found by name: macros run before linking. */
-export function uiHosts(ui: Ui): Deployable[] {
-  return AstUtils.streamAllContents(AstUtils.findRootNode(ui))
-    .filter(isDeployable)
-    .filter((d) =>
-      [d.uiCompose?.ref, d.uiSugar?.ref, ...d.hosts].some((r) => r?.$refText === ui.name),
-    )
-    .toArray();
-}
-
-/** Whether the ui is rendered by the reference pair (React on the shadcn pack) in every deployable
- *  that hosts it: page calls on an api render there only, so a scaffold on any other target keeps
- *  its aggregate-shaped reads. */
-export function uiReadsThroughApis(ui: Ui): boolean {
-  const hosts = uiHosts(ui);
-  return (
-    hosts.length > 0 &&
-    hosts.every((d) =>
-      hostReadsThroughApis({
-        platform: d.platform ?? "",
-        framework: ui.framework,
-        design: d.design,
-      }),
-    )
-  );
-}
-
-/** The api a `scaffold(...)` reads through: the one it names (`api: SalesApi`), on the reference
- *  pair (React on the shadcn pack).  Another target takes the argument and keeps its
- *  aggregate-shaped reads.  On the reference pair a missing `api:` is refused through `error`
- *  (when given), which only the top-level `scaffold` passes, so the refusal is raised once. */
+/** The api a `scaffold(...)` reads through: the listed one that routes `ctx`, on
+ *  a ui whose pages call apis.  Another ui takes the argument and keeps its
+ *  aggregate-shaped reads. */
 export function scaffoldApiOf(
   ui: Ui,
   apis: readonly Api[],
-  ctx?: BoundedContext,
-  error?: (code: `loom.${string}`, message: string) => void,
-  /** The aggregate asking, named in the refusal when no listed api routes its context. */
-  subject?: string,
-  unrouted?: (code: `loom.${string}`, message: string) => void,
-  /** What the refusal tells the author to write (`apiSuggestion`). */
-  hint = "",
+  ctx: BoundedContext,
 ): string | undefined {
   if (!uiReadsThroughApis(ui)) return undefined;
-  if (apis.length === 0) {
-    error?.(
-      "loom.scaffold-api-required",
-      diagMessage("loom.scaffold-api-required", { ui: ui.name, hint }),
-    );
-    return undefined;
-  }
-  const routing = ctx ? apis.find((a) => apiContexts(a).includes(ctx))?.name : undefined;
-  if (ctx && routing === undefined) {
-    unrouted?.(
-      "loom.scaffold-api-unrouted",
-      diagMessage("loom.scaffold-api-unrouted", { ui: ui.name, name: subject ?? ctx.name, hint }),
-    );
-  }
-  return routing;
+  // With none listed the call is refused already (`loom.removed-scaffold`); any
+  // routing api keeps its pages from adding errors of their own.
+  const routing = apis.find((a) => apiContexts(a).includes(ctx));
+  return (routing ?? apisRouting(AstUtils.findRootNode(ui), ctx)[0])?.name;
 }
 
 /** Group an aggregate's List/New/Detail pages under a per-aggregate `area`

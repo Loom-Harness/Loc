@@ -16,7 +16,7 @@ A ui declares no api: a page names the system's api where it calls it (`SalesApi
 
 Every frontend deployable **must** name a ui — its absence is a hard error (`loom.web-deployable-missing-ui` and the `feliz`/`flutter` siblings); a frontend deployable without a ui is a host with no mount point. The deployable side of the binding (`platform:`, `targets:`, `auth:`, `design:`) belongs to [2. Systems & topology](02-systems-and-topology.md), which also owns the system-level `theme { … }` block.
 
-A frontend is generated against the ONE backend its `targets:` names, so every aggregate the ui's pages read must belong to a context that backend serves. A page reading any other — typically a `has scaffold(subdomains: [A, B])` whose target serves only `A` — is `loom.ui-aggregate-unserved` (the error names the ui, the subdomain and the `targets:` deployable); binding an api to any other backend is `loom.ui-binding-source-not-target`.
+A frontend is generated against the ONE backend its `targets:` names, so every aggregate the ui's pages read must belong to a context that backend serves. A page reading any other — typically one of a `has pages(of: [AApi, BApi])` whose target serves only `A` — is `loom.ui-aggregate-unserved` (the error names the ui, the subdomain and the `targets:` deployable); binding an api to any other backend is `loom.ui-binding-source-not-target`.
 
 ```ddd
 system Frontends {
@@ -761,9 +761,13 @@ Anchor { "Export", href: SalesApi.exportOrders(since: d) }
 <a href={tenantHref(`${API_BASE_URL}/orders.csv?${new URLSearchParams({ "since": String(d) })}`)}>Export</a>
 ```
 
-## `has scaffold(...)`
+## `has pages(of: [Api])` and `has home`
 
-`ui WebApp has scaffold(aggregates: [Order]) { … }` is compile-time sugar that synthesises full pages from the domain. Its four parameters are reference lists — `subdomains:`, `contexts:`, `aggregates:`, `workflows:` — and the top-level macro just fans out to `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow` (so `unfold` drills in one level at a time). An unknown or mistyped argument is a `loom.macro-arg-*` error. Per aggregate it emits three pages with **walker-stdlib bodies identical to hand-written ones** (`unfold` on a scaffolded page ejects real `.ddd`):
+`ui WebApp has pages(of: [SalesApi]), home { … }` is compile-time sugar that synthesises full pages from the apis the ui calls: a list, a new and a detail page per aggregate an api routes, the form that starts each workflow, and the list and detail of its instances. `home` writes the landing page. The pages call the api's operations (`SalesApi.listOrders(…)`), and `unfold` prints them as source. See [22. Macros](22-macros.md#pagesof-api-and-home--ui).
+
+### `has scaffold(...)` on a frozen ui
+
+A frozen ui renders no api call, so it still builds its pages from the domain; on React with `shadcn` the form is `loom.removed-scaffold`, which prints the line to write instead. `ui WebApp has scaffold(aggregates: [Order]) { … }` takes four parameters, which are reference lists: `subdomains:`, `contexts:`, `aggregates:`, `workflows:`. The top-level macro just fans out to `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow` (so `unfold` drills in one level at a time). An unknown or mistyped argument is a `loom.macro-arg-*` error. Per aggregate it emits three pages with **walker-stdlib bodies identical to hand-written ones** (`unfold` on a scaffolded page ejects real `.ddd`):
 
 | Page | Body |
 |---|---|

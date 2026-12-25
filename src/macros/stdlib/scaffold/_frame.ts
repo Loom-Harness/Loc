@@ -46,6 +46,7 @@ import {
 import { constantPageTitle, pageRoute } from "../../../language/page-link.js";
 import { apiContexts } from "../../../language/scaffold-api.js";
 import { apisInScope } from "../../../language/ui-apis.js";
+import { uiHosts, uiReadsThroughApis } from "../../../language/ui-hosts.js";
 import { humanize, plural, snake } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { MEMBERSHIP_FEED_HANDLER } from "../../../util/principal.js";
@@ -66,7 +67,7 @@ import {
   stringLit,
 } from "../../api/index.js";
 import { homePages } from "./_home.js";
-import { contextHeading, menuSection, uiHosts, uiReadsThroughApis } from "./_pages.js";
+import { contextHeading, menuSection } from "./_pages.js";
 
 const SESSION_MENU = "SessionMenu";
 

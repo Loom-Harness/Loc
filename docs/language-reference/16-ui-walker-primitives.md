@@ -590,11 +590,11 @@ When the linked aggregate ships a `display` (a `derived display` or a plain `dis
 ```ddd
 aggregate Project has crud { name: string  derived display: string = name }
 aggregate Task has crud { title: string  project: Project id }
-ui WebApp has scaffold(subdomains: [Core]) { }
+ui WebApp has pages(of: [CoreApi]), home { }
 ```
 
 ```tsx
-// web_app/src/pages/tasks/list.tsx (React, mantine)
+// web_app/src/pages/tasks/list.tsx (React)
 <RouterLink to={`/projects/${ row.project }`}><RefLabel path="/projects/" id={ row.project }><IdValue id={ row.project } /></RefLabel></RouterLink>
 ```
 

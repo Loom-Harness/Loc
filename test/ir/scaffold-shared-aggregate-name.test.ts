@@ -13,7 +13,7 @@ system M {
   subdomain D1 { context C1 has handlers { aggregate Note has crud { title: string } } }
   api X1 has routes(of: D1)
   api X2 has routes(of: D2)
-  ui W has scaffold(subdomains: [${subdomain}], api: [${api}]) { }
+  ui W has pages(of: [${api}]), home { }
   storage pg { type: postgres }
   resource s1 { for: C1, kind: state, use: pg }
   resource s2 { for: C2, kind: state, use: pg }
