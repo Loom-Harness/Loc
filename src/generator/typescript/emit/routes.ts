@@ -738,7 +738,7 @@ export function renderHttpIndex(
     // from a mounted sub-app has a request id to correlate on — same read, same
     // cast bridge as the sub-routers use.
     `    const traceId = c.get("requestId") ?? "";`,
-    `    const problem = (status: ${rootProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `    const problem = (status: ${rootProblemUnion}, title: string, detail: string, code: string, params?: Parameters<typeof problemParams>[2]) => ${T.answerProblem}(c, status, { title, detail, code, ...problemParams(code, c.req.path, params) }, { "x-request-id": traceId });`,
     `    if (err instanceof ${T.ForbiddenError}) {`,
     `      ${renderHonoBaseLogCall("forbidden", `message: err.message, status: ${rootForbiddenStatus}`)}`,
     '      recordDomainFault("forbidden");',

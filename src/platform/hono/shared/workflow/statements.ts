@@ -315,7 +315,7 @@ export function honoWorkflowStmtTarget(
     saveBefore: (entries, indent) => blockSaves(indent, entries),
     precondition: (st, indent) => {
       // A named precondition also hands up the values it read (the wire `params`).
-      const params = st.message ? tsRuleParams(st, renderArg) : undefined;
+      const params = st.message ? tsRuleParams(st, renderArg, undefined, ctx) : undefined;
       return [
         `${indent}if (!(${renderArg(st.expr)})) throw new ${T.DomainError}(${workflowPreconditionThrowArgs(st, JSON.stringify("precondition"), nodeRulePointer)}${params ? `, ${params}` : ""});`,
       ];
