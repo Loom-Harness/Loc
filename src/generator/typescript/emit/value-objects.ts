@@ -215,7 +215,7 @@ function fieldEquals(a: string, b: string, t: TypeIR): string {
         t.element,
       )}))`;
     case "optional": {
-      // A list is read inside a callback, where `tsc` forgets that it is there.
+      // `tsc` forgets in the callback of a list's `every` that `b` is there.
       const there = t.inner.kind === "array" ? `${b}!` : b;
       return `(${a} === null || ${b} === null ? ${a} === ${b} : ${fieldEquals(a, there, t.inner)})`;
     }

@@ -4,21 +4,15 @@
 // `composeRowScope` (`src/ir/plan/row-scope.ts`).  A backend renders it; it
 // never assembles the predicate from the pieces — the read restrictions, the
 // `policy {}` rules, the stored floor — because two backends assembling it
-// differently is a row one of them leaks.  Two rules, over every file under
+// differently is a row one of them leaks.  The stored filter fields are not on
+// the type an emitter holds, so `tsc` refuses a read of one.  Two rules, over every file under
 // `src/generator/` and `src/platform/`:
 //
-//   composer — a call of `readScopeFor(…)`: the read restrictions derived
-//              outside the plan fact.  A reader that needs them one at a time
+//   composer — a call of `readScopeFor(…)` or `handWrittenRowFilters(…)`: the
+//              read restrictions, or a part of them, outside the plan fact.  A reader that needs them one at a time
 //              takes `rowScopeRestrictions` / `rowScopeDiscriminator` from the
 //              plan fact instead.  The backends' readers swap one packet at a
 //              time; each reader still on it is a DEFERRED waiver that expires.
-//   direct   — a read of the stored fields the fact is built from
-//              (`contextFilters`, `contextFilterOrigins`, `contextFilterRefs`,
-//              `writeScopeFilter`).  A reader takes `rowScopeRestrictions` /
-//              `readFilterRestrictions` for the read restrictions and
-//              `rowScopeWriteGuard` for the write carve-out.  Readers move one
-//              backend at a time; each still reading a field is a DEFERRED
-//              waiver that expires.
 //   inputs   — a read of the composition's inputs (`policyRowRules`,
 //              `policyReadLevels`, `policyWriteLevels`, `policyDenies`,
 //              `tenancyFloor`).  No waiver: an emitter has no business with
@@ -37,8 +31,9 @@ import { liveSourceFiles } from "../_helpers/live-sources.js";
 const ROOT = path.resolve(__dirname, "../..");
 const SCANNED = ["src/generator", "src/platform"];
 
-const COMPOSER = /\breadScopeFor\s*\(/;
-const DIRECT = /\b(contextFilters|contextFilterOrigins|contextFilterRefs|writeScopeFilter)\b/;
+// `handWrittenRowFilters` is a part of the row scope, for the conformance
+// probes; an emitter that renders it renders less than the scope.
+const COMPOSER = /\b(readScopeFor|handWrittenRowFilters)\s*\(/;
 const INPUTS = /\b(policyRowRules|policyReadLevels|policyWriteLevels|policyDenies|tenancyFloor)\b/;
 
 /** A deferral may not be parked further out than this. */
@@ -51,12 +46,6 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {};
 
 /** The waiver count may only fall: a swap deletes its waiver and lowers this. */
 const WAIVER_CEILING = 0;
-
-/** `file` → its waiver for the `direct` rule. */
-const DIRECT_WAIVERS: Readonly<Record<string, Waiver>> = {};
-
-/** The `direct` waiver count may only fall. */
-const DIRECT_WAIVER_CEILING = 0;
 
 /** The file's text with line and block comments blanked, so prose naming a
  *  function is not a call of it. */
@@ -93,16 +82,6 @@ describe("row-scope census: emitters render rowScope, never compose it", () => {
     ).toEqual([]);
   });
 
-  it("direct: no emitter reads the stored filter fields outside a live waiver", () => {
-    const offenders = FILES.filter(
-      (f) => DIRECT.test(code(f)) && !Object.hasOwn(DIRECT_WAIVERS, f),
-    );
-    expect(
-      offenders,
-      "read `rowScopeRestrictions(…)` / `rowScopeWriteGuard(…)` (src/ir/plan/row-scope.ts) instead of `contextFilters` / `writeScopeFilter`",
-    ).toEqual([]);
-  });
-
   it("inputs: no emitter reads the composition's inputs", () => {
     const offenders = FILES.filter((f) => INPUTS.test(code(f)));
     expect(offenders, "read `rowScope(…)`, not the policy rules or the stored floor").toEqual([]);
@@ -115,21 +94,13 @@ describe("row-scope census: emitters render rowScope, never compose it", () => {
     expect(stale, "delete the waiver of a file that renders rowScope now").toEqual([]);
   });
 
-  it("direct waivers ratchet: each names a file that still reads a stored field", () => {
-    const stale = Object.keys(DIRECT_WAIVERS).filter(
-      (f) => !fs.existsSync(path.join(ROOT, f)) || !DIRECT.test(code(f)),
-    );
-    expect(stale, "delete the waiver of a file that reads the plan fact now").toEqual([]);
-  });
-
   it("waivers expire and stay under the ceiling", () => {
     const today = new Date();
-    const problems = [...Object.entries(WAIVERS), ...Object.entries(DIRECT_WAIVERS)]
+    const problems = Object.entries(WAIVERS)
       .map(([f, w]) => [f, waiverProblem(w, today)] as const)
       .filter(([, p]) => p !== "")
       .map(([f, p]) => `${f}: ${p}`);
     expect(problems).toEqual([]);
     expect(Object.keys(WAIVERS).length).toBeLessThanOrEqual(WAIVER_CEILING);
-    expect(Object.keys(DIRECT_WAIVERS).length).toBeLessThanOrEqual(DIRECT_WAIVER_CEILING);
   });
 });

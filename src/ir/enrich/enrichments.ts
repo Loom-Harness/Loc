@@ -71,7 +71,8 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { isShorthandProjection, PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
-import { loweredUniqueKey } from "../types/lowered.js";
+import type { LoweredAggregateIR } from "../types/lowered.js";
+import { loweredAggregate, loweredUniqueKey } from "../types/lowered.js";
 import { apiSubdomains } from "../util/api-scope.js";
 import { explicitRouteSlot } from "../util/api-surface.js";
 import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
@@ -685,7 +686,8 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
       aggregates: ctx.aggregates.map((agg) => {
         if (agg.name !== tenancy.registryName) return agg;
         // Already scoped (second enrichment pass) — keep byte-identical.
-        if (agg.contextFilterOrigins.includes(TENANCY_SELF_SCOPE_ORIGIN)) return agg;
+        if (loweredAggregate(agg).contextFilterOrigins.includes(TENANCY_SELF_SCOPE_ORIGIN))
+          return agg;
         // Incompatible claim type: derive nothing — IR validation rejects
         // the model (`loom.tenancy-claim-type-mismatch`).
         if (tenancy.claimField && tenancyClaimBinding(claimType) === "mismatch") return agg;
@@ -710,10 +712,13 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
         };
         return {
           ...agg,
-          contextFilters: [...agg.contextFilters, selfScope(agg, ctx.name)],
-          contextFilterRefs: [...agg.contextFilterRefs, undefined],
-          contextFilterOrigins: [...agg.contextFilterOrigins, TENANCY_SELF_SCOPE_ORIGIN],
-        };
+          contextFilters: [...loweredAggregate(agg).contextFilters, selfScope(agg, ctx.name)],
+          contextFilterRefs: [...loweredAggregate(agg).contextFilterRefs, undefined],
+          contextFilterOrigins: [
+            ...loweredAggregate(agg).contextFilterOrigins,
+            TENANCY_SELF_SCOPE_ORIGIN,
+          ],
+        } satisfies Partial<LoweredAggregateIR>;
       }),
     })),
   };
@@ -766,7 +771,7 @@ function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): Enriche
       aggregates: ctx.aggregates.map((agg) => {
         if (agg.name !== registry) return agg;
         const slot = tenancySlot(agg);
-        const prior = slot === undefined ? undefined : agg.contextFilters[slot];
+        const prior = slot === undefined ? undefined : loweredAggregate(agg).contextFilters[slot];
         if (slot === undefined || prior === undefined) return agg;
         // Already widened (second enrichment pass) — keep byte-identical.
         let widened = false;
@@ -785,7 +790,7 @@ function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): Enriche
         });
         const member = membership && buildRegistryMemberRead(agg, membership, principalId);
         if (!member) return agg;
-        const filters = [...agg.contextFilters];
+        const filters = [...loweredAggregate(agg).contextFilters];
         if (agg.tenancyFloor !== undefined) {
           // A policy-shaped registry: the member read widens the floor the row
           // scope composes from, so the read composite is the fact's rendering
@@ -799,14 +804,14 @@ function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): Enriche
             policyDenies: ctx.policyDenies ?? [],
           };
           filters[slot] = composeRowScope(rowScope(widened, "read", policy, principalId))!;
-          return { ...widened, contextFilters: filters };
+          return { ...widened, contextFilters: filters } satisfies Partial<LoweredAggregateIR>;
         }
         filters[slot] = or(prior, member);
         return {
           ...agg,
           contextFilters: filters,
-          writeScopeFilter: agg.writeScopeFilter ?? prior,
-        };
+          writeScopeFilter: loweredAggregate(agg).writeScopeFilter ?? prior,
+        } satisfies Partial<LoweredAggregateIR>;
       }),
     })),
   };
@@ -861,25 +866,28 @@ function applyPolicyDenies(m: EnrichedSubdomainIR): EnrichedSubdomainIR {
           // entitled to rely on.  `buildDenyFilter` has exactly one call site
           // that touches `contextFilters` (this one), so the guard is a no-op
           // on a first pass by construction.
-          if (readHit && !next.contextFilters.some(isDenyFilter)) {
+          if (readHit && !loweredAggregate(next).contextFilters.some(isDenyFilter)) {
             // Append the always-false term to the read filter list (deny wins:
             // it dominates every other term in the list).  Its
             // ref and origin slots are `undefined`: the deny is a bare filter,
             // never `ignoring`-bypassable — the desired semantics for a
             // carve-out.
-            next = {
-              ...next,
-              contextFilters: [...next.contextFilters, buildDenyFilter(agg)],
-              contextFilterRefs: [...next.contextFilterRefs, undefined],
-              contextFilterOrigins: [...next.contextFilterOrigins, undefined],
+            const denied: Partial<LoweredAggregateIR> = {
+              contextFilters: [...loweredAggregate(next).contextFilters, buildDenyFilter(agg)],
+              contextFilterRefs: [...loweredAggregate(next).contextFilterRefs, undefined],
+              contextFilterOrigins: [...loweredAggregate(next).contextFilterOrigins, undefined],
             };
+            next = { ...next, ...denied };
           }
           // A denied read denies writes too.  The read term above already does
           // that wherever the command load reuses the read scope; an explicit
           // write scope (a policy rule's) must say it itself.
-          if (writeHit || (readHit && next.writeScopeFilter !== undefined)) {
+          if (writeHit || (readHit && loweredAggregate(next).writeScopeFilter !== undefined)) {
             // The carve-out is the aggregate's whole write scope.
-            next = { ...next, writeScopeFilter: buildDenyFilter(agg) };
+            const denyWrite: Partial<LoweredAggregateIR> = {
+              writeScopeFilter: buildDenyFilter(agg),
+            };
+            next = { ...next, ...denyWrite };
           }
           return next;
         }),

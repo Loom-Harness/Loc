@@ -59,7 +59,10 @@ export function requestContext(): RequestContext | undefined {
 }
 
 /** Whether a refusal raised here may carry a value `sees` guards: it holds for
- *  everyone the answer goes to, and there is somebody. */
+ *  everyone the answer goes to, and there is somebody.  It decides for the `params` of
+ *  a refused rule, which depend on who is asking.  A body that answers such a value
+ *  itself never gets here: the compiler refuses the model by the same rule
+ *  (`judgesOther`, Loom's `src/ir/enrich/mask-flow.ts`). */
 export function answerMayCarry<User>(sees: (user: User) => boolean): boolean {
   const frame = requestContext();
   return answersTo(frame).every((user) => user != null && sees(user as User));
