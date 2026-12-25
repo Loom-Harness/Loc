@@ -427,8 +427,8 @@ describe("pack-render reachability — static", () => {
 // Half B — the runtime precondition behind the angular exemptions.
 // ---------------------------------------------------------------------------
 
-/** One system exercising every form primitive the Angular target forks:
- *  scaffolded CRUD gives the New page (`CreateForm`), the Details page
+/** One system exercising every form primitive the Angular target forks, on the
+ *  frontend that renders api calls (`macros`): the page macros give the New page (`CreateForm`), the Details page
  *  (`OperationForm` + its `Modal` trigger, `DestroyForm`) and the workflow
  *  form (`WorkflowForm`); the field list spans the `field-input-*` family
  *  (scalars, money, bool, datetime, enum, `X id`, value object, `[]`, File).
@@ -438,8 +438,10 @@ describe("pack-render reachability — static", () => {
  *  which `angularTarget.renderModal` declines so the shared `emitModal` can
  *  render `primitive-modal-controlled`.  Without it this half asserted the
  *  exemptions only along paths the fork always claims, i.e. it could not have
- *  observed the fall-through it exists to bound. */
-const FORM_HEAVY = (framework: string, design: string) =>
+ *  observed the fall-through it exists to bound.  It is the one page an Angular
+ *  ui may have: an Angular page that calls an api is refused before the walk
+ *  (`loom.target-frozen-unsupported`), so no form reaches the fork. */
+const FORM_HEAVY = (framework: string, design: string, macros: string) =>
   bindUiApis(`
 system Shop {
   api ShopApi has routes(of: Sales)
@@ -478,7 +480,7 @@ system Shop {
   storage blobs { type: localDisk }
   resource ordState { for: Ordering, kind: state, use: db }
   resource ordFiles { for: Ordering, kind: objectStore, use: blobs }
-  ui WebApp has pages(of: [ShopApi]), home {
+  ui WebApp${macros} {
     framework: ${framework}
     page Board {
       route: "/board"
@@ -498,9 +500,13 @@ system Shop {
 /** Generate the fixture and return every template name the walk asked the
  *  pack to render — recorded by the instrumented `loadPack` above, which
  *  returns a placeholder rather than throwing on an unavailable name. */
-async function requestedTemplates(framework: string, design: string): Promise<Set<string>> {
+async function requestedTemplates(
+  framework: string,
+  design: string,
+  macros = "",
+): Promise<Set<string>> {
   RENDER_LOG.clear();
-  await generateSystemFiles(FORM_HEAVY(framework, design));
+  await generateSystemFiles(FORM_HEAVY(framework, design, macros));
   return new Set(RENDER_LOG);
 }
 
@@ -515,7 +521,7 @@ describe("pack-render reachability — runtime (the angular fork's precondition)
     // that never renders a form would trivially "prove" the fork holds.  The
     // tsx target does NOT fork, so a form-heavy page must request the shared
     // form templates there.
-    const tsx = await requestedTemplates("react", "mantine");
+    const tsx = await requestedTemplates("react", "shadcn", " has pages(of: [ShopApi]), home");
     for (const name of [
       "primitive-form-of",
       "primitive-modal",

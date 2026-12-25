@@ -10,7 +10,7 @@ import { parseDdd } from "../../../web/src/builder/parse.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
 // The Builder's scaffold awareness (M-T8.21 slice 1, audit H6): the pages a
-// `ui … with scaffold(...)` synthesises are LISTED (with the edits that eject
+// `ui … has pages(...)` synthesises are LISTED (with the edits that eject
 // each one), an ejection produces a real `page` the builder can mount, and
 // "Add a page" always yields one editable page — even with no `ui` at all.
 
@@ -69,7 +69,7 @@ describe("scaffold awareness", () => {
     expect(list.pageName).toBe("List");
     expect(list.areaName).toBe("Orders");
     expect(list.uiName).toBe("WebApp");
-    expect(list.macroName).toBe("scaffold");
+    expect(list.macroName).toBe("pages");
     expect(list.edits.length).toBeGreaterThan(0);
   });
 

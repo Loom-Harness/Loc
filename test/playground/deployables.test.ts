@@ -113,9 +113,9 @@ describe("analyzeDeployables lists every frontend", () => {
     }
   }
   ui WebApp has pages(of: [CoreApi]), home { }
-  ui ShopApp has pages(of: [BackApi]), home { framework: vue }
-  ui KioskApp has pages(of: [BackApi]), home { framework: svelte }
-  ui OpsApp has pages(of: [CoreApi]), home { framework: angular }
+  ui ShopApp { framework: vue page Home { route: "/" body: Text { "Shop" } } }
+  ui KioskApp { framework: svelte page Home { route: "/" body: Text { "Kiosk" } } }
+  ui OpsApp { framework: angular page Home { route: "/" body: Text { "Ops" } } }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   resource bt { for: Stock, kind: state, use: primary }
@@ -125,10 +125,10 @@ describe("analyzeDeployables lists every frontend", () => {
   api BackApi has routes(of: Back)
   deployable reader { platform: node, contexts: [Stock], dataSources: [bt], port: 3002, serves: BackApi
 }
-  deployable shopWeb { platform: web design: vuetify, targets: reader, ui: ShopApp { BackApi: reader }, port: 3003 }
+  deployable shopWeb { platform: web design: vuetify, targets: reader, ui: ShopApp, port: 3003 }
   deployable adminWeb { platform: web design: shadcn, targets: writer, ui: WebApp { CoreApi: writer }, port: 3001 }
-  deployable kiosk { platform: web design: shadcnSvelte, targets: reader, ui: KioskApp { BackApi: reader }, port: 3004 }
-  deployable ops { platform: web design: angularMaterial, targets: writer, ui: OpsApp { CoreApi: writer }, port: 3005 }
+  deployable kiosk { platform: web design: shadcnSvelte, targets: reader, ui: KioskApp, port: 3004 }
+  deployable ops { platform: web design: angularMaterial, targets: writer, ui: OpsApp, port: 3005 }
 }`;
     const out = analyzeDeployables(await tree(source));
     expect(out.frontends).toEqual([
@@ -183,8 +183,8 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
       aggregate Bin is optimisticallyConcurrent, has crud { label: string }
     }
   }
-  ui WebApp has pages(of: [CoreApi]), home { }
-  ui BackApp has pages(of: [BackApi]), home { }
+  ui WebApp { page Home { route: "/" body: Text { "Web" } } }
+  ui BackApp { page Home { route: "/" body: Text { "Back" } } }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   resource bt { for: Stock, kind: state, use: primary }
@@ -194,8 +194,8 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
   api BackApi has routes(of: Back)
   deployable pyApi { platform: python, contexts: [Stock], dataSources: [bt], port: 3002, serves: BackApi
 }
-  deployable fzWeb { platform: feliz design: corporate, targets: jvApi, ui: WebApp { CoreApi: jvApi }, port: 3001 }
-  deployable flWeb { platform: flutter, targets: pyApi, ui: BackApp { BackApi: pyApi }, port: 3003 }
+  deployable fzWeb { platform: feliz design: corporate, targets: jvApi, ui: WebApp, port: 3001 }
+  deployable flWeb { platform: flutter, targets: pyApi, ui: BackApp, port: 3003 }
 }`;
     const out = analyzeDeployables(await tree(source));
     expect(out.backends).toEqual([]);

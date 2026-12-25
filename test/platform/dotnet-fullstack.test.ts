@@ -30,7 +30,7 @@ system FullstackDemo {
   ui WebApp has pages(of: [SalesApi]), home { }
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg }
-  deployable app { platform: dotnet design: shadcn, contexts: [T], dataSources: [tState], ui: WebApp { SalesApi: app }, port: 8080, serves: none
+  deployable app { platform: dotnet design: shadcn, contexts: [T], dataSources: [tState], ui: WebApp { SalesApi: app }, port: 8080, serves: SalesApi
 }
 }
 

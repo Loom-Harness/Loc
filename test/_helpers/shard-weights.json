@@ -2211,7 +2211,6 @@
  "test/system/first-run-examples-parse.test.ts": 1.2,
  "test/system/flake-budget.test.ts": 0.1,
  "test/system/flutter-analyze-strictness.test.ts": 0.1,
- "test/system/flutter-watched-providers-census.test.ts": 1.2,
  "test/system/frontend-aggregate-census.test.ts": 0.2,
  "test/system/frontend-contract-layering.test.ts": 2.6,
  "test/system/frontend-field-shape-coverage.test.ts": 0.1,
