@@ -42,7 +42,7 @@ describe(".NET in-process event dispatch emission", () => {
     );
     // Event param binds to `notification`; the body emits + dispatches.
     expect(start!).toMatch(/new ShipmentRequested\(Shipment: ship, Order: notification\.Order/);
-    expect(start!).toContain("foreach (var ev in _workflowEvents)");
+    expect(start!).toContain("foreach (var ev in newEvents)");
     expect(start!).toContain("await _events.DispatchAsync(ev, cancellationToken);");
 
     // on(ShipmentRequested) continuation → INotificationHandler<ShipmentRequested>.
@@ -111,11 +111,11 @@ describe(".NET in-process event dispatch emission", () => {
     // create: load by correlation, allocate (typed default) + Add when new, save.
     const start =
       dotnetFile(files, "Application/Workflows/OrderFulfillmentStartOrderPlacedHandler.cs") ?? "";
-    expect(start).toContain("var __key = notification.Order;");
+    expect(start).toContain("var key = notification.Order;");
     expect(start).toContain(
-      "var state = await _sagaState.FindAsync(x => x.OrderId == __key, cancellationToken);",
+      "var state = await _sagaState.FindAsync(x => x.OrderId == key, cancellationToken);",
     );
-    expect(start).toContain("state = new OrderFulfillmentState { OrderId = __key, Attempts = 0 };");
+    expect(start).toContain("state = new OrderFulfillmentState { OrderId = key, Attempts = 0 };");
     expect(start).toContain("_sagaState.Add(state);");
     expect(start).toContain("await _sagaState.SaveChangesAsync(cancellationToken);");
 
@@ -125,7 +125,7 @@ describe(".NET in-process event dispatch emission", () => {
       "";
     expect(onH).toContain("if (state is null)");
     expect(onH).toContain(
-      '_log.LogWarning("{Event} workflow={Workflow} event_type={EventType} key={Key}", "event_unrouted", "OrderFulfillment", "ShipmentRequested", __key);',
+      '_log.LogWarning("{Event} workflow={Workflow} event_type={EventType} key={Key}", "event_unrouted", "OrderFulfillment", "ShipmentRequested", key);',
     );
     expect(onH).toContain("return;");
     // The reactor injects the AppDbContext + ILogger.

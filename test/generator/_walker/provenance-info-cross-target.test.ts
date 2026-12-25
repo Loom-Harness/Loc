@@ -235,28 +235,28 @@ const BARE_READ_EXPECTATIONS: readonly {
   },
   {
     frontend: "vue",
-    bare: "{{ orderById.data.total.value }}",
-    explicit: "{{ String(orderById.data.total.value) }}",
+    bare: "{{ order.data.total.value }}",
+    explicit: "{{ String(order.data.total.value) }}",
   },
   {
     frontend: "svelte",
-    bare: ">{orderById.data.total.value}<",
-    explicit: ">{String(orderById.data.total.value)}<",
+    bare: ">{order.data.total.value}<",
+    explicit: ">{String(order.data.total.value)}<",
   },
   {
     frontend: "angular",
-    bare: "{{ orderById.data()!.total.value }}",
-    explicit: "{{ String(orderById.data()!.total.value) }}",
+    bare: "{{ order.data()!.total.value }}",
+    explicit: "{{ String(order.data()!.total.value) }}",
   },
   {
     frontend: "feliz",
-    bare: "Html.text (string (orderById.total.value))",
-    explicit: "Html.text ((string orderById.total.value))",
+    bare: "Html.text (string (order.total.value))",
+    explicit: "Html.text ((string order.total.value))",
   },
   {
     frontend: "flutter",
-    bare: "Text('${orderById.total.value}')",
-    explicit: "Text(orderById.total.value.toString())",
+    bare: "Text('${order.total.value}')",
+    explicit: "Text(order.total.value.toString())",
   },
 ];
 

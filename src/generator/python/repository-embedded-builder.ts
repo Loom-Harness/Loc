@@ -18,6 +18,7 @@ import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { renderPyHistoryRepoMethod } from "./emit/audit-history.js";
 import { writeScopePredicate } from "./find-predicate.js";
 import { pyGuardedSaveTail } from "./guarded-save-py.js";
+import { instanceVar } from "./instance-names.js";
 import { isValueCollectionField, rowClassName } from "./py-columns.js";
 import { PY, pyIdType } from "./py-symbols.js";
 import { pyRefAdmissionHelper, pyRefAdmissionLines } from "./ref-admission.js";
@@ -96,11 +97,11 @@ export function buildPyEmbeddedRepositoryFile(
     "        return await self._hydrate(row)",
     "",
     `    async def get_by_id(self, id: ${pyIdType(agg.name)}) -> ${aggRef(agg)}:`,
-    "        found = await self.find_by_id(id)",
-    `        ${PY.log}("debug", "aggregate_loaded", aggregate=${JSON.stringify(agg.name)}, id=str(id), found=found is not None)`,
-    "        if found is None:",
+    `        ${instanceVar(agg)} = await self.find_by_id(id)`,
+    `        ${PY.log}("debug", "aggregate_loaded", aggregate=${JSON.stringify(agg.name)}, id=str(id), found=${instanceVar(agg)} is not None)`,
+    `        if ${instanceVar(agg)} is None:`,
     `            ${pyNotFoundRaise(R.AggregateNotFoundError, agg.name, "id")}`,
-    "        return found",
+    `        return ${instanceVar(agg)}`,
     // Command load (authorization): an embedded root is a normal
     // queryable row, so the write-scope pre-guard pushes into the same SQL
     // `where` the relational shape uses (and falls back to an in-app check on a
@@ -196,7 +197,7 @@ function hydrateMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR):
     if (isRefCollectionType(f.type)) {
       const target = refTarget(f);
       kwargs.push(
-        `${N.binding(f.name)}=[${pyIdType(target)}(${PY.cast}(str, __x)) for __x in ${PY.cast}(list[object], row.${N.prop(f.name)})]`,
+        `${N.binding(f.name)}=[${pyIdType(target)}(${PY.cast}(str, __item)) for __item in ${PY.cast}(list[object], row.${N.prop(f.name)})]`,
       );
       continue;
     }
@@ -206,7 +207,7 @@ function hydrateMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR):
     const fromDoc = `_${N.stem(c.partName)}_from_doc`;
     kwargs.push(
       c.collection
-        ? `${N.binding(c.name)}=[${fromDoc}(__x) for __x in ${PY.cast}(list[object], row.${N.prop(c.name)})]`
+        ? `${N.binding(c.name)}=[${fromDoc}(__item) for __item in ${PY.cast}(list[object], row.${N.prop(c.name)})]`
         : `${N.binding(c.name)}=(None if row.${N.prop(c.name)} is None else ${fromDoc}(row.${N.prop(c.name)}))`,
     );
   }
@@ -220,22 +221,23 @@ function hydrateMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR):
 
 function saveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
   const row = schemaRow(rowClassName(agg.name));
-  const pairs: Array<[string, string]> = [["id", "aggregate.id"]];
+  const self = instanceVar(agg);
+  const pairs: Array<[string, string]> = [["id", `${self}.id`]];
   for (const f of agg.fields) {
     if (isValueCollectionField(f)) continue;
     if (isRefCollectionType(f.type)) {
-      pairs.push([snake(f.name), `[str(__x) for __x in aggregate.${N.prop(f.name)}]`]);
+      pairs.push([snake(f.name), `[str(__item) for __item in ${self}.${N.prop(f.name)}]`]);
       continue;
     }
-    pairs.push(...persistField("aggregate", f, ctx));
+    pairs.push(...persistField(self, f, ctx));
   }
   for (const c of agg.contains) {
     const toDoc = `_${N.stem(c.partName)}_to_doc`;
     pairs.push([
       snake(c.name),
       c.collection
-        ? `[${toDoc}(__e) for __e in aggregate.${N.prop(c.name)}]`
-        : `(None if aggregate.${N.prop(c.name)} is None else ${toDoc}(aggregate.${N.prop(c.name)}))`,
+        ? `[${toDoc}(__item) for __item in ${self}.${N.prop(c.name)}]`
+        : `(None if ${self}.${N.prop(c.name)} is None else ${toDoc}(${self}.${N.prop(c.name)}))`,
     ]);
   }
   const versioned = rowVersionGuarded(agg);
@@ -243,15 +245,15 @@ function saveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): st
   const guarded = guardedWrites(agg, ctx).update;
   const out: string[] = [
     versioned || takesToken
-      ? `    async def save(self, aggregate: ${aggRef(agg)}, expected_version: int | None = None) -> None:`
-      : `    async def save(self, aggregate: ${aggRef(agg)}) -> None:`,
+      ? `    async def save(self, ${self}: ${aggRef(agg)}, expected_version: int | None = None) -> None:`
+      : `    async def save(self, ${self}: ${aggRef(agg)}) -> None:`,
     // Reference admission runs first (ref-admission.ts).
-    ...pyRefAdmissionLines(agg, ctx, "aggregate"),
+    ...pyRefAdmissionLines(agg, ctx, self),
     // The save-time precondition guard locks and checks the stored row first.
     ...(guarded
-      ? [`        await self._guard_update(aggregate${takesToken ? ", expected_version" : ""})`]
+      ? [`        await self._guard_update(${self}${takesToken ? ", expected_version" : ""})`]
       : []),
-    "        root = {",
+    "        __values = {",
     ...pairs.map(([k, v]) => `            "${k}": ${v},`),
     "        }",
   ];
@@ -264,37 +266,33 @@ function saveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): st
     const setEntries = pairs
       .map(([k]) => k)
       .filter((k) => k !== "id" && k !== ROW_VERSION_COLUMN)
-      .map((k) => `"${k}": root[${JSON.stringify(k)}]`);
+      .map((k) => `"${k}": __values[${JSON.stringify(k)}]`);
     setEntries.push(`"${ROW_VERSION_COLUMN}": ${row}.${ROW_VERSION_COLUMN} + 1`);
     out.push(
-      `        _expected = aggregate.${ROW_VERSION_COLUMN} if expected_version is None else expected_version`,
-      "        _guarded = await self._session.execute(",
+      `        __expected = ${self}.${ROW_VERSION_COLUMN} if expected_version is None else expected_version`,
+      "        __guarded = await self._session.execute(",
       `            ${R.insert}(${row})`,
-      "            .values(**root)",
+      "            .values(**__values)",
       "            .on_conflict_do_update(",
       '                index_elements=["id"],',
       `                set_={${setEntries.join(", ")}},`,
-      `                where=${row}.${ROW_VERSION_COLUMN} == _expected,`,
+      `                where=${row}.${ROW_VERSION_COLUMN} == __expected,`,
       "            )",
-      ...pyGuardedSaveTail(
-        row,
-        "aggregate",
-        pyConflictRaise(R.ConcurrencyError, agg.name, "aggregate.id"),
-      ),
+      ...pyGuardedSaveTail(row, self, pyConflictRaise(R.ConcurrencyError, agg.name, `${self}.id`)),
     );
   } else {
     out.push(
       "        await self._session.execute(",
-      `            ${R.insert}(${row}).values(**root).on_conflict_do_update(index_elements=["id"], set_=root)`,
+      `            ${R.insert}(${row}).values(**__values).on_conflict_do_update(index_elements=["id"], set_=__values)`,
       "        )",
     );
   }
   out.push(
     "        await self._session.flush()",
-    `        ${PY.log}("debug", "repository_save", aggregate=${JSON.stringify(agg.name)}, id=str(aggregate.id))`,
+    `        ${PY.log}("debug", "repository_save", aggregate=${JSON.stringify(agg.name)}, id=str(${self}.id))`,
   );
   if (ctx.events.length > 0) {
-    out.push("        for event in aggregate.pull_events():");
+    out.push(`        for event in ${self}.pull_events():`);
     out.push("            await self._events.dispatch(event)");
   }
   return out.join("\n");

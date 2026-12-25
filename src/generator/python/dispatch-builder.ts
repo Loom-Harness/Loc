@@ -171,7 +171,7 @@ export function buildPyDispatchFile(
   sys?: SystemIR,
   /** Source-map — `app/host/dispatch.py` pools every reactor /
    *  event-create handler, so it never gets a whole-file region — only
-   *  these fragment-only statement regions (mirrors `workflows_routes.py`'s
+   *  these fragment-only statement regions (mirrors `workflow_routes.py`'s
    *  `opFragments` at).  Allocated by the caller ONLY when a
    *  recorder is present, so a no-`--sourcemap` run pays no per-statement
    *  bookkeeping cost. */
@@ -635,9 +635,9 @@ function projectionStateHelper(proj: ProjectionIR): string {
  *  does nothing. */
 function pyClaimLines(consumerKey: string): string[] {
   return [
-    "    __eid = _current_event_id.get()",
-    "    if __eid is not None:",
-    `        __claimed = await session.execute(${SA_TEXT}(${JSON.stringify(inboxClaimSql(":consumer", ":event_id", true, FROZEN_SYSTEM_TABLES))}), {"consumer": ${JSON.stringify(consumerKey)}, "event_id": __eid})`,
+    "    __event_id = _current_event_id.get()",
+    "    if __event_id is not None:",
+    `        __claimed = await session.execute(${SA_TEXT}(${JSON.stringify(inboxClaimSql(":consumer", ":event_id", true, FROZEN_SYSTEM_TABLES))}), {"consumer": ${JSON.stringify(consumerKey)}, "event_id": __event_id})`,
     "        if __claimed.first() is None:",
     "            return",
   ];
@@ -738,7 +738,7 @@ function renderProjectionFoldStep(step: FoldStep): string {
     case "append":
       return `    ${path(step.field)} = [*(${path(step.field)} or []), ${expr(step.value)}]`;
     case "remove-all":
-      return `    ${path(step.field)} = [__e for __e in (${path(step.field)} or []) if __e != (${expr(step.value)})]`;
+      return `    ${path(step.field)} = [__item for __item in (${path(step.field)} or []) if __item != (${expr(step.value)})]`;
     default: {
       const _exhaustive: never = step;
       return _exhaustive;
@@ -966,14 +966,14 @@ function handlerFn(
   for (const save of saves) out.push(...saveLines(save, "    "));
   if (persisted) out.push("    await session.flush()");
   if (hasEmit) {
-    out.push("    for ev in workflow_events:");
+    out.push("    for __event in workflow_events:");
     // A handler's own emit is a fresh event, never an outbox redelivery —
     // dispatch it with the relayed id cleared so chained handlers don't
     // dedup against it (`_dispatch_chained` resets `_current_event_id`).
     out.push(
       hasOutbox
-        ? "        await _dispatch_chained(events, ev)"
-        : "        await events.dispatch(ev)",
+        ? "        await _dispatch_chained(events, __event)"
+        : "        await events.dispatch(__event)",
     );
   }
   if (out[out.length - 1] === ") -> None:") out.push("    return None");
@@ -1053,15 +1053,15 @@ function esHandlerFn(
     ...(sends ? localSendImports([sends], records, "    ") : []),
   ];
   out.push(`    __key = str(${keyExpr})`);
-  // `__events` is needed by an `on` reactor's empty-stream check (always), a
+  // `__history` is needed by an `on` reactor's empty-stream check (always), a
   // guarded starter's stream-exists check (always), and the fold (only when the
   // body reads state) — skip the load otherwise.
   if (sub.trigger === "on" || guardStreamExists || usesState) {
-    out.push(`    __events = await ${fns.load}(session, __key)`);
+    out.push(`    __history = await ${fns.load}(session, __key)`);
   }
   if (sub.trigger === "on") {
     // A continuation needs a started saga (non-empty stream); else drop + log.
-    out.push("    if not __events:");
+    out.push("    if not __history:");
     out.push(
       `        ${PY.log}("warn", "event_unrouted", workflow=${JSON.stringify(wf.name)}, event_type=${JSON.stringify(sub.event)}, key=__key)`,
     );
@@ -1069,13 +1069,13 @@ function esHandlerFn(
   } else if (guardStreamExists) {
     // Inverse of the `on` guard: a non-empty stream means the paired `on`
     // reactor already handles this event — the starter must not re-append.
-    out.push("    if __events:");
+    out.push("    if __history:");
     out.push(
       `        ${PY.log}("warn", "event_unrouted", workflow=${JSON.stringify(wf.name)}, event_type=${JSON.stringify(sub.event)}, key=__key)`,
     );
     out.push("        return");
   }
-  if (usesState) out.push(`    state = ${fns.fold}(__key, __events)`);
+  if (usesState) out.push(`    state = ${fns.fold}(__key, __history)`);
   for (const r of reposIn(statements, saves)) {
     out.push(
       `    ${DOMAIN_NAMES.python.binding(r.repoName)} = ${repoClass(r.aggName)}(session, events)`,
@@ -1099,11 +1099,11 @@ function esHandlerFn(
   if (hasEmit) out.push(`    await ${fns.append}(session, __key, workflow_events)`);
   out.push("    await session.flush()");
   if (hasEmit) {
-    out.push("    for ev in workflow_events:");
+    out.push("    for __event in workflow_events:");
     out.push(
       hasOutbox
-        ? "        await _dispatch_chained(events, ev)"
-        : "        await events.dispatch(ev)",
+        ? "        await _dispatch_chained(events, __event)"
+        : "        await events.dispatch(__event)",
     );
   }
   return out.join("\n");

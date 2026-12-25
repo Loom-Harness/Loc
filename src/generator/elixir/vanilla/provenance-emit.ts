@@ -409,8 +409,8 @@ export function renderUpdateProvenanceCapture(agg: AggregateIR, contextModule: s
   const lineageVars: string[] = [];
   const body: string[] = [];
   sites.forEach(({ field, stmt }, index) => {
-    const inputsVar = `loom_prov_inputs_${index}`;
-    const linVar = `loom_lineage_${index}`;
+    const inputsVar = `__rule_inputs_${index}`;
+    const linVar = `__lineage_${index}`;
     lineageVars.push(linVar);
     const inputs = collectVanillaLeaves(stmt.value, rc)
       .map(

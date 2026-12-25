@@ -107,7 +107,7 @@ export default defineMacro({
     // (`applyHandlerReadGates`), hand-written handlers included.
     const gate = policy?.name ? [requiresStmt(callExpr(policy.name, []))] : [];
 
-    // The handler takes one query record, `<Handler>Query`, whose fields are
+    // The handler takes one query record, named like the handler, whose fields are
     // the read's inputs; each reads back as `query.<field>`.
     const handlerName = getHandlerName(src);
     const recordName = queryRecordName(handlerName);

@@ -41,7 +41,7 @@ const EXPECTED: Record<string, { file: string; line: string }> = {
   },
   elixir: {
     file: "d/lib/d/shop.ex",
-    line: '{:ok, (if record.note != nil, do: record.note, else: "none")}',
+    line: '{:ok, (if order.note != nil, do: order.note, else: "none")}',
   },
 };
 

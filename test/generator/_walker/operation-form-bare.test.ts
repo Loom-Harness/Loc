@@ -16,7 +16,7 @@
 //     returned `""`.  The shell then emitted the module-scope `<Op>Form`
 //     component and its `open<Op>Modal` opener with NOTHING in the body calling
 //     them — an empty page on React/Vue, and on Svelte a page that declared
-//     `{#snippet <op>OpModal(…)}` (never `{@render}`ed) while calling
+//     `{#snippet <op>Modal(…)}` (never `{@render}`ed) while calling
 //     `createForm` / `toast.*` with none of the three symbols imported, because
 //     `addImportsForPrimitive(ctx, "primitive-modal")` was reached only by the
 //     instance-qualified shape, never the by-name one.
@@ -87,7 +87,7 @@ const ROUTE_ID_BINDING: Record<string, RegExp> = {
 const TRIGGER_CALL: Record<string, RegExp> = {
   react: /onClick=\{\(\) => openActivateModal\(/,
   vue: /@click="openActivateModal\(/,
-  svelte: /\{@render activateOpModal\(/,
+  svelte: /\{@render activateModal\(/,
 };
 
 describe.each(["react", "vue", "svelte"])("%s — bare OperationForm", (framework) => {

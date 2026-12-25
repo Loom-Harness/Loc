@@ -143,42 +143,42 @@ defmodule ${platformModule(appModule, "LogFormatter")} do
   def format(level, message, timestamp, metadata) do
     # A line that is not a catalog event (an Ecto migration notice, an OTP
     # report) still carries the envelope: its event is "log".
-    base = %{
-      ts: ts_to_iso(timestamp),
+    envelope = %{
+      ts: format_timestamp(timestamp),
       level: to_string(level),
       event: "log",
       message: IO.iodata_to_binary(message)
     }
 
-    meta_map =
+    fields =
       metadata
-      |> Enum.into(%{}, fn {k, v} -> {k, encode_val(v)} end)
+      |> Enum.into(%{}, fn {k, v} -> {k, encode_value(v)} end)
 
     # Metadata takes precedence over the envelope so a user-set
     # \`event:\` overrides any incidental key clash.
-    json = Jason.encode!(Map.merge(base, meta_map))
+    json = Jason.encode!(Map.merge(envelope, fields))
     [json, ?\\n]
   rescue
     _ ->
       [inspect({level, message, timestamp, metadata}), ?\\n]
   end
 
-  defp ts_to_iso({{year, month, day}, {hour, minute, second, milli}}) do
+  defp format_timestamp({{year, month, day}, {hour, minute, second, milli}}) do
     "#{pad(year, 4)}-#{pad(month)}-#{pad(day)}T#{pad(hour)}:#{pad(minute)}:#{pad(second)}.#{pad(milli, 3)}Z"
   end
 
-  defp ts_to_iso(_), do: ""
+  defp format_timestamp(_), do: ""
 
   defp pad(n, width \\\\ 2), do: n |> to_string() |> String.pad_leading(width, "0")
 
-  defp encode_val(v) when is_binary(v), do: v
-  defp encode_val(v) when is_number(v), do: v
-  defp encode_val(v) when is_boolean(v), do: v
-  defp encode_val(v) when is_atom(v), do: to_string(v)
-  defp encode_val(v) when is_list(v) or is_map(v), do: try_jsonable(v)
-  defp encode_val(v), do: inspect(v)
+  defp encode_value(v) when is_binary(v), do: v
+  defp encode_value(v) when is_number(v), do: v
+  defp encode_value(v) when is_boolean(v), do: v
+  defp encode_value(v) when is_atom(v), do: to_string(v)
+  defp encode_value(v) when is_list(v) or is_map(v), do: encodable_or_inspect(v)
+  defp encode_value(v), do: inspect(v)
 
-  defp try_jsonable(v) do
+  defp encodable_or_inspect(v) do
     case Jason.encode(v) do
       {:ok, _} -> v
       _ -> inspect(v)

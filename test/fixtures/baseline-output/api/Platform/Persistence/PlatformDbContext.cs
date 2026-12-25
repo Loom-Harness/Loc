@@ -12,12 +12,12 @@ public sealed class PlatformDbContext : SessionDbContext
     /// tracker for a second handle on a row this context already tracks.</summary>
     public PlatformDbContext Fork()
     {
-        var __options = (DbContextOptions<PlatformDbContext>)global::Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions
+        var options = (DbContextOptions<PlatformDbContext>)global::Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions
             .GetService<global::Microsoft.EntityFrameworkCore.Infrastructure.IDbContextOptions>(this);
-        var fork = new PlatformDbContext(__options);
+        var fork = new PlatformDbContext(options);
         fork.Database.SetDbConnection(Database.GetDbConnection());
-        if (Database.CurrentTransaction is { } __tx)
-            fork.Database.UseTransaction(global::Microsoft.EntityFrameworkCore.Storage.DbContextTransactionExtensions.GetDbTransaction(__tx));
+        if (Database.CurrentTransaction is { } transaction)
+            fork.Database.UseTransaction(global::Microsoft.EntityFrameworkCore.Storage.DbContextTransactionExtensions.GetDbTransaction(transaction));
         (_forks ??= new()).Add(fork);
         return fork;
     }
@@ -26,8 +26,8 @@ public sealed class PlatformDbContext : SessionDbContext
     public PlatformDbContext TrackerOf(object entity)
     {
         if (_forks != null)
-            foreach (var __f in _forks)
-                if (__f.Entry(entity).State != EntityState.Detached) return __f;
+            foreach (var fork in _forks)
+                if (fork.Entry(entity).State != EntityState.Detached) return fork;
         return this;
     }
 
@@ -40,39 +40,39 @@ public sealed class PlatformDbContext : SessionDbContext
             await SaveChangesAsync(cancellationToken);
             return;
         }
-        var __owned = Database.CurrentTransaction == null ? await Database.BeginTransactionAsync(cancellationToken) : null;
+        var ownTransaction = Database.CurrentTransaction == null ? await Database.BeginTransactionAsync(cancellationToken) : null;
         try
         {
-            var __tx = global::Microsoft.EntityFrameworkCore.Storage.DbContextTransactionExtensions.GetDbTransaction(Database.CurrentTransaction!);
-            var __forkTx = tracker.Database.CurrentTransaction;
-            if (__forkTx == null || global::Microsoft.EntityFrameworkCore.Storage.DbContextTransactionExtensions.GetDbTransaction(__forkTx) != __tx)
+            var transaction = global::Microsoft.EntityFrameworkCore.Storage.DbContextTransactionExtensions.GetDbTransaction(Database.CurrentTransaction!);
+            var forkTransaction = tracker.Database.CurrentTransaction;
+            if (forkTransaction == null || global::Microsoft.EntityFrameworkCore.Storage.DbContextTransactionExtensions.GetDbTransaction(forkTransaction) != transaction)
             {
-                if (__forkTx != null) tracker.Database.UseTransaction(null);
-                tracker.Database.UseTransaction(__tx);
+                if (forkTransaction != null) tracker.Database.UseTransaction(null);
+                tracker.Database.UseTransaction(transaction);
             }
             await tracker.SaveChangesAsync(cancellationToken);
             await SaveChangesAsync(cancellationToken);
-            if (__owned != null) await __owned.CommitAsync(cancellationToken);
+            if (ownTransaction != null) await ownTransaction.CommitAsync(cancellationToken);
         }
         finally
         {
-            if (__owned != null)
+            if (ownTransaction != null)
             {
                 tracker.Database.UseTransaction(null);
-                await __owned.DisposeAsync();
+                await ownTransaction.DisposeAsync();
             }
         }
     }
 
     public override void Dispose()
     {
-        if (_forks != null) foreach (var __f in _forks) __f.Dispose();
+        if (_forks != null) foreach (var fork in _forks) fork.Dispose();
         base.Dispose();
     }
 
     public override async ValueTask DisposeAsync()
     {
-        if (_forks != null) foreach (var __f in _forks) await __f.DisposeAsync();
+        if (_forks != null) foreach (var fork in _forks) await fork.DisposeAsync();
         await base.DisposeAsync();
     }
 

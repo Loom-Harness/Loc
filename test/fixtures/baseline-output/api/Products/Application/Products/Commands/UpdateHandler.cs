@@ -12,18 +12,18 @@ namespace Api.Products.Application.Products.Commands;
 
 public sealed class UpdateHandler : ICommandHandler<UpdateCommand, Unit>
 {
-    private readonly IProductRepository _repo;
-    public UpdateHandler(IProductRepository repo)
+    private readonly IProductRepository _products;
+    public UpdateHandler(IProductRepository products)
     {
-        _repo = repo;
+        _products = products;
     }
 
     public async ValueTask<Unit> Handle(UpdateCommand command, CancellationToken cancellationToken)
     {
-        var aggregate = await _repo.GetByIdAsync(command.Id, cancellationToken)
+        var product = await _products.GetByIdAsync(command.Id, cancellationToken)
             ?? throw new AggregateNotFoundException($"Product {command.Id} not found");
-        aggregate.Update((command.PatchedKeys.Contains("sku") ? command.Sku : aggregate.Sku), (command.PatchedKeys.Contains("price") ? command.Price : aggregate.Price));
-        await _repo.SaveAsync(aggregate, RequestContext.Current?.ExpectedVersion, cancellationToken);
+        product.Update((command.PatchedKeys.Contains("sku") ? command.Sku : product.Sku), (command.PatchedKeys.Contains("price") ? command.Price : product.Price));
+        await _products.SaveAsync(product, RequestContext.Current?.ExpectedVersion, cancellationToken);
         return Unit.Value;
     }
 }

@@ -43,7 +43,7 @@ describe("a bound union arm answered by an entry point", () => {
   it("java: a bound error reads its accessors; the own arm is re-read", async () => {
     const all = await files("java");
     const h = ending(all, "CloseOrderHandler.java");
-    expect(h).toContain("ordersRepository.getById(value.id()).code()");
+    expect(h).toContain("orderRepository.getById(value.id()).code()");
     expect(h).toContain("OrderOrUnsettledResponse_Unsettled(value.code())");
   });
 });
