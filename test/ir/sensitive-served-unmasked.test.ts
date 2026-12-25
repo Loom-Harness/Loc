@@ -237,7 +237,7 @@ describe("loom.sensitive-served-unmasked on a projection row and a workflow's st
 /** The refused paths of a context's members (a tag is `sensitive(pii)`). */
 const servedIn = async (members: string, system = "") => {
   const src = sys("        name: string")
-    .replace("context People {", "context People has handlers {")
+    .replace("context People {", "context People { response PersonResponse { name: string }")
     .replace("      aggregate Person", `${members}\n      aggregate Person`)
     .replace("  subdomain HR", `${system}  subdomain HR`);
   const { model, errors } = await parseString(src);

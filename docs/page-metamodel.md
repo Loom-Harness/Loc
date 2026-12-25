@@ -157,7 +157,7 @@ put_flash(socket, :info, "Order " <> to_string(e.order && e.order.id) <> " shipp
 
 ```ddd
 system Acme {
-  subdomain Sales { context Orders { ... } }
+  subdomain Sales { context Orders has handlers { ... } }
 
   theme { primary: "#3b82f6"  neutral: "#9ca3af" }
   user  { id: string  permissions: string[] }

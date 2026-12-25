@@ -1,9 +1,9 @@
 // The API-read wire rows of an aggregate or entity part, read from its
 // declared `<Agg>Response` / `<Part>Response` record.
 //
-// The record is the read contract: every exposed context carries one per
-// aggregate and part (`handlers`, the splice for a
-// context a deployable hosts directly, or a hand-written record).  A serializer
+// The record is the read contract: a context a deployable hosts declares one per
+// aggregate and part (`has handlers`, or written by hand), and one that does not
+// is refused (`loom.hosted-context-without-records`).  A serializer
 // walks rows, not records, so this turns the record into the row list it
 // renders:
 //   - a leading `id` row (the record cannot declare `id`, a reserved name);

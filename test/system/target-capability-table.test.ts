@@ -341,8 +341,7 @@ const ledgerWitness = (platform: string, members: string, layout = ""): string =
   bindUiApis(`
 system Bank {
   subdomain D {
-    context Ledger {
-      response AccountResponse { balance: int }
+    context Ledger has handlers {
       error Insufficient { needed: int }
       aggregate Account has crud {
         balance: int
@@ -1101,7 +1100,13 @@ describe("loom.target-unsupported — the check reads the table, and every detec
       // The witness's own use; for a held row, each scaffolded command handler
       // of the aggregate (touch, update, destroy) loads one and changes it
       // under the witness's `deny write`.
-      const expected = c === "effect:mutate-held-row@command-body" ? 3 : 1;
+      const expected =
+        c === "effect:mutate-held-row@command-body"
+          ? 3
+          : // The scaffolded handler of `Account.withdraw` answers the union too.
+            c === "return:expected-failure@entry-point"
+            ? 2
+            : 1;
       expect(uses.length, `${c}'s detector misses its witness`).toBe(expected);
       const diags: Parameters<typeof validateTargetCapabilities>[1] = [];
       validateTargetCapabilities(sys, diags, {

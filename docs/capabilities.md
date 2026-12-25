@@ -43,7 +43,7 @@ the two:
 ```ddd
 system Shop {
   user { id: string  email: string }                       // the principal …
-  subdomain S { context S {
+  subdomain S { context S has handlers {
     aggregate Widget is attributed has crud { code: string }
   } }
   deployable api { platform: node  contexts: [S]  …  auth: required  serves: none }   // … and auth

@@ -779,7 +779,7 @@ user { id: string  tenantId: string  email: string?  emailVerified: bool?  permi
 subdomain People {
   permissions { membersManage }
   tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers) }
-  context People {
+  context People has handlers {
     aggregate Org is optimisticallyConcurrent, has crud { name: string }
     aggregate Member is tenantOwned, optimisticallyConcurrent { }
     // …

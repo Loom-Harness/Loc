@@ -8,8 +8,8 @@
 // its declared fields are folded state the client never sends.
 //
 // An aggregate whose context declares no create record takes no create
-// request: the scaffold splices a create record for every concrete aggregate
-// of an exposed context, and every emitter renders a create request only for
+// request: `has handlers` writes a create record for every concrete aggregate
+// of its context, and every emitter renders a create request only for
 // a served create.  `test/system/create-request-census.test.ts` holds every
 // served creatable aggregate to a declared record.
 

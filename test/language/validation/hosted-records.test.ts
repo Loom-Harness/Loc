@@ -68,6 +68,19 @@ describe("loom.hosted-context-without-records", () => {
     expect((await errors(fixed.text)).map((d) => d.code)).not.toContain(CODE);
   });
 
+  it("refuses a create form whose request record nobody wrote", async () => {
+    const live = (records: string) =>
+      sys(
+        "",
+        `${INVOICE.replace("aggregate Invoice", "aggregate Invoice has crud")} response InvoiceResponse { total: int } ${records}`,
+        `ui Web { framework: phoenixLiveView  page New { route: "/new"  body: CreateForm { of: Invoice } } }
+         deployable be { platform: elixir design: coreComponents contexts: [Billing] dataSources: [st] serves: none ui: Web port: 4000 }`,
+      );
+    const codes = async (records: string) => (await errors(live(records))).map((d) => d.code);
+    expect(await codes("")).toEqual(["loom.create-form-no-create"]);
+    expect(await codes("command CreateInvoice { total: int }")).toEqual([]);
+  });
+
   it("`has handlers` alone opens no route: the api lists them", async () => {
     const files = await generateSystemFiles(sys(" has handlers", ORDER, HOST));
     const contract = JSON.parse(files.get("contracts/be.openapi.json")!) as { paths: object };
