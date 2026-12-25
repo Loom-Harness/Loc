@@ -202,8 +202,10 @@ interface MaskWrite {
 
 /** The masked fields `op` writes what its caller sent into, wherever the
  *  assignment is: in its own body, in an operation it calls, or in the fold of
- *  an event it raises.  A new row or part is not such a write: there is no
- *  stored value to overwrite, and whoever adds it chose it. */
+ *  an event it raises.  A part put in the place of another writes its fields as an
+ *  assignment to each would, the first time too: nothing here tells whether one is
+ *  stored.  A new row, or a part added to a list, is not such a write: there is no stored
+ *  value to overwrite, and whoever adds it chose it. */
 function maskWrites(agg: AggregateIR, op: OperationIR): MaskWrite[] {
   const entities = new Map([agg, ...agg.parts].map((e) => [e.name, e] as const));
   const out: MaskWrite[] = [];
