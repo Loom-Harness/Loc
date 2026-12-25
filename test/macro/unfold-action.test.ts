@@ -8,6 +8,8 @@ import { validationHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import type { CodeAction, Position, TextEdit } from "vscode-languageserver";
 import { createDddServices } from "../../src/language/ddd-module.js";
+import type { Model } from "../../src/language/generated/ast.js";
+import { toLoomModel } from "../_helpers/ir.js";
 
 const services = createDddServices(NodeFileSystem);
 const validate = validationHelper(services.Ddd);
@@ -435,7 +437,7 @@ language Domain { term Item { plural: Items } }
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
   });
 
-  it("unfolds `has sharing` into the share surface, keeping the marker", async () => {
+  it("unfolds `has sharing` into the share surface and writes `is shareable`", async () => {
     const source = `
 system S {
   roles { manager }
@@ -475,24 +477,22 @@ language Domain { term Org { plural: Orgs } term Doc { plural: Docs } }
       "policy DocSharedWithMe(x: Doc): bool = exists DocShare as s where",
       "allow read on DocShare as s where DocGranteeIsMe(s)",
       "allow write on Doc as x where",
-      "aggregate Doc is tenantOwned, optimisticallyConcurrent has sharing, crud {",
+      "aggregate Doc is tenantOwned, optimisticallyConcurrent, shareable has crud {",
     ])
       expect(out).toContain(line);
     // A plain share names one person: no grantee kind, no tenant (D4).
     expect(out).not.toContain("granteeKind");
     expect(out).not.toContain("enum ShareGranteeKind");
-    // The ejected source is ordinary Loom: it validates clean, and a second
-    // unfold finds nothing left to eject.
+    // The ejected source is ordinary Loom: it validates clean, and the share
+    // gate still finds its aggregate.
     const again = await freshValidate(out);
     const errors = again.diagnostics.filter((d) => d.severity === 1);
     expect(errors.map((d) => d.message)).toEqual([]);
-    const pos = positionOf(out, "sharing, crud");
-    const actions = (await fresh.Ddd.lsp.CodeActionProvider!.getCodeActions(again.document, {
-      textDocument: { uri: again.document.textDocument.uri },
-      range: { start: pos, end: pos },
-      context: { diagnostics: [] },
-    })) as CodeAction[];
-    expect(actions.find((a) => a.title.startsWith("Unfold macro"))).toBeUndefined();
+    const loom = toLoomModel(again.document.parseResult.value as Model);
+    const share = loom.systems[0]!.subdomains[0]!.contexts[0]!.aggregates.find(
+      (a) => a.name === "DocShare",
+    )!;
+    expect(share.creates[0]!.statements[0]).toMatchObject({ source: "allow share on Doc" });
   });
 
   it("does not offer unfold when cursor isn't on a macro call", async () => {

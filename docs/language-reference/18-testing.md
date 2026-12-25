@@ -441,6 +441,29 @@ it("a viewer sees the note redacted and cannot close against d", async () => {
 
 Every dev-stub verifier merges the header over its built-in identity, so the clause sets only the claims it names. The header carries `string` and `string[]` claims only, optional or not (a clause that omits an optional claim runs as a principal lacking it), so any other claim in an e2e principal is `loom.e2e-principal-claim-not-carried`; a system with `auth { oidc }` verifies bearer tokens and ignores the header, so the clause there is a token minted for exactly its claims — `ddd conform --suite` mints one per distinct clause and hands the suite a map in `E2E_PRINCIPAL_TOKENS` (a block whose principal has no token fails with the claims it lacks one for), and any `string`, `guid`, `X id` or `string[]` claim is settable; and a `ui` (Playwright) block signs in once per suite, so it takes no per-block principal (`loom.e2e-principal-ui`). A block with no clause in a suite that uses one runs as the env principal.
 
+**Seating a member — `as { …, role: clerk }`.** Where the tenancy binds a membership (`membership using …`), `currentUser.role` is the caller's membership row, not a claim. A clause that names a `role` therefore gives the person one active membership with that role in the tenant it names, before the block's next request:
+
+```ddd
+test e2e "a clerk cannot archive" against d as { id: "cleo", tenantId: "acme", role: clerk } {
+  let o = ShopApi.createOrder(title: "Chair")
+  expect(ShopApi.archiveOrder(id: o.id)).toThrow(403)
+  as { id: "cleo", tenantId: "acme", role: admin }     // the same person, another role
+  ShopApi.archiveOrder(id: o.id)
+}
+```
+
+```ts
+principal = { id: "cleo", tenantId: "acme" };         // the token carries no role
+await resetState(base);
+await seatMember({ user: "cleo", tenant: "acme", role: "clerk", email: null });
+```
+
+- The role is one of the `roles { }` catalogue, as a bare name or a string (`loom.role-unknown`), and the clause also names `id` and the tenant claim (`loom.e2e-principal-member`). The role's grants apply, as for any member.
+- A person holds one role per tenant: a later clause naming the same person and tenant replaces it. A clause with no `role` seats nobody.
+- The row is written by a test hook, past the domain, as a seed row is. The hook shares the test reset's opt-in, token and loopback rule, as `advance` does; it is `H8-member` in the [harness contract](../harness-contract.md).
+- Where roles are claims, `role` stays an ordinary claim.
+<!-- gate: `test/fixtures/corpus/test-members.ddd` -->
+
 An `in { tenant: acme, reason: "ticket 4711" }` line sets the operating context of the requests after it. `tenant` names a `let` bound above (a tenant the test founded) or a registry `seed` row by label, and is sent the way the deployable's `tenant:` source says; `reason` (optional) is the access reason. It needs a tenancy and a backend target. A later `as { … }` line resets the context, so the new principal starts in its home tenant.
 
 ```ts

@@ -667,7 +667,7 @@ var inScope = await _db.Categories.AnyAsync(x => x.Id == id && ((x.TenantId == R
 | Situation | Diagnostic |
 | --- | --- |
 | A `where` that is not a query predicate, or never reads the row | `loom.policy-row-not-queryable` |
-| A `when` that reads the row or is not a claim comparison | `loom.policy-when-not-caller-only` |
+| A `when` that reads the row, or tests anything but claims (a bool claim by itself, or a claim comparison) | `loom.policy-when-not-caller-only` |
 | `own` on an aggregate with no `createdBy` | `loom.policy-own-no-creator` |
 | A composing rule on an aggregate in an inheritance hierarchy | `loom.policy-scope-inheritance-unsupported` |
 | Read scopes that reach each other through `exists` | `loom.policy-row-cycle` |
@@ -682,7 +682,7 @@ Worked example and the node output: [`../tenancy.md`](../tenancy.md#the-policy--
 
 ### Sharing — `shareable`
 
-`has sharing` on a `tenantOwned` aggregate X lets its rows be shared with people of their tenant. `sharing` is a marker macro ([capability vs macro](../capabilities.md#relationship-to-macros)) that emits ordinary declarations beside X, into its context (`unfold` ejects them as editable source, and an authored declaration of the same name wins). It applies only as `aggregate X has sharing`, and every name it emits carries X, so two shareable aggregates in one context never collide:
+`has sharing` on a `tenantOwned` aggregate X lets its rows be shared with people of their tenant. `sharing` ([capability vs macro](../capabilities.md#relationship-to-macros)) writes `is shareable` on X and emits ordinary declarations beside X, into its context (`unfold` ejects them as editable source, and an authored declaration of the same name wins). It applies only as `aggregate X has sharing`, and every name it emits carries X, so two shareable aggregates in one context never collide:
 
 - `aggregate XShare is tenantOwned` — the target (`x: X id`), the grantee (`user: <user id type>`), `write: bool`, `revoked: bool`, a `create` that emits `XShared`, and `operation revoke()` that emits `XUnshared`; both require `exists X for write as x where x.id == <x> && x.tenantId == currentTenant` — the sharer may write the row, in its own tenant;
 - `policy XGranteeIsMe(s: XShare)` — the share is live, names `currentUser.id`, and sits in the operating tenant (`s.tenantId == currentTenant`);
@@ -720,7 +720,8 @@ if (!(((await new CategoryRepository(db, events).findWritableByIdAndTenantId(Ids
 | A projection on a deployable that does not host the shareable aggregate's context reads it | `loom.share-host-bypass` |
 | `shareable` on an event-sourced or `shape: document` aggregate (its share rules quantify with `exists`) | `loom.exists-unsupported` |
 | `shareable` on an aggregate in an inheritance hierarchy | `loom.policy-scope-inheritance-unsupported` |
-| `is shareable`, or `has sharing` on a context | `loom.unknown-capability` / `loom.macro-target-mismatch` |
+| `is shareable` on X with no `XShare` aggregate (with its `revoke`) beside it | `loom.shareable-no-share` |
+| `has sharing` on a context | `loom.macro-target-mismatch` |
 | `sharing(partners: P)` where no `partnership using P` binds `P` | `loom.share-partners-not-partnership` |
 
 ### Membership — `tenantMembership`

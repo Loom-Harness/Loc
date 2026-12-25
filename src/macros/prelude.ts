@@ -26,7 +26,7 @@ import type {
   Expression,
   TypeRef,
 } from "../language/generated/ast.js";
-import { AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
+import { AUDIT_ENTRY_AGGREGATE, SHAREABLE_CAPABILITY } from "../util/builtin-type-names.js";
 import {
   COMMAND_NAME,
   PRINCIPAL_COPY_MEMBER,
@@ -165,6 +165,15 @@ function buildTenantOwned(): Capability {
  * `of` target, only under a system with a tenancy). */
 function buildTenantRegistry(): Capability {
   return capability("tenantRegistry", [] as CapabilityMember[]);
+}
+
+/** `capability shareable { }` — a tenant's row can be shared with a person, or
+ * with a partner tenant.  `has sharing` writes it on its host beside the share
+ * aggregate it emits (`macros/stdlib/sharing/`), and the capability is what the
+ * share gate (`allow share on X`) and the target table read, so an unfolded
+ * share surface keeps its gate. */
+function buildShareable(): Capability {
+  return capability(SHAREABLE_CAPABILITY, [] as CapabilityMember[]);
 }
 
 /** `capability optimisticallyConcurrent { rowVersion: int token = 1 }` — the
@@ -326,6 +335,7 @@ export function builtinCapabilities(): Map<string, Capability> {
       ["softDeletable", buildSoftDeletable()],
       ["tenantOwned", buildTenantOwned()],
       ["tenantRegistry", buildTenantRegistry()],
+      [SHAREABLE_CAPABILITY, buildShareable()],
       ["optimisticallyConcurrent", buildOptimisticallyConcurrent()],
       ["appendOnly", buildAppendOnly()],
       ["changeAudited", buildChangeAudited()],

@@ -481,7 +481,7 @@
     {
       "seq": 42,
       "method": "POST",
-      "path": "/api/passes",
+      "path": "/api/clues",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -489,6 +489,114 @@
     },
     {
       "seq": 43,
+      "method": "POST",
+      "path": "/api/hints",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/clues",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "Clue",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/hints",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/clues",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/hints",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "Hint",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/clues",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/hints",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/passes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 51,
       "method": "POST",
       "path": "/api/passes",
       "status": 403,
@@ -502,7 +610,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 52,
       "method": "DELETE",
       "path": "/api/passes/{id}",
       "status": 403,
@@ -516,14 +624,14 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 53,
       "method": "DELETE",
       "path": "/api/passes/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 46,
+      "seq": 54,
       "method": "POST",
       "path": "/api/leads",
       "status": 201,
@@ -532,7 +640,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 55,
       "method": "GET",
       "path": "/api/projections/lead_names",
       "status": 200,
@@ -549,14 +657,14 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 56,
       "method": "POST",
       "path": "/api/workflows/filing",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 49,
+      "seq": 57,
       "method": "GET",
       "path": "/api/projections/lead_names",
       "status": 403,
@@ -570,7 +678,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 58,
       "method": "POST",
       "path": "/api/workflows/filing",
       "status": 403,
@@ -584,7 +692,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 59,
       "method": "POST",
       "path": "/api/cards",
       "status": 201,
@@ -593,7 +701,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 60,
       "method": "GET",
       "path": "/api/cards/{id}",
       "status": 200,
@@ -605,7 +713,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 61,
       "method": "GET",
       "path": "/api/cards/{id}",
       "status": 200,
@@ -617,7 +725,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 62,
       "method": "GET",
       "path": "/api/cards/{id}",
       "status": 200,
@@ -629,7 +737,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 63,
       "method": "POST",
       "path": "/api/cards/{id}/update",
       "status": 403,
@@ -643,7 +751,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 64,
       "method": "GET",
       "path": "/api/cards/{id}",
       "status": 200,
@@ -655,7 +763,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 65,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -669,7 +777,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 66,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -683,7 +791,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 67,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -697,7 +805,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 68,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -705,125 +813,19 @@
         "desk": null,
         "id": "<volatile:key>",
         "role": "admin",
-        "tenantId": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 61,
-      "method": "POST",
-      "path": "/api/orders/{id}/close",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/close",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 62,
-      "method": "POST",
-      "path": "/api/orders/{id}/close",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/close",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 63,
-      "method": "POST",
-      "path": "/api/orders/{id}/close",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/close",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 64,
-      "method": "POST",
-      "path": "/api/orders",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 65,
-      "method": "POST",
-      "path": "/api/orders/{id}/close",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/close",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 66,
-      "method": "POST",
-      "path": "/api/orders/{id}/close",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/close",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 67,
-      "method": "POST",
-      "path": "/api/orders/{id}/reopen",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/reopen",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 68,
-      "method": "POST",
-      "path": "/api/orders/{id}/reopen",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/reopen",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
+        "tenantId": "<volatile:key>",
+        "trusted": null
       }
     },
     {
       "seq": 69,
       "method": "POST",
-      "path": "/api/orders/{id}/rank",
+      "path": "/api/orders/{id}/close",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/orders/{id}/rank",
+        "instance": "/api/orders/{id}/close",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -832,6 +834,99 @@
     {
       "seq": 70,
       "method": "POST",
+      "path": "/api/orders/{id}/close",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/close",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 71,
+      "method": "POST",
+      "path": "/api/orders/{id}/close",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/close",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 72,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 73,
+      "method": "POST",
+      "path": "/api/orders/{id}/close",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/close",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 74,
+      "method": "POST",
+      "path": "/api/orders/{id}/close",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/close",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 75,
+      "method": "POST",
+      "path": "/api/orders/{id}/reopen",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/reopen",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 76,
+      "method": "POST",
+      "path": "/api/orders/{id}/reopen",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/reopen",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 77,
+      "method": "POST",
       "path": "/api/orders/{id}/rank",
       "status": 403,
       "body": {
@@ -844,112 +939,14 @@
       }
     },
     {
-      "seq": 71,
-      "method": "POST",
-      "path": "/api/orders/{id}/steer",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/steer",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 72,
-      "method": "POST",
-      "path": "/api/orders/{id}/steer",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/steer",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 73,
-      "method": "POST",
-      "path": "/api/orders/{id}/file",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/file",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 74,
-      "method": "POST",
-      "path": "/api/orders/{id}/file",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/file",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 75,
-      "method": "POST",
-      "path": "/api/orders/{id}/pick",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/pick",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 76,
-      "method": "POST",
-      "path": "/api/orders/{id}/pick",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/pick",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 77,
-      "method": "POST",
-      "path": "/api/orders/{id}/sign",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/sign",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 78,
       "method": "POST",
-      "path": "/api/orders/{id}/sign",
+      "path": "/api/orders/{id}/rank",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/orders/{id}/sign",
+        "instance": "/api/orders/{id}/rank",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -958,12 +955,12 @@
     {
       "seq": 79,
       "method": "POST",
-      "path": "/api/orders/{id}/either",
+      "path": "/api/orders/{id}/steer",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/orders/{id}/either",
+        "instance": "/api/orders/{id}/steer",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -972,6 +969,104 @@
     {
       "seq": 80,
       "method": "POST",
+      "path": "/api/orders/{id}/steer",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/steer",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 81,
+      "method": "POST",
+      "path": "/api/orders/{id}/file",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/file",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 82,
+      "method": "POST",
+      "path": "/api/orders/{id}/file",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/file",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 83,
+      "method": "POST",
+      "path": "/api/orders/{id}/pick",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/pick",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 84,
+      "method": "POST",
+      "path": "/api/orders/{id}/pick",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/pick",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 85,
+      "method": "POST",
+      "path": "/api/orders/{id}/sign",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/sign",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 86,
+      "method": "POST",
+      "path": "/api/orders/{id}/sign",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/sign",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 87,
+      "method": "POST",
       "path": "/api/orders/{id}/either",
       "status": 403,
       "body": {
@@ -984,112 +1079,14 @@
       }
     },
     {
-      "seq": 81,
-      "method": "POST",
-      "path": "/api/orders/stamp",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/stamp",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 82,
-      "method": "POST",
-      "path": "/api/orders/stamp",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/stamp",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 83,
-      "method": "POST",
-      "path": "/api/passes",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/passes",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 84,
-      "method": "POST",
-      "path": "/api/passes",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/passes",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 85,
-      "method": "DELETE",
-      "path": "/api/passes/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/passes/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 86,
-      "method": "DELETE",
-      "path": "/api/passes/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/passes/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 87,
-      "method": "GET",
-      "path": "/api/reports",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/reports",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 88,
-      "method": "GET",
-      "path": "/api/reports",
+      "method": "POST",
+      "path": "/api/orders/{id}/either",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/reports",
+        "instance": "/api/orders/{id}/either",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1097,13 +1094,13 @@
     },
     {
       "seq": 89,
-      "method": "GET",
-      "path": "/api/reports/{id}",
+      "method": "POST",
+      "path": "/api/orders/stamp",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/reports/{id}",
+        "instance": "/api/orders/stamp",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1111,6 +1108,104 @@
     },
     {
       "seq": 90,
+      "method": "POST",
+      "path": "/api/orders/stamp",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/stamp",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 91,
+      "method": "POST",
+      "path": "/api/passes",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/passes",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 92,
+      "method": "POST",
+      "path": "/api/passes",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/passes",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 93,
+      "method": "DELETE",
+      "path": "/api/passes/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/passes/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 94,
+      "method": "DELETE",
+      "path": "/api/passes/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/passes/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 95,
+      "method": "GET",
+      "path": "/api/reports",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/reports",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 96,
+      "method": "GET",
+      "path": "/api/reports",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/reports",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 97,
       "method": "GET",
       "path": "/api/reports/{id}",
       "status": 403,
@@ -1124,7 +1219,21 @@
       }
     },
     {
-      "seq": 91,
+      "seq": 98,
+      "method": "GET",
+      "path": "/api/reports/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/reports/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 99,
       "method": "GET",
       "path": "/api/projections/lead_names",
       "status": 403,
@@ -1138,7 +1247,7 @@
       }
     },
     {
-      "seq": 92,
+      "seq": 100,
       "method": "GET",
       "path": "/api/projections/lead_names",
       "status": 403,
@@ -1152,7 +1261,7 @@
       }
     },
     {
-      "seq": 93,
+      "seq": 101,
       "method": "POST",
       "path": "/api/workflows/filing",
       "status": 403,
@@ -1166,7 +1275,7 @@
       }
     },
     {
-      "seq": 94,
+      "seq": 102,
       "method": "POST",
       "path": "/api/workflows/filing",
       "status": 403,
@@ -1180,7 +1289,7 @@
       }
     },
     {
-      "seq": 95,
+      "seq": 103,
       "method": "POST",
       "path": "/api/cards",
       "status": 201,
@@ -1189,7 +1298,7 @@
       }
     },
     {
-      "seq": 96,
+      "seq": 104,
       "method": "POST",
       "path": "/api/cards/{id}/update",
       "status": 403,
@@ -1203,7 +1312,7 @@
       }
     },
     {
-      "seq": 97,
+      "seq": 105,
       "method": "POST",
       "path": "/api/cards/{id}/update",
       "status": 403,

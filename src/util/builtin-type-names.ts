@@ -33,6 +33,13 @@ export const PARSE_DECLARATION_NAMES = ["ParseTarget", "ParseFailure", "TextPars
  *  typed by — seen by a context holding an aggregate `has sharing`. */
 export const SHARE_GRANTEE_KIND = "ShareGranteeKind";
 
+/** The capability of an aggregate whose rows can be shared; `has sharing`
+ *  writes it on its host. */
+export const SHAREABLE_CAPABILITY = "shareable";
+
+/** The share aggregate's name for the shareable aggregate `x`. */
+export const shareAggregateName = (x: string): string => `${x}Share`;
+
 /** `ShareGranteeKind`'s values: a tenant, a tenant and every tenant below it, or one
  *  user. */
 export const SHARE_GRANTEE_KINDS = ["Org", "User"] as const;
