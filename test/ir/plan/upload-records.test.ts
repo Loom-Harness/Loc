@@ -76,6 +76,6 @@ describe("the tables outside the aggregates' that can hold a file", () => {
       derivedFileTables(ctx, sys).map((t) => (t.stream ? `${t.name}:${t.stream}` : t.name)),
     );
     // `Courier` receives a file and keeps none.
-    expect(tables).toEqual(["trackers", "work_events:Keeper", "boards"]);
+    expect(tables).toEqual(["trackers", "work_events:Keeper", "overviews"]);
   });
 });
