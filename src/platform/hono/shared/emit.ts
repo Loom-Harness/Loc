@@ -231,6 +231,7 @@ import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-table
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
+import { servesSeatMember } from "../../../ir/plan/test-members.js";
 import { recordsUploads } from "../../../ir/plan/upload-records.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
@@ -1989,6 +1990,9 @@ export function generateTypeScriptForContexts(
     authRequired && system
       ? hostedClosableRegistry(system.sys, system.deployable.contextNames)
       : undefined;
+  // The model's tests seat members, and this deployable keeps the memberships.
+  const membershipSeats =
+    authRequired && !!system && servesSeatMember(system.sys, system.deployable.contextNames);
   out.set(
     NODE_FILES.hostApp,
     renderHttpIndex(merged, {
@@ -2008,6 +2012,7 @@ export function generateTypeScriptForContexts(
             },
           }
         : {}),
+      ...(membershipSeats ? { testMembers: true } : {}),
       byIdCache: byIdCacheModule !== null,
       settledWrites: settles,
       authRequired,
@@ -2159,6 +2164,7 @@ export function generateTypeScriptForContexts(
         plan: membership,
         usingMikro,
         admits: admission?.membership !== undefined,
+        seats: membershipSeats,
       }),
     );
   }
@@ -2864,8 +2870,9 @@ export function generateTypeScriptForContexts(
   // What effect keys start with, where the request-key check or a body reads it.
   if ([...out.values()].some((text) => text.includes('/effect-keys"')))
     out.set(NODE_FILES.effectKeys, renderEffectKeys());
-  const wiresMailer = [...bySourceType.values()].flat().some((r) => r.kind === "mailer");
-  if (portFiles.size > 0 || wiresMailer || contextsCallUpstream(contexts)) {
+  // Every resource client raises the kit's failure.
+  const wiresOutside = bySourceType.size > 0 || apiClient.length > 0;
+  if (portFiles.size > 0 || wiresOutside || contextsCallUpstream(contexts)) {
     out.set(resourceFile("port-kit"), portKitSource());
   }
 

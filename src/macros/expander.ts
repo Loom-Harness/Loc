@@ -885,7 +885,7 @@ function expandOneCall(
     const mismatch =
       word === "is" && !cap && lookupMacro(name)
         ? "macro"
-        : word === "has" && inv.Capability.get(name)
+        : word === "has" && inv.Capability.get(name) && !RETIRED_MACRO_NAMES[name]
           ? "capability"
           : undefined;
     if (mismatch) {
@@ -1098,8 +1098,7 @@ function expandOneCall(
   }
   // A marker macro records its tag the way the same-named capability would,
   // at the same point in the header, so the tag order is unchanged.
-  if (macro.marker && hostKind === "aggregate")
-    tagCapability(host as Aggregate, typeof macro.marker === "string" ? macro.marker : name);
+  if (macro.marker && hostKind === "aggregate") tagCapability(host as Aggregate, name);
   spliceMembers(host, hostKind, flat, call, doc);
   if (siblings.length > 0) spliceSiblings(host, siblings, call, doc, inv, buildRef);
 }

@@ -27,9 +27,11 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.correlation-uninferrable": "13-workflows.md#one-event--the-event-reactor",
   "loom.correlation-field-ambiguous": "13-workflows.md#workflow--state",
   "loom.channel-consumer-unwired": "../channels.md#listing-errors",
+  "loom.channel-internal-event": "14-apis-storage-resources-channels.md#channel--channelsource",
   "loom.channel-duplicate-carrier": "../channels.md#listing-errors",
   "loom.channel-producer-unlisted": "../channels.md#listing-errors",
   "loom.channel-retention-missing": "14-apis-storage-resources-channels.md#channel--channelsource",
+  "loom.channel-pair-invalid": "14-apis-storage-resources-channels.md#channel--channelsource",
   "loom.channel-key-missing-field": "14-apis-storage-resources-channels.md#channel--channelsource",
   "loom.channelsource-incompatible":
     "14-apis-storage-resources-channels.md#transport-compatibility",
@@ -53,6 +55,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.event-stream-not-event-sourced":
     "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
   "loom.reactor-without-starter": "13-workflows.md#one-event--the-event-reactor",
+  "loom.reactor-cause-claim": "17-auth.md#reactors--the-system-principal-currentuserissystem",
   "loom.reactor-gate-unsatisfiable":
     "17-auth.md#reactors--the-system-principal-currentuserissystem",
 };

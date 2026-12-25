@@ -1,7 +1,7 @@
 import type { AstNode } from "langium";
 import { AstUtils } from "langium";
 import { builtinsUsedIn, contextMembers } from "../../language/builtin-libraries.js";
-import { callArgOrder } from "../../language/call-args.js";
+import { bindCallArgs, callArgOrder } from "../../language/call-args.js";
 import { factoryRecordFields, isFactoryMember } from "../../language/factory-call.js";
 import type {
   Aggregate,
@@ -2534,14 +2534,20 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
         type: { kind: "primitive", name: "bool" },
       };
     }
-    const args = expr.args.map((a) => lowerExpr(a, env));
+    // The probe answers from the arguments its gate reads.  One the write takes and
+    // the probe does not is legal and left out.
+    const takes = (o: ApiOperationIR | undefined, name: string | undefined): boolean =>
+      o?.params.some((p) => p.name === name) ?? false;
+    const write = findApiOperations(receiver.name)?.find((o) => o.id === expr.op);
+    const passed = expr.args.filter((a) => takes(probe, a.name) || !takes(write, a.name));
+    const args = passed.map((a) => lowerExpr(a.value, env));
     const bool: TypeIR = { kind: "primitive", name: "bool" };
     const call: ExprIR = {
       kind: "call",
       callKind: "page-api-op",
       name: probe.id,
       args,
-      argNames: args.map(() => "id"),
+      argNames: passed.map((a) => a.name),
       pageApiOp: {
         apiName: receiver.name,
         operationId: probe.id,
@@ -2583,11 +2589,14 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
   if (!agg || !isAggregate(agg)) return unresolved;
   const op = agg.members.find((m): m is Operation => isOperation(m) && m.name === expr.op);
   if (!op) return unresolved;
-  const args = expr.args.map((a) => lowerExpr(a, env));
+  const { byParam } = bindCallArgs(
+    op.params.map((p) => p.name),
+    expr.args,
+  );
   const argMap = new Map<string, ExprIR>();
   op.params.forEach((p, i) => {
-    const a = args[i];
-    if (a) argMap.set(p.name, a);
+    const a = expr.args[byParam[i] ?? -1];
+    if (a) argMap.set(p.name, lowerExpr(a.value, env));
   });
   const opEnv: Env = {
     ...inAggregate(

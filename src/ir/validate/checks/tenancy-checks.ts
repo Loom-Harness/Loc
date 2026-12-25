@@ -484,7 +484,12 @@ function validateRootCreateGated(sys: SystemIR, diags: LoomDiagnostic[]): void {
  *  serves no api and no ui takes no request: its listeners get their tenant
  *  from the event.  A frozen backend holds that tenant in the claim, so it
  *  needs one the system's other deployables name. */
-function hostsTenantData(sys: SystemIR, d: SystemIR["deployables"][number]): boolean {
+function hostsTenantData(
+  sys: SystemIR,
+  d: SystemIR["deployables"][number],
+  /** Leave out the built-in rows (dead letters) every deployable may keep. */
+  declaredOnly = false,
+): boolean {
   if (!backendPlatformNames().includes(d.platform)) return false;
   const takesRequests = d.serves.length > 0 || d.uiName !== undefined || d.hostedUiNames.length > 0;
   if (!takesRequests && (sys.tenancy?.claimField || factsFor(d.platform)?.frozen === false))
@@ -494,11 +499,34 @@ function hostsTenantData(sys: SystemIR, d: SystemIR["deployables"][number]): boo
     for (const ctx of sd.contexts) {
       if (!hosted.has(ctx.name)) continue;
       for (const agg of ctx.aggregates) {
+        if (declaredOnly && agg.builtin) continue;
         const stance = classifyTenantStance(agg, sys);
         if (stance === "tenantOwned" || stance === "registry") return true;
       }
     }
   return false;
+}
+
+/** A tenant id is looked up in the registry, and only in this deployable's own
+ *  database. */
+function refuseRemoteRegistry(
+  sys: SystemIR,
+  d: SystemIR["deployables"][number],
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  const home = registryContextName(sys);
+  if (!home || d.contextNames.includes(home)) return;
+  diags.push({
+    severity: "error",
+    code: "loom.tenancy-registry-remote-unsupported",
+    message: diagMessage("loom.tenancy-registry-remote-unsupported", {
+      deployable: d.name,
+      registry: sys.tenancy!.registryName,
+      context: home,
+    }),
+    source,
+  });
 }
 
 function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
@@ -510,11 +538,11 @@ function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
     const source = `${sys.name}/${d.name}`;
     // Without the registry's rows a backend cannot see that a tenant was closed.
     // A frozen backend refuses a closable registry altogether.
-    if (
+    const unseenClosing =
       backendPlatformNames().includes(d.platform) &&
       factsFor(d.platform)?.frozen === false &&
-      servesUnseenClosing(sys, d.contextNames)
-    )
+      servesUnseenClosing(sys, d.contextNames);
+    if (unseenClosing)
       diags.push({
         severity: "error",
         code: "loom.tenancy-registry-remote-unsupported",
@@ -571,6 +599,9 @@ function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
           }),
           source,
         });
+      // Shared data beside a tenancy names no tenant, so nothing is looked up.
+      if (!unseenClosing && hostsTenantData(sys, d, true))
+        refuseRemoteRegistry(sys, d, source, diags);
       continue;
     }
     if (!d.auth?.required)
@@ -583,17 +614,7 @@ function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
         }),
         source,
       });
-    const regCtx = registryContextName(sys);
-    if (regCtx && !d.contextNames.includes(regCtx))
-      diags.push({
-        severity: "error",
-        code: "loom.tenancy-registry-remote-unsupported",
-        message: diagMessage("loom.tenancy-registry-remote-unsupported", {
-          deployable: d.name,
-          registry: sys.tenancy.registryName,
-        }),
-        source,
-      });
+    refuseRemoteRegistry(sys, d, source, diags);
     // Asked only of a deployable hosting the registry: the rule above covers the rest.
     if (admitsNobody(sys, d.contextNames, t))
       diags.push({
