@@ -38,7 +38,7 @@ import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { AUDIT_HISTORY_FIND } from "../../../util/audit-names.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
 import { isMoneyTypeRef } from "../../../util/money-algebra.js";
-import { plural, snake, upperFirst } from "../../../util/naming.js";
+import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
 import {
   camelId,
   listCallName,
@@ -78,6 +78,7 @@ import {
   instanceListHandlerName,
   isCorrelationCandidate,
 } from "./_handlers-shared.js";
+import { operationBaseName } from "./_operation-names.js";
 
 // Model-derived WORDS — a type's name, a field's label, an operation's name —
 // are emitted as `label(…)` / `plural(…)` calls, never as English literals, so
@@ -85,6 +86,13 @@ import {
 // it (`src/util/model-text-key.ts`), and `unfold` ejects the call.  Whole
 // SENTENCES ("No tasks yet.", "Create task") stay literals: a placeholder
 // carries data, never words.
+
+/** The name a page calls `op` by: its handler's, which is the route's. */
+function apiCallName(agg: Aggregate, op: Operation): string {
+  const long = `${upperFirst(op.name)}${agg.name}`;
+  const base = operationBaseName(op.name, agg);
+  return base === long ? camelId(opOperation(agg.name, op.name)) : lowerFirst(base);
+}
 
 /** `plural(<Type>)` — the type's plural name (its `name.other` key). */
 function otherNameOf(type: string): Expression {
@@ -228,7 +236,7 @@ export function scaffoldOperations(
   const opForm = (op: Operation): Expression =>
     api
       ? callExpr("OperationForm", [
-          { value: memberAccess(nameRefExpr(api), camelId(opOperation(agg.name, op.name))) },
+          { value: memberAccess(nameRefExpr(api), apiCallName(agg, op)) },
           ...resultArms(op),
           { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
         ])
@@ -301,11 +309,7 @@ export function scaffoldOperations(
                     ? [
                         {
                           name: "disabled",
-                          value: not(
-                            canExpr(api, camelId(opOperation(agg.name, op.name)), [
-                              nameRefExpr("id"),
-                            ]),
-                          ),
+                          value: not(canExpr(api, apiCallName(agg, op), [nameRefExpr("id")])),
                         },
                       ]
                     : []),

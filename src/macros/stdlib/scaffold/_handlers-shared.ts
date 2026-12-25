@@ -257,8 +257,8 @@ export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict
   const queries = permissionQueryTargets(ctx);
   for (const { agg, op } of queries) {
     const target = `the permission query for '${op.name}' of ${agg.name}`;
-    claim(canHandlerName(op.name, agg.name), target);
-    claim(canRecordName(op.name, agg.name), target);
+    claim(canHandlerName(operationBaseName(op.name, agg)), target);
+    claim(canRecordName(operationBaseName(op.name, agg)), target);
   }
   if (queries.length > 0) claim(CAN_RESULT, "the answer of the permission queries");
   for (const { agg } of historyReadTargets(ctx)) {
@@ -376,16 +376,16 @@ export function permissionQueryTargets(
   );
 }
 
-/** `can<Op><Agg>` — a permission query's handler name (`ship` on `Order` →
- *  `canShipOrder`). */
-export function canHandlerName(opName: string, aggName: string): string {
-  return `can${upperFirst(opName)}${upperFirst(aggName)}`;
+/** `can<Base>` — a permission query's handler name, over the operation's base
+ *  name (`operationBaseName`: `canShipOrder`, `canAddLine`). */
+export function canHandlerName(base: string): string {
+  return `can${base}`;
 }
 
-/** The record a permission query takes (`ship` on `Order` → `CanShipOrder`),
+/** The record a permission query takes (`CanShipOrder`, `CanAddLine`),
  *  carrying the aggregate's `id`. */
-export function canRecordName(opName: string, aggName: string): string {
-  return queryRecordName(canHandlerName(opName, aggName));
+export function canRecordName(base: string): string {
+  return queryRecordName(canHandlerName(base));
 }
 
 /** The record a scaffolded read handler takes, named like the handler

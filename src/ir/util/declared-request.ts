@@ -6,7 +6,8 @@
 // derived route keeps no link to the record lowering could follow:
 //   - create    → `Create<Agg>`; an event-sourced aggregate's is its first
 //                 `create` action, `<Verb><Agg>`;
-//   - operation → `<Op><Agg>`;
+//   - operation → `<Op><Agg>`, or `<Op>` alone for a multi-word operation
+//                 whose short name is unambiguous (`AddLine`);
 //   - destroy   → `Destroy<Agg>`;
 //   - get-by-id → `Get<Agg>ById`.
 // A context that declares no such record leaves the request undeclared.
@@ -39,8 +40,32 @@ export function declaredOperationCommandFor(
   agg: AggregateIR,
   opName: string,
 ): PayloadIR | undefined {
-  const name = `${upperFirst(opName)}${agg.name}`;
-  return payloads.find((p) => p.kind === "command" && p.name === name);
+  const command = (name: string) => payloads.find((p) => p.kind === "command" && p.name === name);
+  return (
+    command(`${upperFirst(opName)}${agg.name}`) ?? shortOperationCommand(payloads, agg, opName)
+  );
+}
+
+/** The record named by the operation alone.  The name says nothing of the
+ *  aggregate, so it counts only with the record's own shape: the id, then the
+ *  operation's parameters. */
+function shortOperationCommand(
+  payloads: readonly PayloadIR[],
+  agg: AggregateIR,
+  opName: string,
+): PayloadIR | undefined {
+  const op = agg.operations.find((o) => o.name === opName);
+  if (!op || !/[a-z0-9][A-Z]|_[A-Za-z0-9]/.test(opName)) return undefined;
+  const fields = ["id", ...op.params.map((p) => p.name)];
+  return payloads.find(
+    (p) =>
+      p.kind === "command" &&
+      p.name === upperFirst(opName) &&
+      p.fields.length === fields.length &&
+      p.fields.every((f, i) => f.name === fields[i]) &&
+      p.fields[0]!.type.kind === "id" &&
+      p.fields[0]!.type.targetName === agg.name,
+  );
 }
 
 /** The declared record carrying a derived operation's request, or undefined
