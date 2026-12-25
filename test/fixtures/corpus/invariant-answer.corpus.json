@@ -1,0 +1,6 @@
+{
+  "title": "what a broken aggregate `invariant` answers: 422 for a create's or an update's own values, 500 for a state an operation body computed, and a returned `error` that no rule overrides",
+  "doc": "language",
+  "backends": ["node"],
+  "note": "node alone: the frozen backends answer 422 for an operation body too (#8638)"
+}
