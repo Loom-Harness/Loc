@@ -1330,7 +1330,7 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
   const loc = LOCATORS[variant];
   const label = norm(site.scope);
   const fileLabel = norm(site.fileLabel);
-  const byName = (r: ReadFact): boolean => {
+  const named = (r: ReadFact, label: string): boolean => {
     const n = norm(r.name);
     if (loc.nodeMethods && r.nodeMethod !== undefined && label === norm(r.nodeMethod)) return true;
     if (r.name === "all" && ["findall", "findallpaged", "list", "listall"].includes(label))
@@ -1347,6 +1347,7 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
       label === `run${n}async`
     );
   };
+  const byName = (r: ReadFact): boolean => named(r, label);
   const find =
     agg.finds.find(byName) ?? agg.finds.find((r) => fileLabel === norm(r.name) && label === "run");
   if (find) {
@@ -1361,6 +1362,8 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
   }
   const proj =
     agg.projections.find(byName) ??
+    // `<projection>Page` pages the projection's own read.
+    agg.projections.find((p) => named(p, label.replace(/page$/, ""))) ??
     agg.projections.find(
       (p) =>
         fileLabel === `${norm(p.name)}qphandler` ||
