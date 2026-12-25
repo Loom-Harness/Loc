@@ -1578,17 +1578,19 @@ export function generateTypeScriptForContexts(
     databases && name !== undefined
       ? contextDatabase(system.sys, system.deployable, name)?.name
       : undefined;
-  /** Repositories, the bodies of handlers and workflows, and the reads of a projection
-   *  run on a `work`. */
-  const usesWork = contexts.some(
-    (c) =>
-      c.aggregates.length +
-        (c.commandHandlers ?? []).length +
-        (c.queryHandlers ?? []).length +
-        c.workflows.length +
-        c.projections.length >
-      0,
-  );
+  /** Repositories, the bodies of handlers and workflows, the reads of a projection and a
+   *  request with a key run on a `work`. */
+  const usesWork =
+    contexts.some(
+      (c) =>
+        c.aggregates.length +
+          (c.commandHandlers ?? []).length +
+          (c.queryHandlers ?? []).length +
+          c.workflows.length +
+          c.projections.length >
+        0,
+    ) ||
+    (!!system && keepsIdempotencyStore(system.deployable, system.sys));
   /** A request or a delivery may leave a write that survives its rollback. */
   const settles = contexts.some(recordsOverrides);
   /** The name of the context declaring the item `name` of a kind. */
@@ -2163,7 +2165,7 @@ export function generateTypeScriptForContexts(
   }
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
-    out.set(NODE_FILES.idempotency, renderIdempotencyModule(usingMikro ? "mikroorm" : "drizzle"));
+    out.set(NODE_FILES.idempotency, renderIdempotencyModule(databases !== undefined));
     writeStore(
       NODE_FILES.idempotencyStore,
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
@@ -2908,12 +2910,11 @@ export function generateTypeScriptForContexts(
     out.set(NODE_FILES.testFaults, kitFile("node", NODE_FILES.testFaults));
   }
 
-  // The request transaction ships as kit source wherever something imports it:
-  // the key middleware, and a route that declares its isolation level.
-  const requestModule = `/${NODE_FILES.requestTransaction.replace(/\.ts$/, "")}"`;
-  if ([...out.values()].some((text) => text.includes(requestModule))) {
-    out.set(NODE_FILES.requestTransaction, kitFile("node", NODE_FILES.requestTransaction));
-  }
+  // The declared isolation levels ship as kit source wherever something imports them:
+  // the key middleware, and a route that declares its own.
+  const isolationModule = `/${NODE_FILES.routeIsolation.replace(/\.ts$/, "")}"`;
+  if ([...out.values()].some((text) => text.includes(isolationModule)))
+    out.set(NODE_FILES.routeIsolation, kitFile("node", NODE_FILES.routeIsolation));
 
   // The write-only marks ship where a schema has such a member.
   const writeOnlyModule = `/${NODE_FILES.writeOnly.replace(/\.ts$/, "")}"`;

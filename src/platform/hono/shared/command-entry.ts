@@ -43,7 +43,7 @@ export function commandMiddlewareLines(
     mounts.push(`${ref(tsNamed(obsModule("command"), "command"))}(${JSON.stringify(name)})`);
   if (level !== undefined)
     mounts.push(
-      `${ref(tsNamed(NODE_MODULES.requestTransaction, "atIsolation"))}("${pgIsolationLevel(level)}")`,
+      `${ref(tsNamed(NODE_MODULES.routeIsolation, "atIsolation"))}("${pgIsolationLevel(level)}")`,
     );
   if (mounts.length === 0) return [];
   return [`${indent}middleware: [${mounts.join(", ")}] as const,`];

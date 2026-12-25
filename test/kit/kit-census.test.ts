@@ -47,9 +47,9 @@ describe("runtime kit census", () => {
       // The store vocabulary ships with a project that has a store; its
       // verbatim-copy check is below.
       if (f === "platform/store.ts") continue;
-      // The request transaction ships with a project that keeps request keys or
+      // The isolation levels ship with a project that keeps request keys or
       // declares a route's level; its verbatim-copy check is below.
-      if (f === "platform/request-transaction.ts") continue;
+      if (f === "platform/route-isolation.ts") continue;
       // The writes that survive a rollback ship with a deployable that records its
       // entries into another tenant; the verbatim-copy check is below.
       if (f === "platform/settled-writes.ts") continue;
@@ -96,8 +96,8 @@ describe("runtime kit census", () => {
     expect(files.get("d/platform/store.ts")).toBe(
       readFileSync(join(root, "platform/store.ts"), "utf8"),
     );
-    expect(files.get("d/platform/request-transaction.ts")).toBe(
-      readFileSync(join(root, "platform/request-transaction.ts"), "utf8"),
+    expect(files.get("d/platform/route-isolation.ts")).toBe(
+      readFileSync(join(root, "platform/route-isolation.ts"), "utf8"),
     );
     expect(files.has("d/platform/route.ts")).toBe(false);
     for (const f of ["row", "gate", "work"])

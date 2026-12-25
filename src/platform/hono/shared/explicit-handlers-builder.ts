@@ -57,7 +57,7 @@ import {
   resourceModule,
   routesModule,
 } from "../../../generator/typescript/layout.js";
-import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { T } from "../../../generator/typescript/ts-symbols.js";
 import type { HatchHost } from "../../../ir/plan/handler-hatch.js";
 import { type ResourceCalls, resourceCalls } from "../../../ir/plan/index.js";
 import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
@@ -379,17 +379,7 @@ export function buildExplicitRoutesFile(
 
   const fn = `${DOMAIN_NAMES.ts.stem(api.name)}Routes`;
   const body: string[] = [];
-  // Signature — the route bodies reference `db`/`events`; underscore either if
-  // the emitted body never does (keeps the generated-code lint clean).
-  const routesText = routeBlocks.flat().join("\n");
-  const usesDb = /\bdb\b/.test(routesText);
-  const usesEvents = /\bevents\b/.test(routesText);
-  body.push(`export function ${fn}(`);
-  body.push(
-    `  ${usesDb ? "db" : "_db"}: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`},`,
-  );
-  body.push(`  ${usesEvents ? "events" : "_events"}: ${TT.DomainEventDispatcher},`);
-  body.push(`): ${T.OpenAPIHono} {`);
+  body.push(`export function ${fn}(): ${T.OpenAPIHono} {`);
   body.push(`  const app = newApp();`);
   body.push("");
   for (const block of routeBlocks) {

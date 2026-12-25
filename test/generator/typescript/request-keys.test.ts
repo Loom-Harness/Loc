@@ -92,15 +92,23 @@ const store = {
   },
 };
 
-/** A connection whose transactions run their work and nothing else. */
-const connection = {
-  transaction: (work: (tx: unknown) => Promise<unknown>) => work(connection),
-};
-const request = {
-  async run(_db: unknown, work: () => Promise<void>) {
-    await work();
-    return { flush: async () => {} };
+/** Fails the savepoint a request runs in, after the request has answered. */
+let undone: Error | undefined;
+
+/** A work whose transactions run their body and nothing else. */
+const work = {
+  open: 0,
+  async transaction<T>(body: (work: unknown) => Promise<T>): Promise<T> {
+    work.open++;
+    try {
+      const value = await body(work);
+      if (work.open === 2 && undone) throw undone;
+      return value;
+    } finally {
+      work.open--;
+    }
   },
+  run: (body: (db: unknown) => unknown) => body(undefined),
 };
 
 async function load(): Promise<Middleware> {
@@ -121,16 +129,14 @@ async function load(): Promise<Middleware> {
     "hono/factory": { createMiddleware: (m: Middleware) => m },
     "hono/route": { matchedRoutes: () => [] },
     "hono/utils/handler": { findTargetHandler: () => undefined },
-    "../platform/request-transaction": { declaredIsolation: () => level },
+    "../platform/route-isolation": { declaredIsolation: () => level },
+    "../platform/auth/callers": { holdWork: () => {}, requestWork: () => work },
     "../platform/effect-keys": run("d/platform/effect-keys.ts", { "node:crypto": crypto }),
     "../platform/problem-details": { frameworkProblemBody: (s: number, d: string) => `${s} ${d}` },
     "../platform/idempotency.store": { openRequestKeys: () => store },
     "../platform/store": { systemScope: () => ({}) },
   });
-  return (idempotency.idempotencyKeys as (db: unknown, request: unknown) => Middleware)(
-    connection,
-    request,
-  );
+  return (idempotency.idempotencyKeys as (db: unknown) => Middleware)(undefined);
 }
 
 /** Sends `POST /api/entries` with key `k`; `work` is what the handler does. */
@@ -164,6 +170,7 @@ describe("the emitted request-key middleware", () => {
     claims.clear();
     purges = 0;
     level = undefined;
+    undone = undefined;
     vi.useFakeTimers({ now: 1_800_000_000_000 });
   });
   afterEach(() => {
@@ -205,6 +212,16 @@ describe("the emitted request-key middleware", () => {
     const failed = send(m, () => Promise.reject(new Error("down")), "other");
     await expect(failed).rejects.toThrow("down");
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("keeps a refusal whose savepoint the database gave up on, and never a success", async () => {
+    undone = new Error("current transaction is aborted");
+    expect((await send(m, async () => new Response("{}", { status: 422 }))).status).toBe(422);
+    expect(claims.get("k")!.status).toBe(422);
+    await expect(send(m, async () => new Response("{}", { status: 201 }), "other")).rejects.toThrow(
+      "aborted",
+    );
+    expect(claims.has("other")).toBe(false);
   });
 
   it("gives the key of a dead process to a retry once the claim runs out", async () => {

@@ -586,8 +586,7 @@ export function renderHttpIndex(
     ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}());`
     : null;
   // Query-time projection router — a second sub-app mounted at the same
-  // `/projections` prefix (Hono merges routers by prefix); reads through the
-  // aggregate repositories, so it takes `(db, events)` unlike the folded one.
+  // `/projections` prefix (Hono merges routers by prefix).
   const queryProjectionMount = hasQueryProjections
     ? `  app.route("${API_BASE_PATH}/projections", ${T.queryProjectionsRoutes}());`
     : null;
@@ -595,7 +594,7 @@ export function renderHttpIndex(
   // api with resolvable `route` bindings.  Byte-identical when none.
   const explicitRouterImports = explicitRouters.map((r) => tsImportSlot(r.module));
   const explicitRouterMounts = explicitRouters.map(
-    (r) => `  app.route("${r.mountPath}", ${ref(tsNamed(r.module, r.fn))}(db, events));`,
+    (r) => `  app.route("${r.mountPath}", ${ref(tsNamed(r.module, r.fn))}());`,
   );
   // Auth wiring — when the deployable opts in via `auth: required`,
   // we import the middleware + verifier registry and mount the middleware
@@ -832,20 +831,6 @@ export function renderHttpIndex(
       // can still pass an explicit dispatcher (e.g. a broker publisher).
       `  events: ${TT.DomainEventDispatcher} = ${defaultEventsExpr},`,
       `): ${T.OpenAPIHono} {`,
-      ...(options.idempotencyKeys
-        ? [
-            // The routes follow the request's transaction through both; the key
-            // middleware takes the connection itself.
-            `  const request = ${ref(tsNamed(NODE_MODULES.requestTransaction, "requestTransaction"))}();`,
-            "  const connection = db;",
-            // A wrapped handle is a new object, so it is registered as the
-            // primary database's, or other contexts would run on it.
-            options.severalDatabases
-              ? `  db = ${T.ownedBy}(${T.DATABASES}[0].name, request.db(db));`
-              : "  db = request.db(db);",
-            "  events = request.events(events);",
-          ]
-        : []),
       ...(options.byIdCache
         ? [`  ${ref(tsNamed(NODE_MODULES.byIdCache, "installByIdCacheEviction"))}();`]
         : []),
@@ -911,9 +896,6 @@ export function renderHttpIndex(
       membershipMount,
       partnerMount,
       options.bindClosedOrgs ?? null,
-      options.idempotencyKeys
-        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(connection, request));`
-        : null,
       ...(options.opensWork
         ? [
             "  // One `work` for the request: its caller, the connection, and where its events go.",
@@ -925,6 +907,10 @@ export function renderHttpIndex(
             "  );",
           ]
         : []),
+      // Inside the request's `work`: the route then runs on that of the key's transaction.
+      options.idempotencyKeys
+        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db));`
+        : null,
       authRoutesMount,
       "  // Liveness probe — cheap, no I/O.  K8s livenessProbe / docker-compose",
       '  // healthcheck use this to decide "is the process alive?".  A DB blip',
