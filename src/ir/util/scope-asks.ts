@@ -17,7 +17,7 @@ export function aggregatesAskedByScopes(contexts: readonly BoundedContextIR[]): 
   const asked = new Set<string>();
   for (const c of contexts) {
     const scopes = [
-      ...c.aggregates.flatMap((a) => loweredAggregate(a).contextFilters ?? []),
+      ...c.aggregates.flatMap((a) => loweredAggregate(a).contextFilters),
       ...c.policyRowRules.map((r) => r.where),
       ...[...c.policyReadLevels, ...c.policyWriteLevels].map((l) => l.where),
     ];

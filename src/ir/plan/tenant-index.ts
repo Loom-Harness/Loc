@@ -17,7 +17,7 @@ import { walkExprDeep } from "../util/walk.js";
 function comparesTenantColumn(agg: AggregateIR): boolean {
   if (!agg.fields.some((f) => f.name === TENANT_OWNED_TENANT_ID_FIELD)) return false;
   let found = false;
-  for (const filter of loweredAggregate(agg).contextFilters ?? []) {
+  for (const filter of loweredAggregate(agg).contextFilters) {
     walkExprDeep(filter, (e) => {
       if (e.kind !== "binary" || e.op !== "==") return;
       found ||= [e.left, e.right].some(

@@ -78,8 +78,8 @@ interface BypassStance {
 function carriedFilters(agg: AggregateIR, stance: BypassStance | undefined): ExprIR[] {
   // The caller's reach is what no `ignoring` drops (`rowScopeSplit`).
   const reach = agg.rowScopeSplit?.read?.reach;
-  const kept = (loweredAggregate(agg).contextFilters ?? []).filter(
-    (_, i) => !ignoringDrops(loweredAggregate(agg).contextFilterOrigins?.[i], stance),
+  const kept = loweredAggregate(agg).contextFilters.filter(
+    (_, i) => !ignoringDrops(loweredAggregate(agg).contextFilterOrigins[i], stance),
   );
   return reach && ignoringDrops(TENANT_OWNED_CAPABILITY, stance) ? [...kept, reach] : kept;
 }

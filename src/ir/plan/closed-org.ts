@@ -52,7 +52,7 @@ export function closableRegistry(
     for (const context of sd.contexts) {
       const aggregate = context.aggregates.find((a) => a.name === name);
       if (aggregate)
-        return (loweredAggregate(aggregate).contextFilters ?? []).some(hidesSoftDeleted)
+        return loweredAggregate(aggregate).contextFilters.some(hidesSoftDeleted)
           ? { aggregate, context, closedField: SOFT_DELETE_FLAG }
           : undefined;
     }

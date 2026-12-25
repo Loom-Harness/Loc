@@ -717,7 +717,7 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
             ...loweredAggregate(agg).contextFilterOrigins,
             TENANCY_SELF_SCOPE_ORIGIN,
           ],
-        };
+        } satisfies Partial<LoweredAggregateIR>;
       }),
     })),
   };
@@ -803,14 +803,14 @@ function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): Enriche
             policyDenies: ctx.policyDenies ?? [],
           };
           filters[slot] = composeRowScope(rowScope(widened, "read", policy, principalId))!;
-          return { ...widened, contextFilters: filters };
+          return { ...widened, contextFilters: filters } satisfies Partial<LoweredAggregateIR>;
         }
         filters[slot] = or(prior, member);
         return {
           ...agg,
           contextFilters: filters,
           writeScopeFilter: loweredAggregate(agg).writeScopeFilter ?? prior,
-        };
+        } satisfies Partial<LoweredAggregateIR>;
       }),
     })),
   };

@@ -136,7 +136,7 @@ export function secretFilters(
     }
   }
   for (const a of ctx.aggregates) {
-    for (const f of loweredAggregate(a).contextFilters ?? []) predicate(a.name, a.name, f);
+    for (const f of loweredAggregate(a).contextFilters) predicate(a.name, a.name, f);
   }
 
   // A read by key compares each of the key's columns with its argument.

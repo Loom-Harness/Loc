@@ -125,7 +125,7 @@ export function validateIndexSuggestions(sys: EnrichedSystemIR, diags: LoomDiagn
         for (const find of repoByAgg.get(agg.name)?.finds ?? []) {
           collectFilterColumns(find.filter, filterColumns);
         }
-        for (const f of loweredAggregate(agg).contextFilters ?? [])
+        for (const f of loweredAggregate(agg).contextFilters)
           collectFilterColumns(f, filterColumns);
         for (const crit of ctx.criteria) {
           if (candidateIs(crit.targetType, agg.name))

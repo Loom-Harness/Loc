@@ -256,10 +256,10 @@ export function unappliedCapabilityFilters(proj: ProjectionIR, agg: EnrichedAggr
     agg.rowScopeSplit?.read && (q?.bypassAll || bypassed.has(TENANT_OWNED_CAPABILITY))
       ? [`the 'allow … when' rules on '${agg.name}'`]
       : [];
-  const origins = loweredAggregate(agg).contextFilterOrigins ?? [];
+  const origins = loweredAggregate(agg).contextFilterOrigins;
   const out: string[] = [];
   const seen = new Set<string>();
-  (loweredAggregate(agg).contextFilters ?? []).forEach((_pred, i) => {
+  loweredAggregate(agg).contextFilters.forEach((_pred, i) => {
     const origin = origins[i];
     if (origin !== undefined && (q?.bypassAll || bypassed.has(origin))) return;
     const label = origin === undefined ? `a 'filter' on '${agg.name}'` : `'${origin}'`;

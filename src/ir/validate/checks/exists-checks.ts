@@ -159,7 +159,7 @@ function checkRefMembership(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): voi
         if (!underExists.includes(site) || reported.has(source)) return;
         for (const x of existsNodes(e)) {
           const target = aggs.get(x.aggregate);
-          const scope = target ? (loweredAggregate(target).contextFilters ?? []) : [];
+          const scope = target ? loweredAggregate(target).contextFilters : [];
           if (!testsRefMembership(x.where) && !scope.some(testsRefMembership)) continue;
           reported.add(source);
           diags.push({
@@ -180,7 +180,7 @@ function checkRefMembership(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): voi
       for (const agg of ctx.aggregates) {
         const source = `${ctx.name}/${agg.name}`;
         const filters = [
-          ...(loweredAggregate(agg).contextFilters ?? []),
+          ...loweredAggregate(agg).contextFilters,
           loweredAggregate(agg).writeScopeFilter,
         ];
         for (const f of filters) check(f, "rowFilter", source);
@@ -342,8 +342,7 @@ function checkContext(
     }
   };
   for (const agg of ctx.aggregates) {
-    for (const f of loweredAggregate(agg).contextFilters ?? [])
-      check(f, agg, `${ctx.name}/${agg.name}`);
+    for (const f of loweredAggregate(agg).contextFilters) check(f, agg, `${ctx.name}/${agg.name}`);
     check(loweredAggregate(agg).writeScopeFilter, agg, `${ctx.name}/${agg.name}`);
     // In-app gates: no enclosing row, so only the quantified side is checked.
     for (const op of [...agg.creates, ...agg.operations, ...agg.destroys]) {

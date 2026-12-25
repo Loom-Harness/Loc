@@ -46,7 +46,7 @@ import type {
   SystemIR,
   TypeIR,
 } from "../types/loom-ir.js";
-import { loweredAggregate } from "../types/lowered.js";
+import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
 import {
   composeRowScope,
   isPolicyShaped,
@@ -97,14 +97,16 @@ function composeContext(ctx: EnrichedBoundedContextIR, idType: TypeIR) {
         return {
           ...agg,
           ...(readSplit
-            ? {
+            ? ({
                 contextFilters: [...loweredAggregate(agg).contextFilters, readSplit.reach],
                 contextFilterRefs: [...loweredAggregate(agg).contextFilterRefs, undefined],
                 contextFilterOrigins: [...loweredAggregate(agg).contextFilterOrigins, undefined],
                 reachSlot: loweredAggregate(agg).contextFilters.length,
-              }
+              } satisfies Partial<LoweredAggregateIR>)
             : {}),
-          ...(writeSplit ? { writeScopeFilter: writeSplit.reach } : {}),
+          ...(writeSplit
+            ? ({ writeScopeFilter: writeSplit.reach } satisfies Partial<LoweredAggregateIR>)
+            : {}),
         };
       }
       const filters = [...loweredAggregate(agg).contextFilters];
@@ -122,7 +124,7 @@ function composeContext(ctx: EnrichedBoundedContextIR, idType: TypeIR) {
               },
             }
           : {}),
-      };
+      } satisfies Partial<LoweredAggregateIR>;
     }),
   };
 }
