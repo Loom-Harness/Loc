@@ -9,6 +9,7 @@ principal-copy
 read-audit-cache
 read-audit-tenant
 read-audit
+refusal-params-in-blocks
 row-rules-without-tenant-history
 row-rules-without-tenant
 service-principal
