@@ -2179,7 +2179,15 @@ export function generateTypeScriptForContexts(
   if (system && (closable || admission)) {
     writeStore(
       NODE_FILES.orgStore,
-      renderOrgsStore({ sys: system.sys, usingMikro, closable, admission }),
+      renderOrgsStore({
+        sys: system.sys,
+        usingMikro,
+        closable,
+        admission,
+        database:
+          admission &&
+          databaseOfContext(owningContextOf((c) => c.aggregates, admission.registry.name)),
+      }),
     );
   }
   const membership =
@@ -3804,10 +3812,14 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     : oidc
       ? `\n// OIDC verifier — validates the IdP's tokens against its\n// JWKS and maps claims onto the typed User.  Configure the issuer /\n// client via the env vars the \`auth { oidc }\` block referenced.\n// \`verifier: "dev-stub"\` registers the dev stub instead: the browser\n// playground reaches no IdP.\nif (opts.verifier === "dev-stub") {\n${indentBlock(devStubRegistration)}} else {\n  ${T.registerOidcVerifier}();\n  ${T.baseLogger}.info({ event: "auth_oidc_verifier_registered" });\n}\n`
       : `\n${devStubDoc}${devStubGated}`;
-  // The tenant gate's reads (`src/ir/plan/org-admission.ts`), asked while the ambient
-  // frame holds the caller's home principal.
+  // The tenant gate's reads (`src/ir/plan/org-admission.ts`), asked for the caller's home
+  // principal: no request has a `work` yet.
   const admission = cfg.orgAdmission;
   const orgsStore = (name: string): string => ref(tsNamed(NODE_MODULES.orgStore, name));
+  const given = usingMikro ? "db" : "(handle ?? db) as typeof db";
+  const registryConnections = cfg.databases
+    ? `(name) => ${T.onDatabase}(name as never, ${given})`
+    : given;
   const middleware = (name: string): string => ref(tsNamed(authModule("middleware"), name));
   const orgRegistryRegistration = !admission
     ? ""
@@ -3816,9 +3828,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         "// The tenant gate asks the tenancy registry whether the caller can read the",
         "// requested tenant's row.",
         `${middleware("registerOrgRegistry")}({`,
-        usingMikro
-          ? `  canRead: (org) => ${orgsStore("orgReadable")}(db, org),`
-          : `  canRead: (org, handle) => ${orgsStore("orgReadable")}((handle ?? db) as typeof db, org),`,
+        `  canRead: (user, org${usingMikro ? "" : ", handle"}) => ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(${registryConnections}, ${ref(tsNamed(authModule("callers"), "callerOf"))}(user), ${ref(tsNamed(NODE_MODULES.delivery, "deliveryOf"))}(${T.NoopDomainEventDispatcher}), (work) => ${orgsStore("orgReadable")}(work, org)),`,
         ...(admission.membership
           ? [
               `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(db, ${T.systemScope}("tenant gate")).isActive(user, org),`,

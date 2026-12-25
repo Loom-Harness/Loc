@@ -18,5 +18,4 @@ export const ON_THE_BRIDGE: readonly { readonly file: RegExp; readonly opens: st
   { file: /^[^/]+\/dispatch\.ts$/, opens: "those of a handler with a `with` block" },
   { file: /^host\/workflows\.ts$/, opens: "those of a `with` block of a workflow body" },
   { file: /^[^/]+\/history\.store\.ts$/, opens: "the audit entry" },
-  { file: /^platform\/orgs\.store\.ts$/, opens: "the tenant registry" },
 ];

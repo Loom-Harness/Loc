@@ -761,7 +761,7 @@ function linkTenant(c: Context): string | undefined {
         `  const homeUser: User = { ${claimsSpread}, operatingTenant: homeTenant };`,
         "  const frame = requestContext();",
         "  if (frame) frame.currentUser = homeUser;",
-        `  const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext${admitsMember ? `, String(claims.${idField ?? "id"}), homeUser` : ""});`,
+        `  const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext${host ? ", homeUser" : ""}${admitsMember ? `, String(claims.${idField ?? "id"})` : ""});`,
         '  if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);',
         ...refuseClosed("operatingTenant"),
         ...(recordsAccess
@@ -814,9 +814,9 @@ function linkTenant(c: Context): string | undefined {
     ? `
 /** The registry reads the switch gate needs, bound to the database at boot
  *  (boot.ts).  \`canRead\` loads the requested registry row through the
- *  registry's read scope under the ambient (home) principal. */
+ *  registry's read scope for \`user\`, in the home tenant. */
 export interface OrgRegistry {
-  canRead(org: string, handle?: unknown): Promise<boolean>;
+  canRead(user: User, org: string, handle?: unknown): Promise<boolean>;
 ${
   admitsMember
     ? `
@@ -878,7 +878,7 @@ export function registerOrgRegistry(registry: OrgRegistry): void {
   const admittedBy = (rule: OrgAdmissionRule): string[] => {
     switch (rule) {
       case "registryRow":
-        return ["if (await orgRegistry.canRead(requested)) return requested;"];
+        return ["if (await orgRegistry.canRead(principal, requested)) return requested;"];
       case "activeMembership":
         return [
           "if (await orgRegistry.isMember(userId, requested)) return requested;",
@@ -903,7 +903,7 @@ export function registerOrgRegistry(registry: OrgRegistry): void {
      : "no other tenant (this deployable does not host the registry),"
 }
  *  and \`null\` (refuse) otherwise — fail-closed. */
-async function tenantContextFor(homeTenant: string, requested: string | undefined${admitsMember ? ", userId: string, principal: User" : ""}): Promise<string | null> {
+async function tenantContextFor(homeTenant: string, requested: string | undefined${host ? ", principal: User" : ""}${admitsMember ? ", userId: string" : ""}): Promise<string | null> {
   if (requested === undefined || requested === "") return homeTenant;
   ${named ? "" : 'if (homeTenant === "") return null;'}
   if (requested === homeTenant) return requested;
@@ -2564,15 +2564,7 @@ function renderCauseRecheck(
           ...slot(PRINCIPAL_ROLE, "copy.role ?? null"),
           ...slot("permissions", "Array.isArray(copy.permissions) ? [...copy.permissions] : []"),
           "  (home as { operatingTenant?: string }).operatingTenant = homeTenant;",
-          "  const frame = requestContext();",
-          "  const registryRead = orgRegistry;",
-          "  const admitted = frame",
-          "    ? await requestContextStore.run({ ...frame, currentUser: home }, () => registryRead.canRead(org, handle))",
-          "    : await runAsEventOrigin({ tenant: homeTenant, causedBy: null }, () => {",
-          "        const f = requestContext();",
-          "        return f ? requestContextStore.run({ ...f, currentUser: home }, () => registryRead.canRead(org, handle)) : Promise.resolve(false);",
-          "      });",
-          "  if (!admitted) return refuse();",
+          "  if (!(await orgRegistry.canRead(home, org, handle))) return refuse();",
           "  return copy;",
         ]
       : ["  return refuse();"]),

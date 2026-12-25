@@ -3,12 +3,12 @@
 //
 //   openOrgs(db, systemScope("…")).isClosed(tenant)       // the row is soft-deleted
 //   openOrgs(db, systemScope("…")).recordEntry(…)      // the access record
-//   orgReadable(db, tenant)                               // the caller can read the row
+//   orgReadable(work, tenant)                             // its caller can read the row
 //
 // The first two name the table directly: no caller has entered a tenant yet, and
 // the registry's read scope hides the very row a closed tenant is.  `orgReadable` is
-// the opposite question, so it runs under the registry's read scope as the
-// principal of the frame it is asked in.  Which of them a request needs, and in
+// the opposite question, so it runs under the registry's read scope for the caller of
+// its `work`.  Which of them a request needs, and in
 // what order, is the plan's (`src/ir/plan/org-admission.ts`, `closed-tenant.ts`).
 
 import { UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
@@ -22,8 +22,8 @@ import {
 import { registryTableSql } from "../../../generator/_persistence/registry-table.js";
 import { tsTableConst } from "../../../generator/_symbols/plan.js";
 import { rowClassOf } from "../../../generator/typescript/emit/mikroorm-entities.js";
-import { barrel, repositoryModule } from "../../../generator/typescript/layout.js";
-import { openRepository } from "../../../generator/typescript/open-repository.js";
+import { barrel, NODE_MODULES, repositoryModule } from "../../../generator/typescript/layout.js";
+import { openOnWork, STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import { drizzleScopeFnName } from "../../../generator/typescript/repository-find-predicate.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { ClosableRegistry } from "../../../ir/plan/closed-org.js";
@@ -39,6 +39,8 @@ export interface OrgsStoreOptions {
   readonly closable: ClosableRegistry | undefined;
   /** Set when the deployable admits a tenant other than the caller's own. */
   readonly admission: OrgAdmission | undefined;
+  /** The registry's database, in an app with several. */
+  readonly database?: string | undefined;
 }
 
 export function renderOrgsStore(o: OrgsStoreOptions): string {
@@ -62,7 +64,7 @@ export function renderOrgsStore(o: OrgsStoreOptions): string {
           "",
         ]
       : []),
-    ...(o.admission ? orgReadable(o.admission, o.usingMikro) : []),
+    ...(o.admission ? orgReadable(o.admission, o.usingMikro, o.database) : []),
   );
 }
 
@@ -111,28 +113,34 @@ function recordEntry(sys: SystemIR, usingMikro: boolean): string[] {
   ];
 }
 
-function orgReadable(plan: OrgAdmission, usingMikro: boolean): string[] {
+function orgReadable(
+  plan: OrgAdmission,
+  usingMikro: boolean,
+  database: string | undefined,
+): string[] {
   const { registry } = plan;
-  const conn = `${T.sqlOf}<${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`}>(db)`;
+  const there = database === undefined ? "work" : `work.on(${JSON.stringify(database)})`;
   const read = (): string => {
     // A document's read scope is evaluated in its repository.
     if (registry.savingShape === "document") {
       const repository = ref(
         tsNamed(repositoryModule(registry.name), `${registry.name}Repository`),
       );
-      return `(await ${openRepository(repository, conn, T.NoopDomainEventDispatcher)}.findById(${T.Ids}.${registry.name}Id(org))) !== null`;
+      return `(await ${openOnWork(repository)}.findById(${T.Ids}.${registry.name}Id(org))) !== null`;
     }
     if (usingMikro) {
       const row = ref(tsNamed(barrel("entities"), rowClassOf(registry.name)));
-      return `(await ${conn}.fork().findOne(${row}, { id: org })) !== null`;
+      const own = `${ref(tsNamed(NODE_MODULES.callerFilters, "managerFor"))}(${T.sqlOf}<${TT.EntityManager}>(db), work.caller)`;
+      return `(await ${there}.run((db) => ${own}.findOne(${row}, { id: org }))) !== null`;
     }
     const table = `${T.schema}.${tsTableConst(registry.name)}`;
     const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(registry)));
-    return `(await ${conn}.select({ id: ${table}.id }).from(${table}).where(${T.and}(${T.eq}(${table}.id, org), ${scope}())).limit(1)).length > 0`;
+    const conn = `${T.sqlOf}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(db)`;
+    return `(await ${there}.run((db) => ${conn}.select({ id: ${table}.id }).from(${table}).where(${T.and}(${T.eq}(${table}.id, org), ${scope}({ by: work.caller }))).limit(1))).length > 0`;
   };
   return [
-    "/** The principal of the frame this runs in can read the tenant's registry row. */",
-    `export async function orgReadable(db: ${TT.Db}, org: string): Promise<boolean> {`,
+    "/** The caller of `work` can read the tenant's registry row. */",
+    `export async function orgReadable(work: ${STORE_WORK}, org: string): Promise<boolean> {`,
     "  if (!ORG_ID.test(org)) return false;",
     `  return ${read()};`,
     "}",

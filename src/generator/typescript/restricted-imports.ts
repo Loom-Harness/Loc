@@ -195,7 +195,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: callersModule,
-    names: ["requestCaller", "reactionTo", "holdWork"],
+    names: ["requestCaller", "callerOf", "reactionTo", "holdWork"],
     only: ["entry"],
     why: "only a module that starts work names its caller",
   },
