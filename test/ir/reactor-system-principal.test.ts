@@ -69,18 +69,28 @@ language Domain { term Order { plural: Orders } term Box { plural: Boxes } }
 const CLAIMS_GATE = "currentUser.permissions.contains(permissions.close)";
 
 describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
-  it("warns when an event starter reaches a claims gate with no isSystem disjunct", async () => {
+  it("refuses a sent command whose claims gate has no isSystem disjunct", async () => {
     const { ast, ir } = await diags(reactor(CLAIMS_GATE));
     expect(ast).toEqual([]);
     const hit = ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable");
     expect(hit).toHaveLength(1);
-    expect(hit[0]!.severity).toBe("warning");
+    expect(hit[0]!.severity).toBe("error");
     expect(hit[0]!.message).toContain("closeOrder.create(e: Shipped)");
     expect(hit[0]!.message).toContain("the command 'FinishOrder'");
     expect(hit[0]!.message).toContain(`currentUser.isSystem || ${CLAIMS_GATE}`);
   });
 
-  it("warns for an `on(e)` subscription too", async () => {
+  it("only warns about the reactor's own gate", async () => {
+    const src = reactor("true").replace(
+      "create(e: Shipped) by e.order {",
+      `create(e: Shipped) by e.order requires ${CLAIMS_GATE} {`,
+    );
+    const { ir } = await diags(src);
+    const hit = ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable");
+    expect(hit.map((d) => d.severity)).toEqual(["warning"]);
+  });
+
+  it("asks the same of an `on(e)` subscription", async () => {
     const src = reactor(CLAIMS_GATE).replace(
       "create(e: Shipped) by e.order {",
       "create(orderRef: Order id) { }\n        on(e: Shipped) by e.order {",
@@ -90,7 +100,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     expect(hit.map((d) => d.message.includes("closeOrder.on(e: Shipped)"))).toEqual([true]);
   });
 
-  it("warns when `isSystem` stands beside a claim test it cannot satisfy", async () => {
+  it("is not satisfied when `isSystem` stands beside a claim test it cannot satisfy", async () => {
     // The claim is absent for the system principal, so neither conjunct order
     // nor a negation lets it through; mentioning `isSystem` is not enough.
     for (const gate of [`currentUser.isSystem && !${CLAIMS_GATE}`, `!${CLAIMS_GATE}`]) {
@@ -99,7 +109,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     }
   });
 
-  it("warns when the sent handler loads a row behind a read gate", async () => {
+  it("fires when the sent handler loads a row behind a read gate", async () => {
     const src = (read: string) =>
       reactor("true").replace(
         "      event Shipped is",

@@ -163,7 +163,7 @@ function emitPagedRunHandler(
       ? ref(tsNamed(NODE_MODULES.entityHistory, HISTORY_PAGE_SCHEMA))
       : undefined;
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (list && pagedListSchema(list)) ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()")} } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (list && answerSchema(pagedListSchema(list, ctx), h.returnType, ctx)) ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()")} } } },`,
   );
   out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);

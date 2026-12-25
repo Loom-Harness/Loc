@@ -982,7 +982,7 @@ export class Elaborator {
       // `o` is an aggregate with that operation, and the arguments fit its
       // parameters, is `checkCanExpr`'s (validators/can-expr.ts).
       this.synth(e.receiver, scope);
-      for (const a of e.args) this.synth(a, scope);
+      for (const a of e.args) this.synth(a.value, scope);
       return Ty.prim("bool");
     }
     if (isExistsExpr(e)) {

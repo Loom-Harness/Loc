@@ -211,6 +211,8 @@ c.patchAmendCard((cmd.title === undefined ? c.title : cmd.title), (cmd.note === 
 aggregate.update((body.title === undefined ? aggregate.title : body.title), (body.note === undefined ? aggregate.note : (body.note == null ? null : body.note)));
 ```
 
+On a merge-patch update the parameter gates and the `mask unless` write gates run after the row is loaded. A parameter gate reads the merged value (the sent one, else the stored one); a mask gate applies when the request names that field.
+
 ## Guards — `requires` (403) vs `when` (409) vs `precondition` (422)
 
 Three distinct gates, three distinct HTTP failures. They type identically (each is a `bool` expression; `precondition qty` over an `int` is *'precondition' must be of type 'bool', got 'int'*) but lower to different throws so the route layer maps them to different statuses — the same three codes on every backend.

@@ -24,7 +24,7 @@ const RUNS = Number(process.argv.includes("--runs") ? process.argv[process.argv.
 /** The behavioral tier, and the budget each workflow currently declares. */
 const LEGS = [
   ["behavioral-e2e.yml", 60],
-  ["behavioral-e2e-python.yml", 40],
+  ["behavioral-e2e-python.yml", 60],
   ["behavioral-e2e-java.yml", 80],
   ["behavioral-e2e-dotnet.yml", 90],
   ["behavioral-e2e-dapper.yml", 90],

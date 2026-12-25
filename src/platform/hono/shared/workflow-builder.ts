@@ -9,6 +9,7 @@ import {
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
 import { PG_FOREIGN_KEY_VIOLATION } from "../../../generator/_persistence/pg-sqlstate.js";
+import { databaseUnavailableArmLines } from "../../../generator/typescript/database-unavailable-arm.js";
 import type { OpFragment } from "../../../generator/typescript/emit/aggregate.js";
 import { indexRowTooLargeArm } from "../../../generator/typescript/index-row-arm.js";
 import {
@@ -416,6 +417,7 @@ export function buildWorkflowsFile(
   }
 
   body.push(`  app.onError((err, c) => {`);
+  body.push(...databaseUnavailableArmLines());
   body.push(`    const traceId = c.get("requestId") ?? "";`);
   // The TERMINAL half of the workflow narrative.  A command route logs
   // `workflow_started` at entry, and every success path logs

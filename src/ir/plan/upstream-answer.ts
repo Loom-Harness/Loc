@@ -1,21 +1,20 @@
 // Which bodies can answer `UPSTREAM_FAILED` (502): a port call that threw or
-// timed out, or a mail the mailer refused or could not deliver.  The route's
+// timed out, or a call on a resource or another deployable's api that failed
+// (a read of something that is not there answers absent).  The route's
 // declared statuses, the error ladder's arm and the failure class all read this.
 
 import type { BoundedContextIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { walkWorkflowStmtExprsDeep } from "../util/walk.js";
 import { portCallOf } from "./ports.js";
 
-/** Whether the body calls a port or sends a mail. */
+/** Whether the body calls a port, a resource or an api. */
 export function bodyCallsUpstream(statements: readonly WorkflowStmtIR[]): boolean {
   let calls = false;
   for (const s of statements) {
     walkWorkflowStmtExprsDeep(s, (e) => {
-      const mails =
-        e.kind === "call" &&
-        e.callKind === "resource-op" &&
-        e.resourceOp?.resourceKind === "mailer";
-      if (mails || portCallOf(e) !== undefined) calls = true;
+      const outside =
+        e.kind === "call" && (e.callKind === "resource-op" || e.callKind === "remote-api-op");
+      if (outside || portCallOf(e) !== undefined) calls = true;
     });
   }
   return calls;

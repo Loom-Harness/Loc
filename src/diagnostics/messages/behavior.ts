@@ -311,8 +311,11 @@ export const messages = {
     `${p.expected}.`,
   "loom.can-args#gate-reads": (p: { aggregate: unknown; op: unknown; param: unknown }) =>
     `'can …${p.op}(…)' leaves out '${p.param}', which a gate of '${p.aggregate}.${p.op}' reads.  ` +
-    `Pass the arguments in order up to '${p.param}': a permission query may leave out only ` +
-    `trailing parameters no gate reads.`,
+    `Pass it by name: 'can …${p.op}(${p.param}: …)'.`,
+  "loom.can-args#unknown": (p: { aggregate: unknown; op: unknown; param: unknown }) =>
+    `'can …${p.op}(${p.param}: …)': '${p.aggregate}.${p.op}' has no parameter '${p.param}'.`,
+  "loom.can-args#twice": (p: { aggregate: unknown; op: unknown; param: unknown }) =>
+    `'can …${p.op}(…)' passes '${p.param}' of '${p.aggregate}.${p.op}' twice.`,
 
   "loom.fail-not-error": (p: { actual: unknown }) =>
     `'fail' answers a declared error, and this value is '${p.actual}'.  Answer a success with ` +
