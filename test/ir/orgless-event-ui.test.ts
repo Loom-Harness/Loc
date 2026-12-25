@@ -29,7 +29,6 @@ system Shop {
   resource st2 { for: Catalog, kind: state, use: primary }
   api ShopApi has routes(of: Core)
   ui Web has scaffold(subdomains: [Core], api: [ShopApi]) {
-    api Shop: ShopApi
     on Catalog.ProductNotice(e) { toast("notice") }
   }
   deployable api {
@@ -40,7 +39,7 @@ system Shop {
     port: 3000
     tenant: user.tenantId
   }
-  deployable web { platform: web design: shadcn  targets: api  ui: Web { Shop: api }  port: 3001 }
+  deployable web { platform: web design: shadcn  targets: api  ui: Web { ShopApi: api }  port: 3001 }
 }`;
 
 async function refusals(event: string): Promise<string[]> {

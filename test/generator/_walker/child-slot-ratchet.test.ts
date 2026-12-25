@@ -47,6 +47,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { felizTarget } from "../../../src/generator/feliz/feliz-target.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { liveSourceFiles } from "../../_helpers/live-sources.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
@@ -235,7 +236,8 @@ describe("the default is load-bearing end to end", () => {
   // is the point: they are the primitives the hand-written `"value"` list
   // missed, so they prove the DEFAULT protects a slot nobody annotated, not
   // that an annotation works.
-  const sys = (framework: string, body: string) => `
+  const sys = (framework: string, body: string) =>
+    bindUiApis(`
     system Shop {
       subdomain Sales {
         context Orders has handlers {
@@ -247,16 +249,15 @@ describe("the default is load-bearing end to end", () => {
       resource ordersState { for: Orders, kind: state, use: pg }
       ui WebApp {
         framework: ${framework}
-        api Sales: SalesApi
         page Listing {
           route: "/orders"
-          body: QueryView { of: Sales.Order.all, data: rows => Stack { ${body} } }
+          body: QueryView { of: SalesApi.Order.all, data: rows => Stack { ${body} } }
         }
       }
       deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-      deployable web { platform: ${framework}${designClauseFor(framework)} targets: api ui: WebApp { Sales: api } port: 3000 }
+      deployable web { platform: ${framework}${designClauseFor(framework)} targets: api ui: WebApp port: 3000 }
     }
-  `;
+  `);
 
   const FOR = `For { each: rows, o => Text { o.code } }`;
 

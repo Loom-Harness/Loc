@@ -10,7 +10,7 @@ import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 it("a by-id query handler over a closed built-in refuses with one guard", async () => {
   const files = await generateSystemFiles(corpusSourceFor("channels-broker", "node"));
   const [handler] = [...files.values()].flatMap(
-    (text) => text.match(/function dispatchGetDeadLetterByIdQuery\([\s\S]*?\n\}/g) ?? [],
+    (text) => text.match(/function dispatchGetDeadLetterById\([\s\S]*?\n\}/g) ?? [],
   );
   expect(handler).toBeDefined();
   expect(handler!.match(/throw new ForbiddenError\(/g)).toHaveLength(1);

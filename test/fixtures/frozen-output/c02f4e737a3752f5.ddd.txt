@@ -9,7 +9,6 @@
     }
     ui WebApp {
       framework: angular
-      api Sales: SalesApi
       page Home { route: "/" body: Stack { CreateForm { of: Item }, CreateForm { of: Item, testid: "second" } } }
     }
     storage primary { type: postgres }
@@ -21,7 +20,7 @@
       serves: SalesApi
       port: 8080
     }
-    deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp { Sales: api }, port: 3004 }
+    deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
   }
 
 language Domain {

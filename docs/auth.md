@@ -247,7 +247,7 @@ system Acme {
       ordersRead
     }
 
-    context Orders {
+    context Orders has handlers {
       enum OrderStatus { Draft, Confirmed, Cancelled }
 
       aggregate Customer is optimisticallyConcurrent { name: string }
@@ -1031,7 +1031,7 @@ subdomain Sales {
   // permission namespace, and `sales.approve` below is its qualified name.
   permissions { approve, manage }
 
-  context Orders {
+  context Orders has handlers {
     enum OrderStatus { Draft, Approved }
 
     policy CanApprove(cap: money): bool =

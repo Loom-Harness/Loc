@@ -19,7 +19,7 @@ system S {
     }
     context Ca2 has handlers { aggregate Baz has crud { name: string } }
   }
-  subdomain B { context Cb { aggregate Bar has crud { name: string } } }
+  subdomain B { context Cb has handlers { aggregate Bar has crud { name: string } } }
   ${apis}
   storage pg { type: postgres }
   resource caState { for: Ca, kind: state, use: pg }

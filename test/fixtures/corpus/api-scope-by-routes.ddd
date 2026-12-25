@@ -35,12 +35,12 @@ system ApiScopeByRoutes {
   }
   api ShopApi {
     httpStatus OutOfStock -> 409
-    httpStatus CreateItemCommand -> 201
+    httpStatus CreateItem -> 201
     route POST "/reserve/{id}" send Sales.ReserveCommand
-    route POST "/items" send Sales.CreateItemCommand
+    route POST "/items" send Sales.CreateItem
     route GET "/items" -> Sales.ListItems
-    route GET "/items/{id}" send Sales.GetItemByIdQuery
-    route POST "/items/{id}/take" send Sales.TakeItemCommand
+    route GET "/items/{id}" send Sales.GetItemById
+    route POST "/items/{id}/take" send Sales.TakeItem
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }

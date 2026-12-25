@@ -10,7 +10,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
   system S {
-    subdomain D { context C {
+    subdomain D { context C has handlers {
       aggregate Order is optimisticallyConcurrent, has crud { total: int }
       criterion OrdersByMin(m: int) of Order = this.total > m
       queryHandler ListByMin(m: int): Order[] {

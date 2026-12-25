@@ -19,6 +19,7 @@
 // spells the same string its own way; that breadth is the point of this test.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -29,7 +30,7 @@ import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.
 const source = (target: string, valueRef = "Public") => {
   const heex = target === "elixir";
   const selfHosted = target === "feliz" || target === "flutter";
-  return `
+  return bindUiApis(`
 system EnumRef {
   subdomain Ops {
     context Ops has handlers {
@@ -43,15 +44,15 @@ system EnumRef {
   api OpsApi has routes(of: Ops)
   ui Web {
     ${heex || selfHosted ? "" : `framework: ${target}`}
-    api ops: OpsApi
     page Board {
       route: "/board"
       body: Stack {
         QueryView {
-          of: ops.Doc.all,
+          of: OpsApi.Doc.all,
+          paged: true,
           data: rows => Table {
             Column { "Vis", o => Text { o.vis == ${valueRef} ? "pub" : "priv" } },
-            rows: rows
+            rows: rows.items
           }
         }
       }
@@ -64,12 +65,12 @@ system EnumRef {
     contexts: [Ops]
     dataSources: [opsState]
     serves: OpsApi
-    ${heex ? "ui: Web { ops: svc }" : ""}
+    ${heex ? "ui: Web" : ""}
     port: 4000
   }
-  ${heex ? "" : `deployable web { platform: ${selfHosted ? target : "web"}${designClauseFor(target)} targets: svc ui: Web { ops: svc } port: 3000 }`}
+  ${heex ? "" : `deployable web { platform: ${selfHosted ? target : "web"}${designClauseFor(target)} targets: svc ui: Web port: 3000 }`}
 }
-`;
+`);
 };
 
 async function pageFor(

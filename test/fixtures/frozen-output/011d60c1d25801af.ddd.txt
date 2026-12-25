@@ -1,7 +1,7 @@
 // `handlers` over operations that answer a value.  The generated
 // commandHandler returns the operation's result —
 //
-//   commandHandler BumpCounter(cmd: BumpCounterCommand): int {
+//   commandHandler BumpCounter(cmd: BumpCounter): int {
 //     let o = Counter.get(cmd.id)
 //     let r = o.bump(cmd.by)
 //     return r

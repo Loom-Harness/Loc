@@ -70,8 +70,8 @@ QueryView { of: SalesApi.getOrderHistory(id: id, page: historyPage, pageSize: 20
 QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, observable workflow
 ```
 
-`node scripts/codemod-scaffold-api.mjs <file>…` adds `api:` to existing headers: the api the ui binds
-(`api D: DeskApi`), else the first api of the system.
+`node scripts/codemod-scaffold-api.mjs <file>…` adds `api:` to existing headers: the first api of the
+system.
 
 ### The scaffolded frame
 
@@ -527,7 +527,7 @@ queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry paged {
 }
 // a folded projection `Totals keyed by order`
 query GetTotalsQuery { key: Order id }
-queryHandler ListTotals(): Totals[] { let result = Totals.all()  return result }
+queryHandler ListTotals(): Totals paged { let result = Totals.all()  return result }
 queryHandler GetTotals(query: GetTotalsQuery): Totals { let result = Totals.get(query.key)  return result }
 
 // on the api
@@ -539,8 +539,9 @@ route GET "/projections/totals/{key}" send Ordering.GetTotalsQuery
 The history handler answers a page of the trail (`?page=2&pageSize=20`; 404 when
 the row is unreachable). In a context that a frozen backend hosts or a frozen ui
 reads, it returns `AuditEntry[]`, the whole trail, instead. The projection reads
-answer on the derived routes' wire: the rows as `TotalsResponse`, and 404 for an
-absent key. The key is typed as its declared id, so a malformed key answers
+answer on the derived routes' wire: a page of the rows, each as `TotalsResponse`
+(the whole list, `Totals[]`, where a frozen target serves the context), and 404
+for an absent key. A workflow's `List<W>Instances` is paged the same way. The key is typed as its declared id, so a malformed key answers
 422.
 
 A query-time projection is read the same way, at its derived path: an unkeyed

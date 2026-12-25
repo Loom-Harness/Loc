@@ -25,7 +25,7 @@ describe("Frontend Contract", () => {
     expect(responses).toContain("OrderResponse");
     expect(responses).toContain("OrderLineResponse");
     const records = contract.wire.records.map((r) => r.name);
-    expect(records).toContain("CreateOrderCommand");
+    expect(records).toContain("CreateOrder");
     // `<Agg>Wire` restates the derived shape; it never ships.
     expect(records.filter((n) => n.endsWith("Wire"))).toEqual([]);
     expect(contract.wire.operations.map((o) => o.id)).toContain("createOrder");

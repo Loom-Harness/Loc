@@ -96,25 +96,25 @@ system WorkflowCreateGate {
       workflow GrantOnSubmit {
         request: Request id
         create(e: RequestSubmitted) by e.request {
-          send CreateGrantCommand { title: e.title }
+          send CreateGrant { title: e.title }
         }
       }
       workflow ReceiptOnSubmit {
         request: Request id
         create(e: RequestSubmitted) by e.request {
-          send CreateReceiptCommand { title: e.title }
+          send CreateReceipt { title: e.title }
         }
       }
       workflow Granting {
-        create(title: string) { send CreateGrantCommand { title: title } }
+        create(title: string) { send CreateGrant { title: title } }
       }
       workflow Badging {
-        create(title: string) { send CreateBadgeCommand { title: title } }
+        create(title: string) { send CreateBadge { title: title } }
       }
       // The workflow's own gate admits the clerk; the create's still refuses.
       workflow Both {
         create(title: string) requires currentUser.id == "carl" {
-          send CreateGrantCommand { title: title }
+          send CreateGrant { title: title }
         }
       }
     }

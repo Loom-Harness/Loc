@@ -30,7 +30,7 @@ system Acme {
     }
   }
   subdomain Fulfilment {
-    context Shipping {
+    context Shipping has handlers {
       aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string  status: string }
     }
   }

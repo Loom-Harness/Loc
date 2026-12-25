@@ -16,7 +16,7 @@
 //
 // The gate is deliberately scoped to the walker's own resolution: the direct
 // positional arguments of a RENDERED call, never a member/method-call RECEIVER
-// — `Status.Open` and `Shop.Thing.all` both root at an `unknown` ref BY DESIGN
+// — `Status.Open` and `A.Thing.all` both root at an `unknown` ref BY DESIGN
 // (an enum name, an api handle), and the member walk resolves them.
 // ---------------------------------------------------------------------------
 
@@ -24,11 +24,13 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
 const CODE = "loom.unresolved-page-ref";
 
-const wrap = (uiBody: string) => `
+const wrap = (uiBody: string) =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -41,14 +43,13 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: react
-    api Shop: A
     ${uiBody}
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: web design: mantine  targets: api  port: 3001  ui: Web { Shop: api } }
-}`;
+  deployable web { platform: web design: mantine  targets: api  port: 3001  ui: Web }
+}`);
 
 async function diagnostics(uiBody: string) {
   const { model, errors } = await parseString(wrap(uiBody));
@@ -157,7 +158,7 @@ describe("loom.unresolved-page-ref — what it must NOT flag", () => {
         page X {
           route: "/x"
           body: QueryView {
-            of: Shop.Customer.all,
+            of: A.Customer.all,
             loading: Skeleton { },
             error: Alert { "e" },
             empty: Empty { "none" },
@@ -181,7 +182,7 @@ describe("loom.unresolved-page-ref — what it must NOT flag", () => {
         page X {
           route: "/x"
           body: QueryView {
-            of: Shop.Customer.all,
+            of: A.Customer.all,
             loading: Skeleton { },
             error: Alert { "e" },
             empty: Empty { "none" },
@@ -200,7 +201,7 @@ describe("loom.unresolved-page-ref — what it must NOT flag", () => {
         page X {
           route: "/x"
           body: QueryView {
-            of: Shop.Customer.all,
+            of: A.Customer.all,
             loading: Skeleton { },
             error: Alert { "e" },
             empty: Empty { "none" },

@@ -1,7 +1,6 @@
 // A membership's forms, driven in a browser by `membership-form-ui.pw.ts`: the
 // role is chosen from the `roles { }` catalogue, and a blank or malformed input
-// is named at its field before anything is sent.  The read gates name no
-// system principal: a page gate that reads it has no wire field.
+// is named at its field before anything is sent.
 
 system MembershipForm {
   roles {
@@ -23,13 +22,12 @@ system MembershipForm {
       policy {
         write Org requires currentUser.permissions.contains(permissions.found)
         read Org requires currentUser.permissions.contains(permissions.found)
-        read Member requires currentUser.permissions.contains(membersManage)
+        read Member requires currentUser.isSystem || currentUser.permissions.contains(membersManage)
       }
     }
   }
   api PeopleApi has routes(of: Core)
   ui Admin has scaffold(subdomains: [Core], api: [PeopleApi]) {
-    api Core: PeopleApi
   }
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
@@ -46,7 +44,7 @@ system MembershipForm {
     platform: web
     design: shadcn
     targets: d
-    ui: Admin { Core: d }
+    ui: Admin { PeopleApi: d }
     port: 3001
     auth: ui
   }

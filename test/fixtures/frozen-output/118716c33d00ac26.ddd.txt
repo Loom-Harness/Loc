@@ -12,7 +12,6 @@ system FlutterGaps {
   resource st { for: C, kind: state, use: pg }
   ui App {
     framework: flutter
-    api Shop: A
     page Edit {
       route: "/edit/:id"
       state { message: string = "" }
@@ -23,7 +22,7 @@ system FlutterGaps {
     }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
-  deployable app { platform: flutter, targets: api, ui: App { Shop: api }, port: 3006 }
+  deployable app { platform: flutter, targets: api, ui: App, port: 3006 }
 }
 
 language Domain {

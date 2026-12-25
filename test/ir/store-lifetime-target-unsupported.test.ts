@@ -40,6 +40,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { LoomDiagnostic } from "../../src/ir/validate/checks/diagnostic.js";
 import { validateStores } from "../../src/ir/validate/checks/store-checks.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -48,7 +49,8 @@ const CODE = "loom.store-lifetime-target-unsupported";
 /** `framework` and the web deployable's `platform` move together — a
  *  `platform: feliz` / `platform: flutter` deployable hosts only its own
  *  framework, which is why the gate keys on the PLATFORM. */
-const wrap = (framework: string, platform: string, lifetime: string, cells = "count: int = 0") => `
+const wrap = (framework: string, platform: string, lifetime: string, cells = "count: int = 0") =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -59,7 +61,6 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: ${framework}
-    api C: A
     store Cart${lifetime ? ` persist: ${lifetime}` : ""} {
       state { ${cells} }
       action bump() { }
@@ -69,8 +70,8 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: ${platform}${designClauseFor(framework)}  targets: api  port: 3001  ui: Web { C: api } }
-}`;
+  deployable web { platform: ${platform}${designClauseFor(framework)}  targets: api  port: 3001  ui: Web }
+}`);
 
 async function diagnostics(framework: string, platform: string, lifetime: string, cells?: string) {
   const { model, errors } = await parseString(wrap(framework, platform, lifetime, cells));

@@ -27,11 +27,13 @@
 
 import { describe, expect, it } from "vitest";
 import { forReferencePair } from "../../_helpers/api-reads.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
 
 const buildAndGenerate = generateSystemFiles;
 
-const baseOrderSystem = (body: string) => `
+const baseOrderSystem = (body: string) =>
+  bindUiApis(`
   system S {
     subdomain M {
       context C has handlers {
@@ -57,7 +59,7 @@ const baseOrderSystem = (body: string) => `
   }
 
 language Domain { term Order { plural: Orders } }
-`;
+`);
 
 describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
   it("emits useForm + zodResolver + useCreate<Agg> mutation hook", async () => {

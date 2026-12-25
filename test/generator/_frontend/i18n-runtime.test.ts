@@ -36,6 +36,7 @@ import {
   chromeMergedWhenEnabled,
 } from "../../../src/generator/_walker/i18n-chrome.js";
 import type { UiIR } from "../../../src/ir/types/loom-ir.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { buildLoomModel, generateSystemFiles } from "../../_helpers/index.js";
 
 // --- the fixture ------------------------------------------------------------
@@ -55,7 +56,6 @@ const DOMAIN = `
  *  merges in under the already-enabled gate. */
 const UI_ON = `
     ui Web {
-      api Ops: DemoApi
       page Home {
         route: "/"
         title: "Welcome"
@@ -71,19 +71,19 @@ const UI_ON = `
  *  primitive, no menu labels.  i18n stays off and the app is runtime-free. */
 const UI_OFF = `
     ui Web {
-      api Ops: DemoApi
       page Home { route: "/" state { q: string = "" } body: Stack { Text { q } } }
     }`;
 
-const spa = (ui: string, framework = "react", design = "mantine"): string => `
+const spa = (ui: string, framework = "react", design = "mantine"): string =>
+  bindUiApis(`
   system Demo {${DOMAIN}
     ${ui.replace("ui Web {", `ui Web {\n      framework: ${framework}`)}
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable web { platform: web, targets: api, ui: Web { Ops: api }, design: ${design}, port: 3001 }
+    deployable web { platform: web, targets: api, ui: Web, design: ${design}, port: 3001 }
   }
-`;
+`);
 
 /** Every `t("<key>", …)` key the emitted APP SOURCE calls — the catalogs
  *  themselves excluded, since a key "used" because it appears in `en.json` is

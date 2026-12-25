@@ -52,7 +52,13 @@ describe("the history store", () => {
   });
 
   it("reads a page of the trail only where a handler answers one", async () => {
-    const unread = await context(FIXTURE.replace("context People has handlers", "context People"));
+    const records = `
+      response OrgResponse { name: string }
+      response AccountResponse { label: string  phone: string? }
+      response TariffResponse { code: string }`;
+    const unread = await context(
+      FIXTURE.replace("context People has handlers {", `context People {${records}`),
+    );
     expect(openers(unread, false).TariffHistory).toEqual(["trail(row: LoadedTariff"]);
   });
 

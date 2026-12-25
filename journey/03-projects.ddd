@@ -109,9 +109,9 @@ system Todo {
         create(projectId: Project id) {
           let open = Task.all(OpenByPriority(projectId), page: { offset: 0, limit: 500 })
           for t in open {
-            send CompleteTaskCommand { id: t.id }
+            send CompleteTask { id: t.id }
           }
-          send ArchiveProjectCommand { id: projectId }
+          send ArchiveProject { id: projectId }
         }
       }
     }
@@ -135,7 +135,7 @@ system Todo {
   deployable webApp {
     platform: web,
     targets: api,
-    ui: WebApp,
+    ui: WebApp { CoreApi: api },
     port: 3001,
     design: mantine
   }

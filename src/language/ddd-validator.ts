@@ -78,6 +78,7 @@ import {
   checkFrames,
   checkGenericCarriers,
   checkHandlerBodies,
+  checkHostedRecords,
   checkHostedSubscriptionNameClashes,
   checkI18nBlock,
   checkIconOnlyButtonName,
@@ -154,6 +155,7 @@ import {
   checkUnions,
   checkUnknownMemberAccess,
   checkUnknownNameRefs,
+  checkUnpagedTables,
   checkUseHandles,
   checkUserVisibleConcat,
   checkValueMenus,
@@ -527,7 +529,11 @@ export class DddValidator {
     guard("toplevel-functions", model, () => checkTopLevelFunctions(model, accept));
     // `let x: T = e` — the value against the declared type.
     guard("let-annotations", model, () => checkLetAnnotations(model, accept));
+    // Every hosted aggregate has its response record written down.
+    guard("hosted-records", model, () => checkHostedRecords(model, accept));
     guard("page-links", model, () => checkPageLinks(model, accept));
+    // A `Table` over a paged read that shows no pager (loom.table-paged-read).
+    guard("unpaged-tables", model, () => checkUnpagedTables(model, accept));
     guard("use-handles", model, () => checkUseHandles(model, accept));
     guard("frames", model, () => checkFrames(model, accept));
     guard("let-rebindings", model, () => checkLetRebindings(model, accept));

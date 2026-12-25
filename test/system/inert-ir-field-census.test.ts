@@ -85,8 +85,6 @@ const NO_READER_ALLOWED: Readonly<Record<string, string>> = {
 const NO_READER_DEBT: Readonly<Record<string, string>> = {
   // Parse-but-no-emit: the clause parses, lowers, and vanishes.
   accessSource: "#3373", // provenance beside `access`; `access` is read, this is not
-  sourceDeployableName: "#3373", // from a `uiCompose { … }` clause
-  uiBindings: "#3373", // from a `uiCompose { … }` clause
   // Not yet dispositioned.
   auditHistory: "#4636",
   execTestsByCodeElement: "#4636",

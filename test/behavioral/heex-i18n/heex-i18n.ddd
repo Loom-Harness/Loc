@@ -30,7 +30,6 @@ system Ledgerfront {
   resource invoiceState { for: Invoicing, kind: state, use: primary }
 
   ui WebApp {
-    api B: BillingApi
     page Price {
       route: "/price"
       title: "Pricing"
@@ -40,7 +39,7 @@ system Ledgerfront {
     page Invoice(id: Invoice id) {
       route: "/invoices/:id"
       body: QueryView {
-        of: B.Invoice.byId(id),
+        of: BillingApi.Invoice.byId(id),
         single: true,
         data: i => Stack {
           Text { i.label },
@@ -59,7 +58,7 @@ system Ledgerfront {
     contexts: [Invoicing]
     dataSources: [invoiceState]
     serves: BillingApi
-    ui: WebApp { B: phoenixApp }
+    ui: WebApp { BillingApi: phoenixApp }
     port: 4000
   }
 }

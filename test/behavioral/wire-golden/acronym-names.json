@@ -218,12 +218,18 @@
       "method": "GET",
       "path": "/api/workflows/restock_sku/instances",
       "status": 200,
-      "body": [
-        {
-          "restocks": 3,
-          "skuId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "restocks": 3,
+            "skuId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 18,
@@ -240,12 +246,18 @@
       "method": "GET",
       "path": "/api/projections/stock_per_sku",
       "status": 200,
-      "body": [
-        {
-          "qty": 3,
-          "sku": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "qty": 3,
+            "sku": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 20,

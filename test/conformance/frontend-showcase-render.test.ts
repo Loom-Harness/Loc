@@ -5,6 +5,7 @@ import { GIVE_UP_SENTINEL } from "../../src/generator/_walker/give-up.js";
 import { analyzeFlutterParity } from "../../src/generator/flutter/parity.js";
 import { forReferencePair } from "../_helpers/api-reads.js";
 import type { AnyBackendPlatform } from "../_helpers/backend-system.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { repoRoot } from "../_helpers/examples.js";
 import { generateSystemFiles, generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
@@ -88,25 +89,15 @@ const GAPS: Record<string, string> = {
   // `forms-emit.ts`'s collector learned to emit the widget for it.)
 };
 
-/** The showcase UIs' three binding forms, plus the api each targets.
+/** The showcase's uis and the backend each reads.
  *
- *  `bind` is the CLIENT form (a frontend deployable wired with `targets:`);
- *  `selfBind` binds the same ui on the showcase's backend `api` itself,
- *  which is the only legal shape on Phoenix — `targets:` is a validator ERROR
- *  on a backend deployable, and `enrichDeployables` backfills `contextNames`
- *  from `targets:` only when `descriptorFor(platform).isFrontend`.  Getting
- *  that wrong emits from a system whose deployable resolved `contextNames: []`
- *  — pages with zero aggregates in scope, which is the "gate that never reaches
- *  the thing it names" shape (#2642's `retargetFixture`, experience_gathered
- *  §59/§63).  `generateSystemFiles` asserting phase ④ is what keeps it honest. */
-const UIS: Record<string, { bind: string; selfBind: string; api: string }> = {
-  Console: {
-    bind: "ui: Console { Projects: api, Delivery: api, Accounts: api }",
-    selfBind: "ui: Console { Projects: api, Delivery: api, Accounts: api }",
-    api: "api",
-  },
-  Ops: { bind: "ui: Ops", selfBind: "ui: Ops", api: "api" },
-  Admin: { bind: "ui: Admin", selfBind: "ui: Admin", api: "api" },
+ *  A frontend deployable is wired with `targets:`; on Phoenix the ui is mounted
+ *  on the showcase's backend `api` itself, since `targets:` is a validator ERROR
+ *  on a backend deployable.  `sourceFor` writes the apis each cell binds. */
+const UIS: Record<string, { api: string }> = {
+  Console: { api: "api" },
+  Ops: { api: "api" },
+  Admin: { api: "api" },
 };
 
 /** The ONE marker every walker give-up carries (`_walker/give-up.ts`).
@@ -163,18 +154,15 @@ interface Frontend {
 const spa =
   (platform: string) =>
   (ui: string): string =>
-    `    deployable feCell { platform: ${platform}${designClauseFor(platform)} targets: ${UIS[ui]!.api} ${cellBind(UIS[ui]!.bind, ui)} port: 3900 auth: ui }`;
+    `    deployable feCell { platform: ${platform}${designClauseFor(platform)} targets: ${UIS[ui]!.api} ui: ${ui}Cell port: 3900 auth: ui }`;
 
-/** The binding of the cell's own copy of `ui`.  A ui renders in exactly one
- *  framework and the showcase's own uis render React, so a non-React cell binds
- *  a copy (`<Ui>Cell`) that names the framework. */
-const cellBind = (bind: string, ui: string): string => bind.replace(`ui: ${ui}`, `ui: ${ui}Cell`);
-
-/** A `web` cell rendering `framework`. */
+/** A `web` cell rendering `framework`.  A ui renders in exactly one framework
+ *  and the showcase's own uis render React, so a non-React cell binds a copy
+ *  of the ui (`<Ui>Cell`) that names the framework. */
 const web =
   (framework: string) =>
   (ui: string): string => {
-    const bind = framework === "react" ? UIS[ui]!.bind : cellBind(UIS[ui]!.bind, ui);
+    const bind = `ui: ${ui}${framework === "react" ? "" : "Cell"}`;
     return `    deployable feCell { platform: web${designClauseFor(framework)} targets: ${UIS[ui]!.api} ${bind} port: 3900 auth: ui }`;
   };
 
@@ -232,11 +220,11 @@ const FRONTENDS: ReadonlyArray<Frontend> = [
   {
     // Phoenix LiveView — the SELF-HOSTING topology.  The showcase's backend
     // `api` owns the contexts; on Phoenix it renders the ui too, and
-    // `serves:` is what lets `Console`'s api params bind back to it.
+    // `serves:` is what lets the apis `Console` names bind back to it.
     name: "heex",
     framework: "phoenixLiveView",
     selfHosted: "elixir",
-    deployable: (ui) => `        ${cellBind(UIS[ui]!.selfBind, ui)}`,
+    deployable: (ui) => `        ui: ${ui}Cell`,
     // A Phoenix deployable emits the WHOLE backend under `fe_cell/`, not just
     // rendered markup — and one of those backend files legitimately contains a
     // `FALLBACK_MARKERS` substring: `not_found_controller.ex` answers a 404 with
@@ -253,7 +241,7 @@ const FRONTENDS: ReadonlyArray<Frontend> = [
 // Anchor the injected deployable on the last static frontend deployable
 // (`adminWeb`) so it lands INSIDE the system, past the top-level
 // requirement/solution/migration blocks that bracket it.
-const ADMIN_WEB_ANCHOR = `        ui: Admin
+const ADMIN_WEB_ANCHOR = `        ui: Admin { AccountsApi: api }
         port: 3003
         design: shadcn
     }`;
@@ -281,10 +269,10 @@ function sourceFor(frontend: Frontend, ui: string): string {
   // Guard the anchor still matches — a showcase edit that moves it must fail
   // loudly here, not silently drop the whole matrix's coverage.
   if (injected === base) throw new Error("adminWeb anchor no longer matches showcase.ddd");
-  if (!frontend.selfHosted) return injected;
+  if (!frontend.selfHosted) return bindUiApis(injected);
   const bound = injected.replace(API_ANCHOR, `${API_ANCHOR}${frontend.deployable(ui)}\n`);
   if (bound === injected) throw new Error("backend `api` anchor no longer matches showcase.ddd");
-  return bound;
+  return bindUiApis(bound);
 }
 
 /** Render one cell; return the failure reason, or null when it renders clean. */

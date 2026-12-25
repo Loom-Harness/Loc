@@ -175,9 +175,9 @@ system Tracker {
   }
   storage db { type: postgres }
   resource trackState { for: Tracking, kind: state, use: db }
-  ui WebApp has scaffold(subdomains: [Work], api: [TrackerApi]) { api Tracker: TrackerApi }
+  ui WebApp has scaffold(subdomains: [Work], api: [TrackerApi]) { }
   deployable api { platform: node contexts: [Tracking] dataSources: [trackState] serves: TrackerApi port: 3000 }
-  deployable web { platform: web targets: api ui: WebApp { Tracker: api } port: 3001 design: mui }
+  deployable web { platform: web targets: api ui: WebApp { TrackerApi: api } port: 3001 design: mui }
 }
 
 language Domain { term Task { plural: Tasks } }
@@ -254,15 +254,14 @@ describe("DataGrid — the visibility toggle never stringifies a header function
         api SalesApi has routes(of: Sales)
         storage pg { type: postgres }
         ui WebApp {
-          api Sales: SalesApi
-          page X { route: "/x"  body: QueryView { of: Sales.Customer.all, data: rows => DataGrid(
+          page X { route: "/x"  body: QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
             Column("Name", o => o.name, sortable: true),
             rows: rows, columnVisibility: true, selection: picked, testid: "customers-grid") }
             state { picked: string[] } }
         }
         resource ordersState { for: Orders, kind: state, use: pg }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web, targets: api, port: 3001, ui: WebApp { Sales: api }, design: mui }
+        deployable web { platform: web, targets: api, port: 3001, ui: WebApp { SalesApi: api }, design: mui }
       }
     
 language Domain { term Customer { plural: Customers } }

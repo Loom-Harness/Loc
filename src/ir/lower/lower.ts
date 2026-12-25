@@ -193,6 +193,7 @@ import type {
 import { DEFAULT_SOURCE_LOCALE, lit } from "../types/loom-ir.js";
 import type {
   LoweredAggregateIR,
+  LoweredDataSourceIR,
   LoweredEnumIR,
   LoweredEventIR,
   LoweredPayloadIR,
@@ -1002,7 +1003,7 @@ function lowerSystem(
   const dataSources = members
     // A resource of an unknown kind is already an error; it binds nothing.
     .filter((m): m is Resource => m.$type === "Resource" && menuValue(m, "kind") !== undefined)
-    .map((d): DataSourceIR => {
+    .map((d): LoweredDataSourceIR => {
       // `use:` binds a physical `storage` OR an in-system `api` (M-T4.8).
       // Discriminate here rather than writing the ref name into
       // `storageName` for both — a storage lookup keyed by an api's name

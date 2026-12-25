@@ -42,7 +42,7 @@ system VoInBody {
       }
       workflow bump {
         create(orderId: Order id, n: int) {
-          send ResizeOrderCommand { id: orderId, n: n }
+          send ResizeOrder { id: orderId, n: n }
         }
       }
     }

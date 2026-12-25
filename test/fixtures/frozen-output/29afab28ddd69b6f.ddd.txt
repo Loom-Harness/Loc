@@ -48,7 +48,7 @@ system TenantGated {
       }
       workflow payInvoice {
         create(inv: Invoice id, amt: int) {
-          send CreatePaymentCommand { invoice: inv, amount: amt }
+          send CreatePayment { invoice: inv, amount: amt }
         }
       }
       criterion InvoicesByNumber(n: string) of Invoice = this.number == n

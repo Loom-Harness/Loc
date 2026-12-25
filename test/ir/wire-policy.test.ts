@@ -188,7 +188,7 @@ describe("wirePolicy — stages", () => {
     const loom = await buildLoomModel(`
 system Shop {
   subdomain S {
-    context Store {
+    context Store has handlers {
       aggregate Product is optimisticallyConcurrent, has crud {
         stock: int
         operation restock(n: int) {

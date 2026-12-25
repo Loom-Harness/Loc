@@ -165,7 +165,7 @@ system Acme {
   deployable webApp {
     platform: web
     targets:  api
-    ui:       WebApp
+    ui: WebApp { SalesApi: api, CatalogApi: api }
     design:   shadcn       // or mantine, mui, chakra
     port:     3001
   }

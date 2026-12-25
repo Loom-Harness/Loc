@@ -382,17 +382,16 @@ export function canHandlerName(opName: string, aggName: string): string {
   return `can${upperFirst(opName)}${upperFirst(aggName)}`;
 }
 
-/** `Can<Op><Agg>Query` — the record a permission query takes (`ship` on
- *  `Order` → `CanShipOrderQuery`), carrying the aggregate's `id`. */
+/** The record a permission query takes (`ship` on `Order` → `CanShipOrder`),
+ *  carrying the aggregate's `id`. */
 export function canRecordName(opName: string, aggName: string): string {
   return queryRecordName(canHandlerName(opName, aggName));
 }
 
-/** `<Handler>Query` — the record a scaffolded read handler takes
- *  (`ListOrderByInRegion` → `ListOrderByInRegionQuery`,
- *  `GetOrderByCode` → `GetOrderByCodeQuery`). */
+/** The record a scaffolded read handler takes, named like the handler
+ *  (`ListOrdersByInRegion`, `GetOrderByCode`). */
 export function queryRecordName(handlerName: string): string {
-  return `${upperFirst(handlerName)}Query`;
+  return upperFirst(handlerName);
 }
 
 /** The parameter a scaffolded read handler names its query record by. */
@@ -521,11 +520,11 @@ export function targetHandlerName(t: HandlerTarget | RequestTarget): string {
 
 /** The request record a target's handler takes and its route sends — the
  * single source of truth for the record name, which `_contracts-shared`
- * declares, the handler's one parameter types, and `routes` sends:
- * `<Handler>Command` for a write, `<Handler>Query` for the get-by-id read
- * (`CancelOrderCommand`, `GetOrderByIdQuery`). */
+ * declares, the handler's one parameter types, and `routes` sends.  A record
+ * and its handler share a name (`command CancelOrder` +
+ * `commandHandler CancelOrder`). */
 export function targetRecordName(t: HandlerTarget | RequestTarget): string {
-  return `${targetHandlerName(t)}${t.kind === "getById" ? "Query" : "Command"}`;
+  return targetHandlerName(t);
 }
 
 /** Whether a target's record carries the aggregate's `id`: every kind that

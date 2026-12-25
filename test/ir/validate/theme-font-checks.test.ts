@@ -21,7 +21,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
-  deployable app { ${ui}, targets: api, ui: W, port: 3001 }
+  deployable app { ${ui}, targets: api, ui: W { A: api }, port: 3001 }
 }`;
 
 const MANTINE = "platform: web, design: mantine";

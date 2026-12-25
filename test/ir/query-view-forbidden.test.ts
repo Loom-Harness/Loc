@@ -4,8 +4,10 @@
 
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 
-const system = (arms: string, web: string): string => `
+const system = (arms: string, web: string): string =>
+  bindUiApis(`
 system Shop {
   subdomain Sales { context Ordering has handlers {
     aggregate Order has crud { code: string }
@@ -18,7 +20,7 @@ system Shop {
   deployable api { platform: node contexts: [Ordering] dataSources: [state] serves: SalesApi port: 3000 }
   deployable web { ${web} targets: api ui: Web port: 3001 }
 }
-language Domain { term Order { plural: Orders } }`;
+language Domain { term Order { plural: Orders } }`);
 
 const SHADCN = "platform: web design: shadcn";
 /** The refusals that name the arm. */

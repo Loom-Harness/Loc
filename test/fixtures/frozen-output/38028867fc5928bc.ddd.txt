@@ -157,8 +157,8 @@ system AcmeVue {
             workflow placeOrder {
               create(customerId: string, productId: Products.Product id, quantity: int) {
                 precondition quantityMustBePositive: quantity > 0
-                  let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
-                  send AddLineOrderCommand { id: order, productId: productId, qty: quantity }
+                  let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
+                  send AddLineOrder { id: order, productId: productId, qty: quantity }
               }
             }
         }
@@ -292,10 +292,6 @@ system AcmeVue {
     // them directly (e.g. `body: Sales.Customer.all.data`).
     ui WebApp has scaffold(subdomains: [Catalog, Sales, CustomerMgmt]) {
         framework: vue
-        api Catalog:      CatalogApi
-        api Sales:        SalesApi
-        api CustomerMgmt: CustomerMgmtApi
-
         // A live channel notification (channels.md Part I) — the Vue
         // frontend emits src/api/realtime.ts, a renderless
         // RealtimeHandlers.vue, and the toast host in App.vue.
@@ -333,7 +329,7 @@ system AcmeVue {
                 // must not apply collection semantics to it.  `Money { … }`
                 // wraps the decimal figure, which is a Decimal client-side.
                 QueryView {
-                    of: Sales.RevenueSnapshot,
+                    of: SalesApi.RevenueSnapshot,
                     loading: Loader { },
                     error: Alert { "Could not load order totals" },
                     empty: Text { "No confirmed orders yet" },
@@ -354,7 +350,7 @@ system AcmeVue {
         platform: web
         design: vuetify
         targets: api
-        ui: WebApp { Catalog: api, Sales: api, CustomerMgmt: api }
+        ui: WebApp { SalesApi: api }
         port: 3003
     }
 

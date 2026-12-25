@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { messageKey } from "../../../src/generator/_walker/i18n-extract.js";
 import { forReferencePair } from "../../_helpers/api-reads.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -17,7 +18,7 @@ const MODEL = `
       context Cat has handlers {
         valueObject Line { sku: string  qty: int }
         aggregate Order has crud { name: string  lines: Line[] }
-        workflow Fulfil { create(n: string) { send CreateOrderCommand { name: n, lines: [] } } }
+        workflow Fulfil { create(n: string) { send CreateOrder { name: n, lines: [] } } }
       }`;
 
 /** The deployable platform that hosts a ui of `framework`: feliz and flutter
@@ -25,7 +26,8 @@ const MODEL = `
 const hostOf = (framework: string): string =>
   framework === "feliz" || framework === "flutter" ? framework : "web";
 
-const system = (framework: string, pack: string, page: string): string => `
+const system = (framework: string, pack: string, page: string): string =>
+  bindUiApis(`
   system Shop {
     api ShopApi has routes(of: Catalog)
     subdomain Catalog { ${MODEL} }
@@ -33,16 +35,15 @@ const system = (framework: string, pack: string, page: string): string => `
     resource s { for: Cat, kind: state, use: db }
     ui WebApp {
       framework: ${framework}
-      api Shop: ShopApi
       ${page}
     }
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
     deployable web {
       platform: ${hostOf(framework)} ${pack ? `design: "${pack}"` : designClauseFor(hostOf(framework))} targets: api
-      ui: WebApp { Shop: api } port: 3005
+      ui: WebApp port: 3005
     }
   }
-`;
+`);
 
 const catalogOf = (files: Map<string, string>): Record<string, string> =>
   JSON.parse(files.get("contracts/messages.en.json") ?? "{}") as Record<string, string>;

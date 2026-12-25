@@ -1,5 +1,0 @@
-{
-  "test/generator/flutter/user-component.test.ts#ee164de484 :: ir-differs": {"n": 15, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
-  "test/generator/flutter/user-component.test.ts#ee164de484 :: nobody-knows": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
-  "test/generator/flutter/user-component.test.ts#ee164de484 :: unknown{unresolved-name}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

@@ -1,7 +1,7 @@
 
 system Sys {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent { name: string  derived display: string = name }
     }
   }

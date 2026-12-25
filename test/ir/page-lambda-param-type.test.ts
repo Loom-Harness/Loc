@@ -26,9 +26,11 @@
 import { describe, expect, it } from "vitest";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ExprIR, TypeIR } from "../../src/ir/types/loom-ir.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/index.js";
 
-const sys = (projection: string, body: string) => `
+const sys = (projection: string, body: string) =>
+  bindUiApis(`
 system Claims {
   subdomain Ops {
     context Ap has handlers {
@@ -52,7 +54,6 @@ ${projection}
   }
   ui web {
     framework: react
-    api Ap: ApApi
     area Home {
       page Dash {
         route: "/"
@@ -65,10 +66,10 @@ ${projection}
     platform: web
     design: mantine
     targets: api
-    ui: web { Ap: api }
+    ui: web
     port: 3000
   }
-}`;
+}`);
 
 const SINGLETON = `      projection Totals {
         gross: money
@@ -109,7 +110,7 @@ describe("M-T5.33 — a QueryView over a projection types its row", () => {
   it("types a money field off a SINGLETON projection row as money, not string", async () => {
     const types = await memberTypes(
       SINGLETON,
-      `QueryView { of: Ap.Totals, data: s => Group { Stat { "Gross", s.gross } } }`,
+      `QueryView { of: ApApi.Totals, data: s => Group { Stat { "Gross", s.gross } } }`,
     );
     expect(types.get("gross")).toEqual({ kind: "primitive", name: "money" });
   });
@@ -119,7 +120,7 @@ describe("M-T5.33 — a QueryView over a projection types its row", () => {
     // was a missing binding and not a money-specific hole.
     const types = await memberTypes(
       SINGLETON,
-      `QueryView { of: Ap.Totals, data: s => Group { Stat { "Rows", s.rows } } }`,
+      `QueryView { of: ApApi.Totals, data: s => Group { Stat { "Rows", s.rows } } }`,
     );
     expect(types.get("rows")).toEqual({ kind: "primitive", name: "int" });
   });
@@ -129,7 +130,7 @@ describe("M-T5.33 — a QueryView over a projection types its row", () => {
     // the array wrapper for `For`'s item lambda to bind it.
     const types = await memberTypes(
       GROUPED,
-      `QueryView { of: Ap.ByRef, data: rows => For { each: rows, r => Stat { "G", Money { r.gross } } } }`,
+      `QueryView { of: ApApi.ByRef, data: rows => For { each: rows, r => Stat { "G", Money { r.gross } } } }`,
     );
     expect(types.get("gross")).toEqual({ kind: "primitive", name: "money" });
   });
@@ -139,7 +140,7 @@ describe("M-T5.33 — a QueryView over a projection types its row", () => {
     // a chain the aggregate scan should have won.
     const types = await memberTypes(
       SINGLETON,
-      `QueryView { of: Ap.Claim.all, data: rows => For { each: rows, c => Stat { "T", Money { c.claimedTotal } } } }`,
+      `QueryView { of: ApApi.Claim.all, data: rows => For { each: rows, c => Stat { "T", Money { c.claimedTotal } } } }`,
     );
     expect(types.get("claimedTotal")).toEqual({ kind: "primitive", name: "money" });
   });
@@ -150,7 +151,7 @@ describe("M-T5.33 — a QueryView over a projection types its row", () => {
     // binding for it would be a wrong answer rather than a missing one.
     const types = await memberTypes(
       SINGLETON,
-      `QueryView { of: Ap.Totals.all, data: s => Group { Stat { "Gross", s.gross } } }`,
+      `QueryView { of: ApApi.Totals.all, data: s => Group { Stat { "Gross", s.gross } } }`,
     );
     expect(types.get("gross")).toEqual({ kind: "primitive", name: "string" });
   });

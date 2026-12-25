@@ -32,7 +32,7 @@ const API = `
   requirement R-001 { type: UserStory  title: "A widget can be created" }
 
   system VerifyProbe {
-    subdomain Core { context Core {
+    subdomain Core { context Core has handlers {
       aggregate Widget { operation touch() {} }
     } }
     deployable api { platform: node  contexts: [Core]  serves: none }
@@ -142,7 +142,7 @@ describe("api-e2e replay-suffix normalization", () => {
     const loom = await build(`
       requirement R-001 { type: UserStory  title: "A widget can be created" }
       system VerifyProbe {
-        subdomain Core { context Core {
+        subdomain Core { context Core has handlers {
           aggregate Widget { operation touch() {} }
         } }
         deployable honoApi   { platform: node    contexts: [Core]  serves: none }
@@ -238,7 +238,7 @@ describe("api-e2e replay-suffix normalization — what it must NOT match", () =>
       requirement R1 { type: UserStory  title: "a" }
       requirement R2 { type: UserStory  title: "b" }
       system VerifyProbe {
-        subdomain Core { context Core {
+        subdomain Core { context Core has handlers {
           aggregate Widget { operation touch() {} }
         } }
         deployable api { platform: node  contexts: [Core]  serves: none }
@@ -265,7 +265,7 @@ describe("api-e2e replay-suffix normalization — what it must NOT match", () =>
     const loom = await build(`
       requirement R-001 { type: UserStory  title: "a" }
       system VerifyProbe {
-        subdomain Core { context Core {
+        subdomain Core { context Core has handlers {
           aggregate Widget {
             operation touch() {}
             test "compares against api" verifies TC-001 { expect(1 + 1).toBe(2) }
@@ -290,7 +290,7 @@ describe("ui-e2e spec-file suite normalization", () => {
     requirement R-001 { type: UserStory  title: "A widget can be created in the UI" }
 
     system VerifyProbe {
-      subdomain Core { context Core {
+      subdomain Core { context Core has handlers {
         aggregate Widget { operation touch() {} }
       } }
       ui WebApp has scaffold(subdomains: [Core]) {}

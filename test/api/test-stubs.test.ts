@@ -12,7 +12,7 @@ const MODEL = (deployables: string) => `
 requirement US-1 { type: UserStory  title: "Orders keep a total" }
 requirement AC-1 parent US-1 { type: AcceptanceCriteria  title: "Totals add up" }
 system Shop {
-  subdomain Sales { context Orders {
+  subdomain Sales { context Orders has handlers {
     aggregate Order has crud {
       total: int
       test "a total is kept" verifies TC-2 { expect(Order.create(total: 1).total).toBe(1) }

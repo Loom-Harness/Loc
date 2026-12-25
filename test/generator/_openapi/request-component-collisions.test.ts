@@ -56,7 +56,7 @@ const COLLIDING_SRC = `system Probe {
 
       workflow scheduleWorkOrder {
         create(note: string) {
-          send CreateWorkOrderCommand { title: note, scheduled: false }
+          send CreateWorkOrder { title: note, scheduled: false }
         }
       }
     }
@@ -202,7 +202,7 @@ describe("phoenix request-component modules (F-026)", () => {
 
       workflow scheduleWorkOrder transactional {
         create(note: string) {
-          send CreateWorkOrderCommand { title: note, scheduled: false }
+          send CreateWorkOrder { title: note, scheduled: false }
         }
       }
     }
@@ -251,7 +251,7 @@ describe("the create request is an owner too (F-026)", () => {
         operation schedule(at: string) { scheduled := true }
       }
       workflow createWorkOrder {
-        create(note: string) { send CreateWorkOrderCommand { title: note, scheduled: false } }
+        create(note: string) { send CreateWorkOrder { title: note, scheduled: false } }
       }
     }
   }

@@ -194,7 +194,7 @@ describe("python repository emission", () => {
       "async def get_order_by_cheaper_than_route(ceiling: MoneyStr, session: SessionDep)",
     );
     expect(read).toContain(
-      "await dispatch_get_order_by_cheaper_than_query(session, GetOrderByCheaperThanQuery(ceiling=Decimal(ceiling)))",
+      "await dispatch_get_order_by_cheaper_than(session, GetOrderByCheaperThan(ceiling=Decimal(ceiling)))",
     );
   });
 });

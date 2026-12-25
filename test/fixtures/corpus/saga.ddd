@@ -57,17 +57,15 @@ system FulfillmentSaga {
           emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          send MarkTrackedShipmentCommand { id: s.shipment }
+          send MarkTrackedShipment { id: s.shipment }
           attempts += 1
         }
       }
-      // A handler reads the saga's instances through the readers the instance
-      // routes call: the list counts every running saga, the by-key read loads
-      // one, and a key with no saga answers the instance route's 404.
+      // A handler reads one of the saga's instances through the reader the
+      // instance route calls: a key with no saga answers that route's 404.
       queryHandler FulfillmentAttempts(orderId: Order id): int {
-        let all = OrderFulfillment.instances()
         let one = OrderFulfillment.instance(orderId)
-        return one.attempts * 10 + all.count
+        return one.attempts * 10
       }
     }
   }
@@ -104,7 +102,7 @@ system FulfillmentSaga {
     expect(saga.attempts).toBe(3)
     expect(api.orderFulfillment.instances().count()).toBe(1)
     // The same row read from a handler body: 3 attempts on the one saga.
-    expect(api.fulfillment.fulfillmentAttempts(ord)).toBe(31)
+    expect(api.fulfillment.fulfillmentAttempts(ord)).toBe(30)
 
     // The canonical `update` beside the event-emitting `place()`: it writes the
     // same `status` column WITHOUT emitting, so a backend that hung the saga
