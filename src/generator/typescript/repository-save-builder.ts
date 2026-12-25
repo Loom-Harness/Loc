@@ -587,13 +587,12 @@ function projectValueEntries(
   if (t.kind === "primitive") {
     if (t.name === "decimal") {
       // An optional decimal is `number | null` on the domain object —
-      // `String(null)` would persist the literal string "null".
+      // guarded, like the optional money below.
+      const write = numericEncode(TS_NUMERIC, "decimal", "repo-write", valueExpr);
       return [
         {
           fieldName,
-          expr: optional
-            ? `${valueExpr} === null ? null : String(${valueExpr})`
-            : `String(${valueExpr})`,
+          expr: optional ? `${valueExpr} === null ? null : ${write}` : write,
         },
       ];
     }
@@ -622,7 +621,7 @@ function projectValueEntries(
     const money = el.kind === "primitive" && el.name === "money";
     const dec = el.kind === "primitive" && el.name === "decimal";
     if (!money && !dec) return [{ fieldName, expr: valueExpr }];
-    const mapped = `${valueExpr}.map((__v) => ${money ? numericEncode(TS_NUMERIC, "money", "repo-write", "__v") : "String(__v)"})`;
+    const mapped = `${valueExpr}.map((__v) => ${numericEncode(TS_NUMERIC, money ? "money" : "decimal", "repo-write", "__v")})`;
     return [{ fieldName, expr: optional ? `${valueExpr} === null ? null : ${mapped}` : mapped }];
   }
   if (t.kind === "valueobject") {

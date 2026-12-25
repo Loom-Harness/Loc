@@ -1914,6 +1914,28 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     ],
     tier: "static",
   },
+  {
+    id: "RS-49",
+    title: 'A number its column cannot hold is a 422 "Value out of range" and is never stored',
+    trigger:
+      "`cost := salary * months` past 999,999,999,999,999.9999; `rate := rate / by` with `by` zero (`Infinity`, `-Infinity`, `NaN`), in an aggregate operation, a handler, a workflow's own state or a folded projection's column",
+    observable:
+      'the request is refused as RS-48\'s is (`detail` "Value out of range", `code` "problem.arithmetic-overflow") and a following read answers the old value; a fold, which runs after its event is stored, keeps its last good row instead and does not fail the request',
+    // Checked where the row's value is encoded (`storedMoney` / `storedDecimal`
+    // / `finite`, src/generator/typescript/numeric-codec.ts), before any SQL
+    // runs: an error from the database would abort the enclosing transaction,
+    // and Postgres accepts a non-finite `numeric` without one.
+    conforms: ["node"],
+    provenance: [
+      "#8307, #8309 (coordinator rulings 2026-12-23); the frozen backends keep the database's error, a 500",
+    ],
+    observedBy: ["wire", "emitted-text"],
+    gates: [
+      "test/fixtures/corpus/stored-number-range.ddd",
+      "test/generator/typescript/stored-numbers.test.ts",
+    ],
+    tier: "behavioral",
+  },
 ];
 
 // ---------------------------------------------------------------------------

@@ -2225,7 +2225,8 @@ the conforming backends, and the fix that established it.
   (wirePolicy rejection class `arithmetic-overflow`; the status follows
   `httpStatus DomainError`). The write is refused and the row keeps its stored
   value. A result is never wrapped and never reaches the database.
-  Constant expressions (`2 + 3`), `money`/`decimal` arithmetic and integer
+  Constant expressions (`2 + 3`), `money`/`decimal` arithmetic
+  ([RS-49](#rs-49--a-number-its-column-cannot-hold-is-a-422-value-out-of-range-and-is-never-stored)) and integer
   division (which widens to `decimal`) are not covered.
 - **Trigger.** `stock + n` where `stock` is `2147483647` and `n` is `1`;
   `a * b` over two `long`s; `-n` where `n` is `-2147483648`.
@@ -2250,6 +2251,25 @@ the conforming backends, and the fix that established it.
 - **Conforms.** node, dotnet, java, python, elixir.
 - **Provenance.** #3585 (owner ruling 2026-11-03). Tier: **static** —
   `test/generator/_expr/checked-int.test.ts`.
+
+### RS-49 · A number its column cannot hold is a 422 "Value out of range" and is never stored
+- **Guarantee.** A computed `money` with more than 15 digits before the point,
+  or a `money` or `decimal` that is not finite (`NaN`, `Infinity`,
+  `-Infinity`), is refused where the row is written, with the same answer as
+  RS-48, and the row keeps its stored value. This covers an aggregate however it
+  is stored, a workflow's own state and a folded projection's column. A fold runs
+  after its event is stored, so its refusal does not reach the caller: the
+  delivery is dead-lettered and the projection keeps its last good row.
+- **Trigger.** `cost := salary * months` past 999,999,999,999,999.9999;
+  `rate := rate / by` where `by` is zero.
+- **Observable.** `POST …/split {"by": 0}` → `422`, `detail: "Value out of
+  range"`; a following `GET` reads the old `rate`.
+- **Not part of the guarantee (named).** The arithmetic itself is not checked: a
+  value that is computed and answered but never stored is not refused.
+- **Conforms.** node (both persistence adapters). The frozen backends keep the
+  database's own error, a 500.
+- **Provenance.** #8307, #8309. Tier: **behavioral** —
+  `test/behavioral/wire-golden/stored-number-range.json`.
 
 ## Adding a rule
 

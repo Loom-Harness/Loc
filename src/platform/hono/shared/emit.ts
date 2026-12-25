@@ -164,7 +164,11 @@ import {
   routesApiOf,
   schedulerFile,
 } from "../../../generator/typescript/layout.js";
-import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import {
+  renderStoredNumbers,
+  storedNumberFunctions,
+  TS_NUMERIC,
+} from "../../../generator/typescript/numeric-codec.js";
 import {
   type ReadScopeSpec,
   renderReadScopesFile,
@@ -3000,6 +3004,9 @@ export function generateTypeScriptForContexts(
     ownedTimers.some(
       (ts) => brokerBoundChannelsCarrying(system.sys, system.deployable, ts.event).length > 0,
     );
+
+  const storedNumbers = new Set([...out.values()].flatMap(storedNumberFunctions));
+  if (storedNumbers.size > 0) out.set(NODE_FILES.storedNumbers, renderStoredNumbers(storedNumbers));
 
   // A typed api client reading a callee's money imports the schema helper too.
   const projectUsesMoney =

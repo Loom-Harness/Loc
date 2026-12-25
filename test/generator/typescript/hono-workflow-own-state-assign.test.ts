@@ -72,7 +72,7 @@ describe("Hono workflow own-state — numeric state crosses the persistence boun
         "return { ...row, total: new Decimal(row.total), rate: Number(row.rate) };",
       );
       expect(store).toContain(
-        `const row = { ...state, total: state.total.toFixed(4, Decimal.ROUND_HALF_EVEN), rate: String(state.rate) };`,
+        `const row = { ...state, total: storedMoney(state.total), rate: storedDecimal(state.rate) };`,
       );
       expect(wf).toContain('total: new Decimal("0"), rate: 0 }');
       const start = wf.slice(wf.indexOf("orderFulfillmentStartOrderPlaced"));
