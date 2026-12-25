@@ -1,5 +1,7 @@
 # D-GATED-WRITES — on node, a row changes only through a generated function that checks the gate
 
+**Reference:** [ch 17 § `requires` — the authorization gate (HTTP 403)](../language-reference/17-auth.md#requires--the-authorization-gate-http-403)
+
 **Status:** PINNED (owner ruling, 2026-12-23).
 
 **Decision.** A row a store loaded is read-only: it has no operations, and its

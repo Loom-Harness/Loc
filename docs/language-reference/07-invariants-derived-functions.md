@@ -2,7 +2,7 @@
 
 Three pure, read-only member kinds shared by aggregates, entity parts, and value objects: `invariant` predicates (with an optional `name:`, an optional `when` guard, and the `private` modifier), `derived` computed fields (including the reserved `display` and `inspect`), and reusable `function` helpers in expression or block form. None of them mutate state — invariants *check* it after every mutation, derived fields *project* it onto the wire shape, functions *compute* over it. Reach for this chapter when you want a rule enforced at construction time, a value computed once and shown everywhere, or a predicate shared between several operations. The per-field read mask (`mask unless`) is summarised at the end and specified in [`../auth.md`](../auth.md).
 
-> **Grammar:** `Invariant`, `Unique`, `DerivedProp`, `FunctionDecl`, the `mask unless` tail of `Property` · **Validators:** `loom.construction-missing-field`, `loom.construction-field-type`, `loom.unknown-construction-field`, `loom.unique-*`, `loom.reserved-derived-on-vo`, `loom.ui-id-ref-no-display`, `loom.function-block-no-return`, `loom.function-toplevel-block`, `loom.function-recursive`, `loom.workflow-function-uses-state`, `loom.field-mask-*`; uncoded type errors `Invariant must be of type 'bool'` / `Invariant guard ('when …') must be of type 'bool'` / `Cannot assign to derived property` (`src/language/validators/types.ts`, `statements.ts`); the IR purity gate `loom.function-block-impure` (`src/ir/validate/checks/structural-checks.ts`; five `#`-slug variants in the message catalog, one per way a body reaches past the pure subset) · **Docs:** [`../language.md`](../language.md) · [`../criterion.md`](../criterion.md) · [`../stdlib.md`](../stdlib.md) · [`../auth.md`](../auth.md)
+> **Grammar:** `Invariant`, `Unique`, `DerivedProp`, `FunctionDecl`, the `mask unless` tail of `Property` · **Validators:** `loom.construction-missing-field`, `loom.construction-field-type`, `loom.unknown-construction-field`, `loom.unique-*`, `loom.reserved-derived-on-vo`, `loom.ui-id-ref-no-display`, `loom.function-block-no-return`, `loom.function-toplevel-block`, `loom.function-recursive`, `loom.workflow-function-uses-state`, `loom.field-mask-*`; uncoded type errors `Invariant must be of type 'bool'` / `Invariant guard ('when …') must be of type 'bool'` / `Cannot assign to derived property` (`src/language/validators/types.ts`, `statements.ts`); the IR purity gate `loom.function-block-impure` (`src/ir/validate/checks/structural-checks.ts`; five `#`-slug variants in the message catalog, one per way a body reaches past the pure subset) · **Docs:** [access modifiers](03-domain-modeling.md#access-modifiers) · [`../criterion.md`](../criterion.md) · [`../stdlib.md`](../stdlib.md) · [`../auth.md`](../auth.md)
 
 All three are emitted **in the same shape** across the five backends that run domain logic — same check site, same guard lowering, same predicate text in the violation message. The divergence is host-language syntax plus one structural exception: Phoenix keeps invariants in the Ecto changeset (there is no separate domain floor) and renders derived fields inline in the controller serializer. The frontends consume only the wire shape (so they see `derived` fields but never run an `invariant` or a `function`) and get no tab. Every tab below was generated from one scratch system with a deployable per backend (`node bin/cli.js generate system … -o out`; context `Demo`, aggregate `Order has crud`).
 
@@ -152,7 +152,7 @@ An unnamed rule that is a **field limit** is the exception. A field limit is a s
 | `field.length` | `s.length == 4` | `{ length }` | {length, plural, one {Must be exactly # character} other {…}} |
 | `field.pattern` | `s.matches("^…$")` | none | Not in the expected format |
 
-A two-sided limit (`n >= 1 && n <= 10`, a length range) is two checks. The code names the side the value broke, so each backend's native validator can map onto it directly: pydantic `ge`/`le`, Bean Validation `@Min`/`@Max`, Ecto `validate_number`/`validate_length`, FluentValidation `GreaterThanOrEqualTo`/`MaximumLength`. The type's own limits keep their codes: `field.integer-range` for an `int` outside int32 and `field.money-range` for a money too large for its column. A named rule keeps its identity key even when it has a limit's shape. A limit inside a `when` guard, or across two fields, is not a field limit; it stays an unnamed rule. The mapping is `fieldLimitChecks` in `src/ir/util/wire-policy.ts`. The node, .NET and Python backends and every frontend's form validator read it; the Java and Elixir backends still answer `field.rule` (#4473).
+A two-sided limit (`n >= 1 && n <= 10`, a length range) is two checks. The code names the side the value broke, so each backend's native validator can map onto it directly: pydantic `ge`/`le`, Bean Validation `@Min`/`@Max`, Ecto `validate_number`/`validate_length`, FluentValidation `GreaterThanOrEqualTo`/`MaximumLength`. The type's own limits keep their codes: `field.integer-range` for an `int` outside int32 and `field.money-range` for a money too large for its column. A named rule keeps its identity key even when it has a limit's shape. A limit inside a `when` guard, or across two fields, is not a field limit; it stays an unnamed rule. The mapping is `fieldLimitChecks` in `src/ir/util/wire-policy.ts`. The node, .NET and Python backends and every frontend's form validator read it; the Java and Elixir backends answer `field.rule`.
 
 ```ddd
 aggregate Ticket is optimisticallyConcurrent {
@@ -208,7 +208,7 @@ Two rules of the same owner declare the same name. The name is the rule's i18n k
 
 ### Construction is checked before the floor runs
 
-A construction expression (`V { a: 1, b: 2 }` for a value object or entity part) is validated statically, so the domain floor only ever sees complete, well-typed input: every required field must be supplied (`loom.construction-missing-field`), each value must match its declared type (`loom.construction-field-type`), and an unknown name is `loom.unknown-construction-field` (with the declared-field list as a hint).
+A construction expression (`V { a: 1, b: 2 }` for a value object or entity part) is validated statically, so the domain floor only ever sees complete, well-typed input: every required field must be supplied (`loom.construction-missing-field`), each value must match its declared type (`loom.construction-field-type`), and an unknown name is `loom.unknown-construction-field` (with the declared-field list as a hint). An omitted field holds its declared `= default`. An omitted optional (`T?`) field without one is `null` and travels on the wire as an explicit `null`; in a `command` it stays absent and reads as `null`.
 
 ```ddd
 valueObject V { a: int  b: int }
@@ -280,7 +280,7 @@ raise ValueObjectInvariantError("Qty", "Quantity must be positive", "Demo.Qty.ru
 ```
 ::: end
 
-An unnamed rule carries no `code`, and its text is the generic message (`field.rule` / `problem.domain-floor`) — on elixir a single-field unnamed rule keeps the value object's Ecto validator chain (`should be at least 1 character(s)`), the same native-chain split the wire layer has for an unnamed rule.  Before M-T5.1 elixir did not check a body-built value object at all (`resize(0)` persisted `{"value": 0}` and answered 204), and the other four answered the domain floor with no `errors[]`.
+An unnamed rule carries no `code`, and its text is the generic message (`field.rule` / `problem.domain-floor`) — on elixir a single-field unnamed rule keeps the value object's Ecto validator chain (`should be at least 1 character(s)`), the same native-chain split the wire layer has for an unnamed rule. 
 
 ### A named rule at the domain floor — the same `errors[]` entry, with its code
 
@@ -366,7 +366,7 @@ A string `.length` — in a domain rule, an invariant, a precondition, anywhere 
 | python | `len(s)` |
 | elixir | `length(String.to_charlist(s))` — in domain expressions and in the hand-rolled `validate_change/3` changeset closure alike (a charlist is one element per code point; `String.length/1` would count graphemes) |
 
-`"😀X"` is therefore **2**, not 3: the astral character is one code point (two UTF-16 code units). Before this was pinned, node/.NET/java counted code units and accepted a value their own published `maxLength` forbade ([`docs/audits/schemathesis-findings-2026-08.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/schemathesis-findings-2026-08.md), F5).
+`"😀X"` is therefore **2**, not 3: the astral character is one code point (two UTF-16 code units).
 
 ### Elixir: enforced or reported
 
@@ -814,7 +814,7 @@ def is_mutable(%ExApi.Demo.Order{} = order) do
 end
 
 @spec fee(ExApi.Demo.Order.t(), integer()) :: Decimal.t()
-def fee(%ExApi.Demo.Order{} = order, _q) do
+def fee(%ExApi.Demo.Order{} = order, q) do
   base = Decimal.mult(Decimal.new(q), Decimal.new("2.5"))
   Decimal.add(base, order.tax_rate)
 end
@@ -901,6 +901,11 @@ def big(%ExApi.Demo.Order{} = order) do
 end
 ```
 ::: end
+
+A top-level function emits no function of its own, so it works on every backend. A call in a `criterion` stays queryable when the inlined body is (`isBig(n) = n > 100` is; a string `trim` is `loom.retrieval-where-not-queryable`).
+
+- **Scope.** The body sees its parameters, and `currentUser`. It does not see the caller's fields: pass them as arguments.
+- **Shadowing.** A member (`function`, field, operation) of the same name shadows a top-level function, and a top-level function shadows a built-in of the same name, including `days`.
 
 The **ambient prelude** ([`../stdlib.md`](../stdlib.md) § Layer 1 — `isBlank`, `isPresent`, `truncate`, `clamp`, `percentOf`, `roundTo`, `isOverdue`, …) is exactly this mechanism: auto-injected expression-form top-level functions, callable with nothing imported; an uncalled one emits nothing, and a user-declared top-level function of the same name shadows it. (The capability mixins in `src/macros/prelude.ts` — `timestamped`, `softDeletable`, … — are a different prelude; see [Capabilities](11-capabilities-filters-stamps.md).)
 

@@ -52,7 +52,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#7927",
     what: "the same: one `sameWire` and one `readQuerySame` serve both contexts' rows",
     error:
-      /host\/query-projections(?:\.store)?\.ts:\d+ TS2345 .*(?:type 'StoredLeft' is not assignable to parameter of type 'Right'|Handler<Env, "\/same")/s,
+      /host\/query-projections(?:\.store)?\.ts:\d+ TS2345 .*(?:type 'StoredLeft' is not assignable to parameter of type 'Right'|RouteContext<Context<Env, "\/same")/s,
     cells: ["contexts/projection.{same,different}"],
   },
 
@@ -77,21 +77,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error:
       /(?:routes|dispatch|services)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2554|7006|7022) /,
     cells: ["lowered/plural.{Query,R,Result,V}"],
-  },
-  {
-    issue: "#8294",
-    what: "a table's constant is the context's `pgSchema` constant",
-    error:
-      /(?:c\/(?:schema|read-scopes|\w+\.repository)|host\/(?:projections(?:\.store)?|workflows))\.ts:\d+ TS(?:2339|2345|2448|2451|2454|7006|7022) /,
-    cells: [
-      "lowered/{aggregate,base,document,embedded,foldedProjection,part,plural,workflow}.CSchema",
-    ],
-  },
-  {
-    issue: "#8294",
-    what: "the same, in the workflow store",
-    error: /host\/workflows\.store\.ts:\d+ TS(?:2339|2345) .*PgSchema<"c">/s,
-    cells: ["lowered/workflow.CSchema"],
   },
 
   // ── Node: a type name the modules it lands in already hold ──────────────

@@ -63,6 +63,7 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../../types/loom-ir.js";
+import { loweredProjection } from "../../types/lowered.js";
 import { type ApiOperationIR, apiStatusContext } from "../../util/api-surface.js";
 import { canonicalDestroy } from "../../util/canonical-lifecycle.js";
 import { declaredResponseFor } from "../../util/declared-response.js";
@@ -892,7 +893,7 @@ function checkProjectionReadArgs(
   source: string,
   diags: LoomDiagnostic[],
 ): void {
-  const expected = call.verb === "byKey" ? 1 : proj.params.length;
+  const expected = call.verb === "byKey" ? 1 : loweredProjection(proj).params.length;
   if (call.args.length === expected) return;
   diags.push({
     severity: "error",

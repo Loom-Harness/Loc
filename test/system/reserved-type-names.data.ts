@@ -22,6 +22,9 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "RequestContext",
     // Where a `work` sends its events (`platform/delivery.ts`): binds no model name.
     "Dispatcher",
+    // The kit's reply writer (`platform/reply.ts`) binds no model name.
+    "AnswerContext",
+    "Wire",
     // The outbox's store (`platform/outbox.store.ts`) binds no model name.
     "OutboxFailure",
     "OutboxIsolation",

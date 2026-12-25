@@ -5,9 +5,11 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Metrics } from "../../src/generator/_obs/metrics.js";
 import { HttpSpanAttr, SpanAttr } from "../../src/generator/_obs/tracing.js";
+import { REDIRECT_NOT_ALLOWED_CODE } from "../../src/ir/util/routed-handler.js";
 import { emitObservabilityFiles } from "../../src/platform/hono/shared/observability-builder.js";
 import { BACKEND_PINS } from "../../src/platform/hono/v5/pins.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -71,9 +73,9 @@ describe("runtime kit census", () => {
       if (f === "platform/auth/provider.ts") continue;
       // So does the session cookie, with every project that signs callers in.
       if (f === "platform/auth/session-cookie.ts") continue;
-      // `serve()` ships when the route builders register through it (#7877); the
-      // check below pins that nothing ships it.
-      if (f === "platform/route.ts") continue;
+      // `serve()` ships with a project that has a route, and the writer of a
+      // `reply { }` block with one that has such a block; both are checked below.
+      if (f === "platform/route.ts" || f === "platform/reply.ts") continue;
       // The row marks, the wait for an act and the unit of work ship with the gates
       // modules (`src/generator/typescript/gates-builder.ts`); their verbatim-copy
       // check is below.
@@ -107,11 +109,22 @@ describe("runtime kit census", () => {
     expect(files.get("d/platform/route-isolation.ts")).toBe(
       readFileSync(join(root, "platform/route-isolation.ts"), "utf8"),
     );
-    expect(files.has("d/platform/route.ts")).toBe(false);
+    expect(files.get("d/platform/route.ts")).toBe(
+      readFileSync(join(root, "platform/route.ts"), "utf8"),
+    );
+    expect(files.has("d/platform/reply.ts")).toBe(false);
     for (const f of ["row", "gate", "work"])
       expect(files.get(`d/platform/${f}.ts`)).toBe(
         readFileSync(join(root, `platform/${f}.ts`), "utf8"),
       );
+  });
+
+  it("the `reply { }` writer ships verbatim with a route that has one", async () => {
+    const files = await generateCorpusCase("route-reply", "node");
+    const kit = readFileSync(join(root, "platform/reply.ts"), "utf8");
+    expect(files.get("d/platform/reply.ts")).toBe(kit);
+    // The kit cannot import the compiler's constant.
+    expect(kit).toContain(JSON.stringify(REDIRECT_NOT_ALLOWED_CODE));
   });
 
   it("the callers of its row filters ship verbatim, on MikroORM only", async () => {

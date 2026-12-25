@@ -619,7 +619,7 @@ function emitQueryProjectionRoute(
   // route, shared by the drizzle and mikro arms so they cannot disagree.
   const colOf: ColumnOf = (arg) => aggregateArgColumn(arg, projectionSourceAggregate(p, ctx), ctx);
   const out: string[] = [];
-  out.push(`app.openapi(`);
+  out.push(`${TS.serve}(app,`);
   out.push(`  createRoute({`);
   out.push(`    method: "get",`);
   out.push(`    path: "/${snake(p.name)}",`);

@@ -4,6 +4,7 @@ import { FRONTEND_DECIMAL } from "../generator/_expr/js-decimal.js";
 import { jsIntrinsicRenderers } from "../generator/_expr/js-intrinsics.js";
 import { isDescendingSort } from "../generator/typescript/render-expr.js";
 import { CACHE_STATUS_HEADER } from "../ir/plan/cache.js";
+import { projectionQueryParams } from "../ir/plan/projection-params.js";
 import { polymorphicReadOperations } from "../ir/plan/repo-polymorphic.js";
 import { resolveRoute } from "../ir/plan/route-handler.js";
 import { routeSuccess } from "../ir/plan/route-success.js";
@@ -1611,12 +1612,14 @@ function renderProjectionRead(proj: ProjectionIR, call: ApiCallShape, ctx: Rende
   if (call.method === "list") {
     const path = `/projections/${slug}`;
     const url = `\`\${base}${prefix}${path}\``;
-    if (proj.params.length === 0) return listRead(path, ctx);
+    const home = ctx.contexts.find((c) => c.projections.includes(proj));
+    const params = home ? projectionQueryParams(proj, home) : [];
+    if (params.length === 0) return listRead(path, ctx);
     // A parameterised projection reads its DECLARED parameters off the query
     // string, positionally in declared order — the same binding a routed
     // query handler's non-path args take (`__qs`).  An `X id` param takes a
     // create result the way `getById(id)` does.
-    const fields = proj.params.map((p, i) => {
+    const fields = params.map((p, i) => {
       const arg = call.args[i] as ExprIR;
       const expr = p.type.kind === "id" ? renderIdArg(arg, ctx) : renderE2EExpr(arg, ctx);
       return `${p.name}: ${expr}`;

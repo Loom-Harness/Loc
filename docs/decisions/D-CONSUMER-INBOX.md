@@ -1,5 +1,7 @@
 # D-CONSUMER-INBOX — a durably delivered event is applied once per consumer
 
+**Reference:** [ch 10 § Folded — `keyed by` + `on(e: Event)`](../language-reference/10-repositories-and-queries.md#folded--keyed-by--one-event), [ch 13 § Stateless reactions](../language-reference/13-workflows.md#stateless-reactions)
+
 **Status:** owner ruling, 2026-11-15.  Replaces D-PROJECTION-FOLD-INBOX.
 
 **Decision.** Every in-process consumer of a durably delivered event claims it
@@ -128,4 +130,4 @@ The redelivery witness runs on every durable broker leg: each `channels-e2e-rabb
 
 Each case changes the state-based saga and the event-sourced stream exactly once per id.  The saga-redelivery leg forces a local-relay redelivery on every backend and persistence adapter.  The plan test pins the key format and its stability, checks that no corpus handler shares a key, and checks that the migrations create the inbox wherever a consumer claims.  The censuses refuse a hand-written inbox statement and a re-derived dedupe decision.
 
-**Enforced by:** `test/e2e/channels-e2e-rabbit.test.ts`, `test/e2e/channels-e2e-rabbit-dotnet.test.ts`, `test/e2e/channels-e2e-rabbit-python.test.ts`, `test/e2e/channels-e2e-rabbit-java.test.ts`, `test/e2e/channels-e2e-rabbit-elixir.test.ts`, `test/e2e/channels-e2e-kafka.test.ts`, `test/e2e/channels-e2e-kafka-dotnet.test.ts`, `test/e2e/channels-e2e-kafka-python.test.ts`, `test/e2e/channels-e2e-kafka-java.test.ts`, `test/e2e/channels-e2e-kafka-elixir.test.ts`, `test/e2e/saga-redelivery-e2e.test.ts`, `test/ir/plan/consumer-inbox.test.ts`, `test/system/projection-fold-census.test.ts`, `test/system/channel-plan-census.test.ts`
+**Enforced by:** `test/e2e/channels-e2e-rabbit.test.ts`, `test/e2e/channels-e2e-rabbit-dotnet.test.ts`, `test/e2e/channels-e2e-rabbit-python.test.ts`, `test/e2e/channels-e2e-rabbit-java.test.ts`, `test/e2e/channels-e2e-rabbit-elixir.test.ts`, `test/e2e/channels-e2e-kafka.test.ts`, `test/e2e/channels-e2e-kafka-dotnet.test.ts`, `test/e2e/channels-e2e-kafka-python.test.ts`, `test/e2e/channels-e2e-kafka-java.test.ts`, `test/e2e/channels-e2e-kafka-elixir.test.ts`, `test/e2e/saga-redelivery-e2e.test.ts`, `test/ir/plan/consumer-inbox.test.ts`, `test/system/consumer-inbox-census.test.ts`, `test/system/channel-plan-census.test.ts`

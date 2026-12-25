@@ -1,5 +1,7 @@
 # D-INDEX-SUGGEST — index suggestions are an advisory lint, not an auto-emitted index
 
+**Reference:** [ch 03 § `unique (…)` — the set-level invariant](../language-reference/03-domain-modeling.md#unique---the-set-level-invariant), [ch 14 § Manual indexes](../language-reference/14-apis-storage-resources-channels.md#manual-indexes)
+
 **Status:** PINNED.
 
 **Problem.** Loom can see which columns get filtered frequently (find predicates,

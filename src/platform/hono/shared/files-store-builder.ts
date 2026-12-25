@@ -22,9 +22,14 @@
 //
 // Attach is the first line of the `save` of every repository whose aggregate
 // holds a file (`attachCheckLines`), the one door every write goes through.
+//
+// Where uploads are recorded (`src/ir/plan/upload-records.ts`), `isHeld` answers
+// the cleanup.  It asks more places than a download does: a workflow's state, a
+// folded projection or an undelivered event keeps a file from being deleted, and
+// opens it to nobody.
 
 import { ref } from "../../../generator/_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { FILE_KEY_DIGEST_TS, memberNames } from "../../../generator/typescript/file-keys.js";
 import {
   NODE_MODULES,
@@ -37,6 +42,7 @@ import { fileUrlExpr } from "../../../generator/typescript/repository-wire-build
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { partTableName } from "../../../ir/enrich/storage-names.js";
 import {
+  derivedFileTables,
   type FilePath,
   type FileStep,
   filePaths,
@@ -45,6 +51,8 @@ import {
   type StoredFile,
 } from "../../../ir/plan/file-columns.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import type { SystemTables } from "../../../ir/plan/system-tables.js";
+import { UPLOAD_ATTACH_HOURS } from "../../../ir/plan/upload-records.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -69,7 +77,18 @@ export interface FilesStoreOptions {
   tenantMember?: string;
   /** The principal carries an `id`. */
   principalHasId: boolean;
+  /** Present when the deployable records its uploads. */
+  uploads?: {
+    readonly tables: SystemTables;
+    /** Every database of the deployable, on one with several; the first keeps
+     *  the records. */
+    readonly databases?: readonly string[];
+    /** The deployable has an outbox, whose events may carry a key. */
+    readonly outbox: boolean;
+  };
 }
+
+const UPLOAD_EXPIRED = "This file was uploaded too long ago. Upload it again.";
 
 interface Holder {
   agg: EnrichedAggregateIR;
@@ -162,10 +181,94 @@ export function buildFilesWire(): string {
   )}\n`;
 }
 
+/** The work on `database`: its open transaction, or its connection. */
+const workOn = (database: string | undefined): string =>
+  database === undefined ? "work" : `work.on(${JSON.stringify(database)})`;
+
+/** One query per database: does anything in it hold the key?  One statement
+ *  reads one snapshot, so a key that moves between two rows is seen in one.  It
+ *  counts, because `exists` has the planner bet on an early match and read the
+ *  table, and most keys asked about match nothing. */
+function heldQueries(
+  o: FilesStoreOptions,
+  uploads: NonNullable<FilesStoreOptions["uploads"]>,
+  key: string,
+): { database: string | undefined; sql: string }[] {
+  const names = (table: string): string => `strpos(${table}::text, ${key}) > 0`;
+  return (uploads.databases ?? [undefined]).map((database) => {
+    const here = o.contexts.filter((c) => o.databaseOf(c.name) === database);
+    const selects = [
+      ...holdersOf(here).flatMap((h) => candidateSelects(h, o.sys, key)),
+      ...here.flatMap((ctx) =>
+        derivedFileTables(ctx, o.sys).map(
+          (t) =>
+            `select 1 from ${t.schema ? `"${t.schema}".` : ""}"${t.name}" t where ${
+              t.stream === undefined ? "" : `t.stream_type = '${t.stream}' and `
+            }${names("t")}`,
+        ),
+      ),
+      ...(uploads.outbox
+        ? [
+            `select 1 from ${uploads.tables.ref("outbox")} t where t.dispatched_at is null and ${names("t.payload")}`,
+          ]
+        : []),
+    ];
+    return {
+      database,
+      sql: selects.map((s) => `(select count(*) from (${s}) h) > 0`).join(" or "),
+    };
+  });
+}
+
+/** `isHeld` and the refusal of an old upload. */
+function uploadLines(
+  o: FilesStoreOptions,
+  uploads: NonNullable<FilesStoreOptions["uploads"]>,
+  conn: string,
+): string[] {
+  const asks = heldQueries(o, uploads, o.usingMikro ? "?::text" : "${key}::text")
+    .filter((q) => q.sql !== "")
+    .map(({ database, sql }) => {
+      const query = `select ${sql} as held`;
+      const params = [...query.matchAll(/\?::text/g)].map(() => "key").join(", ");
+      const rows = o.usingMikro
+        ? `(await ${workOn(database)}.run((db) => ${conn}(db).execute(${JSON.stringify(query)}, [${params}]))) as { held: boolean }[]`
+        : `(await ${workOn(database)}.run((db) => ${conn}(db).execute(${T.sql}\`${query}\`))).rows as { held: boolean }[]`;
+      return `  if ((${rows})[0]?.held) return true;`;
+    });
+  return [
+    "/** Whether anything holds `key`: a row of an aggregate, its own history, a",
+    " *  workflow's state, a folded projection, or an event not yet delivered.  An",
+    " *  error is the caller's: a database that cannot be read has not said no. */",
+    `export async function isHeld(work: ${refType(tsNamed(NODE_MODULES.work, "Work"))}<unknown>, key: string): Promise<boolean> {`,
+    ...asks,
+    "  return false;",
+    "}",
+    "",
+    "/** The JSON pointer to `file` in `holder`, down `path`. */",
+    'function pointerTo(file: FileRef, path: readonly string[], holder: unknown, at = ""): string | undefined {',
+    "  if (holder === file) return at;",
+    "  if (Array.isArray(holder)) {",
+    "    for (const [i, item] of holder.entries()) {",
+    "      const found = pointerTo(file, path, item, `${at}/${i}`);",
+    "      if (found !== undefined) return found;",
+    "    }",
+    "    return undefined;",
+    "  }",
+    '  if (typeof holder !== "object" || holder === null) return undefined;',
+    "  const [head, ...tail] = path;",
+    "  return head === undefined ? undefined : pointerTo(file, tail, (holder as Record<string, unknown>)[head], `${at}/${head}`);",
+    "}",
+    "",
+  ];
+}
+
 export function buildFilesStore(o: FilesStoreOptions): string {
   const holders = holdersOf(o.contexts);
   const fn = (name: string): string =>
     ref(tsNamed(resourceModule(o.sourceType), `${o.resource}$${name}`));
+  // The first database keeps the upload records.
+  const records = workOn(o.uploads?.databases?.[0]);
   const put = fn("putBytes");
   const get = fn("getBytes");
   const conn = `${T.sqlOf}<${o.usingMikro ? TT.EntityManager : TT.NodePgDatabase}>`;
@@ -175,6 +278,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     : `""`;
   // Without a sign-in a key names nobody, and no caller is read.
   const work = o.authRequired ? "work" : "_work";
+  const uploader = o.authRequired || o.uploads ? "work" : "_work";
   const principal = o.authRequired
     ? [`  const user = ${T.stampedBy}(work.caller).currentUser;`]
     : [];
@@ -188,7 +292,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     )?.requires;
     // With several databases, a holder is read on its own.
     const database = o.databaseOf(ctx.name);
-    const there = database === undefined ? "work" : `work.on(${JSON.stringify(database)})`;
+    const there = workOn(database);
     const wire =
       aggregateWireMasked(agg) && o.authRequired
         ? "repo.toWireMasked(row, currentUser)"
@@ -253,10 +357,16 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "}",
       "",
       "/** Store an upload and name it for the caller. */",
-      `export async function uploadFile(${work}: ${STORE_WORK}, bytes: Uint8Array, contentType: string) {`,
+      `export async function uploadFile(${uploader}: ${STORE_WORK}, bytes: Uint8Array, contentType: string) {`,
       ...principal,
       "  const uuid = randomUUID();",
       `  const key = \`\${digest(uuid, ${tenantOf})}~\${digest(uuid, ${idOf})}~\${uuid}\`;`,
+      // Before the bytes: a stored file without a record would stay for good.
+      ...(o.uploads
+        ? [
+            `  await ${records}.run((db) => ${T.recordUpload}(db, key, ${o.tenantMember ? `${tenantOf} || null` : "null"}));`,
+          ]
+        : []),
       `  await ${put}(key, bytes, contentType);`,
       "  return { key, contentType, size: bytes.byteLength };",
       "}",
@@ -272,51 +382,80 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       '  return typeof (holder as { key?: unknown }).key === "string" ? [holder as FileRef] : [];',
       "}",
       "",
-      "/** Whether the caller may read `key`: through a row they can read that",
-      " *  shows it, or, while no row holds it, as its uploader. */",
-      `async function mayRead(work: ${STORE_WORK}, key: string): Promise<boolean> {`,
-      "  if (!KEY_SHAPE.test(key)) return false;",
+      ...(o.uploads ? uploadLines(o, o.uploads, conn) : []),
+      "/** How the caller may read `key`: through a row they can read that shows it,",
+      " *  or, while no row holds it, as its uploader; null when they may not. */",
+      `async function mayRead(work: ${STORE_WORK}, key: string): Promise<"row" | "uploader" | null> {`,
+      "  if (!KEY_SHAPE.test(key)) return null;",
       ...(o.authRequired
-        ? [`  if (${T.stampedBy}(work.caller).currentUser === null) return false;`]
+        ? [`  if (${T.stampedBy}(work.caller).currentUser === null) return null;`]
         : []),
       "  let held = false;",
       "  for (const holder of holders) {",
       "    for (const id of await holder.candidates(work, key)) {",
       "      held = true;",
       "      const wire = await holder.visible(work, id);",
-      "      if (wire !== null && holder.paths.some((p) => filesAt(p, wire).some((f) => f.key === key))) return true;",
+      '      if (wire !== null && holder.paths.some((p) => filesAt(p, wire).some((f) => f.key === key))) return "row";',
       "    }",
       "  }",
-      "  return !held && mintedFor(key, work, true);",
+      '  return !held && mintedFor(key, work, true) ? "uploader" : null;',
       "}",
       "",
       "/** Refuse a save that brings in a key from another tenant, one the writer",
-      " *  may not read, or one naming no object.  A key the stored row holds is",
-      " *  kept.  The client names a file by its key alone: its address, type and",
-      " *  size are written here, from the stored row or the object store. */",
+      ...(o.uploads
+        ? [
+            " *  may not read, one naming no object, or an upload that nothing held for",
+            ` *  ${UPLOAD_ATTACH_HOURS} hours.  A key the stored row holds is`,
+          ]
+        : [" *  may not read, or one naming no object.  A key the stored row holds is"]),
+      " *  kept.  `sent` is where the events the save sends on hold one, by event",
+      " *  name: a key there may also be one the row holds or takes.  The client",
+      " *  names a file by its key alone: its address, type and size are written here,",
+      " *  from the stored row or the object store. */",
       "export async function admitFiles(",
       "  paths: readonly (readonly string[])[],",
       "  row: unknown,",
       "  stored: () => Promise<unknown>,",
       `  work: ${STORE_WORK},`,
+      "  sent: Readonly<Record<string, readonly (readonly string[])[]>> = {},",
       "): Promise<void> {",
-      "  if (paths.every((path) => filesAt(path, row).length === 0)) return;",
-      "  const before = await stored();",
+      "  const raised = (row as { _events?: readonly { type: string }[] })._events ?? [];",
+      "  const inEvents = raised.flatMap((event) =>",
+      "    (sent[event.type] ?? []).flatMap((path) => filesAt(path, event).map((file) => ({ file, path, holder: event }))),",
+      "  );",
+      "  if (inEvents.length === 0 && paths.every((path) => filesAt(path, row).length === 0)) return;",
+      "  const before = paths.length === 0 ? null : await stored();",
+      "  const admit = async (file: FileRef, own: FileRef | undefined, path: readonly string[], holder: unknown): Promise<void> => {",
+      "    let facts: { contentType: string; size: number } | undefined = own;",
+      "    if (!facts && mintedFor(file.key, work, false)) {",
+      "      const as = await mayRead(work, file.key);",
+      `      if (as !== null) facts = (await ${get}(file.key)) ?? undefined;`,
+      ...(o.uploads
+        ? [
+            "      // The writer's own upload, but too old to take, or deleted for its age.",
+            `      if (as === "uploader" && (!facts || ((await ${records}.run((db) => ${T.uploadExpired}(db, file.key))) && !(await isHeld(work, file.key))))) {`,
+            `        throw new ${T.DomainError}(${JSON.stringify(UPLOAD_EXPIRED)}, "precondition", "field.upload-expired", pointerTo(file, path, holder));`,
+            "      }",
+          ]
+        : []),
+      "    }",
+      "    if (!facts) {",
+      `      throw new ${T.DomainError}("a file must be one you uploaded, or one you may read");`,
+      "    }",
+      `    Object.assign(file, { url: ${fileUrlExpr("file")}, contentType: facts.contentType, size: facts.size });`,
+      "  };",
       "  // Field by field: a key moved to another field is a new one there, so it",
       "  // cannot slip past the mask of the field it came from.",
+      "  const known = new Map<string, FileRef>();",
       "  for (const path of paths) {",
       "    const held = new Map<string, FileRef>(filesAt(path, before).map((f) => [f.key, f]));",
       "    for (const file of filesAt(path, row)) {",
-      "      let facts: { contentType: string; size: number } | undefined = held.get(file.key);",
-      "      if (!facts && mintedFor(file.key, work, false) && (await mayRead(work, file.key))) {",
-      `        facts = (await ${get}(file.key)) ?? undefined;`,
-      "      }",
-      "      if (!facts) {",
-      `        throw new ${T.DomainError}("a file must be one you uploaded, or one you may read");`,
-      "      }",
-      `      Object.assign(file, { url: ${fileUrlExpr("file")}, contentType: facts.contentType, size: facts.size });`,
+      "      await admit(file, held.get(file.key), path, row);",
+      "      known.set(file.key, file);",
       "    }",
+      "    for (const file of held.values()) known.set(file.key, file);",
       "  }",
+      "  for (const { file, path, holder } of inEvents) await admit(file, known.get(file.key), path, holder);",
       "}",
       "",
       "const holders = [",

@@ -1,5 +1,7 @@
 # D-REPO-KEY-LOOKUP — a natural-key read is `getBy` / `findBy` over a declared `unique (…)` tuple
 
+**Reference:** [ch 10 § Natural-key reads — `getBy` / `findBy`](../language-reference/10-repositories-and-queries.md#natural-key-reads--getby--findby)
+
 **Status:** PINNED (owner ruling on #3949, 2026-10-25; slice 3 of #3949, #3951).
 The two verbs, their diagnostics and the emission on all five backends hold
 now; `FindDecl` itself is gone (D-FINDDECL-REMOVED).
