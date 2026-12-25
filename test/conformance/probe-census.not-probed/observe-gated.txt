@@ -1,0 +1,2 @@
+d: invariant on POST /api/lines :: a gate is outside what the generator evaluates: (currentUser.isSystem && qty <= 1000) || (currentUser.role == "agent" && qty < 100) ; (currentUser.isSystem && qty <= 1000) || (currentUser.role == "agent" && qty < 100)
+d: requires on POST /api/lines :: a gate is outside what the generator evaluates: (currentUser.isSystem && qty <= 1000) || (currentUser.role == "agent" && qty < 100)

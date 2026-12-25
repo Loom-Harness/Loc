@@ -111,7 +111,8 @@ function headerOf(path: string, read: (path: string) => string | undefined): str
   if (/^test\/fixtures\/corpus\/[a-z0-9-]+\.ddd$/.test(path))
     return read(path.replace(/\.ddd$/, ".corpus.json")) ?? "";
   const lines = (read(path) ?? "").split("\n");
-  const end = lines.findIndex((l) => !/^\s*(?:\/\/|\/\*|\*|$)/.test(l));
+  const comment = path.endsWith(".sh") ? /^\s*(?:#|$)/ : /^\s*(?:\/\/|\/\*|\*|$)/;
+  const end = lines.findIndex((l) => !comment.test(l));
   return lines.slice(0, end < 0 ? lines.length : end).join("\n");
 }
 

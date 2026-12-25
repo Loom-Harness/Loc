@@ -16,7 +16,7 @@
 // A gate that never says `isSystem` does not compile (`loom.observe-gate-unsatisfiable`).
 // The deployable platform is substituted per leg.
 system ObserveGated {
-  roles { admin clerk }
+  roles { agent clerk }
   user { id: string  role: string }
 
   subdomain Shop {
@@ -26,11 +26,10 @@ system ObserveGated {
       aggregate Line is appendOnly, attributed, optimisticallyConcurrent {
         note: string
         qty: int
-        byRole: string internal
+        byRole: string managed
         stamp onCreate { byRole := currentUser.role }
         invariant qty >= 0
-        derived bookedAs: string = byRole
-        create(note: string, qty: int) requires (currentUser.isSystem && qty <= 1000) || (currentUser.role == admin && qty < 100) {
+        create(note: string, qty: int) requires (currentUser.isSystem && qty <= 1000) || (currentUser.role == agent && qty < 100) {
           emit LineBooked { line: id, note: note }
         }
       }
@@ -72,8 +71,12 @@ system ObserveGated {
     expect(lines.total).toBe(1)
     expect(lines.items.first().qty).toBe(500)
     expect(lines.items.first().createdBy).toBe("carl")
-    expect(lines.items.first().bookedAs).toBe("clerk")
-    expect(api.echoes.all().total).toBe(1)
+    expect(lines.items.first().byRole).toBe("clerk")
+    let echoes = api.echoes.all()
+    expect(echoes.total).toBe(1)
+    expect(api.echoes.getById(echoes.items.first().id).note).toBe("tea")
+    expect(api.echoLine.instances().count()).toBe(1)
+    api.echoLine.instance(lines.items.first().id)
 
     // More than the system may book: the change fails with the line.
     expect(api.orders.update(o, { title: "tea", qty: 1001 })).toThrow(403)
@@ -86,10 +89,13 @@ system ObserveGated {
     expect(api.lines.all().total).toBe(1)
 
     api.orders.destroy(o)
+    expect(api.orders.all().total).toBe(0)
     expect(api.lines.all().total).toBe(2)
+    let e = api.echoes.create({ note: "own" })
+    expect(api.echoes.getById(e).note).toBe("own")
   }
 
-  test e2e "who may book a line is judged when they do" against d as { id: "ada", role: "admin" } {
+  test e2e "who may book a line is judged when they do" against d as { id: "ada", role: "agent" } {
     let l = api.lines.create({ note: "own", qty: 1 })
     expect(api.lines.getById(l).createdBy).toBe("ada")
     expect(api.lines.create({ note: "own", qty: 100 })).toThrow(403)

@@ -79,4 +79,4 @@ and changes the row.
   would need a proof.
 - *The gate inside `save`.* `save` cannot know which operations ran.
 
-**Enforced by:** `test/generator/typescript/gates-builder.test.ts`, `test/fixtures/corpus/observe-gated.ddd`, `test/e2e/fixtures/context-integration/gated.ddd`, `test/kit/node-row.test.ts`, `test/system/gate-undo-census.test.ts`
+**Enforced by:** `test/generator/typescript/gates-builder.test.ts`, `test/fixtures/corpus/observe-gated.ddd`, `scripts/context-integration-e2e.sh`, `test/kit/node-row.test.ts`, `test/system/gate-undo-census.test.ts`

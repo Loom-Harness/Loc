@@ -17,7 +17,7 @@ import { type LiveStmtTarget, renderStmtChunksWith, renderStmtsWith } from "../_
 import { tsBackingSlot } from "../_symbols/plan.js";
 import type { ChunkMark } from "../_trace/sourcemap.js";
 import { tsLineageValue } from "./codec-spelling.js";
-import { aggregateModule, authModule, obsModule } from "./layout.js";
+import { authModule, obsModule } from "./layout.js";
 import { tsProvSibling } from "./prov-names.js";
 import { renderTsExpr, renderTsExprWithMarks, type TsRenderContext } from "./render-expr.js";
 import { T } from "./ts-symbols.js";

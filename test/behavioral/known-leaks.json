@@ -12,6 +12,11 @@
       "why": "the handler reads `ignoring *`"
     },
     {
+      "app": "observe-gated/d",
+      "finding": "gate write Line DELETE /api/orders/{id}",
+      "why": "the order's observer books the line, and the system principal is judged by the line's create gate (docs/decisions/D-GATED-WRITES.md)"
+    },
+    {
       "app": "registry-rung/d",
       "finding": "tenancy read Customer GET /api/customers/every_org",
       "why": "the handler reads `ignoring tenantOwned`"

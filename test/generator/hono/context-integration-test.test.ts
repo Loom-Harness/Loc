@@ -5,8 +5,9 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 // Context integration test emission on the node/Hono backend (test-placement.md,
 // Phase 3a). A `context`-nested `test` (no `for`) emits an in-process,
 // repository-backed `test/<ctx>.integration.test.ts` that reads a PG_URL, applies
-// the drizzle migrations, wires the repos, and persists→reads. A create persists
-// via `repo.save`; a find awaits a repo read (findById nullable → non-null asserted).
+// the drizzle migrations, wires the repos, and persists→reads.  What the emitted file
+// does (creates and operations through the gated functions, finds read back) is run by
+// `scripts/context-integration-e2e.sh`; here stand its wiring and its imports.
 // ---------------------------------------------------------------------------
 
 const SRC = `
@@ -42,17 +43,8 @@ describe("Hono: context integration test emission (Phase 3a)", () => {
     expect(f).toContain(
       'await migrate(drizzle(pool, { schema }), { migrationsFolder: "./migrations" });',
     );
-    expect(f).toContain("repos = { order: new OrderRepository(ambientWork(scoped, events)) };");
+    expect(f).toContain("repos = { order: new OrderRepository(work) };");
     expect(f).toContain('describe("Ordering (integration)"');
-  });
-
-  it("renders create→save, find→await (non-null asserted), and the assertion", async () => {
-    const files = await generateSystemFiles(SRC);
-    const f = get(files, "test/ordering.integration.test.ts") ?? "";
-    expect(f).toMatch(/const o = Order\.create\(\{[^}]*\}\);/);
-    expect(f).toContain("await repos.order.save(o);");
-    expect(f).toContain("const found = (await repos.order.findById(o.id))!;");
-    expect(f).toContain("expect(found.qty).toBe(2);");
   });
 
   it("emits nothing for a context with no integration test", async () => {
@@ -98,13 +90,6 @@ system Ship {
     expect(f, "fulfillment.integration.test.ts").toBeDefined();
     expect(f).toContain('import { createInProcessDispatcher } from "../host/workflows";');
     expect(f).toContain("const events = createInProcessDispatcher(scoped);");
-    // op → RELOAD fresh (optimistic-concurrency version) → mutate → save (the
-    // emit fans out through the dispatcher).  The mutated binding is `let`, and
-    // the reload precedes the op so the second save's version matches the DB.
-    expect(f).toContain("let o = Order.create(");
-    expect(f).toContain("o = (await repos.order.findById(o.id))!;");
-    expect(f).toContain("o.place();");
-    expect(f).toContain("await repos.order.save(o);");
   });
 
   // `host/workflows.ts` exports `createInProcessDispatcher` only for a
@@ -201,7 +186,6 @@ describe("Hono: context integration test imports the value objects / enums its b
         ),
         "test/docking.integration.test.ts",
       ) ?? "";
-    expect(f).toContain("Crew.create(");
     expect(f).not.toContain("value-objects");
   });
 });

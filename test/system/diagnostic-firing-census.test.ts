@@ -3320,6 +3320,17 @@ system Beta {
       apply(e: Opened) { owner := e.owner }
     }
    `),
+  "loom.observe-gate-unsatisfiable": `
+system ObserveGate {
+  roles { admin }
+  user { id: guid  role: string }
+  subdomain D {
+    context Ord has handlers {
+      aggregate Line is appendOnly { note: string  create(note: string) requires currentUser.role == admin { } }
+      aggregate Order has crud { title: string  observe onUpdate { Line.create(note: title) } }
+    }
+  }
+}`,
   "loom.observe-persisted-on-create": repoOnly(`    event Bumped is tenantOwned { by: int }
     aggregate Order has crud {
       qty: int
@@ -4944,17 +4955,6 @@ system S {
       apply(e: Opened) { owner := e.owner }
     }
     seed default { Account { owner: "seeded-alice" } }`),
-  "loom.observe-gate-unsatisfiable": `
-system ObserveGate {
-  roles { admin }
-  user { id: guid  role: string }
-  subdomain D {
-    context Ord has handlers {
-      aggregate Line is appendOnly { note: string  create(note: string) requires currentUser.role == admin { } }
-      aggregate Order has crud { title: string  observe onUpdate { Line.create(note: title) } }
-    }
-  }
-}`,
   "loom.seed-gate-unsatisfiable": `
 system SeedGate {
   roles { admin }

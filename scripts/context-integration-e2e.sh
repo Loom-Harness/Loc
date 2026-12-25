@@ -9,6 +9,9 @@
 # structurally blind to: `tsc --noEmit` / `mix compile` / `gradle testClasses`
 # prove the test compiles, not that it round-trips through the DB.
 #
+# The node leg also runs `gated.ddd`: a generated test acts through the gated functions,
+# as the user it names (D-GATED-WRITES).
+#
 # Usage:   scripts/context-integration-e2e.sh <node|python|dotnet|java|elixir>
 # Env:     PG_HOST (default 127.0.0.1), PG_PORT (default 5432) — the Postgres the
 #          URL-driven backends read; the elixir leg uses config/test.exs

@@ -42,7 +42,11 @@ describe("the history store", () => {
 
   it.each([false, true])("opens each aggregate that keeps history, by its row (mikro: %s)", (m) => {
     expect(openers(ctx, m)).toEqual({
-      AccountHistory: ["lineage(row: LoadedAccount", "trail(row: LoadedAccount", "trailPage(row: LoadedAccount"],
+      AccountHistory: [
+        "lineage(row: LoadedAccount",
+        "trail(row: LoadedAccount",
+        "trailPage(row: LoadedAccount",
+      ],
       TariffHistory: ["trail(row: LoadedTariff", "trailPage(row: LoadedTariff"],
     });
   });

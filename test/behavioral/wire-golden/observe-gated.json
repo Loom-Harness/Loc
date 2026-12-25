@@ -40,7 +40,7 @@
       "body": {
         "items": [
           {
-            "bookedAs": "clerk",
+            "byRole": "clerk",
             "createdBy": "carl",
             "id": "<volatile:key>",
             "note": "tea",
@@ -76,6 +76,37 @@
     },
     {
       "seq": 5,
+      "method": "GET",
+      "path": "/api/echoes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "note": "tea",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/workflows/echo_line/instances",
+      "status": 200,
+      "body": [
+        {
+          "line": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/workflows/echo_line/instances/{id}",
+      "status": 200,
+      "body": {
+        "line": "<uuid>"
+      }
+    },
+    {
+      "seq": 8,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 403,
@@ -85,55 +116,6 @@
         "instance": "/api/orders/{id}/update",
         "status": 403,
         "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 6,
-      "method": "GET",
-      "path": "/api/orders/{id}",
-      "status": 200,
-      "body": {
-        "id": "<volatile:key>",
-        "qty": 500,
-        "rowVersion": 2,
-        "title": "tea"
-      }
-    },
-    {
-      "seq": 7,
-      "method": "GET",
-      "path": "/api/lines",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "bookedAs": "clerk",
-            "createdBy": "carl",
-            "id": "<volatile:key>",
-            "note": "tea",
-            "qty": 500,
-            "rowVersion": 1,
-            "updatedBy": "carl"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 8,
-      "method": "POST",
-      "path": "/api/orders/{id}/update",
-      "status": 422,
-      "body": {
-        "code": "problem.domain-floor",
-        "detail": "Business rule violated",
-        "instance": "/api/orders/{id}/update",
-        "status": 422,
-        "title": "Unprocessable Entity",
         "type": "about:blank"
       }
     },
@@ -157,7 +139,7 @@
       "body": {
         "items": [
           {
-            "bookedAs": "clerk",
+            "byRole": "clerk",
             "createdBy": "carl",
             "id": "<volatile:key>",
             "note": "tea",
@@ -174,20 +156,82 @@
     },
     {
       "seq": 11,
-      "method": "DELETE",
-      "path": "/api/orders/{id}",
-      "status": 204,
-      "body": ""
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/orders/{id}/update",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
     },
     {
       "seq": 12,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "qty": 500,
+        "rowVersion": 2,
+        "title": "tea"
+      }
+    },
+    {
+      "seq": 13,
       "method": "GET",
       "path": "/api/lines",
       "status": 200,
       "body": {
         "items": [
           {
-            "bookedAs": "clerk",
+            "byRole": "clerk",
+            "createdBy": "carl",
+            "id": "<volatile:key>",
+            "note": "tea",
+            "qty": 500,
+            "rowVersion": 1,
+            "updatedBy": "carl"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/lines",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "byRole": "clerk",
             "createdBy": "carl",
             "id": "<volatile:key>",
             "note": "tea",
@@ -196,7 +240,7 @@
             "updatedBy": "carl"
           },
           {
-            "bookedAs": "clerk",
+            "byRole": "clerk",
             "createdBy": "carl",
             "id": "<volatile:key>",
             "note": "tea",
@@ -212,7 +256,27 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/echoes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/echoes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "note": "own",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 19,
       "method": "POST",
       "path": "/api/lines",
       "status": 201,
@@ -221,12 +285,12 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 20,
       "method": "GET",
       "path": "/api/lines/{id}",
       "status": 200,
       "body": {
-        "bookedAs": "admin",
+        "byRole": "agent",
         "createdBy": "ada",
         "id": "<volatile:key>",
         "note": "own",
@@ -236,7 +300,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 21,
       "method": "POST",
       "path": "/api/lines",
       "status": 403,
@@ -250,7 +314,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 22,
       "method": "PATCH",
       "path": "/api/lines",
       "status": 405,
@@ -264,7 +328,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 23,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -278,7 +342,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 24,
       "method": "POST",
       "path": "/api/lines",
       "status": 400,
@@ -292,13 +356,59 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/workflows/echo_line/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "EchoLine {id} not found",
+        "instance": "/api/workflows/echo_line/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
         "role": "admin"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/lines",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/lines",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/lines",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
       }
     }
   ]
