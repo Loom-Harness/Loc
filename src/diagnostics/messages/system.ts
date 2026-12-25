@@ -32,7 +32,7 @@ type LayoutEntryParams = { name: unknown; clause: unknown; aggregate: unknown };
 
 export const messages = {
   "loom.api-call-unmatched": (p: { site: unknown; api: unknown; operation: unknown }) =>
-    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` and drops its result.  A write's result is matched, so the page says what happens on each outcome: \`match await ${p.api}.${p.operation}(…) { … }\` for an operation; a create or a delete goes through \`CreateForm\` / \`DestroyForm\`.`,
+    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` and drops its result.  A write's result is matched, so the page says what happens on each outcome: \`match await ${p.api}.${p.operation}(…) { … }\` for an operation, with \`Ok => …\` for one that returns nothing; a create or a delete goes through \`CreateForm\` / \`DestroyForm\`.`,
   "loom.api-use-not-a-call": (p: { name: unknown }) =>
     `\`use ${p.name} = …\` names a call on an api operation, \`<Api>.<operation>(args)\`, ` +
     `as in \`use order = SalesApi.getOrderById(id: id)\`; its parts read as ` +
@@ -162,7 +162,7 @@ export const messages = {
     `reactor (an event-triggered 'create … by' or an 'on(…)', including one a timer tick or a ` +
     `broker consumer drives) has none, so the call would answer 401.  Make the call from a ` +
     `command workflow or handler, or drop 'auth: required' on '${p.server}'.  A service ` +
-    `credential for reactor callers is tracked in #4804.`,
+    `credential for reactor callers is not supported yet.`,
   "loom.api-call-principal-unsupported#anonymous-caller": (p: {
     name: unknown;
     resource: unknown;
@@ -171,7 +171,7 @@ export const messages = {
     `deployable '${p.name}' binds '${p.resource}' to an api that '${p.server}' serves with ` +
     `'auth: required', but '${p.name}' authenticates no one, so it has no caller credential ` +
     `to forward and every call would answer 401.  Add 'auth: required' to '${p.name}', or drop ` +
-    `it on '${p.server}'.  A service credential for such callers is tracked in #4804.`,
+    `it on '${p.server}'.  A service credential for such callers is not supported yet.`,
   // src/language/validators/datasource.ts
   // --- the M-T9.56 drain of `datasource.ts` -------------------------------
   // Three codes for nine sites, because there are three RULES: the kind must
@@ -505,6 +505,10 @@ export const messages = {
     `workflow '${p.workflow}' reads '${p.resource}', which \`policy { read ${p.resource} requires … }\` ` +
     `gates; a gated resource is read from a queryHandler or commandHandler, where the gate runs ` +
     `ahead of the read (a workflow's \`on(…)\` reactor has no caller to check). Move the read into a handler.`,
+  "loom.resource-op-unlisted": (p: { name: unknown; source: unknown; resource: unknown }) =>
+    `'${p.source}' uses resource '${p.resource}', which deployable '${p.name}' hosts it without: ` +
+    `'${p.resource}' is not in its 'dataSources:' list, so '${p.name}' has no connection to it.  ` +
+    `Add '${p.resource}' to the 'dataSources:' of '${p.name}'.`,
   "loom.resource-op-outside-workflow": (p: {
     location: unknown;
     resourceName: unknown;
