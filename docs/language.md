@@ -560,13 +560,13 @@ def is_at(self, pier: str, position: int) -> bool:
 
 Java renders `Objects.equals(this.berth, new Berth(pier, position))`, .NET
 `this.Berth == new Berth(pier, position)` (record equality), Elixir
-`Loom.ValueObject.equal?(record.berth, %{pier: pier, position: position})` — value
+`<App>.ValueObject.equal?(ship.berth, %{pier: pier, position: position})` — value
 equality across the shapes an Elixir value object takes (a column value, a
 constructor map, a collection-element struct; decimals by value, not scale).
 
 The same holds in a `ui` page expression.  A page-side value object on the JS
 frontends is the plain JSON the wire delivered, so `===` would compare
-references; the comparison renders through a `loomValueEquals` helper emitted
+references; the comparison renders through a `valueEquals` helper emitted
 into the file that uses it (Flutter: `lib/value_equals.dart`):
 
 ```ddd
@@ -574,7 +574,7 @@ Column { "Ship", o => Text { o.shipTo == o.billTo ? "same" : "split" } }
 ```
 
 ```tsx
-<Text>{(loomValueEquals(row.shipTo, row.billTo) ? "same" : "split")}</Text>
+<Text>{(valueEquals(row.shipTo, row.billTo) ? "same" : "split")}</Text>
 ```
 
 Feliz renders F#'s structural record `=` (an optional/plain pair compares as
@@ -776,8 +776,8 @@ e.hits = 0;
 
 ```elixir
 # Elixir — Ticket changeset, ahead of validate_required
-|> __default(:opened_at, Loom.Datetime.normalize(DateTime.utc_now()))
-|> __default(:hits, 0)
+|> put_default(:opened_at, App.Datetime.normalize(DateTime.utc_now()))
+|> put_default(:hits, 0)
 ```
 
 The other types have no honest seed: `money` has no currency, an enum has no
@@ -1759,9 +1759,9 @@ on these backends too.
 
 ```java
 // generated (java): `expect(t.close()).toThrow()` over a `when`-gated op
-RuntimeException __thrown2 = assertThrows(RuntimeException.class, () -> t.close());
-assertTrue(__thrown2 instanceof DomainException || __thrown2 instanceof DisallowedException || __thrown2 instanceof ForbiddenException,
-    "expected the domain to reject this call, but it threw: " + __thrown2);
+RuntimeException thrown = assertThrows(RuntimeException.class, () -> t.close());
+assertTrue(thrown instanceof DomainException || thrown instanceof DisallowedException || thrown instanceof ForbiddenException,
+    "expected the domain to reject this call, but it threw: " + thrown);
 ```
 
 ```csharp
@@ -1815,8 +1815,8 @@ assert rejected.value.kind == "precondition", str(rejected.value)
 
 ```java
 // generated (java)
-DomainException __thrown1 = assertThrows(DomainException.class, () -> wo.complete());
-assertEquals(DomainException.Kind.PRECONDITION, __thrown1.getKind(), __thrown1.getMessage());
+DomainException thrown = assertThrows(DomainException.class, () -> wo.complete());
+assertEquals(DomainException.Kind.PRECONDITION, thrown.getKind(), thrown.getMessage());
 ```
 
 ```csharp

@@ -11,7 +11,7 @@
 // it).  The next edit re-runs the control's validators, which replaces the
 // server error.  An entry with no pointer, a pointer naming no control of the
 // form, and any non-422 failure are form-level: the submit handler rethrows
-// them to the app's `LoomErrorHandler` banner, the place every other unhandled
+// them to the app's `AppErrorHandler` banner, the place every other unhandled
 // Angular failure already surfaces.
 
 import {

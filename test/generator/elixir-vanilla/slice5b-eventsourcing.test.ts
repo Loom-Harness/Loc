@@ -135,7 +135,7 @@ describe("vanilla — Slice P4.2 event-sourcing emit", () => {
     expect(repo).toContain('defp row_to_event(%{type: "Deposited", data: d})');
     // a criterion's find runs in memory over the folded rows (no queryable
     // state columns)
-    expect(repo).toContain("def find_all_by_accounts_by_owner(owner,");
+    expect(repo).toContain("def page_by_owner(owner,");
     expect(repo).toContain("matched = Enum.filter(all, fn a -> a.owner == owner end)");
     // unused-alias hygiene (`--warnings-as-errors`): aliases are referenced short.
     expect(repo).not.toMatch(
@@ -144,18 +144,18 @@ describe("vanilla — Slice P4.2 event-sourcing emit", () => {
   });
 
   // A criterion run over a `persistedAs: eventLog` aggregate calls
-  // `Context.run_find_all_by_accounts_by_owner_account(owner)`.  There are no
+  // `Accounts.find_accounts_by_owner(owner)`.  There are no
   // queryable state columns, so the retrieval filters the folded aggregates in
   // memory.
   it("a criterion run is defined, filtering folded aggregates in memory", async () => {
     const f = await files();
     expect(get(f, "/accounts/handlers/list_by_owner.ex")).toContain(
-      "Context.run_find_all_by_accounts_by_owner_account(owner)",
+      "Accounts.find_accounts_by_owner(owner)",
     );
     expect(get(f, "lib/api/accounts.ex")).toContain(
-      "defdelegate run_find_all_by_accounts_by_owner_account(owner, opts",
+      "defdelegate find_accounts_by_owner(owner, opts",
     );
-    const ret = get(f, "/accounts/retrievals/find_all_by_accounts_by_owner.ex");
+    const ret = get(f, "/accounts/retrievals/accounts_by_owner.ex");
     expect(ret).toContain("{:ok, all} = Api.Accounts.AccountRepository.list()");
     expect(ret).toContain("rows = Enum.filter(all, fn a -> a.owner == owner end)");
     expect(ret).not.toContain("from(");
@@ -218,8 +218,8 @@ system L {
     const f = await generateSystemFiles(withPlurals(esCamel));
     const ctl = get(f, "/account_controller.ex");
     // wireShape-driven serialize: camelCase JSON key, snake struct-field read.
-    expect(ctl).toContain('"currentBalance" => record.current_balance');
-    expect(ctl).toContain('"owner" => record.owner');
+    expect(ctl).toContain('"currentBalance" => account.current_balance');
+    expect(ctl).toContain('"owner" => account.owner');
     // NOT the old raw dump.
     expect(ctl).not.toContain("|> Map.from_struct()");
   });

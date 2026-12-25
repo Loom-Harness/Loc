@@ -53,7 +53,7 @@ import {
   fingerprintDiff,
   onNode,
   schemaFingerprint,
-  withoutNodeOnlyDelivery,
+  withoutNodeOnlyParts,
 } from "./shared-schema.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
 import { httpRequest, PROBE_RETURN_ENV, probeCodeFlow } from "../support/oidc-code-flow.mjs";
@@ -376,7 +376,7 @@ async function sharedSchemaMigrate(nodeGenDir, deplDir, pgUrl, menv) {
   const ectoDatabaseUrl = ectoUrl.toString().replace(/^postgresql:/, "ecto:");
   execFileSync("mix", ["ecto.migrate"], { cwd: deplDir, stdio: "pipe", env: menv({ DATABASE_URL: ectoDatabaseUrl }) });
   const ecto = await schemaFingerprint(ectoUrl.toString());
-  const diff = fingerprintDiff(withoutNodeOnlyDelivery(await schemaFingerprint(pgUrl), ecto), ecto);
+  const diff = fingerprintDiff(withoutNodeOnlyParts(await schemaFingerprint(pgUrl), ecto), ecto);
   if (diff.length > 0) {
     throw new Error(`shared-schema: the elixir migrations create a different schema than the shared one (- shared, + ecto):\n${diff.join("\n")}`);
   }

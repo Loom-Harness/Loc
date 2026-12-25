@@ -110,14 +110,14 @@ ${ifMatchMembers}
     public async Task InvokeAsync(HttpContext ctx, ILogger<RequestContextMiddleware> log)
     {
         var correlationId =
-            ctx.Request.Headers.TryGetValue("X-Correlation-Id", out var cid) && !string.IsNullOrEmpty(cid)
-                ? cid.ToString()
-                : ctx.Request.Headers.TryGetValue("X-Request-Id", out var rid) && !string.IsNullOrEmpty(rid)
-                    ? rid.ToString()
+            ctx.Request.Headers.TryGetValue("X-Correlation-Id", out var correlationHeader) && !string.IsNullOrEmpty(correlationHeader)
+                ? correlationHeader.ToString()
+                : ctx.Request.Headers.TryGetValue("X-Request-Id", out var requestIdHeader) && !string.IsNullOrEmpty(requestIdHeader)
+                    ? requestIdHeader.ToString()
                     : Guid.NewGuid().ToString();
         var locale =
-            ctx.Request.Headers.TryGetValue("Accept-Language", out var al) && !string.IsNullOrEmpty(al)
-                ? al.ToString()
+            ctx.Request.Headers.TryGetValue("Accept-Language", out var acceptLanguage) && !string.IsNullOrEmpty(acceptLanguage)
+                ? acceptLanguage.ToString()
                 : "en";
         // Echo the correlation id back to the caller.  Set before _next so
         // it lands before the response headers are sent.

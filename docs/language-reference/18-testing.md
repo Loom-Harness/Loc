@@ -855,8 +855,8 @@ assert rejected.value.kind == "precondition", str(rejected.value)
 ```
 == java
 ```java
-DomainException __thrown1 = assertThrows(DomainException.class, () -> wo.complete());
-assertEquals(DomainException.Kind.PRECONDITION, __thrown1.getKind(), __thrown1.getMessage());
+DomainException thrown = assertThrows(DomainException.class, () -> wo.complete());
+assertEquals(DomainException.Kind.PRECONDITION, thrown.getKind(), thrown.getMessage());
 ```
 == dotnet
 ```csharp

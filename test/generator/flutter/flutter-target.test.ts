@@ -104,7 +104,7 @@ describe("flutterTarget — api seam", () => {
       { aggregateName: "Customer", operation: "byId", args: [{} as never], kind: "aggregate" },
       () => "id",
     );
-    expect(use.varName).toBe("customerById");
+    expect(use.varName).toBe("__customer__0");
     expect(use.importFrom).toBe("../providers/customer");
     expect(use.argsRendered).toEqual(["id"]);
   });

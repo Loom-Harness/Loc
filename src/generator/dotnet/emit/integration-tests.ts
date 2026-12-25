@@ -106,7 +106,10 @@ function findCallOf(
     return { call: `await ${repo}.GetByIdAsync(${args})`, nullable: true };
   }
   if (op === "select-many") {
-    return { call: `(await ${repo}.All(1, 1000, "id", "asc")).Items`, nullable: false };
+    return {
+      call: `(await ${repo}.${csFindMethodName("all")}(1, 1000, "id", "asc")).Items`,
+      nullable: false,
+    };
   }
   const nullable = custom?.returnType.kind === "optional" || custom?.returnType.kind === "union";
   return { call: `await ${repo}.${csFindMethodName(e.member)}(${args})`, nullable };

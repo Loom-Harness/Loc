@@ -94,7 +94,7 @@ const ARITHMETIC: { platform: string; projected: RegExp }[] = [
   },
   { platform: "elixir", projected: /total: record\.total \+ 1/ },
   { platform: "node", projected: /total: row\.total \+ 1,/ },
-  { platform: "python", projected: /"total": r\.total \+ 1,/ },
+  { platform: "python", projected: /"total": row\.total \+ 1,/ },
 ];
 
 describe("query-time projection `from <Projection>` — arithmetic on a row field", () => {

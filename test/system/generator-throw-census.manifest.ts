@@ -837,6 +837,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Every ExprIR kind outside literal/ref/member/paren/binary is refused by name in the toast-subset gate.",
   },
 
+  "src/generator/elixir/render-expr.ts#readContextOf": {
+    invariant:
+      "A `repo-read` call is lowered only for a domain-service body (`matchRepoRead` runs only where the lowering environment carries the service's repositories), and renderOperation, the one renderer of those bodies, sets `boundedContext`. (src/ir/lower/lower-domain-service.ts, src/generator/elixir/domain-service-emit.ts#renderOperation)",
+  },
   "src/generator/elixir/render-expr.ts#renderCall": {
     guardedBy: [
       "loom.resource-verb-invalid",
@@ -1336,6 +1340,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "The Java orchestrator writes every unit before it finalizes the project and never after; a later write is an orchestration bug no .ddd input moves. (src/generator/java/java-output.ts:55)",
   },
+  "src/generator/java/java-output.ts#spellingOf": {
+    invariant:
+      "An emitter defect, not an input: the source map asks only for units the same emission finalized.",
+  },
   "src/generator/java/layout.ts#ctxOf": {
     invariant:
       "Every per-declaration category is placed by our own emitter with the declaring aggregate's name, or while a hosted context is being emitted; no user input controls either. (src/generator/java/index.ts emitProjectFromContexts)",
@@ -1359,6 +1367,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "loom.resource-verb-invalid",
     ],
     note: "loom.projection-fold-impure now looks inside the VALUES of the pure fold kinds, so a resource op in a fold assignment is refused. Every other resource-op sits on a site RESOURCE_OP_SITES (src/ir/validate/checks/resource-op-positions.ts) declares legal — each proven to render with resourceClasses on all five backends (the dispatcher's event-starter / reactor bodies included) by test/system/resource-op-positions.test.ts — or is refused there (fail-closed); a raw verb on an in-system-bound api resource is loom.resource-verb-invalid#api-bound.",
+  },
+  "src/generator/java/render-expr.ts#renderCall$2": {
+    invariant:
+      "Lowering sets a call's `repoRead` only inside a domain-service operation, and that emitter always passes `queryMethod`. (src/generator/java/emit/domain-service.ts)",
   },
   "src/generator/java/render-expr.ts#renderMoneyBinary": {
     guardedBy: ["loom.operator-non-bool-operands"],
@@ -1460,6 +1472,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "The orchestrator seals every merged module before writing; a leftover part is an emitter-side ordering bug, not reachable from valid IR.",
   },
+  "src/generator/python/py-output.ts#spellingOf": {
+    invariant:
+      "The generator asks only for a module it has just set: the fragment recorder runs after the seal over the modules it placed, and the dispatch and workflow recorders sit inside the branch that sets their file. (src/generator/python/index.ts)",
+  },
   "src/generator/python/query-projections-builder.ts#keyCol": {
     guardedBy: [
       "loom.projection-groupby-key-not-columnar",
@@ -1472,6 +1488,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "The only transform is startOfDay → 'datetime.startOfDay', which SQLALCHEMY_INTRINSIC_SQL defines. (src/ir/util/projection-aggregate.ts:126-137; src/generator/python/find-predicate.ts:121)",
   },
 
+  "src/generator/python/render-expr.ts#renderCall": {
+    invariant:
+      "A `repo-read` call is lowered only for a domain-service body (`matchRepoRead` runs only where the lowering environment carries the service's repositories), and the one renderer of those bodies sets `queryMethod`. (src/ir/lower/lower-domain-service.ts, src/generator/python/emit/domain-service.ts)",
+  },
   "src/generator/python/workflow-eventsourced-emit.ts#corrIdClass": {
     invariant:
       "esWorkflowFoldBlock is only emitted when wf.correlationField is set, and that field is always the unique id-typed state field (unlike Java, verified with g5-es-wf-nocorr-python.ddd which generates cleanly). (src/generator/python/dispatch-builder.ts:271-275; src/ir/lower/lower-workflow.ts:151-152)",

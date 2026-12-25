@@ -11,13 +11,13 @@ namespace Api.Customers.Domain.Criteria;
 
 public sealed class CustomersByEmailCriterion : Criterion<Customer>
 {
-    private readonly string email;
+    private readonly string _email;
     public CustomersByEmailCriterion(string email)
     {
-        this.email = email;
+        _email = email;
     }
 
-    public override bool IsSatisfiedBy(Customer candidate) => candidate.Email == email;
+    public override bool IsSatisfiedBy(Customer candidate) => candidate.Email == _email;
 
-    public Expression<Func<Customer, bool>> ToExpression() => candidate => candidate.Email == email;
+    public Expression<Func<Customer, bool>> ToExpression() => candidate => candidate.Email == _email;
 }

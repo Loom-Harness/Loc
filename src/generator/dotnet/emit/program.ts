@@ -403,7 +403,7 @@ ${schemaOverrides.map((o) => `        ["${o.clrFullName}"] = "${o.schemaId}",\n`
   // untenanted wire keeps the broadcast `Subscribe()`.
   const realtimeTenantClaim = options?.realtimeTenantClaim ?? "";
   const realtimeSubscribe = realtimeRoomScoped
-    ? `var tenant = ${ns}.${ROLE_ROOT.Domain}.Common.RequestContext.Current?.CurrentUser is { } __rtUser ? __rtUser.${realtimeTenantClaim}.ToString() : null;
+    ? `var tenant = ${ns}.${ROLE_ROOT.Domain}.Common.RequestContext.Current?.CurrentUser is { } __viewer ? __viewer.${realtimeTenantClaim}.ToString() : null;
     var (id, reader) = hub.Subscribe(tenant);`
     : "var (id, reader) = hub.Subscribe();";
   // The SSE endpoint — one long-lived text/event-stream per browser connection,
@@ -1701,11 +1701,7 @@ export function renderCsproj(
     <!-- Roslyn analyzer level: latest-recommended brings in ~200 high-signal CA-prefixed rules
          on top of the compiler warnings the existing CI /warnaserror gates. -->
     <AnalysisLevel>latest-recommended</AnalysisLevel>
-    <!-- CA1707: \`_Create\` factory uses an underscore prefix intentionally
-         to signal "internal builder, not public API" — a long-standing DDD
-         convention this generator follows uniformly.  Renaming would force
-         every emitted aggregate / part to invent a new public name and
-         break the established pattern.
+    <!-- CA1707: a name the model spells with an underscore keeps it.
          CA1848 + CA1873: LoggerMessage source-generator delegates +
          IsEnabled gate are high-perf optimizations for hot-path logging.
          For the request-tier / domain-narrative logging this generator

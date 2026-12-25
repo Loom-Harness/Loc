@@ -222,8 +222,8 @@ describe("F-023: an operation and a workflow that share a name", () => {
     const ngPage = files.get("weba/src/app/pages/sched.component.ts");
     expect(ngPage).toBeDefined();
     expect(ngPage).toContain("  readonly dispatchRunForm = new FormGroup({");
-    expect(ngPage).toContain("  readonly dispatchRunRun = useDispatchRunWorkflow();");
-    expect(ngPage).toContain("  async onRunDispatchRun(): Promise<void> {");
+    expect(ngPage).toContain("  readonly dispatchRun = useDispatchRunWorkflow();");
+    expect(ngPage).toContain("  async submitDispatchRun(): Promise<void> {");
     expect(ngPage).not.toContain("WorkflowDispatchRun");
   });
 
