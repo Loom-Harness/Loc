@@ -32,10 +32,15 @@
 // (override-by-name), and `unfold` ejects them as editable source.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { SHARE_GRANTEE_KIND } from "../../../util/builtin-type-names.js";
+import {
+  SHARE_GRANTEE_KIND,
+  SHAREABLE_CAPABILITY,
+  shareAggregateName,
+} from "../../../util/builtin-type-names.js";
 import type { AggregateMember, ContextMember, Expression, TypeRef } from "../../api/index.js";
 import {
   aggregate,
+  applyCapability,
   assignStmt,
   binaryExpr,
   boolLit,
@@ -67,7 +72,7 @@ import {
 /** The names of X's share members, each prefixed with X. */
 function shareNames(aggName: string) {
   return {
-    share: `${aggName}Share`,
+    share: shareAggregateName(aggName),
     shared: `${aggName}Shared`,
     unshared: `${aggName}Unshared`,
     granteeIsMe: `${aggName}GranteeIsMe`,
@@ -328,14 +333,13 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
   ];
 }
 
-/** `aggregate X has sharing`: emits X's share surface beside X.  A marker:
- *  X is tagged `shareable`, the tag that `allow share on X`, the share gates and
- *  the target-capability rows key on.  Without a tenancy there is no
+/** `aggregate X has sharing`: writes `is shareable` on X, the capability that
+ *  `allow share on X`, the share gates and the target-capability rows key on, and
+ *  emits X's share surface beside X.  Without a tenancy there is no
  *  grantee tenant, so it is refused (`loom.shareable-no-tenancy`). */
 export default defineMacro({
   name: "sharing",
   target: "aggregate",
-  marker: "shareable",
   params: {
     /** The partnership aggregate (`partnership using P` in the tenancy
      *  block): a tenant grantee must be a partner of the sharer's tenant, and a tenant
@@ -361,11 +365,12 @@ export default defineMacro({
       );
       return [];
     }
-    return shareableMembers(agg.name, {
+    const surface = shareableMembers(agg.name, {
       registry,
       userIdType: ctx.facts?.userIdType,
       partners,
       membership: ctx.facts?.membership,
-    }).map((m) => ctx.sibling!(m));
+    });
+    return [applyCapability(SHAREABLE_CAPABILITY), ...surface.map((m) => ctx.sibling!(m))];
   },
 });
