@@ -303,14 +303,6 @@ export function honoWorkflowStmtTarget(
       presentKey(call, h.gate),
     );
   };
-  // A block's dirty bindings save at the block's end.
-  const blockSaves = (
-    pad: string,
-    saves: readonly { name: string; repoName: string; aggName: string }[],
-  ): string[] =>
-    saves.map(
-      (sv) => `${pad}await ${handleOf(sv.repoName)}.save(${DOMAIN_NAMES.ts.binding(sv.name)});`,
-    );
   const gatesAtLoad = (
     hoisted: readonly HoistedGate[],
     after: boolean,
@@ -350,7 +342,8 @@ export function honoWorkflowStmtTarget(
       statements.flatMap((st) => gatesAtLoad(gates.beforeLoad(st), false, indent)),
     indentUnit: "  ",
     ...(sends ? honoSendLeaf(sends, renderArg) : {}),
-    saveBefore: (entries, indent) => blockSaves(indent, entries),
+    // A workflow body changes no row; a handler's saves are its announcer's.
+    saveBefore: () => [],
     precondition: (st, indent) => (acts?.runsInAct(st) ? [] : preconditionLines(st, indent)),
     requires: (st, indent) => (acts?.runsInAct(st) ? [] : requiresLines(st, indent)),
     emit: (st, indent) => {
@@ -450,14 +443,10 @@ export function honoWorkflowStmtTarget(
     },
     forEach: (st, indent, bodyLines) => {
       // `for o in xs { … }` → a JS `for…of`; the spine renders the body at
-      // +2 indent (`indentUnit`); each iteration's dirty bindings save
-      // INSIDE the loop (aggregate events drain through the same save).
-      const inner = `${indent}  `;
-      const saveLines = blockSaves(inner, st.savesPerIteration);
+      // +2 indent (`indentUnit`).
       return [
         `${indent}for (const ${DOMAIN_NAMES.ts.binding(st.var)} of ${renderArg(st.iterable)}) {`,
         ...bodyLines,
-        ...saveLines,
         `${indent}}`,
       ];
     },
@@ -465,7 +454,7 @@ export function honoWorkflowStmtTarget(
       // `if let o = Repo.find(<Criterion>) { … } else { … }` → run the shared
       // `findAllBy<Criterion>` retrieval with `limit: 1`, take the first row (or
       // `null`), and branch.  The `!== null` narrows `o` to non-null in the
-      // then-branch; each branch's dirty bindings save INSIDE that branch.  A
+      // then-branch.  A
       // declared optional find (`findMethod`) already answers `Agg | null`, so
       // it is awaited directly.
       // `findById` answers `Agg | null` under that name; a `bound` source
@@ -481,21 +470,21 @@ export function honoWorkflowStmtTarget(
             : st.op === "load-optional"
               ? `await ${repoVar}.findById(${args.join(", ")})`
               : firstRowOf(ctx, handleOf(st.repoName), st.retrievalName, args);
-      const thenSaves = [...blockSaves(inner, st.savesInThen), ...carry(st.thenBody, inner)];
-      const elseSaves = [...blockSaves(inner, st.savesInElse), ...carry(st.elseBody, inner)];
+      const thenCarry = carry(st.thenBody, inner);
+      const elseCarry = carry(st.elseBody, inner);
       // A by-id source runs its read gates before the read (`gates`).
       const readGateLines = gates
         .beforeRead(st)
         .map((g) => gateLine(g, indent, "this", undefined, undefined, true));
       // A guard — nothing on a hit, the 404 on a miss — reads as one negated
       // branch; the binding stays narrowed to non-null after it.
-      if (thenLines.length === 0 && thenSaves.length === 0 && elseLines.length > 0) {
+      if (thenLines.length === 0 && thenCarry.length === 0 && elseLines.length > 0) {
         return [
           ...readGateLines,
           `${indent}const ${DOMAIN_NAMES.ts.binding(st.var)} = ${lookup};`,
           `${indent}if (${DOMAIN_NAMES.ts.binding(st.var)} === null) {`,
           ...elseLines,
-          ...elseSaves,
+          ...elseCarry,
           `${indent}}`,
         ];
       }
@@ -504,19 +493,18 @@ export function honoWorkflowStmtTarget(
         `${indent}const ${DOMAIN_NAMES.ts.binding(st.var)} = ${lookup};`,
         `${indent}if (${DOMAIN_NAMES.ts.binding(st.var)} !== null) {`,
         ...thenLines,
-        ...thenSaves,
+        ...thenCarry,
       ];
-      if (elseLines.length > 0 || elseSaves.length > 0) {
-        out.push(`${indent}} else {`, ...elseLines, ...elseSaves, `${indent}}`);
+      if (elseLines.length > 0 || elseCarry.length > 0) {
+        out.push(`${indent}} else {`, ...elseLines, ...elseCarry, `${indent}}`);
       } else {
         out.push(`${indent}}`);
       }
       return out;
     },
     withTenant: (st, indent, bodyLines) => {
-      // `with currentTenant = x { … }` → the body, and the saves it
-      // owes, run in a frame whose operating tenant is `x`.  The frame's
-      // principal is handed to the body as `currentUser`, so every filter,
+      // `with currentTenant = x { … }` → the body runs in a frame whose
+      // operating tenant is `x`.  The frame's principal is handed to the body as `currentUser`, so every filter,
       // stamp, gate and mask below reads `x`.
       const site = st.origin?.kind === "source" ? `${ctx.name}:${st.origin.span.start}` : ctx.name;
       return [
@@ -526,15 +514,13 @@ export function honoWorkflowStmtTarget(
           ? [`${indent}  ${ref(tsNamed(historyStoreModule(home.name), RECORD_OVERRIDE))}();`]
           : []),
         ...bodyLines,
-        ...blockSaves(`${indent}  `, st.savesInScope),
         // The entry's own reads run in the body's transaction.
         `${indent}}, ${handle});`,
       ];
     },
     withUser: (st, indent, bodyLines) => {
-      // `with currentUser = Janitor | cause { … }` → the body, and the saves it
-      // owes, run in a frame whose principal is the service principal or the
-      // event's cause; the frame's principal is handed to the body as
+      // `with currentUser = Janitor | cause { … }` → the body runs in a frame
+      // whose principal is the service principal or the event's cause; the frame's principal is handed to the body as
       // `currentUser`.
       const site = st.origin?.kind === "source" ? `${ctx.name}:${st.origin.span.start}` : ctx.name;
       const principal =
@@ -545,23 +531,15 @@ export function honoWorkflowStmtTarget(
         `${indent}await ${ref(tsNamed(authModule("middleware"), "runAsPrincipal"))}(${principal}, { site: ${JSON.stringify(site)} }, async (currentUser) => {`,
         `${indent}  void currentUser;`,
         ...bodyLines,
-        ...blockSaves(`${indent}  `, st.savesInScope),
         // The cause's lookups read through the body's own transaction.
         `${indent}}${st.principal.kind === "cause" ? `, ${handle}` : ""});`,
       ];
     },
     if: (st, indent, thenLines, elseLines) => {
-      // `if c { … } else { … }` → a JS `if`; each branch's dirty bindings save
-      // at that branch's end.
-      const inner = `${indent}  `;
-      const elseSaves = blockSaves(inner, st.savesInElse);
-      const out = [
-        `${indent}if (${renderArg(st.cond)}) {`,
-        ...thenLines,
-        ...blockSaves(inner, st.savesInThen),
-      ];
-      if (elseLines.length > 0 || elseSaves.length > 0) {
-        out.push(`${indent}} else {`, ...elseLines, ...elseSaves);
+      // `if c { … } else { … }` → a JS `if`.
+      const out = [`${indent}if (${renderArg(st.cond)}) {`, ...thenLines];
+      if (elseLines.length > 0) {
+        out.push(`${indent}} else {`, ...elseLines);
       }
       out.push(`${indent}}`);
       return out;
@@ -571,10 +549,8 @@ export function honoWorkflowStmtTarget(
       // loose test treats an absent (`undefined`) input like `null`.  A tagged
       // union: `switch (x.type) { case "<Tag>": { const b = x; … break; } … }`,
       // the `type` discriminator narrowing the subject in each case (a scalar
-      // variant binds its carrier's `value`).  Each branch saves what it
-      // dirtied at its own end, as an `if let` branch does.
+      // variant binds its carrier's `value`).
       const subject = renderArg(st.subject);
-      const savesAt = blockSaves;
       if (st.subjectShape === "absence") {
         const inner = `${indent}  `;
         const { present, absent } = presenceSides(st, armLines, elseLines);
@@ -585,7 +561,6 @@ export function honoWorkflowStmtTarget(
                   ? [`${inner}const ${DOMAIN_NAMES.ts.binding(side.binding)} = ${subject};`]
                   : []),
                 ...side.lines,
-                ...savesAt(inner, side.saves),
                 ...carry(side.body, inner),
               ]
             : [];
@@ -605,7 +580,6 @@ export function honoWorkflowStmtTarget(
             ? [`${inner}const ${arm.binding} = ${scalar ? `${subject}.value` : subject};`]
             : []),
           ...shift(armLines[i]!),
-          ...savesAt(inner, arm.savesInArm),
           ...carry(arm.body, inner),
           `${inner}break;`,
           `${indent}  }`,
@@ -615,7 +589,6 @@ export function honoWorkflowStmtTarget(
         out.push(
           `${indent}  default: {`,
           ...shift(elseLines),
-          ...savesAt(inner, st.savesInElse),
           ...carry(st.elseBody, inner),
           `${inner}break;`,
           `${indent}  }`,

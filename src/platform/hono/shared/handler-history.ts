@@ -125,47 +125,34 @@ export function handlerAnnouncer(
     wrap: (target) => ({
       ...target,
       saveBefore: (entries, indent) => entries.flatMap((e) => saveLines(e, plan.early(e), indent)),
-      // Each block's saves are rendered into its body, so the target finds none
-      // left to add.
+      // Each block's saves are rendered into its body.
       forEach: (st, indent, body) =>
-        target.forEach(
-          { ...st, savesPerIteration: [] },
-          indent,
-          saved(body, st.body, st.savesPerIteration, indent),
-        ),
+        target.forEach(st, indent, saved(body, st.body, st.savesPerIteration, indent)),
       if: (st, indent, then, other) =>
         target.if(
-          { ...st, savesInElse: [], savesInThen: [] },
+          st,
           indent,
           saved(then, st.thenBody, st.savesInThen, indent),
           saved(other, st.elseBody, st.savesInElse, indent),
         ),
       ifLet: (st, indent, then, other) =>
         target.ifLet(
-          { ...st, savesInElse: [], savesInThen: [] },
+          st,
           indent,
           saved(then, st.thenBody, st.savesInThen, indent),
           saved(other, st.elseBody, st.savesInElse, indent),
         ),
       variantMatch: (st, indent, arms, other) =>
         target.variantMatch(
-          { ...st, arms: st.arms.map((a) => ({ ...a, savesInArm: [] })), savesInElse: [] },
+          st,
           indent,
           st.arms.map((a, i) => saved(arms[i]!, a.body, a.savesInArm, indent)),
           saved(other, st.elseBody, st.savesInElse, indent),
         ),
       withTenant: (st, indent, body) =>
-        target.withTenant(
-          { ...st, savesInScope: [] },
-          indent,
-          saved(body, st.body, st.savesInScope, indent),
-        ),
+        target.withTenant(st, indent, saved(body, st.body, st.savesInScope, indent)),
       withUser: (st, indent, body) =>
-        target.withUser(
-          { ...st, savesInScope: [] },
-          indent,
-          saved(body, st.body, st.savesInScope, indent),
-        ),
+        target.withUser(st, indent, saved(body, st.body, st.savesInScope, indent)),
       observe: (op: ObservedOperation, indent, st) => {
         // The gated function announces the operation itself, once it is allowed.
         if (op.event !== "aggregateCreated") return [];
