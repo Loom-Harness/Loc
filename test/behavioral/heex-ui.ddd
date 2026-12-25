@@ -223,57 +223,11 @@ system HeexUiSystem {
   resource catalogState { for: Catalog, kind: state, use: primary }
   resource catalogLog { for: Catalog, kind: eventLog, use: primary }
 
-  ui Web has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
+  ui Web {
     // The `emit` is observable in the browser: the event reaches every
     // subscribed LiveView as this toast.
     on Catalog.Triaged(e) { toast("Claim triaged") }
-
-    // A hand-written detail page whose QueryView data lambda param is NOT
-    // `data`: the bump form's validate/submit clauses must read the assign
-    // the lambda param was bound to (`widget`), not a fixed `data` assign.
-    page LedgerBump(id: Ledger id) {
-      route: "/ledger-bumps/:id"
-      title: "Bump ledger"
-      body: QueryView {
-        of: CatalogApi.Ledger.byId(id),
-        single: true,
-        data: ledger => Stack {
-          Text { ledger.tally, testid: "ledger-tally" },
-          Action { ledger.bump }
-        }
-      }
-    }
-
-    page LockDesk(id: Lock id) {
-      route: "/lock-desk/:id"
-      title: "Lock desk"
-      body: QueryView {
-        of: CatalogApi.Lock.byId(id),
-        single: true,
-        data: lock => Stack {
-          Text { lock.label, testid: "lock-label" },
-          Action { lock.bump },
-          DestroyForm { of: Lock }
-        }
-      }
-    }
-
-    page WidgetBump(id: Widget id) {
-      route: "/widget-bumps/:id"
-      title: "Bump widget"
-      body: QueryView {
-        of: CatalogApi.Widget.byId(id),
-        single: true,
-        data: widget => Stack {
-          Text { widget.rank, testid: "bump-rank" },
-          Modal {
-            OperationForm { widget.bump },
-            trigger: Button { "Bump" },
-            title: "Bump"
-          }
-        }
-      }
-    }
+    page Home { route: "/" body: Heading { "Web", level: 1 } }
   }
 
   deployable phoenixApp {
@@ -282,7 +236,7 @@ system HeexUiSystem {
     contexts: [Catalog]
     dataSources: [catalogState, catalogLog]
     serves: CatalogApi
-    ui: Web { CatalogApi: phoenixApp }
+    ui: Web
     port: 4000
     auth: required
   }

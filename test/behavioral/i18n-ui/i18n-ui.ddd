@@ -53,7 +53,7 @@ system Ledgerfront {
     page Invoice {
       route: "/invoices/:id"
       body: QueryView {
-        of: BillingApi.Invoice.byId(id),
+        of: BillingApi.getInvoiceById(id: id),
         single: true,
         data: i => Stack {
           Text { i.label },
@@ -67,7 +67,7 @@ system Ledgerfront {
       route: "/invoices"
       state { q: string = "" }
       body: QueryView {
-        of: BillingApi.Invoice.all,
+        of: BillingApi.listInvoices(),
         data: rows => Table(Column("Label", o => o.label), rows: rows, filter: q)
       }
     }
@@ -75,7 +75,7 @@ system Ledgerfront {
 
   deployable web {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     ui: WebApp { BillingApi: api }
     port: 3001

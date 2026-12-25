@@ -703,10 +703,11 @@ LOOM_REACT_BUILD=1 npx vitest run test/e2e/generated-react-build.test.ts
 
 ### Side-by-side visual check
 
-The playground ships three storybook examples (`storybook-mantine.ddd`,
-`storybook-shadcn.ddd`, `storybook-components.ddd`).  Generate yours
-against the storybook examples and visually compare against Mantine
-and shadcn output for the same DDL.
+The playground ships a component storybook per React pack
+(`storybook-components.ddd` in shadcn, `storybook-<pack>.ddd` in the others) and
+`storybook-shadcn.ddd` for the pages built from an api.  Generate yours against
+`storybook-components.ddd` and compare it with the shadcn output for the same
+source.
 
 ## 8a. The spacing and chrome contract
 

@@ -43,65 +43,28 @@ system VanillaI18nIcu {
   ui OrdersAdmin {
     page Orders {
       route: "/orders"
-      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
+      state { code: string = "A-1", total: decimal = 0 }
       body: Stack {
         // Tier 1 — a plain literal.  gettext alone resolves this one; it must
         // keep working in an app that ALSO carries ICU messages.
         Heading { "Orders" },
-        QueryView {
-          of:      Order.all(pageNum, 20, sortKey, sortDir),
-          paged: true,
-          loading: Loader {},
-          error:   Alert { "Couldn't load orders" },
-          empty:   Empty { "No orders yet." },
-          data:    rows => Paper {
-            Table {
-              rows: rows.items,
-              page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
-              Column { "Code",  o => Text { o.code }, sortable: true, field: "code" },
-              Column { "Total", o => Money { o.total }, sortable: true, field: "total" }
-            }
-          }
-        }
-      }
-    }
-    page OrderDetail(id: Order id) {
-      route: "/orders/:id"
-      body: Stack {
-        Heading { "Order" },
-        QueryView {
-          of:      Order.byId(id),
-          single:  true,
-          loading: Loader {},
-          empty:   Empty { "Not found" },
-          data:    order => Paper {
-            Stack {
-              // Tier 2a — a plain ICU hole in TEXT position.
-              Text { `Order {order.code}` },
-              // Tier 2b — an ICU number SKELETON.  `ex_cldr_messages` cannot
-              // parse it, so this line is what proves the generated fallback
-              // compiles and is reached rather than crashing the render.
-              Text { `Billed {order.total, number, ::currency/USD} in total` },
-              // Tier 2c — a hole in ATTRIBUTE position.  A command `Button`'s
-              // `label:` is its accessible name, which HEEx emits as a `{…}`
-              // expression attribute rather than `<%= … %>` — a different
-              // escape path through `elixirI18nString`, and the reason it
-              // escapes `{`/`}` at all.
-              Button { "↻", label: `Refresh order {order.code}` },
-              // Tier 2d — the same attribute-position hole on a primitive that
-              // ALSO carries a contract-default `aria-label`.  `Toolbar` was the
-              // one user-visible slot interpolation never reached: with no
-              // `labelAsAriaLabel` the author's `label:` fell through to a bogus
-              // `label=` attribute (raw `<>` concat, untranslated) while the
-              // hardcoded "Actions" stayed the accessible name.  Compiling it
-              // proves the authored name wins WITHOUT emitting two `aria-label`
-              // attributes — which is a HEEx compile error, not a style nit.
-              Toolbar { label: `Actions for {order.code}`, Text { "…" } },
-              // …and the same hole in a named TEXT slot, for contrast.
-              Divider { label: `Details for {order.code}` }
-            }
-          }
-        }
+        Field { "Code", bind: code },
+        // Tier 2a — a plain ICU hole in TEXT position.
+        Text { `Order {code}` },
+        // Tier 2b — an ICU number SKELETON.  `ex_cldr_messages` cannot parse it,
+        // so this line is what proves the generated fallback compiles and is
+        // reached rather than crashing the render.
+        Text { `Billed {total, number, ::currency/USD} in total` },
+        // Tier 2c — a hole in ATTRIBUTE position: a command `Button`'s `label:` is
+        // its accessible name, a `{…}` expression attribute rather than
+        // `<%= … %>`, with its own escaping of `{` / `}`.
+        Button { "↻", label: `Refresh order {code}` },
+        // Tier 2d — the same hole on a primitive that carries a contract-default
+        // `aria-label`: the authored name wins without emitting two of them,
+        // which is a HEEx compile error.
+        Toolbar { label: `Actions for {code}`, Text { "…" } },
+        // …and the same hole in a named TEXT slot, for contrast.
+        Divider { label: `Details for {code}` }
       }
     }
   }

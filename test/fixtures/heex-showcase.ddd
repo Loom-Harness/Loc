@@ -96,7 +96,7 @@ system HeexShowcase {
   resource shopState { for: Shop, kind: state, use: primary }
   resource shopBlobs { for: Shop, kind: objectStore, use: blobs }
 
-  ui Web has scaffold(subdomains: [Shop], api: [ShopApi]) {
+  ui Web {
     store Basket {
       state {
         lines: string[]
@@ -112,7 +112,7 @@ system HeexShowcase {
       }
     }
 
-    // A stateful component whose own body holds a form, a query and an upload.
+    // A stateful component whose own body holds an upload.
     // Its state and bindings are hoisted into every host LiveView.
     component OrderDesk(label: string) {
       state { receipt: File }
@@ -121,13 +121,7 @@ system HeexShowcase {
         Heading { label, level: 3 },
         Text { Basket.count },
         Button { "Add", onClick: addOne },
-        CreateForm { of: Customer },
         FileUpload { "Receipt", bind: receipt },
-        QueryView {
-          of: ShopApi.Customer.all,
-          paged: true,
-          data: rows => Table { rows: rows.items, Column { "Name", o => Text { o.name } } }
-        },
         Slot { }
       }
     }
@@ -158,8 +152,8 @@ system HeexShowcase {
       }
     }
 
-    page Board(id: Customer id) {
-      route: "/board/:id"
+    page Board {
+      route: "/board"
       title: "Board"
       state {
         q: string = ""
@@ -172,12 +166,6 @@ system HeexShowcase {
         attachment: File
         result: string = ""
       }
-      action reserveNow() {
-        match await ShopApi.Customer.reserve() {
-          Customer c => { result := c.name }
-          else    => { result := "unavailable" }
-        }
-      }
       action discard() { Basket.clear() }
       action toggle() { editing := !editing }
       body: Container {
@@ -185,7 +173,6 @@ system HeexShowcase {
         Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Board" } },
         Toolbar {
           Heading { "Board", level: 2 },
-          Button { "Reserve", onClick: reserveNow },
           Button { "Clear basket", onClick: discard },
           Button { "Clear basket directly", onClick: Basket.clear },
           Button {
@@ -247,27 +234,6 @@ system HeexShowcase {
             Icon { name: "arrow-right" }
           }
         },
-        Chart { kind: "bar", of: ShopApi.OrdersByStage, x: r => r.stage, y: r => r.n },
-        QueryView {
-          of: ShopApi.Order.all,
-          loading: Skeleton { count: 3 },
-          error: Alert { "Could not load orders" },
-          empty: Empty { "No orders." },
-          data: rows => Stack {
-            Table {
-              rows: rows,
-              serverPaged: false,
-              filter: q,
-              Column { "Code", o => IdLink { o.id, of: Order } },
-              Column { "Stage", o => EnumBadge { o.stage } },
-              Column { "Placed", o => DateDisplay { o.placedAt } }
-            },
-            For { each: rows, o => OrderPanel(order: o) }
-          }
-        },
-        OperationForm { of: Customer, op: rename },
-        WorkflowForm { runs: PlaceOrder },
-        DestroyForm { of: Customer },
         Modal { Text { "Editing" }, open: editing, title: "Editing" }
       }
     }
@@ -279,7 +245,7 @@ system HeexShowcase {
     contexts: [Shop]
     dataSources: [shopState, shopBlobs]
     serves: ShopApi
-    ui: Web { ShopApi: shopApp }
+    ui: Web
     port: 4000
   }
 }

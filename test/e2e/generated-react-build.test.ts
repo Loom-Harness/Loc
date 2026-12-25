@@ -12,6 +12,8 @@ import {
   reactBuildPacks as PACKS,
   type ReactPackSpec as PackSpec,
   reactPackId as packId,
+  REFUSED_CELL,
+  rendersOn,
 } from "./react-build-cases.js";
 import { installGeneratedProjectAsync } from "./support/npm-install.js";
 import { limiter, PARALLELISM, sh } from "./support/parallel.js";
@@ -25,7 +27,9 @@ import { limiter, PARALLELISM, sh } from "./support/parallel.js";
 // the kind of thing that's invisible to the IR-level tests but
 // blows up at user time.
 //
-// Matrix: 18 single-file examples × 8 packs.  Non-default-pack variants
+// Matrix: every single-file example × every pack.  An example whose pages call an
+// api builds on the live pack; its frozen-pack cells hold the refusal instead.
+// Non-default-pack variants
 // are produced by injecting `design: <pack>` into the deployable at
 // test-run time, so the canonical example sources stay pack-neutral.
 // Multi-file examples (those with `import "./…"`, e.g. erp/main.ddd,
@@ -177,8 +181,9 @@ describe.skipIf(!ENABLED)(
   () => {
     it.concurrent.each(cases.map((c) => ({ ...c, packLabel: packId(c.pack) })))(
       "$ddd × $packLabel → $reactDir type-checks and bundles",
-      ({ ddd, reactDir, extraReactDirs, pack }) =>
+      ({ pack, ...example }) =>
         limit(async () => {
+          const { ddd, reactDir, extraReactDirs } = example;
           const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-react-tsc-"));
           try {
             // Always materialise a mutated copy with `design: <pack>` set
@@ -190,6 +195,15 @@ describe.skipIf(!ENABLED)(
             const mutated = forReferencePair(injectDesign(original, packId(pack)));
             const dddPath = path.join(outDir, "_mutated.ddd");
             fs.writeFileSync(dddPath, mutated);
+            if (!rendersOn(example, pack)) {
+              await expect(
+                sh(`node ${cli} generate system ${dddPath} -o ${outDir}`, {
+                  cwd: repoRoot,
+                  timeout: 300_000,
+                }),
+              ).rejects.toThrow(REFUSED_CELL);
+              return;
+            }
             await sh(
               `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,
               {
@@ -232,10 +246,10 @@ describe.skipIf(!ENABLED)(
             // Extra web deployables (e.g. a scaffold UI): install + `tsc --noEmit`
             // only — the tsc pass is what catches an off-wire field reference; a
             // second vite build would add cost without new coverage.  Built once,
-            // on the first pack cell, because injectDesign only rewrites the
+            // on the first pack that renders the example, because injectDesign only rewrites the
             // primary (console_web) design slot — every extra dir builds
             // identically under every pack, so ×N packs would be pure redundancy.
-            const isFirstPackCell = packId(pack) === packId(PACKS[0]);
+            const isFirstPackCell = pack === PACKS.find((p) => rendersOn(example, p));
             if (isFirstPackCell) {
               for (const extra of extraReactDirs ?? []) {
                 const extraDir = path.join(outDir, extra);

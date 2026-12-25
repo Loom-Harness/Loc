@@ -9,6 +9,8 @@
 // `import "./…"` (erp/main.ddd, fulfillment-newest.ddd) can't be built
 // here — their parse/generate coverage lives in
 // test/system/playground-feature-examples.test.ts.
+import { PACK_FAMILY_FACTS } from "../../src/platform/target-facts.js";
+
 /** One row of the React build sweep. */
 export interface ReactBuildExample {
   readonly ddd: string;
@@ -18,7 +20,19 @@ export interface ReactBuildExample {
   /** Further React deployable dirs the same example emits, compiled once.
    *  Absent means the example emits only `reactDir`. */
   readonly extraReactDirs?: readonly string[];
+  /** No page calls an api, so the frozen packs render it too.  Any other
+   *  example builds on the live pack, and the sweep holds the refusal on the
+   *  frozen ones (`rendersOn`). */
+  readonly everyPack?: true;
 }
+
+/** Whether `example` generates under `pack`: a frozen pack renders no api call. */
+export function rendersOn(example: ReactBuildExample, pack: ReactPackSpec): boolean {
+  return example.everyPack === true || !PACK_FAMILY_FACTS[pack.family]!.frozen;
+}
+
+/** The code that refuses every other cell. */
+export const REFUSED_CELL = "loom.target-frozen-unsupported";
 
 export const reactBuildExamples: readonly ReactBuildExample[] = [
   { ddd: "examples/acme.ddd", reactDir: "web_app" },
@@ -35,7 +49,7 @@ export const reactBuildExamples: readonly ReactBuildExample[] = [
   // deployable per example (console_web, hand-written).  Building admin_web
   // locks in that the scaffold honours the API-read projection.  Compiled once
   // (on the first pack cell) since injectDesign only rewrites console_web's
-  // slot — admin_web builds identically under every pack.
+  // slot — admin_web builds identically under every pack that renders it.
   //
   // `ops_web` is the THIRD frontend deployable (the `ui: Ops` sugar binding
   // over the Hono api).  It was outside the gate entirely until the coverage
@@ -57,12 +71,12 @@ export const reactBuildExamples: readonly ReactBuildExample[] = [
   // scaffolded pages must be skipped (see scaffoldAggregate.macro.ts);
   // this case guards that the React TSX still type-checks.
   { ddd: "web/src/examples/inheritance-system.ddd", reactDir: "web_app" },
-  { ddd: "web/src/examples/storybook-mantine.ddd", reactDir: "web_app" },
+  { ddd: "web/src/examples/storybook-mantine.ddd", reactDir: "web_app", everyPack: true },
   { ddd: "web/src/examples/storybook-shadcn.ddd", reactDir: "web_app" },
-  { ddd: "web/src/examples/storybook-components.ddd", reactDir: "web_app" },
-  { ddd: "web/src/examples/loom-landing.ddd", reactDir: "web_app" },
+  { ddd: "web/src/examples/storybook-components.ddd", reactDir: "web_app", everyPack: true },
+  { ddd: "web/src/examples/loom-landing.ddd", reactDir: "web_app", everyPack: true },
   { ddd: "web/src/examples/action-showcase.ddd", reactDir: "web_app" },
-  { ddd: "web/src/examples/store-showcase.ddd", reactDir: "web_app" },
+  { ddd: "web/src/examples/store-showcase.ddd", reactDir: "web_app", everyPack: true },
   // Dashboard KPIs read from a SINGLETON query-time `projection` (M-T1.3):
   // aggregation happens in SQL, the page binds one object (not a list), and a
   // money tile goes through `Money` inside `Stat` — a `money` is a decimal.js

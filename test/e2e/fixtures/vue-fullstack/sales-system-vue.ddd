@@ -148,8 +148,9 @@ system SalesSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp {
     framework: vue
+    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
   }
 
   storage primary { type: postgres }
@@ -169,7 +170,7 @@ system SalesSystem {
     platform: web
     design: vuetify
     targets: api
-    ui: WebApp { SalesApi: api }
+    ui: WebApp
     port: 3001
   }
 

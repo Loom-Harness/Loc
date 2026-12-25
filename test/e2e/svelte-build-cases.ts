@@ -15,34 +15,9 @@ export const svelteBuildExamples = [
   // against real SvelteKit/svelte-check.  Svelte sibling of the React
   // store-showcase matrix case.
   "web/src/examples/svelte-store-showcase.ddd",
-  // File upload (M-T1.2 slice 4b): builds a `File` CreateForm field
-  // (`field-input-file`) + a standalone `FileUpload(bind:)`
+  // File upload: builds a standalone `FileUpload(bind:)`
   // (`primitive-file-upload`) against real SvelteKit/svelte-check.
   "web/src/examples/svelte-file-upload.ddd",
-  // DataGrid (M-T1.1 slice 10): the grid's markup lands in a HOISTED SIBLING
-  // component, not the page — with its own pack / `$lib/format` / `$lib/i18n`
-  // imports and the walker-built header+cell fragments.  No other case reaches
-  // that file, and an unimported name there is a runtime `ReferenceError` on
-  // Svelte rather than a build failure, so svelte-check over it is the gate.
-  "web/src/examples/svelte-data-grid.ddd",
-  // Optional fields (M-FT.22): a nullable scalar bound into a pack's typed
-  // input, an optional VALUE OBJECT read on the detail page and bound in an
-  // op-form group, and an optional `File`.  svelte-check is the only gate that
-  // sees any of it — a null dereference through an optional field compiles
-  // fine and fails at runtime everywhere else.
-  //
-  // It also carries the three shapes the 2026-09-10 e-shop audit measured red
-  // (P4/P5): an optional field INSIDE that value object (one level below where
-  // the `FormValues` null-strip used to stop), a `money` field on a form, and a
-  // PARAMETERLESS PAGED read whose page calls the hook with no argument.
-  "test/e2e/fixtures/svelte-build/optional-fields.ddd",
-  // Two operations on one aggregate that each take a param referencing the SAME
-  // other aggregate (M-T1.34 / #2864 T5).  Svelte hoists every form on a page
-  // into ONE `<script>`, so both op forms' `useAll<Target>()` picker
-  // declarations share a scope and used to redeclare each other — a hard parse
-  // error that fails svelte-check AND `vite build`.  No other case puts two
-  // picker-bearing forms on one page.
-  "test/e2e/fixtures/svelte-build/two-op-picker.ddd",
 ] as const;
 
 export const sveltePacks = ["shadcnSvelte@v1", "flowbite@v1"] as const;
