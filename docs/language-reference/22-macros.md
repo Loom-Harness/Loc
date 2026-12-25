@@ -52,7 +52,7 @@ Thirteen macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), regist
 | Macro | Target | Params | Emits |
 |---|---|---|---|
 | `crud` | `aggregate` | `updateOnly: bool = false` | `update(...)` + canonical `create(...)` + `destroy {}` |
-| `softDelete` | `aggregate` | — | `softDelete()` / `restore()` operations |
+| `softDelete` | `aggregate` | — | `softDelete()` / `restore()` operations, and `is softDeletable` when missing |
 | `softDelete` | `context` | — | `is softDeletable` + `has softDelete` on every child aggregate |
 | `dashboard` | `context` | — | one singleton query-time `projection` per aggregate (row count + a sum per numeric/money field, and a per-day series when a date field exists) |
 | `handlers` | `context` | — | the contract records (`command`/`query`/`response`) + a `commandHandler`/`queryHandler` per operation, create, find and get-by-id read, a `can<Op><Agg>` permission query per operation whose gates read no parameter, and an unrouted `List<Aggs>` paged handler per single-table relational aggregate |
@@ -159,19 +159,19 @@ const UpdateProductRequest = z.object({
 
 ## `softDelete` / `softDeletable`
 
-Soft delete is split deliberately: the **state + read filter** ship as the built-in `capability softDeletable` (`isDeleted: bool`, `deletedAt: datetime?`, and `filter !this.isDeleted`); the `softDelete` **macro** adds only the two **operations**. A capability is a pure mixin, so compose them — `is softDeletable, has softDelete`.
+Soft delete is split deliberately: the **state + read filter** ship as the built-in `capability softDeletable` (`isDeleted: bool`, `deletedAt: datetime?`, and `filter !this.isDeleted`); the `softDelete` **macro** adds the two **operations**, and applies the capability when the aggregate, its context or its base does not have it. `is softDeletable has softDelete` writes the pair out and generates the same.
 
 ::: tabs macro
 == written
 ```ddd
 context Sales {
-  aggregate Order is softDeletable, optimisticallyConcurrent has softDelete { reference: string }
+  aggregate Order is optimisticallyConcurrent has softDelete { reference: string }
 }
 ```
 == expanded (unfolding `softDelete` only)
 ```ddd
 context Sales {
-  aggregate Order is softDeletable, optimisticallyConcurrent {   // the capability stays — unfold ejects one call
+  aggregate Order is optimisticallyConcurrent, softDeletable {   // the macro wrote the missing capability
     reference: string
 
     operation softDelete() {

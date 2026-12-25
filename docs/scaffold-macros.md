@@ -932,13 +932,14 @@ context Sales {
 Capability group: `"softDeletable"`.  The **state + filter** ship as
 the builtin `capability softDeletable` (`isDeleted` + `deletedAt?` +
 `filter !this.isDeleted`, co-located in `src/macros/prelude.ts`); the
-`softDelete` **macro** adds only the two **operations**.  A capability
-is a pure mixin, so compose them: `is softDeletable has softDelete`.
+`softDelete` **macro** adds the two **operations**, and applies the
+capability when the aggregate, its context or its base does not have it.
+`is softDeletable has softDelete` writes the pair out and generates the same.
 
 | Macro / capability | Target | What it adds |
 |---|---|---|
 | `softDeletable` (builtin **capability**) | aggregate | `isDeleted: bool`, `deletedAt: datetime?`, and the `!this.isDeleted` read filter. **No operations.** |
-| `softDelete` (**macro**) | aggregate | The `softDelete()` and `restore()` mutations. **No state/filter** — pair it with the capability. |
+| `softDelete` (**macro**) | aggregate | The `softDelete()` and `restore()` mutations, and `is softDeletable` when it is missing. |
 | `softDelete` (**macro**) | context | Applies `is softDeletable` to the context and `has softDelete` to every aggregate in it. |
 
 The filter is a *context-level* concern carried by the builtin
@@ -948,7 +949,7 @@ capability; the operations are *per-aggregate* (added by `softDelete`).
 
 ```ddd
 context Sales {
-  aggregate Order is softDeletable, optimisticallyConcurrent has softDelete { subject: string }
+  aggregate Order is optimisticallyConcurrent has softDelete { subject: string }
   aggregate Public is optimisticallyConcurrent { name: string }            // not soft-deletable
 }
 ```
@@ -989,7 +990,7 @@ parameter `crud` does — without it, `softDelete` cannot validate
 under `enforcement: denyByDefault`:
 
 ```ddd
-aggregate Order is softDeletable has softDelete(requires: RecordsManager) { … }
+aggregate Order has softDelete(requires: RecordsManager) { … }
 
 // or once for the whole context:
 context Sales has softDelete(requires: RecordsManager) { … }
