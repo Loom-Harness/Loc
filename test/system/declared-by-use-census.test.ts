@@ -19,10 +19,13 @@ const ROOT = path.resolve(__dirname, "../..");
 
 const DECLARED_BY_USE = [
   "src/generator/typescript/emit/aggregate.ts",
+  "src/generator/typescript/emit/channels.ts",
   "src/generator/typescript/emit/domain-service.ts",
   "src/generator/typescript/emit/events.ts",
   "src/generator/typescript/emit/schema.ts",
   "src/generator/typescript/emit/value-objects.ts",
+  "src/generator/typescript/extern-builder.ts",
+  "src/generator/typescript/gates-builder.ts",
   "src/platform/hono/shared/projection-builder.ts",
   "src/platform/hono/shared/projection-query-routes-builder.ts",
   "src/platform/hono/shared/routes-builder.ts",

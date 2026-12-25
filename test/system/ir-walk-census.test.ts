@@ -791,7 +791,6 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/_walker/js-target-helpers.ts#defaultInitForJs": TYPE_POSITION,
   "src/generator/_walker/model-text-sites.ts#fieldEntries": TYPE_PREDICATE,
   "src/generator/react/store-builder.ts#decodeFieldFromParam": TYPE_POSITION,
-  "src/generator/typescript/emit/channels.ts#visitType": TYPE_IMPORT_COLLECTOR,
   "src/generator/typescript/emit/mikroorm-entities.ts#columnsForType": TYPE_POSITION,
   "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName": TYPE_POSITION,
   "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName$2": TYPE_POSITION,

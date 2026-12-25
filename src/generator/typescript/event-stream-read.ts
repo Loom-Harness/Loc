@@ -32,7 +32,7 @@ import { ref } from "../_imports/symbol.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { barrel, eventStreamWireModule, NODE_MODULES } from "./layout.js";
-import { renderTsExpr } from "./render-expr.js";
+import { renderModuleExpr } from "./render-module-expr.js";
 import { canonicalIsoExpr, wireProjectionValue } from "./repository-wire-builder.js";
 import { TT } from "./ts-symbols.js";
 
@@ -98,7 +98,7 @@ export function renderEventStreamWire(
       const value = wireProjectionValue(`ev.${f.name}`, f.type, ctx, f.optional);
       const mask = masks.get(e.name)?.get(f.name);
       if (!mask) return `${f.name}: ${value}`;
-      const pred = renderTsExpr(mask, { thisName: "this", principalExpr: "currentUser" });
+      const pred = renderModuleExpr(mask, { thisName: "this", principalExpr: "currentUser" });
       return `${f.name}: currentUser !== null && (${pred}) ? ${value} : null`;
     });
     return [

@@ -114,6 +114,7 @@ const TS_SYM = {
   baseLogger: tsNamed(obsModule("log"), "baseLogger"),
   ChannelTransport: tsNamed(NODE_MODULES.channels, "ChannelTransport"),
   ChannelBinding: tsNamed(NODE_MODULES.channels, "ChannelBinding"),
+  DomainEvent: tsNamed(barrel("events"), "DomainEvent"),
   DomainEventDispatcher: tsNamed(barrel("events"), "DomainEventDispatcher"),
   workflowsRoutes: tsNamed(NODE_MODULES.workflows, "workflowsRoutes"),
   realtimeRoutes: tsNamed(NODE_MODULES.realtime, "realtimeRoutes"),

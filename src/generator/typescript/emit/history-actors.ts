@@ -32,7 +32,7 @@ import { jsGlobal, refType, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall } from "../../_obs/render-hono.js";
 import { historyActorStatements } from "../../_persistence/history-actor-sql.js";
 import { authModule, NODE_MODULES, obsModule } from "../layout.js";
-import { renderTsExpr } from "../render-expr.js";
+import { renderModuleExpr } from "../render-module-expr.js";
 import { TT } from "../ts-symbols.js";
 
 /** The per-project `platform/audit/actors.store.ts` module. */
@@ -46,7 +46,7 @@ export function renderHistoryActorsModule(
   const st = historyActorStatements(sys, hosts);
   const seenWhen = memberNameSeenWhen(hosts);
   const mask = seenWhen
-    ? renderTsExpr(seenWhen, { thisName: "this", principalExpr: "currentUser" })
+    ? renderModuleExpr(seenWhen, { thisName: "this", principalExpr: "currentUser" })
     : undefined;
   const J = JSON.stringify;
   const Db = refType(tsNamed(NODE_MODULES.store, "Db"));
