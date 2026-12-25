@@ -31,7 +31,7 @@ subdomain People {
   // `timestamped` / `attributed` co-locate the audit columns + stamps; `softDeletable` the
   // soft-delete columns + read filter; the `softDelete` macro adds the
   // softDelete()/restore() operations.
-  context People {
+  context People has handlers {
 
     enum EmployeeStatus { Active, OnLeave, Terminated }
 

@@ -337,6 +337,18 @@ node scripts/codemod-paged-table.mjs models/*.ddd
 
 It handles `.ddd`, `.ddd.txt`, the template literals of `.ts` / `.mjs` files that hold no `${…}`, and the fenced blocks of `.md` files. A table with `filter:` has no paged form and is reported, with exit code 2.
 
+### Writing the records of hosted contexts: `scripts/codemod-hosted-records.mjs`
+
+A context a deployable hosts declares a response record for every aggregate and part, or it is an error (`loom.hosted-context-without-records`). The codemod adds `has handlers` to such a context, or the records themselves:
+
+```bash
+npm run build
+node scripts/codemod-hosted-records.mjs models/*.ddd             # has handlers
+node scripts/codemod-hosted-records.mjs --records models/*.ddd   # the records by hand; generated output stays the same
+```
+
+A context that already uses a name `has handlers` would take gets the records in both modes. It handles the same files as the paging codemod above, one file at a time: in a project whose deployable sits in another file, use the editor's quick fix on the context.
+
 ---
 
 ## `.loomignore`
