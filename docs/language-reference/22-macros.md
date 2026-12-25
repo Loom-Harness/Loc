@@ -357,7 +357,6 @@ context Sales has handlers {
 ```
 == expanded
 ```ddd
-command CloseOrder { cmd: CloseOrder }
 commandHandler CloseOrder(request: CloseOrder): Order or Unsettled {
   let order = Order.get(request.cmd.id)
   let r = order.close()

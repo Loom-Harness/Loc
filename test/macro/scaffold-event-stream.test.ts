@@ -38,17 +38,15 @@ describe("handlers — the event-stream read", () => {
       .filter(isQueryHandler)
       .find((q) => q.name === "AccountEvents")!;
     const src = printStructural(h);
-    expect(src).toContain(
-      "query AccountEvents { id: Account id }  queryHandler AccountEvents(q: AccountEvents): AccountEvent paged",
-    );
-    expect(src).toContain("let events = Accounts.events(id)");
+    expect(src).toContain("queryHandler AccountEvents(query: AccountEvents): AccountEvent paged");
+    expect(src).toContain("let events = Accounts.events(query.id)");
     expect(src).toContain("return e");
   });
 
   it("is routed by routes at GET /<aggs>/{id}/events", async () => {
     const { model } = await parseString(withPlurals(SRC()), { validate: false });
     const api = [...AstUtils.streamAllContents(model)].find(isApi)!;
-    const r = api.routes.filter((x) => x.target?.handler === "AccountEvents");
+    const r = api.routes.filter((x) => x.sends.record === "AccountEvents");
     expect(r.map((x) => `${x.method} ${x.path}`)).toEqual(["GET /accounts/{id}/events"]);
   });
 

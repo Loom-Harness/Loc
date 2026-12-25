@@ -71,10 +71,10 @@ const SITES: Record<Exclude<TypePosition, "other">, Site> = {
   "create-param": { ctx: "workflow W { create(c: %T) { let x = X.create(n: 1) } }" },
   "create-return": { ctx: "workflow W { create(k: int): %T { return Ok { n: k } } }" },
   "command-handler-param": {
-    ctx: "command H { c: %T }  commandHandler H(cmd: H): int { return 1 }",
+    ctx: "commandHandler H(c: %T): int { return 1 }",
   },
   "command-handler-return": { ctx: "commandHandler H(c: Go): %T { return Ok { n: c.n } }" },
-  "query-handler-param": { ctx: "query H { c: %T }  queryHandler H(q: H): int { return 1 }" },
+  "query-handler-param": { ctx: "queryHandler H(q: %T): int { return 1 }" },
   "query-handler-return": {
     ctx: "query H { c: int }  queryHandler H(q: H): %T { return Ok { n: q.c } }",
   },

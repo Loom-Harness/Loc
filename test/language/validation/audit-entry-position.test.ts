@@ -9,7 +9,7 @@ import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 const SRC = (
   audited: boolean,
   ret = "AuditEntry[]",
-  body = "let h = Order.history(orderId)\n return h",
+  body = "let h = Order.history(q.orderId)\n return h",
 ) =>
   bindUiApis(`
 system S {
@@ -65,7 +65,7 @@ describe("loom.audit-entry-position", () => {
         SRC(
           true,
           "AuditEntry paged",
-          "let o = Order.get(orderId)\n let h = Order.history(orderId)\n return h",
+          "let o = Order.get(q.orderId)\n let h = Order.history(q.orderId)\n return h",
         ),
       ),
     ).toContain("loom.paged-query-handler-shape");
@@ -99,7 +99,7 @@ describe("loom.audit-entry-position", () => {
 
   it("refuses a single AuditEntry return", async () => {
     const found = await messages(
-      SRC(true, "AuditEntry", "let h = Order.history(orderId)\n return h"),
+      SRC(true, "AuditEntry", "let h = Order.history(q.orderId)\n return h"),
     );
     expect(found.some((d) => d.message.includes("answers a list"))).toBe(true);
   });

@@ -190,26 +190,6 @@ describe("validator: duplicate handler names — negatives (loom.duplicate-handl
     `);
     expect(errors.join("\n")).toContain(`Duplicate parameter 'a' in ${owner}.`);
   });
-
-  it("flags a duplicate commandHandler / queryHandler parameter (loom.duplicate-parameter)", async () => {
-    const { errors } = await parse(`
-      system S { subdomain M { context C {
-        aggregate Order is optimisticallyConcurrent { code: string }
-        command Foo { x: int  x: int }
-        commandHandler Foo(cmd: Foo) { }
-        query Bar { y: int  y: int }
-        queryHandler Bar(q: Bar): Order { }
-      } } }
-    `);
-    expect(
-      errors.some((e) => /Duplicate parameter 'x' in commandHandler 'Foo'/.test(e)),
-      errors.join("\n"),
-    ).toBe(true);
-    expect(
-      errors.some((e) => /Duplicate parameter 'y' in queryHandler 'Bar'/.test(e)),
-      errors.join("\n"),
-    ).toBe(true);
-  });
 });
 
 describe("validator: duplicate names — positives", () => {

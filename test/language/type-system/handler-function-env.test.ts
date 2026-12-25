@@ -84,11 +84,10 @@ describe("handler and function-block bodies: the typing environment", () => {
 
   it.each([
     // callable    name     expected
-    ["Archive", "oid", "id<Order>"],
-    ["Archive", "label", "primitive:string"],
+    ["Archive", "cmd", "payload"],
     ["Archive", "o", "aggregate:Order"],
     ["Archive", "all", "array<aggregate:Order>"],
-    ["Lookup", "oid", "id<Order>"],
+    ["Lookup", "q", "payload"],
     ["Lookup", "o", "aggregate:Order"],
     ["doubled", "n", "primitive:int"],
     ["doubled", "d", "primitive:int"],
@@ -100,8 +99,8 @@ describe("handler and function-block bodies: the typing environment", () => {
   it("never leaves a handler or function-block binding unbound or unknown (regression guard)", async () => {
     const { model } = await parseString(SRC);
     const names: Record<string, string[]> = {
-      Archive: ["oid", "label", "o", "all"],
-      Lookup: ["oid", "o"],
+      Archive: ["cmd", "o", "all"],
+      Lookup: ["q", "o"],
       doubled: ["n", "d"],
     };
     for (const [callable, ns] of Object.entries(names)) {

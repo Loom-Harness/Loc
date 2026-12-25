@@ -44,10 +44,7 @@ describe("structural assignability of payload records", () => {
   it("a union slot stays nominal: the variant's name is the wire tag", async () => {
     const src = system("node", "{ sku: string  qty: int? }")
       .replace("payload Other = PartnerLine or Line", "payload Third { n: int }")
-      .replace(
-        "query Pull { }  queryHandler Pull(q: Pull): Line",
-        "queryHandler Pull(): Line or Third",
-      );
+      .replace("Pull(q: Pull): Line", "Pull(q: Pull): Line or Third");
     expect((await errors(src)).join("\n")).toContain("PartnerLine");
   });
 

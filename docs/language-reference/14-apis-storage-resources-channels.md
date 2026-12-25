@@ -268,7 +268,6 @@ A route answers its handler's result as JSON. A `reply { … }` block after the 
 
 ```ddd
 response OrdersCsv { content: string  name: string }
-query ExportOrders { q: ExportOrders }
 queryHandler ExportOrders(q: ExportOrders): OrdersCsv { … }
 response Counted { total: int  note: string }
 
@@ -304,7 +303,6 @@ There is no redirect kind. A redirect is a success status the api keys by the re
 
 ```ddd
 response Target { url: string }
-query Go { q: Go }
 queryHandler Go(request: Go): Target { return Target { url: "/landing/" + request.q.code } }
 
 api LinksApi {

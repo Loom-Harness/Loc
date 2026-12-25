@@ -77,6 +77,7 @@ function takesOneRecord(node: CommandHandler | QueryHandler): boolean {
   return (
     isPayloadDecl(decl) &&
     (decl.kind === "command" || decl.kind === "query") &&
+    decl.variants.length === 0 &&
     decl.$container === node.$container
   );
 }

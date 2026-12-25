@@ -134,7 +134,8 @@ export function sendRoutes(text, report = () => {}) {
     }
     const params = parts(inner);
     const only = /^\w+\s*:\s*(\w+)$/.exec(params.length === 1 ? params[0] : "")?.[1];
-    if (only && declares("command|query", only)) {
+    // Named like its handler, it is the record, declared in a file beside.
+    if (only && (only === upperFirst(name) || declares("command|query", only))) {
       recordOf.set(name, only);
       continue;
     }

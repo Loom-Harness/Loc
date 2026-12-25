@@ -101,7 +101,7 @@ const HAND = `
         select tenant = m.tenantId, name = o.name, role = m.role
       }
       query MyMemberships { }
-      queryHandler MyMemberships(q: MyMemberships): MyOrg[] requires !currentUser.isSystem {
+      queryHandler MyMemberships(query: MyMemberships): MyOrg[] requires !currentUser.isSystem {
         let result = MyOrg.all()
         return result
       }

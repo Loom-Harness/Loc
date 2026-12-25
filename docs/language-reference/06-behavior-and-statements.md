@@ -939,7 +939,6 @@ operation pay(amt: money): Account or InsufficientCredit {
 A `fail` stops the body where it stands, and nothing the body did is kept. In a `commandHandler`, a `queryHandler` or a workflow `create` it may sit in an `if`, a `for`, an arm of a `match` other statements follow, or the `else` of the single-row `if let`:
 
 ```ddd
-command DrainAll { cmd: DrainAll }
 commandHandler DrainAll(request: DrainAll): bool or Refused {
   let rows = Account.all(Named(request.cmd.prefix), page: { offset: 0, limit: 10 })
   for a in rows {

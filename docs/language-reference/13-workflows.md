@@ -753,7 +753,6 @@ precondition job.skill == "" || tech.skills.contains(asset.requiredSkill)
 An operation that answers its `error` variant leaves no trace (D-FAILURE-MODEL), so a command handler that binds such a call's result — `let r = a.withdraw(amt)` over `withdraw(amt: int): int or Insufficient` — holds a **tentative** change to `a`. It must `match r` in the same body; each arm that is not an `error` variant saves `a` at its end (publishing what it drained, as every save does), and an `error` arm saves nothing for it, so the change and its events are dropped. A result with no `error` variant (`let n = a.deposit(1)` over `: int`) is saved at the body's exit, like the call statement.
 
 ```ddd
-command Pay { cmd: Pay }
 commandHandler Pay(request: Pay) {
   let a = Account.get(request.cmd.id)
   let r = a.withdraw(request.cmd.amt)
@@ -1271,7 +1270,7 @@ const __response = await db.transaction(async (tx) => { … o.export(); … });
 
 Every workflow block is one transaction, and no keyword asks for it: its state row, the commands it sends into its own database and its durable emits' outbox rows commit together or not at all. A block without `transactional` holds no transaction while it reads: it opens one at the first command it sends, or a short one at its end when it sends none. `transactional` holds the transaction from the body's first read instead, for a check-then-act across rows. A bare `transactional` keyword wraps the whole body in one DB transaction (one EF `BeginTransactionAsync` / one Drizzle `db.transaction` / a `@Transactional` method / a session transaction). It accepts an optional SQL-92 isolation level — `readUncommitted` · `readCommitted` · `repeatableRead` · `serializable` — emitted explicitly only when supplied; bare `transactional` keeps the connection default. A `transactional` workflow that sends nothing, emits nothing and writes no state is `loom.transactional-no-effect` (warning); an isolation level outside the keyword is `loom.isolation-requires-transactional`.
 
-A command handler is one transaction too, and pins its level with `command Reserve { cmd: Reserve }  commandHandler Reserve(cmd: Reserve) isolation(serializable) { … }`; without it the state data source's `isolationLevel:` applies. A handler sent from a workflow runs in the block's transaction, so naming a level that transaction does not have is refused (`loom.workflow-send-isolation`). The frozen backends refuse `isolation(…)` (`clause:isolation@commandHandler`).
+A command handler is one transaction too, and pins its level with `commandHandler Reserve(cmd: Reserve) isolation(serializable) { … }`; without it the state data source's `isolationLevel:` applies. A handler sent from a workflow runs in the block's transaction, so naming a level that transaction does not have is refused (`loom.workflow-send-isolation`). The frozen backends refuse `isolation(…)` (`clause:isolation@commandHandler`).
 
 ```ddd
 workflow transferCredit transactional(serializable) {

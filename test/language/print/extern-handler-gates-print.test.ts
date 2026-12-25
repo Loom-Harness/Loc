@@ -39,19 +39,15 @@ function handlers(model: Model) {
 }
 
 describe("printing an extern handler", () => {
-  it("prints the header gates before `extern` and a bodyless handler as `;`", async () => {
+  it("prints `extern` before the header gates and a bodyless handler as `;`", async () => {
     const { model, errors } = await parseString(SRC);
     expect(errors).toEqual([]);
     const printed = handlers(model).map((h) => printStructural(h));
     expect(printed[0]).toBe(
-      'command Place { code: string }  commandHandler Place(cmd: Place): Order id extern requires cmd.code != "";',
+      'commandHandler Place(cmd: Place): Order id extern requires cmd.code != "";',
     );
-    expect(printed[1]).toBe(
-      "query Quote { code: string }  queryHandler Quote(q: Quote): string extern requires true;",
-    );
-    expect(printed[2]).toBe(
-      "command Plain { code: string }  commandHandler Plain(cmd: Plain): Order id extern;",
-    );
+    expect(printed[1]).toBe("queryHandler Quote(q: Quote): string extern requires true;");
+    expect(printed[2]).toBe("commandHandler Plain(cmd: Plain): Order id extern;");
   });
 
   it("re-parses to the same gates", async () => {

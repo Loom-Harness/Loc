@@ -68,17 +68,17 @@ describe("explicit api handlers + routes — grammar surface", () => {
     expect(qry.returnType).toBeDefined();
   });
 
-  it("attaches routes to the Api with a HandlerRef target", async () => {
+  it("attaches routes to the Api with the record they send", async () => {
     const { model } = await parseString(SRC, { validate: false });
     const api = [...AstUtils.streamAllContents(model)].find(isApi)!;
     // The authored routes come first; the scaffold appends its own after them.
     expect(
       api.routes
         .slice(0, 2)
-        .map((r) => `${r.method} ${r.path} -> ${r.target?.context.$refText}.${r.target?.handler}`),
+        .map((r) => `${r.method} ${r.path} send ${r.sends.context.$refText}.${r.sends.record}`),
     ).toEqual([
-      "POST /orders/{id}/cancellations -> Ordering.CancelOrder",
-      "GET /orders/{id} -> Ordering.GetOrder",
+      "POST /orders/{id}/cancellations send Ordering.CancelOrder",
+      "GET /orders/{id} send Ordering.GetOrder",
     ]);
   });
 });

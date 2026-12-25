@@ -133,7 +133,6 @@ A union value carries its variant's name under the same key, beside the variant'
 error OutOfStock { type: string }                    // error: loom.reserved-union-field
 error OutOfStock2 { kind: string }                   // fine
 payload Tag { type: string }                         // fine, until a union lists it
-command Pick { c: Pick }
 commandHandler Pick(cmd: Pick): Tag or Missing extern;  // error: loom.reserved-union-field
 ```
 

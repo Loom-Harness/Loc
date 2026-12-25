@@ -727,7 +727,6 @@ context Billing {
     read   quote(amount: money): money
     read   verify(payload: string, signature: string): bool
   }
-  command ChargeInvoice { cmd: ChargeInvoice }
   commandHandler ChargeInvoice(cmd: ChargeInvoice): string or CardDeclined extern requires currentUser.role == billing
   aggregate Invoice { operation ship() extern { precondition status == Paid } }
 }

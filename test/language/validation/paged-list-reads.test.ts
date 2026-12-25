@@ -59,7 +59,7 @@ describe("a list read returned by a handler", () => {
       "load the aggregate it comes from",
     ],
     [
-      "int { let b = Book.all()  let o = Book.get(id)  return o.hits + b.count }",
+      "int { let b = Book.all()  let o = Book.get(q.id)  return o.hits + b.count }",
       "loom.projection-read-unpaged",
       "Book.get(key)",
     ],

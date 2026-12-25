@@ -575,7 +575,6 @@ changes an aggregate; a workflow gets them through the handlers it sends to.
   for the generated shapes.
 
   ```ddd
-  command Pay { cmd: Pay }
   commandHandler Pay(request: Pay) {
     let a = Account.get(request.cmd.id)
     let r = a.withdraw(request.cmd.amt)      // int or Insufficient
@@ -723,7 +722,6 @@ A command handler is one transaction as well, and states its level with
 `isolation(<level>)`; without it the data source's `isolationLevel:` applies:
 
 ```ddd
-command Reserve { cmd: Reserve }
 commandHandler Reserve(cmd: Reserve): int isolation(serializable) { … }
 ```
 

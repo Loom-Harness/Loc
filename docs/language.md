@@ -637,7 +637,6 @@ aggregate Account persistedAs: eventLog {
   changed twice does not conflict with itself.
 
 ```
-command WithdrawTwice { cmd: WithdrawTwice }
 commandHandler WithdrawTwice(request: WithdrawTwice) {
   let first = Account.get(request.cmd.a)
   let second = Account.get(request.cmd.a)
@@ -1074,7 +1073,6 @@ tests it:
 
 ```ddd
 user { customerId: Customer id? }
-command OpenTicket { cmd: OpenTicket }
 commandHandler OpenTicket(request: OpenTicket) requires currentUser.customerId != null || IsAgent() {
   // requester: currentUser.customerId            ← loom.create-field-type
   let t = Ticket.create(subject: request.cmd.subject,
