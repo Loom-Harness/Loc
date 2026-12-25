@@ -52,7 +52,7 @@ export default defineMacro({
         }
         for (const wf of workflowsIn(ctx)) {
           if (all.has(wf)) continue;
-          const pages = routedWorkflowPages(wf, ctx, api, facts);
+          const pages = routedWorkflowPages(wf, ui, ctx, api, facts);
           if (pages.length > 0) all.add(wf);
           out.push(...pages);
         }
@@ -70,6 +70,7 @@ export default defineMacro({
  *  by explicit routes serves the ones it lists. */
 function routedWorkflowPages(
   wf: Workflow,
+  ui: Ui,
   ctx: BoundedContext,
   api: Api,
   facts: MacroFacts | undefined,
@@ -84,10 +85,10 @@ function routedWorkflowPages(
   const routes = (...names: string[]): boolean => whole || names.every((n) => listed.has(n));
   const start = workflowStartTargets(ctx).find((t) => t.workflow === wf)?.record;
   return [
-    ...(start !== undefined && routes(start) ? [pageForWorkflow(wf, api.name)] : []),
+    ...(start !== undefined && routes(start) ? [pageForWorkflow(wf, ui, api.name)] : []),
     ...(workflowIsObservable(wf) &&
     routes(instanceListHandlerName(wf.name), instanceGetHandlerName(wf.name))
-      ? pagesForWorkflowInstances(wf, api.name, facts)
+      ? pagesForWorkflowInstances(wf, ui, api.name, facts)
       : []),
   ];
 }

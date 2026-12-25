@@ -526,12 +526,12 @@ system DevPlatform {
             state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
             body: Stack {
                 Breadcrumbs {
-                    Anchor { "Home", to: "/" },
+                    Text { "Home" },
                     Text { "Projects" }
                 },
                 Toolbar {
                     Heading { "Projects", level: 2 },
-                    Button { "New project", to: "/projects/new", testid: "projects-create" }
+                    Button { "New project", to: ProjectNew(), testid: "projects-create" }
                 },
                 QueryView {
                     of: ProjectsApi.Project.all(pageNum, 20, sortKey, sortDir),
@@ -565,8 +565,8 @@ system DevPlatform {
             title: "New project"
             body: Stack {
                 Breadcrumbs {
-                    Anchor { "Home", to: "/" },
-                    Anchor { "Projects", to: "/projects" },
+                    Text { "Home" },
+                    Anchor { "Projects", to: ProjectList() },
                     Text { "New" }
                 },
                 Heading { "Create project", level: 2 },
@@ -657,8 +657,8 @@ system DevPlatform {
                                 Toggle { "Editing", bind: editing },
                                 FileUpload { "Attachment", bind: attachment },
                                 FileLink { attachment },
-                                Anchor { "Docs", to: "/docs" },
-                                Button { "Save", to: "/projects" },
+                                Anchor { "Docs", to: "https://loom.example/docs" },
+                                Button { "Save", to: ProjectList() },
                                 Button { "Reserve", onClick: reserveNow }
                             }
                         }
@@ -699,10 +699,10 @@ system DevPlatform {
         page BuildLookup {
             route: "/builds/lookup"
             title: "Open a build"
-            state { buildId: string = "" }
+            state { buildId: Build id = "" }
             body: Stack {
                 Field { "Build id", bind: buildId },
-                Anchor { "Edit build", to: "/builds/" + buildId + "/edit" },
+                Anchor { "Edit build", to: BuildDesk(buildId) },
                 testid: "builds-lookup"
             }
         }

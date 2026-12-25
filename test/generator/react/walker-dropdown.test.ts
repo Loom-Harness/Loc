@@ -16,7 +16,7 @@ const src = (design: string): string => `
         body: Dropdown {
           trigger: Text { "Open" },
           label: "Account",
-          Anchor { "Profile", to: "/p" }
+          Anchor { "Profile", to: "#p" }
         }
       }
     }

@@ -13,13 +13,17 @@ import {
   type EnrichedBoundedContextIR,
   type ExprIR,
   isQueryTimeProjection,
+  type ProjectionIR,
   type TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import type { returnedListRead } from "../../../ir/util/paged-run.js";
 import { answered } from "./handler-answer.js";
 import { instanceAnswer, instanceInBody } from "./instance-answer.js";
-import { projectionPageReaderName } from "./projection-builder.js";
-import { queryProjectionPageReaderName } from "./projection-query-routes-builder.js";
+import { projectionPageReaderName, projectionRowSchemaName } from "./projection-builder.js";
+import {
+  queryProjectionPageReaderName,
+  queryProjectionRowSchemaName,
+} from "./projection-query-routes-builder.js";
 import { instancePageReaderName } from "./workflow/instances.js";
 
 /** The state fields a hand-declared `<W>Instance` record names, when it leaves
@@ -40,21 +44,39 @@ function keptInstanceFields(
   return kept.length < state.length ? kept : undefined;
 }
 
-/** The route's 200 schema: an instance page names its rows, whose schema the
- *  workflow module declares; a projection's rows are typed by their serializer. */
+/** The route's 200 schema: a page of rows whose schema the module that reads them
+ *  declares. */
 export function pagedListSchema(
   read: NonNullable<ReturnType<typeof returnedListRead>>,
   returns: TypeIR | undefined,
   ctx: EnrichedBoundedContextIR,
-): string | undefined {
-  if (read.kind !== "instance-let") return undefined;
+): string {
+  if (read.kind !== "instance-let") {
+    const p = pagedProjection(read.projectionName, ctx);
+    const row = ref(
+      isQueryTimeProjection(p)
+        ? tsNamed(NODE_MODULES.queryProjections, queryProjectionRowSchemaName(p))
+        : tsNamed(NODE_MODULES.projections, projectionRowSchemaName(p)),
+    );
+    return `${pageOf(row)}.openapi("${SCHEMA_NAMES.paged(p.name)}")`;
+  }
   const whole = ref(
     tsNamed(NODE_MODULES.workflows, SCHEMA_NAMES.instanceResponse(read.workflowName)),
   );
   const kept = keptInstanceFields(read.workflowName, returns, ctx);
   const row = kept ? `${whole}.pick({ ${kept.map((f) => `${f}: true`).join(", ")} })` : whole;
+  return pageOf(row);
+}
+
+function pageOf(row: string): string {
   const int = "z.number().int()";
   return `z.object({ items: z.array(${row}), page: ${int}, pageSize: ${int}, total: ${int}, totalPages: ${int} })`;
+}
+
+function pagedProjection(name: string, ctx: EnrichedBoundedContextIR): ProjectionIR {
+  const p = (ctx.projections ?? []).find((x) => x.name === name);
+  if (!p) throw new Error(`internal: page of unknown projection '${name}'`);
+  return p;
 }
 
 /** The serialized page `read` answers.  `wire` names the route's
@@ -78,8 +100,7 @@ export function pagedListCall(
       : instanceAnswer("__e", wf, ctx, ctx.name);
     return `${ref(tsNamed(NODE_MODULES.wire, "wirePage"))}(await ${reader}(db, ${page}), (__e) => ${wire})`;
   }
-  const p = (ctx.projections ?? []).find((x) => x.name === read.projectionName);
-  if (!p) throw new Error(`internal: page of unknown projection '${read.projectionName}'`);
+  const p = pagedProjection(read.projectionName, ctx);
   if (!isQueryTimeProjection(p))
     return `await ${ref(tsNamed(NODE_MODULES.projections, projectionPageReaderName(p)))}(db, ${page})`;
   const args = (read.args ?? []).map((a, i) => `${p.params[i]!.name}: ${render(a)}`);

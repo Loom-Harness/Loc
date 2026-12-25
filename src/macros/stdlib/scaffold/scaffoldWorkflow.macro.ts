@@ -21,6 +21,7 @@ export default defineMacro({
     const wf = args.of as Workflow;
     return pagesForWorkflow(
       wf,
+      target as Ui,
       scaffoldApiOf(
         target as Ui,
         (args.api as readonly Api[] | undefined) ?? [],

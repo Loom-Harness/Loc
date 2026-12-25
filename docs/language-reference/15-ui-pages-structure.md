@@ -475,7 +475,7 @@ export class OrderConsoleComponent {
 
 ## Live events — `on <Context>.<Event>`
 
-A ui listens to published events directly and renders them as they arrive; it declares no channel, and the wire (SSE) is derived. The event is `published` (`loom.ui-listener-internal-event`) and carried by a `delivery: broadcast` channel (`loom.ui-listener-uncarried`), which puts it on the browser stream. A handler body supports `toast(<expr>)` and `refetch(<Aggregate>[, …])` — anything else is `loom.ui-handler-statement-unknown`, and an unknown refetch target is `loom.ui-handler-refetch-target`.
+A ui listens to published events directly and renders them as they arrive; it declares no channel, and the wire (SSE) is derived. The event is `published` (`loom.ui-listener-internal-event`) and carried by a `delivery: broadcast` channel (`loom.ui-listener-uncarried`), which puts it on the browser stream. A handler body supports `toast(<expr>)` and `refetch(<Aggregate>[, …])` — anything else is `loom.ui-handler-statement-unknown`, and an unknown refetch target is `loom.ui-handler-refetch-target`. An event with a `sensitive(…)` field cannot be listened to (`loom.ui-listener-tagged-field`): a push is no audited read, so leave the field out of the event and `refetch` the row.
 
 `on <Name>.updated(k)` listens to a folded projection or a workflow with state instead: it runs when a row has finished folding, or an instance has moved, with `k` bound to its key ([channels.md](../channels.md) → "Completion notices"). The target finishes a key: a folded projection or a workflow with state (`loom.ui-listener-not-read-model`).
 
@@ -543,6 +543,7 @@ ui WebApp {
 | `loom.link-arg-type` | an argument does not fit the parameter's declared type |
 | `loom.link-params-undeclared` | the page's route has placeholders but the page declares no parameters |
 | `loom.link-no-route` | the page has no `route:` |
+| `loom.link-path-string` | a `to:` written as a path of the app (`"/orders"`) in a ui on the reference pair; an in-page `#anchor` or an absolute URL is allowed |
 | `loom.link-position` | a page link written anywhere but a link target |
 
 A walker primitive, component or ui function keeps its name over a top-level page of the same name, and a store, api or channel parameter over an area of the same name.

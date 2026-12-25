@@ -168,7 +168,7 @@ describe("pages(of: [Api])", () => {
     const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
     // Spelling of the macro's own output: the form names the write, the trigger the probe.
     expect(printed).toContain("OperationForm(SalesApi.shipOrder");
-    expect(printed).toContain("disabled: !can SalesApi.shipOrder(id)");
+    expect(printed).toContain("disabled: !can SalesApi.shipOrder(id: id)");
     expect(printed).not.toContain("disabled: !can SalesApi.updateOrder");
     const detail = (await generateSystemFiles(gated)).get("fe/src/pages/orders/detail.tsx") ?? "";
     // Wiring: one probe, the trigger's own; the form adds no second one.
