@@ -75,7 +75,7 @@
       "method": "GET",
       "path": "/api/orders/{id}/fulfillment-attempts",
       "status": 200,
-      "body": 31
+      "body": 30
     },
     {
       "seq": 7,
