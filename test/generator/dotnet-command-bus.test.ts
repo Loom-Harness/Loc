@@ -30,11 +30,6 @@ const SOURCE = `system Shop {
         let o = Order.get(q.id)
         return q.prefix + o.carrier
       }
-      command LegacyShip { orderId: Order id }
-      commandHandler LegacyShip(cmd: LegacyShip) {
-        let o = Order.get(cmd.orderId)
-        o.ship("x")
-      }
       response OrderResponse { code: string, carrier: string, rowVersion: int }
       command CreateOrder { code: string, carrier: string = "" }
     }
@@ -71,9 +66,5 @@ describe("dotnet command bus", () => {
       "where THandler : IQueryHandler<GetOrderCarrierHandlerQuery, string> { }",
     );
     expect(src).toContain("Requires<GetOrderCarrierHandlerHandler>();");
-  });
-
-  it("adds no binding to a handler no record is dispatched through", async () => {
-    expect(await file("LegacyShipCommand.cs")).not.toContain("HandlerCheck");
   });
 });

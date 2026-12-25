@@ -50,8 +50,8 @@ async function diagnostics(context: string, members?: string, beside?: string) {
 const codes = async (context: string, members?: string) =>
   (await diagnostics(context, members)).map((d) => d.code);
 
-const Q = (body: string, type: string, params = "a: Acct id, p: string") =>
-  `queryHandler Q(${params}): ${type} { let e = Acct.get(a)  ${body} }`;
+const Q = (body: string, type: string) =>
+  `query Q { a: Acct id  p: string }  queryHandler Q(q: Q): ${type} { let e = Acct.get(q.a)  ${body} }`;
 const READ = (read: string, type = "Acct?") =>
   `query Q { h: string }  queryHandler Q(q: Q): ${type} { let r = ${read}  return r }`;
 
@@ -134,11 +134,11 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
       Q("return e.pins.first().code", "string"),
       Q("return exposed(e.pins.first().code)", "string"),
     ],
-    ["a guess", Q("return e.hash == p", "bool"), Q("return exposed(e.hash == p)", "bool")],
+    ["a guess", Q("return e.hash == q.p", "bool"), Q("return exposed(e.hash == q.p)", "bool")],
     [
       "a branch on it",
-      Q(`return e.hash == p ? "a" : "b"`, "string"),
-      Q(`return exposed(e.hash == p) ? "a" : "b"`, "string"),
+      Q(`return e.hash == q.p ? "a" : "b"`, "string"),
+      Q(`return exposed(e.hash == q.p) ? "a" : "b"`, "string"),
     ],
     [
       "a port",
@@ -170,7 +170,7 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
       "retrieval C(h: string) of Acct { where hash == h }",
       "retrieval C(h: string) of Acct { where exposed(hash == h) }",
     ],
-    ["a key read", READ("Acct.findBy(hash: h)"), READ("Acct.findBy(hash: exposed(h))")],
+    ["a key read", READ("Acct.findBy(hash: q.h)"), READ("Acct.findBy(hash: exposed(q.h))")],
   ])("%s", async (_, refused, accepted) => {
     const hits = await diagnostics(refused);
     expect(hits.map((d) => d.code)).toEqual(["loom.mask-flow"]);
@@ -288,7 +288,7 @@ describe("what a `secret` may be used for without a word", () => {
     [
       "the choice of a declared error",
       "error Wrong { why: string } " +
-        Q(`if e.hash != p { fail Wrong { why: "no" } }  return e.name`, "string or Wrong"),
+        Q(`if e.hash != q.p { fail Wrong { why: "no" } }  return e.name`, "string or Wrong"),
       "",
     ],
     ["an invariant", "", "invariant longEnough: hash.length > 3"],

@@ -1,4 +1,4 @@
-// A call on a hand-written route (`route <METHOD> <PATH> -> <Context>.<Handler>`)
+// A call on a hand-written route (`route <METHOD> <PATH> send <Context>.<Record>`)
 // from a `test e2e`: `A.sum(a: 2, b: 3)`.
 //
 // What these tests pin, and why each matters:
@@ -82,7 +82,7 @@ async function diagsOf(src: string): Promise<{ code: string; message: string }[]
 describe("e2e routed handlers — the request", () => {
   it("takes the METHOD from the route, not from the verb name", async () => {
     const e2e = await e2eOf(SYS);
-    expect(e2e).toContain('await route("POST", `${base}/api/echo/');
+    expect(e2e).toContain("await post(`${base}/api/echo/");
     expect(e2e).toContain("await get(`${base}/api/sum/");
   });
 
@@ -151,8 +151,8 @@ describe("e2e routed handlers — the refusals", () => {
     }
 `)
         .replace(
-          "command Note { sku: string  memo: string }  commandHandler Note(cmd: Note): string { return cmd.memo }",
-          `command Note { sku: string  memo: string }  commandHandler Note(cmd: Note): string { return cmd.memo }
+          "commandHandler Note(cmd: Note): string { return cmd.memo }",
+          `commandHandler Note(cmd: Note): string { return cmd.memo }
         query FindSku { sku: string }
         queryHandler Lookup(q: FindSku): string { return q.sku }`,
         )
@@ -166,7 +166,7 @@ describe("e2e routed handlers — the refusals", () => {
   });
 
   it("sends a bodyless method's unbound param on the query string", async () => {
-    // `GET /quote` + `queryHandler Quote(sku: string)`: a GET carries no body,
+    // `GET /quote` + `query Quote { sku: string }`: a GET carries no body,
     // so every backend reads `sku` from the query string and the call sends it
     // there — the wire a declared find's `GET /<aggs>/<find>?<param>=…` has.
     const bodyless = `

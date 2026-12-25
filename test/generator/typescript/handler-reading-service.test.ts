@@ -61,47 +61,47 @@ system S {
 `;
 
 let cache: string | undefined;
-async function routes(): Promise<string> {
+async function dispatch(): Promise<string> {
   if (cache === undefined) {
     const files = await generateSystemFiles(withPlurals(SRC));
-    const k = [...files.keys()].find((key) => key.endsWith("/a/routes.ts"));
-    expect(k, "a-routes.ts not emitted").toBeDefined();
+    const k = [...files.keys()].find((key) => key.endsWith("/c/dispatch.ts"));
+    expect(k, "c/dispatch.ts not emitted").toBeDefined();
     cache = files.get(k!)!;
   }
   return cache;
 }
 
-function handlerBody(src: string, operationId: string): string {
-  const start = src.indexOf(`operationId: "${operationId}"`);
-  expect(start, `route ${operationId} not found`).toBeGreaterThanOrEqual(0);
-  const next = src.indexOf("app.openapi(", start + 1);
+function handlerBody(src: string, record: string): string {
+  const start = src.indexOf(`export async function dispatch${record}(`);
+  expect(start, `dispatch of ${record} not found`).toBeGreaterThanOrEqual(0);
+  const next = src.indexOf("\n}\n", start);
   return src.slice(start, next === -1 ? undefined : next);
 }
 
 describe("node/Hono handler → reading domain service", () => {
   it("the reading call gets its read-repo handle, ahead of the user args", async () => {
-    const body = handlerBody(await routes(), "holderFree");
-    expect(body).toContain("Registration.isHolderFree(accounts, holder)");
+    const body = handlerBody(await dispatch(), "HolderFree");
+    expect(body).toContain("Registration.isHolderFree(accounts, q.holder)");
   });
 
   it("the reading call is awaited — the service op is async", async () => {
-    const body = handlerBody(await routes(), "holderFree");
-    expect(body).toContain("answer(c, await Registration.isHolderFree(accounts, holder), 200)");
+    const body = handlerBody(await dispatch(), "HolderFree");
+    expect(body).toContain("return await Registration.isHolderFree(accounts, q.holder);");
   });
 
   it("the handler CONSTRUCTS the port repository, even though its own body never reads it", async () => {
-    const body = handlerBody(await routes(), "holderFree");
+    const body = handlerBody(await dispatch(), "HolderFree");
     expect(body).toContain("const accounts = new AccountRepository(db, events);");
   });
 
   it("the service namespace is imported — it was TS2304 before", async () => {
-    const src = await routes();
-    expect(src).toContain('import {\n  Fees,\n  Registration,\n} from "../host/services";');
+    const src = await dispatch();
+    expect(src).toContain('import {\n  Fees,\n  Registration,\n} from "./services";');
   });
 
   it("a PURE service call stays byte-identical: no handle, no await", async () => {
-    const body = handlerBody(await routes(), "doubled");
-    expect(body).toContain("Fees.double(n)");
+    const body = handlerBody(await dispatch(), "Doubled");
+    expect(body).toContain("Fees.double(q.n)");
     expect(body).not.toContain("await Fees.double");
   });
 });

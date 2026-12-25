@@ -61,11 +61,11 @@ async function file(platform: Platform, suffix: string): Promise<string> {
 
 describe("a routed `T?` entity return answers its miss as the find-absence 404", () => {
   it("node: refuses null before projecting it", async () => {
-    const routes = await file("node", "/a/routes.ts");
-    expect(routes).toContain("const found = x;");
-    expect(routes).toContain('if (found == null) throw new AggregateNotFoundError("not_found");');
-    expect(routes).toContain("orderWire(found)");
-    expect(routes).not.toContain("orderWire(x)");
+    const dispatch = await file("node", "/orders/dispatch.ts");
+    expect(dispatch).toContain("const found = x;");
+    expect(dispatch).toContain('if (found == null) throw new AggregateNotFoundError("not_found");');
+    expect(dispatch).toContain("orderWire(found)");
+    expect(dispatch).not.toContain("orderWire(x)");
   });
 
   it("java: the action throws AggregateNotFoundException and imports it", async () => {
@@ -93,7 +93,7 @@ system S {
 }
 `),
     );
-    const routes = dotnetFile(files, "/a/routes.ts")!;
-    expect(routes).not.toMatch(/const found\b/);
+    const dispatch = dotnetFile(files, "/orders/dispatch.ts")!;
+    expect(dispatch).not.toMatch(/const found\b/);
   });
 });

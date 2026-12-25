@@ -349,9 +349,9 @@ describe("the body-position effect vocabulary", () => {
 
   it("refuses a query handler's emit, create and let-bound mutation", async () => {
     for (const body of [
-      `emit Bumped { item: itemId }`,
+      `emit Bumped { item: q.itemId }`,
       `let x = Item.create(name: "n", count: 0)`,
-      `let o = Box.get(boxId)
+      `let o = Box.get(q.boxId)
        let r = o.peek()`,
     ]) {
       expect(
@@ -493,12 +493,18 @@ describe("a mutation needs a save (#3618)", () => {
   });
 });
 
-/** The first body's `factory-let`, rendered `Agg{field=<ref or literal>,…}`. */
+/** The first body's `factory-let`, rendered `Agg{field=<ref, member or literal>,…}`. */
 async function factoryLet(members: string): Promise<string> {
   const st = (await firstBody(members)).statements[0];
   if (st?.kind !== "factory-let") return `not a factory-let: ${st?.kind}`;
-  const v = (e: { kind: string; name?: string; value?: unknown }) =>
-    e.kind === "ref" ? String(e.name) : e.kind === "literal" ? String(e.value) : e.kind;
+  const v = (e: { kind: string; name?: string; member?: string; value?: unknown }) =>
+    e.kind === "ref"
+      ? String(e.name)
+      : e.kind === "member"
+        ? String(e.member)
+        : e.kind === "literal"
+          ? String(e.value)
+          : e.kind;
   return `${st.aggName}{${st.fields.map((f) => `${f.name}=${v(f.value as never)}`).join(",")}}`;
 }
 
@@ -515,10 +521,10 @@ const POLL = `
 describe("factory calls: positional and named are one create", () => {
   it("lowers both spellings to the same saved factory-let", async () => {
     for (const [call, record] of [
-      [`Poll.create(n, i)`, "Poll{label=n,item=i}"],
-      [`Poll.create(label: n, item: i)`, "Poll{label=n,item=i}"],
+      [`Poll.create(cmd.n, cmd.i)`, "Poll{label=n,item=i}"],
+      [`Poll.create(label: cmd.n, item: cmd.i)`, "Poll{label=n,item=i}"],
       // Named arguments keep their written order; the record is keyed by name.
-      [`Poll.create(item: i, label: n)`, "Poll{item=i,label=n}"],
+      [`Poll.create(item: cmd.i, label: cmd.n)`, "Poll{item=i,label=n}"],
     ] as const) {
       const wf = `${POLL}
         command W { n: string  i: Item id }

@@ -6,7 +6,7 @@
 // The gate said legal; four of five emitters could not render it.  Measured on
 // fresh `main` before the fix, from the fixture below:
 //
-//   node   — `<api>/routes.ts` got `(await salesFiles$put(…))` in a file
+//   node   — the handler's file got `(await salesFiles$put(…))` in a file
 //            importing no resource client → TS2304.
 //   python — `app/application/<handler>.py` got `await sales_files_put(…)`
 //            likewise unimported → ruff F821 / NameError at request time.
@@ -82,20 +82,22 @@ function fileEndingWith(m: Map<string, string>, suffix: string): string {
 }
 
 describe("a resource-op in a commandHandler / queryHandler body reaches its client", () => {
-  it("node: the api router imports every `<resource>$<verb>` helper it calls", async () => {
-    const router = fileEndingWith(await generateSystemFiles(src("node")), "/a/routes.ts");
+  it("node: the dispatch file imports every `<resource>$<verb>` helper it calls", async () => {
+    const dispatch = fileEndingWith(await generateSystemFiles(src("node")), "/sales/dispatch.ts");
     // The calls the body renders …
-    expect(router).toContain("salesFiles$put(");
-    expect(router).toContain("salesJobs$enqueue(");
-    expect(router).toContain("mail$send(");
-    expect(router).toContain("salesFiles$get(");
+    expect(dispatch).toContain("salesFiles$put(");
+    expect(dispatch).toContain("salesJobs$enqueue(");
+    expect(dispatch).toContain("mail$send(");
+    expect(dispatch).toContain("salesFiles$get(");
     // … each backed by an import from the right sourceType client module.
     // Both objectStore verbs share ONE import line (grouped by module).
-    expect(router).toContain(
+    expect(dispatch).toContain(
       'import {\n  salesFiles$get,\n  salesFiles$put,\n} from "../platform/resources/s3";',
     );
-    expect(router).toContain('import { salesJobs$enqueue } from "../platform/resources/rabbitmq";');
-    expect(router).toContain('import { mail$send } from "../platform/resources/smtp";');
+    expect(dispatch).toContain(
+      'import { salesJobs$enqueue } from "../platform/resources/rabbitmq";',
+    );
+    expect(dispatch).toContain('import { mail$send } from "../platform/resources/smtp";');
   });
 
   it("node: a handler doing no resource I/O imports no client", async () => {
@@ -120,10 +122,10 @@ system Plain {
   deployable d { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles], serves: A, port: 4000 }
 }
 `;
-    const router = fileEndingWith(await generateSystemFiles(plain), "/a/routes.ts");
+    const dispatch = fileEndingWith(await generateSystemFiles(plain), "/sales/dispatch.ts");
     // A dead import would trip the generated-code Biome gate, so the import is
     // derived from what the bodies actually call — not from what is bound.
-    expect(router).not.toContain("../platform/resources/");
+    expect(dispatch).not.toContain("../platform/resources/");
   });
 
   it("java: the handler bean calls the routed client class and imports it", async () => {

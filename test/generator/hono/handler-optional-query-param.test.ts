@@ -30,8 +30,11 @@ system S {
 `;
 
 let routes: string;
+let dispatch: string;
 beforeAll(async () => {
-  routes = (await generateSystemFiles(withPlurals(SRC))).get("api/a/routes.ts") ?? "";
+  const files = await generateSystemFiles(withPlurals(SRC));
+  routes = files.get("api/a/routes.ts") ?? "";
+  dispatch = files.get("api/shop/dispatch.ts") ?? "";
 }, 120_000);
 
 describe("node: an optional query param decodes like the required one", () => {
@@ -49,8 +52,8 @@ describe("node: an optional query param decodes like the required one", () => {
   });
 
   it("binds the parsed value (or null) and hands it to the criterion read", () => {
-    expect(routes).toContain("const min = (queryParams.min == null ? null : queryParams.min);");
-    expect(routes).toContain("await items.findCapAbove(min);");
+    expect(routes).toContain("min: (queryParams.min == null ? null : queryParams.min)");
+    expect(dispatch).toContain("await items.findCapAbove(q.min);");
     expect(routes).not.toContain("min: z.string()");
   });
 });

@@ -71,7 +71,7 @@ function expectBlock(src: string, lines: string[]): void {
 
 describe("matched op result — node", () => {
   it("the command handler saves in the success-only `else`", async () => {
-    const src = await fileOf("node", "d/a/routes.ts");
+    const src = await fileOf("node", "d/ledger/dispatch.ts");
     expectBlock(src, ["default: {", "await accounts.save(a);", "break;", "}"]);
   });
 });

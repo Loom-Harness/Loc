@@ -92,17 +92,6 @@ describe("Java hand-written handler wrapper", () => {
     );
   });
 
-  it("a handler declaring plain parameters receives them as one request keyed by name", async () => {
-    const files = await generateSystemFiles(SRC);
-    expect(file(files, "BumpInput.java")).toContain(
-      "public record BumpInput(int n, String note) {}",
-    );
-    expect(file(files, "BumpHandler.java")).toContain("public void handle(BumpInput request) {");
-    expect(file(files, "ApiRoutesController.java")).toContain(
-      "bumpHandler.handle(new BumpInput(body.n(), body.note()));",
-    );
-  });
-
   it("a record handler is its record's bus entry and takes the record", async () => {
     const files = await generateSystemFiles(SRC);
     expect(file(files, "CMessageRouter.java")).toContain(

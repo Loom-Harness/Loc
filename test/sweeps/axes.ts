@@ -169,8 +169,8 @@ const NODE_POSITIONS: Readonly<Record<string, (t: string) => Point>> = {
     routes: 'route GET "/ask" send C.Ask',
   }),
   handlerParam: (t) => ({
-    body: `aggregate H is optimisticallyConcurrent { f: ${t} operation set(v: ${t}) { f := v } } commandHandler G(h: H id, v: ${t}) { let o = H.get(h) o.set(v) }`,
-    routes: 'route POST "/g/{h}" send C.G',
+    body: `aggregate H is optimisticallyConcurrent { f: ${t} operation set(v: ${t}) { f := v } } command Go { h: H id v: ${t} } commandHandler G(cmd: Go) { let o = H.get(cmd.h) let v = cmd.v o.set(v) }`,
+    routes: 'route POST "/g/{h}" send C.Go',
   }),
   handlerReturn: (t) => ({
     body: `aggregate H is optimisticallyConcurrent { f: ${t} } query R { h: H id }  queryHandler R(q: R): ${t} { let o = H.get(q.h) return o.f }`,
@@ -186,7 +186,7 @@ const NODE_POSITIONS: Readonly<Record<string, (t: string) => Point>> = {
     body: `event E { h: H id f: ${t} } aggregate H is optimisticallyConcurrent { f: ${t} operation go() { emit E { h: id, f: f } } } workflow W { h: H id f: ${t} create(e: E) by e.h { f := e.f } }`,
   }),
   criterionParam: (t) => ({
-    body: `aggregate H is optimisticallyConcurrent { f: ${t} } criterion By(v: ${t}) of H = f == v queryHandler L(v: ${t}): H[] { let r = H.all(By(v)) return r }`,
+    body: `aggregate H is optimisticallyConcurrent { f: ${t} } criterion By(v: ${t}) of H = f == v query AskL { v: ${t} } queryHandler L(q: AskL): H[] { let r = H.all(By(q.v)) return r }`,
     routes: 'route GET "/l" send C.AskL',
   }),
 };
@@ -287,16 +287,16 @@ const RETURN_ENTRIES: Readonly<Record<string, (type: string, value: string) => P
 /** Every store read a handler can answer with as it stands. */
 const READS: Readonly<Record<string, Point>> = Object.fromEntries(
   Object.entries({
-    byId: ["H", "H.get(h)"],
-    byIdCached: ["H", "H.get(h)"],
+    byId: ["H", "H.get(q.h)"],
+    byIdCached: ["H", "H.get(q.h)"],
     list: ["H[]", 'H.all(Named("x"))'],
     paged: ["H paged", 'H.all(Named("x"))'],
-    projectionRow: ["Overview", "Overview.get(h)"],
+    projectionRow: ["Overview", "Overview.get(q.h)"],
     projectionRows: ["Overview paged", "Overview.all()"],
     queryRows: ["Rows paged", "Rows.all()"],
-    instance: ["int", "Saga.instance(h)", "r.n"],
+    instance: ["int", "Saga.instance(q.h)", "r.n"],
     instances: ["SagaInstance paged", "Saga.instances()"],
-    history: ["AuditEntry paged", "H.history(h)"],
+    history: ["AuditEntry paged", "H.history(q.h)"],
   }).map(([kind, [type, read, answer]]) => [
     kind,
     {
@@ -319,9 +319,9 @@ const TWO_CONTEXTS: Readonly<Record<string, (field: string) => Point["body"]>> =
   event: (f) =>
     `event Same { ${f} } aggregate @ is optimisticallyConcurrent { n: int operation go() { emit Same { ${f.split(":")[0]}: n } } }`,
   payload: (f) =>
-    `aggregate @ is optimisticallyConcurrent { n: int } payload Same { ${f} } queryHandler Q@(): Same { return Same { ${f.split(":")[0]}: 1 } }`,
+    `aggregate @ is optimisticallyConcurrent { n: int } payload Same { ${f} } query Ask@ { } queryHandler Q@(q: Ask@): Same { return Same { ${f.split(":")[0]}: 1 } }`,
   error: (f) =>
-    `error Same { ${f} } queryHandler Q@(): string or Same { return Same { ${f.split(":")[0]}: 1 } }`,
+    `error Same { ${f} } query Ask@ { } queryHandler Q@(q: Ask@): string or Same { return Same { ${f.split(":")[0]}: 1 } }`,
   command: (f) => `command Same { ${f} } commandHandler Do@(c: Same) { }`,
   projection: (f) =>
     `aggregate @ is optimisticallyConcurrent { n: int } projection Same { ${f} from @ as x select ${f.split(":")[0]} = x.n }`,
@@ -332,16 +332,9 @@ const TWO_CONTEXTS: Readonly<Record<string, (field: string) => Point["body"]>> =
   workflow: (f) =>
     `aggregate @ is optimisticallyConcurrent { n: int create(n: int) { n := n } } command Mk@ { n: int } commandHandler MkH@(c: Mk@) { let o = @.create(n: c.n) } workflow Same { create(${f}) { send Mk@ { n: ${f.split(":")[0]} } } }`,
   criterion: (f) =>
-    `aggregate @ is optimisticallyConcurrent { n: int } criterion Same(${f}) of @ = n == ${f.split(":")[0]} queryHandler L@(): @[] { let r = @.all(Same(1)) return r }`,
+    `aggregate @ is optimisticallyConcurrent { n: int } criterion Same(${f}) of @ = n == ${f.split(":")[0]} query Ask@ { } queryHandler L@(q: Ask@): @[] { let r = @.all(Same(1)) return r }`,
   domainService: (f) =>
-    `aggregate @ is optimisticallyConcurrent { n: int } domainService Same { operation run(${f}): int { return ${f.split(":")[0]} } } queryHandler Q@(): int { return Same.run(1) }`,
-};
-
-/** A record, a union or an event as what a hand-written handler receives. */
-const EXTERN_PARAMS: Readonly<Record<string, string>> = {
-  payload: "P1",
-  namedUnion: "Either",
-  event: "Placed",
+    `aggregate @ is optimisticallyConcurrent { n: int } domainService Same { operation run(${f}): int { return ${f.split(":")[0]} } } query Ask@ { } queryHandler Q@(q: Ask@): int { return Same.run(1) }`,
 };
 
 const CRITERIA =
@@ -524,13 +517,6 @@ export function returnCells(): Cell[] {
       };
     }),
   );
-  const params = Object.entries(EXTERN_PARAMS).map(([kind, type]) => ({
-    id: `return/externParam.${kind}`,
-    source: system({
-      body: `aggregate H is optimisticallyConcurrent { name: string } payload P1 { a: int } payload P2 { b: int } payload Either = P1 or P2 event Placed { h: H id } queryHandler On(e: ${type}): string extern;`,
-      routes: 'route POST "/on" send C.On',
-    }),
-  }));
   const reads = Object.entries(READS).map(([kind, p]) => ({
     id: `return/read.${kind}`,
     source: system(p),
@@ -543,7 +529,7 @@ export function returnCells(): Cell[] {
       routes: 'route GET "/r" send C.R',
     }),
   };
-  return [...cells, ...params, ...reads, noTable];
+  return [...cells, ...reads, noTable];
 }
 
 /** Two contexts with one name, whose declarations agree or differ. */
@@ -553,9 +539,9 @@ export const contextCells = (): Cell[] =>
       const one = body("a: int").replaceAll("@", "Left");
       const two = body(field).replaceAll("@", "Right");
       const route = (text: string, context: string): string => {
-        const handler = /(?:query|command)Handler (\w+)\(/.exec(text)?.[1];
+        const record = /(?:query|command)Handler \w+\(\w+: (\w+)\)/.exec(text)?.[1];
         const verb = text.includes("commandHandler") ? "POST" : "GET";
-        return handler ? `route ${verb} "/${context}/${handler}" -> ${context}.${handler}` : "";
+        return record ? `route ${verb} "/${context}/${record}" send ${context}.${record}` : "";
       };
       return {
         id: `contexts/${kind}.${form}`,

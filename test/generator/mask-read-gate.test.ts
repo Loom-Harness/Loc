@@ -38,7 +38,7 @@ const GATE = "mask unless — the read filters Driver on a masked field";
 
 /** Per backend: a path fragment of the handler's file and of the workflow's. */
 const SITES: Record<string, { handler: RegExp; workflow: RegExp }> = {
-  node: { handler: /\/a\/routes\.ts$/, workflow: /host\/workflows\.ts$/ },
+  node: { handler: /\/c\/dispatch\.ts$/, workflow: /host\/workflows\.ts$/ },
   dotnet: { handler: /GetDriverBySsnHandler\.cs$/, workflow: /CheckSsnHandler\.cs$/ },
   java: { handler: /GetDriverBySsnHandler\.java$/, workflow: /CWorkflows\.java$/ },
   python: { handler: /get_driver_by_ssn\.py$/, workflow: /workflow_routes\.py$/ },

@@ -338,9 +338,9 @@ system AC {
 
   it("legal: a handler's answer, which its route awaits and imports the client for", async () => {
     const [body, api] = [
-      `query Peek { o: Orders.Order id }  queryHandler Peek(q: Peek): string { return ${TYPED}.code }
+      `query Peek { o: Orders.Order id }  queryHandler Peek(q: Peek): string { let o = q.o  return ${TYPED}.code }
        command Take { o: Orders.Order id }
-       commandHandler Take(cmd: Take): string { return ${TYPED}.code }`,
+       commandHandler Take(cmd: Take): string { let o = cmd.o  return ${TYPED}.code }`,
       `route GET "/peek/{o}" send Shipping.Peek  route POST "/take/{o}" send Shipping.Take`,
     ];
     expect(await placement(body, api)).toEqual([]);
@@ -362,7 +362,7 @@ system AC {
     ).toEqual([]);
     expect(
       await placement(
-        `query Peek { o: Orders.Order id }  queryHandler Peek(q: Peek): string { let x = ${TYPED}  return x.code }`,
+        `query Peek { o: Orders.Order id }  queryHandler Peek(q: Peek): string { let o = q.o  let x = ${TYPED}  return x.code }`,
         `route GET "/peek/{o}" send Shipping.Peek`,
       ),
     ).toEqual([]);

@@ -68,8 +68,7 @@ describe("node hand-written handler wrapper", () => {
     const routes = file(files, /\/api\/routes\.ts$/);
     expect(routes).toContain("await dispatchPlace(db, events, cmd");
     // The route imports the dispatch, not the impl of a dispatched handler.
-    expect(routes).not.toContain("import { placeOrderImpl }");
-    expect(routes).toContain('import { bumpImpl } from "../c/bump-handler-impl";');
+    expect(routes).not.toMatch(/import \{ \w+Impl \}/);
   });
 
   it("orders the steps: unit of work, call, commit, events", async () => {
@@ -101,14 +100,6 @@ describe("node hand-written handler wrapper", () => {
     expect(place).toContain('tracer.startSpan("C.PlaceOrder")');
   });
 
-  it("a handler declaring plain parameters receives them as one object keyed by name", async () => {
-    const files = await generateSystemFiles(SRC);
-    expect(file(files, /\/api\/routes\.ts$/)).toContain("await bumpImpl(request, ctx)");
-    const contract = file(files, /\/c\/bump-handler-contract\.ts$/);
-    expect(contract).toContain("export interface BumpCtx");
-    expect(contract).toContain("export type BumpRequest = { n: number; note: string };");
-  });
-
   it("a query handler's ctx carries no emit", async () => {
     // Absence, which no booted tier observes: a query raises no event, so
     // neither its contract nor the object the wrapper passes has `emit`.
@@ -126,10 +117,7 @@ describe("node hand-written handler wrapper", () => {
     // Spelling with no wire effect: a name already ending in `Handler` is not
     // doubled, and the stub's message names the file it lives in.
     const files = await generateSystemFiles(
-      SRC.replace("commandHandler Bump(", "commandHandler BumpHandler(").replace(
-        "C.Bump",
-        "C.BumpHandler",
-      ),
+      SRC.replace("commandHandler Bump(", "commandHandler BumpHandler("),
     );
     const stub = file(files, /\/c\/bump-handler-impl\.ts$/);
     expect(stub).toContain("is not implemented — fill in c/bump-handler-impl.ts");
@@ -180,17 +168,17 @@ describe("node hand-written handler wrapper", () => {
 });
 
 // String tier (the compile of a scaffold-once impl file is no booted tier's
-// concern): an impl file declares the payload types its request names, so it
+// concern): an impl file declares the payload types its result names, so it
 // compiles standing alone.
-describe("extern impl declares the payloads its request names", () => {
-  it("declares a payload an array parameter names", async () => {
+describe("extern impl declares the payloads its result names", () => {
+  it("declares a payload an array result names", async () => {
     const files = await generateSystemFiles(`
 system S {
   subdomain M { context C has handlers {
     payload Row { name: string  qty: int }
     aggregate Order is optimisticallyConcurrent, has crud { code: string }
-    command Import { rows: Row[] }
-    commandHandler Import(cmd: Import): int extern;
+    command Import { code: string }
+    commandHandler Import(cmd: Import): Row[] extern;
   } }
   api Api has routes(of: M) { route POST "/import" send C.Import }
   storage pg { type: postgres }
@@ -202,6 +190,6 @@ language Domain { term Order { plural: Orders } }
     const records = file(files, /\/c\/record-types\.ts$/);
     expect(records).toContain("export interface Row { name: string; qty: number }");
     const contract = file(files, /import-handler-contract\.ts$/);
-    expect(contract).toContain("export type ImportRequest = { rows: Row[] };");
+    expect(contract).toContain("export type ImportResult = Row[];");
   });
 });

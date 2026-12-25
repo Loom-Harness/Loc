@@ -63,9 +63,9 @@ describe("expected-failure entry result — node", () => {
   });
 
   it("a commandHandler answers the aggregate arm through its serializer", async () => {
-    const routes = await fileEnding("node", "/bank-api/routes.ts");
-    expect(routes).toContain('return wireArm("Account", accountWire(');
-    expect(routes).toContain("throw rollback;");
+    const dispatch = await fileEnding("node", "/dispatch.ts");
+    expect(dispatch).toContain('return wireArm("Account", accountWire(');
+    expect(dispatch).toContain("throw rollback;");
   });
 });
 
@@ -93,10 +93,10 @@ describe("expected-failure entry result — node on MikroORM", () => {
         .replace("__PLATFORM__", platformSource("node { persistence: mikroorm }")),
     );
     const key = [...all.keys()].find(
-      (k) => /\/[\w-]+\/routes\.ts$/.test(k) && all.get(k)!.includes("handlerResult"),
+      (k) => k.endsWith("/dispatch.ts") && all.get(k)!.includes("handlerResult"),
     )!;
-    const routes = all.get(key)!;
-    expect(routes).toContain("await db.transactional(async (tx) => {");
-    expect(routes).not.toContain("await db.transaction(async (tx) => {");
+    const dispatch = all.get(key)!;
+    expect(dispatch).toContain("await db.transactional(async (tx) => {");
+    expect(dispatch).not.toContain("await db.transaction(async (tx) => {");
   });
 });

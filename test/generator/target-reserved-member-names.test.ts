@@ -151,8 +151,9 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
               function f(${accepted.map((k) => `${k}: int`).join(", ")}): int = this.${accepted[0]}
             }
             criterion ByKw(${accepted[0]}: int) of A = this.${accepted[0]} == ${accepted[0]}
-            queryHandler ListByKw(${accepted[0]}: int): A[] {
-              let r = A.all(ByKw(${accepted[0]}))
+            query ListByKw { ${accepted[0]}: int }
+            queryHandler ListByKw(q: ListByKw): A[] {
+              let r = A.all(ByKw(q.${accepted[0]}))
               return r
             }
           }

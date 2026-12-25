@@ -1,5 +1,4 @@
 observe-command.ddd d/shop-api/order.routes.ts repository orders/order.repository
-observe-command.ddd d/shop-api/routes.ts aggregate orders/order
 observe-command.ddd d/shop-api/routes.ts host-schema host/schema
 observe-command.ddd d/shop-api/routes.ts repository orders/order.repository
 observe-command.ddd d/shop-api/routes.ts repository orders/trail.repository

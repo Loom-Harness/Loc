@@ -107,17 +107,6 @@ describe("handlerFor", () => {
       }`);
     expect(handlersOf(ctx, "ShipOrder").map((b) => b.handler.name)).toEqual(["ShipOrderHandler"]);
   });
-
-  it("does not count a handler with a scalar parameter", async () => {
-    const ctx = await ordering(`
-      command Scalar { orderId: Order id }
-      commandHandler Scalar(cmd: Scalar) {
-        let o = Order.get(cmd.orderId)
-        o.ship("x")
-      }`);
-    expect(handlersOf(ctx, "Orphan")).toEqual([]);
-    expect(busEntries(ctx).map((b) => b.handler.name)).not.toContain("Scalar");
-  });
 });
 
 describe("busEntries", () => {

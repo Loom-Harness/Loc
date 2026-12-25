@@ -3,5 +3,4 @@ find-bypass.ddd d/orders-api/order.routes.ts repository orders/order.repository
 find-bypass.ddd d/orders-api/organization.routes.ts repository accounts/organization.repository
 find-bypass.ddd d/orders-api/routes.ts host-schema host/schema
 find-bypass.ddd d/orders-api/routes.ts repository accounts/organization.repository
-find-bypass.ddd d/orders-api/routes.ts repository orders/note.repository
 find-bypass.ddd d/orders-api/routes.ts repository orders/order.repository

@@ -6,8 +6,6 @@ inheritance-read-restrictions.ddd d/fleet-api/organization.routes.ts repository 
 inheritance-read-restrictions.ddd d/fleet-api/routes.ts host-schema host/schema
 inheritance-read-restrictions.ddd d/fleet-api/routes.ts repository accounts/organization.repository
 inheritance-read-restrictions.ddd d/fleet-api/routes.ts repository fleet/car.repository
-inheritance-read-restrictions.ddd d/fleet-api/routes.ts repository fleet/dispatcher.repository
-inheritance-read-restrictions.ddd d/fleet-api/routes.ts repository fleet/driver.repository
 inheritance-read-restrictions.ddd d/fleet-api/routes.ts repository fleet/truck.repository
 inheritance-read-restrictions.ddd d/fleet-api/truck.routes.ts repository fleet/truck.repository
 inheritance-read-restrictions.ddd d/fleet-api/vehicle.routes.ts repository fleet/vehicle.repository

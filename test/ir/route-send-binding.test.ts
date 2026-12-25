@@ -132,7 +132,7 @@ describe("route binding block", () => {
     }
   });
 
-  it("refuses a handler-form path placeholder that binds no parameter", async () => {
+  it("refuses a path placeholder that names no field", async () => {
     const msgs = await messages(
       sys(
         `command Close { id: P id }
@@ -146,7 +146,7 @@ describe("route binding block", () => {
       "loom.route-send-placeholder",
     );
     expect(msgs).toHaveLength(1);
-    expect(msgs[0]).toContain("'{orderId}' names no parameter of 'OnClose'");
+    expect(msgs[0]).toContain("'{orderId}' names no field of 'Close'");
   });
 
   it("admits query, path, form and part sources under their own wire names", async () => {

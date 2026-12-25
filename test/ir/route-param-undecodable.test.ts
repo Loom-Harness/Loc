@@ -27,10 +27,16 @@ const handler = (type: string) =>
   `workflow On { create(e: ${type}, note: string) { precondition note != "" } }`;
 const POST = `route POST "/on" send C.StartOn`;
 
+/** What a create over an event is refused for beside its route. */
+const OF_THE_CREATE = new Set([
+  "loom.workflow-create-event-param",
+  "loom.workflow-event-create-without-by",
+]);
+
 async function refusals(src: string): Promise<string[]> {
   const report = await validate(src);
   return report.diagnostics
-    .filter((d) => d.severity === "error" && d.code !== "loom.workflow-create-event-param")
+    .filter((d) => d.severity === "error" && !OF_THE_CREATE.has(d.code ?? ""))
     .map((d) => `${d.code}: ${d.message}`);
 }
 

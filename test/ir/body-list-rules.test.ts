@@ -105,18 +105,18 @@ language Domain {
   term Order { plural: Orders } term Shipment { plural: Shipments } term Keep { plural: Keeps }
 }`;
 
-const made = "orders.createOrder({ code: c }).id";
+const made = (code: string) => `orders.createOrder({ code: ${code} }).id`;
 
 describe("an outside effect in a returned value is the body's own", () => {
   it.each([
     [
       "a query handler",
-      `query Peek { c: string }  queryHandler Peek(q: Peek): Orders.Order id { return ${made} }`,
+      `query Peek { c: string }  queryHandler Peek(q: Peek): Orders.Order id { return ${made("q.c")} }`,
       "effect-in-query",
     ],
     [
       "a command handler",
-      `command Run { c: string }  commandHandler Run(cmd: Run): Orders.Order id { return ${made} }`,
+      `command Run { c: string }  commandHandler Run(cmd: Run): Orders.Order id { return ${made("cmd.c")} }`,
       "effect-in-transaction",
     ],
   ])("%s", async (_, member, rule) => {
@@ -130,7 +130,7 @@ it("a transactional create that answers with one is told so, and refused where i
   const all = (
     await validate(
       calling(
-        `workflow Keep transactional { create(c: string): Orders.Order id { return ${made} } }`,
+        `workflow Keep transactional { create(c: string): Orders.Order id { return ${made("c")} } }`,
       ),
     )
   ).diagnostics.map((d) => d.code);

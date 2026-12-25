@@ -8,8 +8,6 @@ inheritance-base-reads.ddd d/fleet-api/forklift.routes.ts repository fleet/forkl
 inheritance-base-reads.ddd d/fleet-api/routes.ts host-schema host/schema
 inheritance-base-reads.ddd d/fleet-api/routes.ts repository fleet/car.repository
 inheritance-base-reads.ddd d/fleet-api/routes.ts repository fleet/crane.repository
-inheritance-base-reads.ddd d/fleet-api/routes.ts repository fleet/dispatcher.repository
-inheritance-base-reads.ddd d/fleet-api/routes.ts repository fleet/driver.repository
 inheritance-base-reads.ddd d/fleet-api/routes.ts repository fleet/forklift.repository
 inheritance-base-reads.ddd d/fleet-api/routes.ts repository fleet/truck.repository
 inheritance-base-reads.ddd d/fleet-api/truck.routes.ts repository fleet/truck.repository

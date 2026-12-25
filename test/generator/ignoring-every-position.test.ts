@@ -108,9 +108,9 @@ describe("node — a widened list read runs its own retrieval", () => {
     expect(block(repo, "async findBig(", "\n  }\n")).toContain(
       ".where(and(bigCriterion(), orderScope()))",
     );
-    const routes = file(files, "/s-api/routes.ts");
-    expect(routes).toContain("const xs = await orders.findBigIgnoringSoftDeletable();");
-    expect(routes).toContain("const xs = await orders.findBig();");
+    const dispatch = file(files, "/c/dispatch.ts");
+    expect(dispatch).toContain("const xs = await orders.findBigIgnoringSoftDeletable();");
+    expect(dispatch).toContain("const xs = await orders.findBig();");
   });
 
   it("a paged handler over `all(C) ignoring *` pages its own unscoped find", async () => {
@@ -150,9 +150,11 @@ describe("node — a widened list read runs its own retrieval", () => {
     expect(file(files, "host/workflows.ts")).toContain(
       "const j = await orders.findFirstByCodeIgnoringSoftDeletable(c);",
     );
-    const routes = file(files, "/s-api/routes.ts");
-    expect(routes).toContain("const j = await orders.findFirstByCodeIgnoringSoftDeletable(c);");
-    expect(routes).toContain("const m = await orders.findByIdIgnoringAll(");
+    const dispatch = file(files, "/c/dispatch.ts");
+    expect(dispatch).toContain(
+      "const j = await orders.findFirstByCodeIgnoringSoftDeletable(cmd.c);",
+    );
+    expect(dispatch).toContain("const m = await orders.findByIdIgnoringAll(");
   });
 });
 

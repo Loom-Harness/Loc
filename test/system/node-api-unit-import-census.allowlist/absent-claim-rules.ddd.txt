@@ -11,7 +11,6 @@ absent-claim-rules.ddd d/shop-api/routes.ts repository sales/lead.repository
 absent-claim-rules.ddd d/shop-api/routes.ts repository sales/order.repository
 absent-claim-rules.ddd d/shop-api/routes.ts repository sales/pass.repository
 absent-claim-rules.ddd d/shop-api/routes.ts repository sales/report.repository
-absent-claim-rules.ddd d/shop-api/routes.ts repository sales/trip.repository
 absent-claim-rules.ddd d/shop-api/routes.ts repository sales/visit.repository
 absent-claim-rules.ddd d/shop-api/trip.routes.ts repository sales/trip.repository
 absent-claim-rules.ddd d/shop-api/visit.routes.ts repository sales/visit.repository

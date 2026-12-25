@@ -164,7 +164,10 @@ describe("cached handler reads", () => {
       read: { aggregate: "Item" },
       id: { param: "query", field: "id" },
     });
-    expect(reads.get("NoteOf")).toMatchObject({ read: { aggregate: "Note" }, id: { param: "id" } });
+    expect(reads.get("NoteOf")).toMatchObject({
+      read: { aggregate: "Note" },
+      id: { param: "q", field: "id" },
+    });
   });
 
   it("reads the database for a gated body, a computed answer and a list", async () => {

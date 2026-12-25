@@ -85,12 +85,13 @@ describe("dashboard — projections inherit the aggregate's read gate", () => {
 
   it("emits the gate on the generated routes (node, python)", async () => {
     const node = await generateSystemFiles(SYSTEM());
-    // On a node host the projection reads are scaffolded explicit routes.
-    const nodeRoutes = node.get("d/sales-api/routes.ts") ?? "";
-    expect(nodeRoutes).toContain(
+    // On a node host the projection reads are scaffolded query handlers.
+    const nodeDispatch = [...node].find(([p]) => p.endsWith("/dispatch.ts"))?.[1] ?? "";
+    expect(nodeDispatch).toContain(
       `if (!((!currentUser.isSystem) && (currentUser.role === "clerk"))) throw new ForbiddenError("Forbidden: projection OrderTotals`,
     );
-    expect(nodeRoutes).toContain(`Forbidden: projection OrderPerDay`);
+    // A paged read keeps its body in the route.
+    expect(node.get("d/sales-api/routes.ts")).toContain(`Forbidden: projection OrderPerDay`);
 
     const py = await generateSystemFiles(SYSTEM({ platform: "python" }));
     const pyRoutes = pyFile(py, "d/app/http/query_projection_routes.py") ?? "";

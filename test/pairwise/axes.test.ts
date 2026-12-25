@@ -252,7 +252,7 @@ describe("the composer actually varies with the new axes", () => {
       "query ListThingsByLabel { l: string }  queryHandler ListThingsByLabel(q: ListThingsByLabel): Thing[] {",
     );
     expect(composeSource({ ...base, read: "paged" })).toContain(
-      "queryHandler ListThingsByLabel(l: string): Thing paged {",
+      "queryHandler ListThingsByLabel(q: ListThingsByLabel): Thing paged {",
     );
   });
 

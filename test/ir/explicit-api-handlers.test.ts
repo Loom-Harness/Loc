@@ -82,7 +82,7 @@ describe("explicit api handlers — lowering", () => {
     ]);
     // commandHandler binds its param and derives its exit-save (the touched Order).
     const cmd = ctx.commandHandlers!.find((h) => h.name === "CancelOrder")!;
-    expect(cmd.params.map((p) => p.name)).toEqual(["orderId"]);
+    expect(cmd.params.map((p) => p.name)).toEqual(["cmd"]);
     expect(cmd.returnType).toBeUndefined();
     expect(cmd.savesAtExit.map((s) => s.aggName)).toEqual(["Order"]);
     // queryHandler carries its required return type and saves nothing.
@@ -103,7 +103,7 @@ describe("explicit api handlers — lowering", () => {
     expect(ch.savesAtExit).toEqual([]);
     expect(ch.returnValue).toBeUndefined();
     expect(ch.returnType).toBeDefined(); // `Order id` return kept as the impl contract
-    expect(ch.params.map((p) => p.name)).toEqual(["code"]);
+    expect(ch.params.map((p) => p.name)).toEqual(["cmd"]);
     expect(qh.extern).toBe(true);
     expect(qh.statements).toEqual([]);
     expect(qh.returnType).toBeDefined();
@@ -267,9 +267,9 @@ describe("explicit api handlers — layering gates", () => {
     );
   });
 
-  it("a handler parameter named `id` shadows the implicit entity id", async () => {
-    // A route `{id}` binds to the handler parameter of the same name, so a body
-    // `Orders.get(id)` must read that parameter, never the implicit receiver id
+  it("a record field named `id` is read off the record, not the implicit entity id", async () => {
+    // A route `{id}` binds the record field of the same name, so a body
+    // `Order.get(cmd.id)` must read that field, never the implicit receiver id
     // (which a handler has no receiver for).
     const handlers = `
       command CancelIt { id: Order id }
@@ -294,7 +294,7 @@ describe("explicit api handlers — layering gates", () => {
     for (const h of authored) {
       const body = JSON.stringify(h.statements);
       expect(body, h.name).not.toContain('{"kind":"id"}');
-      expect(body, h.name).toMatch(/"name":"id","refKind":"param"|"refKind":"param","name":"id"/);
+      expect(body, h.name).toContain('"member":"id"');
     }
   });
 

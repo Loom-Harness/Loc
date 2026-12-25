@@ -682,7 +682,7 @@ const FEATURES: readonly Feature[] = [
     // backend's page/pageSize/sort/dir handler surface — a handler that dropped
     // the paged branch would still exist, but not with this signature.
     marker: {
-      node: "orders.pageInRegion(rgn, query.page, query.pageSize, query.sort, query.dir)",
+      node: "orders.pageInRegion(q.rgn, query.page, query.pageSize, query.sort, query.dir)",
       dotnet: "IQueryHandler<ListInRegionQuery, Paged<OrderResponse>>",
       java: "public Paged<Order> handle(String rgn, int page, int pageSize, String sort, String dir)",
       python:

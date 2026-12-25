@@ -83,11 +83,11 @@ function file(path: string): string {
 const CASES: { backend: string; path: string; expect: string[]; never: string[] }[] = [
   {
     backend: "node",
-    path: "api/a/routes.ts",
+    path: "api/shop/dispatch.ts",
     expect: [
-      "const readItems = await items.getBySku(sku);",
-      "const readItems2 = await items.findById(itemId);",
-      "const readItems = await items.findBig(n);",
+      "const readItems = await items.getBySku(q.sku);",
+      "const readItems = await items.findById(q.itemId);",
+      "const readItems = await items.findBig(q.n);",
       "readItems.length",
       "readItems.sku",
     ],
@@ -153,14 +153,14 @@ describe("a repository read in expression position runs as a hoisted let (all fi
   }
 
   it("node: a read in a requires gate and a precondition runs ahead of its statement", () => {
-    const src = file("api/a/routes.ts");
+    const src = file("api/shop/dispatch.ts");
     expect(src).toContain("const readItems = await items.findBig(0);");
     expect(src).toContain("readItems.length >= 0");
     expect(src).toContain("if (!(readItems2.qty >= 0))");
   });
 
   it.each([
-    ["node", "api/a/routes.ts", "for (const o of readItems) {"],
+    ["node", "api/shop/dispatch.ts", "for (const o of readItems) {"],
     ["python", "apy/app/application/sweep.py", "for o in read_items:"],
     [
       "java",

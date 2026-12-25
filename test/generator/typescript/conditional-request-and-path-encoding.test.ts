@@ -114,7 +114,7 @@ describe("conditional requests — ETag out, If-Match in", () => {
   });
 
   // Wiring `ddd conform` alone observes, and no CI gate runs it: a by-id query
-  // handler answering `T or Error` runs its own transaction, and its success
+  // handler answering `T or Error` hands the version out, and its success
   // answer still publishes the tag.
   it("a routed by-id handler answering a union publishes the tag after the error answer", async () => {
     const files = await emit(
@@ -131,7 +131,9 @@ describe("conditional requests — ETag out, If-Match in", () => {
     const routes = fileEndingWith(files, "-api/routes.ts");
     const route = routes.slice(routes.indexOf('path: "/either/{id}"'));
     const body = route.slice(0, route.indexOf("app.openapi("));
-    expect(body).toContain("concurrency.rowVersion = o.rowVersion;");
+    expect(fileEndingWith(files, "/orders/dispatch.ts")).toContain(
+      "concurrency.rowVersion = o.rowVersion;",
+    );
     expect(body.indexOf('c.header("etag"')).toBeGreaterThan(body.indexOf("410,"));
   });
 

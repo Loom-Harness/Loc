@@ -1176,7 +1176,7 @@ const PLANNED_REFUSALS: readonly (readonly [
   [
     "whose row a tenant block writes",
     "cross-tenant-write",
-    /desk-api\/routes\.ts$/,
+    /desk\/dispatch\.ts$/,
     /tenantId\) !== /,
   ],
   [

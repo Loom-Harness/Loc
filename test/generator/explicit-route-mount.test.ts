@@ -149,7 +149,7 @@ describe("M-T6.73 — an explicit route serves under API_BASE_PATH on every back
   it("dotnet leaves a NON-string scalar on Ok() (the formatter does not touch it)", async () => {
     const intSrc = CLEAN_SRC("dotnet")
       .replace(
-        "command Echo { text: string }  commandHandler Echo(cmd: Echo): string { return cmd.text }",
+        "command Echo { text: string }\n      commandHandler Echo(cmd: Echo): string { return cmd.text }",
         "query Sum { a: int  b: int }  queryHandler Sum(q: Sum): int { return q.a + q.b }",
       )
       .replace(
@@ -277,7 +277,7 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
     // the explicit route there is nothing to name, so the path is spelled.
     const src = CLEAN_SRC("dotnet")
       .replace(
-        "command Echo { text: string }  commandHandler Echo(cmd: Echo): string { return cmd.text }",
+        "command Echo { text: string }\n      commandHandler Echo(cmd: Echo): string { return cmd.text }",
         "query Fetch { orderId: string }  queryHandler Fetch(q: Fetch): string { return q.orderId }",
       )
       .replace(

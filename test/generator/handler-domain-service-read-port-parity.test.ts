@@ -131,12 +131,12 @@ interface Expectation {
 
 const EXPECTED: Record<string, Expectation> = {
   node: {
-    oneHandler: "d/a/routes.ts",
-    twoHandler: "d/a/routes.ts",
-    pureHandler: "d/a/routes.ts",
-    oneCall: "await Registration.isHolderFree(accounts, holder)",
-    twoCall: "await Audit.bothFree(accounts, ledgers, holder, code)",
-    pureCall: "FeeQuote.forAmount(amount)",
+    oneHandler: "d/c/dispatch.ts",
+    twoHandler: "d/c/dispatch.ts",
+    pureHandler: "d/c/dispatch.ts",
+    oneCall: "await Registration.isHolderFree(accounts, q.holder)",
+    twoCall: "await Audit.bothFree(accounts, ledgers, q.holder, q.code)",
+    pureCall: "FeeQuote.forAmount(request.amount)",
     reach: ["Registration", "Audit"],
     pureReach: "FeeQuote",
     declaration:

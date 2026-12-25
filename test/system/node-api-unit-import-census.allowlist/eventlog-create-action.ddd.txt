@@ -1,4 +1,3 @@
 eventlog-create-action.ddd d/ledger-api/account.routes.ts repository accounts/account.repository
-eventlog-create-action.ddd d/ledger-api/routes.ts aggregate accounts/account
 eventlog-create-action.ddd d/ledger-api/routes.ts host-schema host/schema
 eventlog-create-action.ddd d/ledger-api/routes.ts repository accounts/account.repository

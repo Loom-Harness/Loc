@@ -120,7 +120,7 @@ describe("statement match — node", () => {
   });
 
   it("a handler binds the present row, saves it in the arm, and 404s the absent side", async () => {
-    const src = await fileOf("node", "d/a/routes.ts");
+    const src = await fileOf("node", "d/sales/dispatch.ts");
     expectBlock(src, [
       "if (o != null) {",
       "const x = o;",

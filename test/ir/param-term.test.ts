@@ -46,7 +46,7 @@ describe("parameter-only query conditions", () => {
   it("does not read a bool parameter compared with a column as a condition of its own", async () => {
     const src = model("dotnet", "this.done == d")
       .replaceAll("kind: string?", "d: bool")
-      .replace("By(kind))", "By(d))");
+      .replace("By(q.kind))", "By(q.d))");
     expect(
       validateLoomModel(
         await buildLoomModel(src.replace("kind: string }", "kind: string  done: bool }")),

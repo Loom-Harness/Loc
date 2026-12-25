@@ -36,7 +36,7 @@ const SRC = (
         ${opts.policy === false ? "" : `policy { read Order requires ${GATE} }`}
         query GetOrderByCode { code: string }
         queryHandler GetOrderByCode(q: GetOrderByCode): Order {
-          ${opts.body ?? "if let x = Order.find(ByCode(code)) { return x } else { notFound }"}
+          ${opts.body ?? "if let x = Order.find(ByCode(q.code)) { return x } else { notFound }"}
         }
         query GetNote { noteId: Note id }
         queryHandler GetNote(q: GetNote): Note {

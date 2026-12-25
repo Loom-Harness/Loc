@@ -173,7 +173,7 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
     expect(src).toContain('import { requireCurrentUser } from "../platform/auth/middleware";');
   });
 
-  it("the route CALLS and the method SIGNATURE agree on arity", async () => {
+  it("the handler CALLS and the method SIGNATURE agree on arity", async () => {
     // The half neither side can check alone: a call passing more arguments
     // than the method declares, or fewer than it requires, is TS2554 in the
     // GENERATED project — green in this repo's own `tsc`, red only in the
@@ -188,17 +188,17 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
     expect(decl, "the repository declares no findMine(...)").toBeDefined();
     const params = decl!.split(/,(?![^{]*\})/).filter((x) => x.trim().length > 0);
     const required = params.filter((x) => !/^\s*\w+\?:/.test(x)).length;
-    const calls = [...pick("/a/routes.ts").matchAll(/await docs\.findMine\(([^)]*)\)/g)].map(
+    const calls = [...pick("/c/dispatch.ts").matchAll(/await docs\.findMine\(([^)]*)\)/g)].map(
       (m) => m[1]!,
     );
     // Both handlers call it: the list read and the single-row read.
     expect(calls).toHaveLength(2);
     for (const args of calls) {
       const n = args.split(/,(?![^{]*\})/).filter((x) => x.trim().length > 0).length;
-      expect(n, `route calls findMine(${args}) but it declares (${decl})`).toBeGreaterThanOrEqual(
+      expect(n, `handler calls findMine(${args}) but it declares (${decl})`).toBeGreaterThanOrEqual(
         required,
       );
-      expect(n, `route calls findMine(${args}) but it declares (${decl})`).toBeLessThanOrEqual(
+      expect(n, `handler calls findMine(${args}) but it declares (${decl})`).toBeLessThanOrEqual(
         params.length,
       );
     }

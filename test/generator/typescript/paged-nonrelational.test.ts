@@ -98,7 +98,7 @@ for (const [label, persistence] of [
 
       // The call site the repository has to match, unchanged.
       expect(files.get("d/a/routes.ts")!).toContain(
-        "await docs.pageInRegion(region, query.page, query.pageSize, query.sort, query.dir)",
+        "await docs.pageInRegion(q.region, query.page, query.pageSize, query.sort, query.dir)",
       );
     });
 

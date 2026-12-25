@@ -2565,8 +2565,7 @@ system S {
   // it; only a trailing single-row guard may hold one.
   "loom.handler-one-record": `
 system S { subdomain M { context C {
-  query Peek { n: int }
-  queryHandler Peek(q: Peek): int { return q.n }
+  queryHandler Peek(n: int): int { return n }
 } } }`,
   "loom.handler-return-not-last": `
 system S {

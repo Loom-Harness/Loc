@@ -267,8 +267,8 @@ describe("loom.sensitive-served-unmasked on an event", () => {
       }
       event Started { tour: Tour id  street: string sensitive(pii) of this }`;
   const READ = `
-      query Steps { id: Tour id }
-      queryHandler steps(q: Steps): TourEvent paged { let e = Tour.events(q.id)  return e }`;
+      query TourSteps { id: Tour id }
+      queryHandler steps(q: TourSteps): TourEvent paged { let e = Tour.events(q.id)  return e }`;
   const MOVED = ["Payroll/People/Moved.street"];
 
   it("refuses a tagged field of one a browser is pushed", async () => {

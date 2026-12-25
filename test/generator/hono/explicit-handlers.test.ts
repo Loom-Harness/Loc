@@ -78,7 +78,7 @@ describe("hono — explicit handler 200 body typing (M-T5.10)", () => {
     expect(router).toContain(
       '200: { description: "OK", content: { "application/json": { schema: z.number().int().openapi({ format: "int32" }) } } }',
     );
-    expect(router).toContain("return answer(c, 0, 200);");
+    expect(router).toContain("return answer(c, result, 200);");
     // An `X id` return is the `{ id }` object at 200, typed by the aggregate's
     // `Create<Agg>Response` (behaviour: the `id-result-answers-object` corpus
     // fixture; this pins the emitted wiring).
@@ -116,18 +116,18 @@ system Shop {
 `;
 
 describe("hono — extern commandHandler / queryHandler", () => {
-  it("route dispatch calls the scaffold-once impl and returns its value", async () => {
+  it("the record's dispatch calls the scaffold-once impl, and the route answers its value", async () => {
     const m = await generateSystemFiles(EXTERN_SRC);
-    const router = fileEndingWith(m, "sales-api/routes.ts");
+    const dispatch = fileEndingWith(m, "ordering/dispatch.ts");
     // Imports + calls the user impl module (not an inline repo/workflow body).
-    expect(router).toContain(
-      'import { placeOrderImpl } from "../ordering/place-order-handler-impl";',
-    );
-    // Called as `(request, ctx)` inside the generated wrapper (`hatch-wrapper.test.ts`).
-    expect(router).toContain("result = await placeOrderImpl(request, ctx);");
-    expect(router).toContain("return c.json(result as unknown, 200);");
-    // The extern query dispatches likewise (path-coerced id passed through).
-    expect(router).toContain("result = await getQuoteImpl(request, ctx);");
+    expect(dispatch).toContain('import { placeOrderImpl } from "./place-order-handler-impl";');
+    // Called as `(<record>, ctx)` inside the generated wrapper (`hatch-wrapper.test.ts`).
+    expect(dispatch).toContain("result = await placeOrderImpl(cmd, ctx);");
+    // The extern query dispatches likewise .
+    expect(dispatch).toContain("result = await getQuoteImpl(q, ctx);");
+    const router = fileEndingWith(m, "sales-api/routes.ts");
+    expect(router).toContain("await dispatchPlaceOrder(db, events, cmd");
+    expect(router).toContain("await dispatchGetQuote(db, events, q");
   });
 
   it("emits a scaffold-once impl stub that throws loudly", async () => {

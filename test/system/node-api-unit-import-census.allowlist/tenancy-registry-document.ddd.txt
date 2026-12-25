@@ -3,9 +3,6 @@ tenancy-registry-document.ddd d/books-api/memo.routes.ts repository books/memo.r
 tenancy-registry-document.ddd d/books-api/note.routes.ts repository books/note.repository
 tenancy-registry-document.ddd d/books-api/org.routes.ts repository directory/org.repository
 tenancy-registry-document.ddd d/books-api/routes.ts host-schema host/schema
-tenancy-registry-document.ddd d/books-api/routes.ts repository books/memo.repository
 tenancy-registry-document.ddd d/books-api/routes.ts repository books/note.repository
-tenancy-registry-document.ddd d/books-api/routes.ts repository books/slip.repository
 tenancy-registry-document.ddd d/books-api/routes.ts repository directory/accessRecord.repository
-tenancy-registry-document.ddd d/books-api/routes.ts repository directory/org.repository
 tenancy-registry-document.ddd d/books-api/slip.routes.ts repository books/slip.repository

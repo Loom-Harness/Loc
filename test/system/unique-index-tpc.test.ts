@@ -102,7 +102,7 @@ describe("TPC base `unique (…)` → a per-concrete unique index", () => {
       "    context Parties has handlers {",
       "    context Parties has handlers {\n" +
         "      query CustomerByEmail { e: string }  queryHandler CustomerByEmail(q: CustomerByEmail): Customer {\n" +
-        "        let c = Customer.getBy(email: e)\n" +
+        "        let c = Customer.getBy(email: q.e)\n" +
         "        return c\n" +
         "      }",
     );

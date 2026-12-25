@@ -4,6 +4,4 @@ ref-in-process-held.ddd d/shop-api/order.routes.ts repository sales/order.reposi
 ref-in-process-held.ddd d/shop-api/org.routes.ts repository directory/org.repository
 ref-in-process-held.ddd d/shop-api/routes.ts host-schema host/schema
 ref-in-process-held.ddd d/shop-api/routes.ts repository directory/org.repository
-ref-in-process-held.ddd d/shop-api/routes.ts repository prod/acct.repository
-ref-in-process-held.ddd d/shop-api/routes.ts repository sales/loc.repository
 ref-in-process-held.ddd d/shop-api/routes.ts repository sales/order.repository

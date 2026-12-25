@@ -22,8 +22,6 @@ system S {
     aggregate Order is optimisticallyConcurrent, has crud { code: string }
     commandHandler PlaceOrder(cmd: Place): Order id extern;
     queryHandler GetQuote(q: Quote): string extern;
-    command Bump { n: int  note: string }
-    commandHandler Bump(cmd: Bump) extern;
     command Gated { code: string }
     commandHandler Gated(cmd: Gated) extern requires cmd.code != "" requires true;
     error OutOfStock { code: string }
@@ -89,16 +87,6 @@ describe("handlerHatch", () => {
     const call = (n: string) => handlerHatch(cmd(n), ctx, undefined)!.steps[2];
     expect(call("Reserve")).toEqual({ kind: "call", declaredErrors: ["OutOfStock", "Closed"] });
     expect(call("PlaceOrder")).toEqual({ kind: "call", declaredErrors: [] });
-  });
-
-  it("a handler declaring plain parameters receives them as one object", async () => {
-    const { ctx, cmd } = await load();
-    const hatch = handlerHatch(cmd("Bump"), ctx, undefined)!;
-    expect(hatch.request.kind).toBe("params");
-    expect(hatch.request.kind === "params" && hatch.request.params.map((p) => p.name)).toEqual([
-      "n",
-      "note",
-    ]);
   });
 
   it("a hand-written query handler holds no transaction", async () => {

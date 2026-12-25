@@ -1164,7 +1164,7 @@ language Domain { term Article { plural: Articles } term Section { plural: Secti
     // The criterion read the routed handler makes
     // (`findPopular(min, { limit: 1 })`) is a method the
     // repository has, filtering the rehydrated documents in-app.
-    expect(files.get("api/a/routes.ts")!).toContain("articles.findPopular(min,");
+    expect(files.get("api/o/dispatch.ts")!).toContain("articles.findPopular(q.min,");
     expect(repo).toContain("findPopular(");
   });
 });

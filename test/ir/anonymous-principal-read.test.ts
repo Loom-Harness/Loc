@@ -17,8 +17,8 @@ const OPEN = "policy { read Art requires true  write Art requires true }";
 /** A system with one signed-in node deployable.  Every handler `members`
  *  declares is routed. */
 function sys(members: string, aggregate = ""): string {
-  const routes = [...members.matchAll(/(queryHandler|commandHandler) (\w+)\(/g)].map(
-    (m, i) => `route ${m[1] === "queryHandler" ? "GET" : "POST"} "/h${i}" -> C.${m[2]}`,
+  const routes = [...members.matchAll(/(queryHandler|commandHandler) \w+\(\w+: (\w+)\)/g)].map(
+    (m, i) => `route ${m[1] === "queryHandler" ? "GET" : "POST"} "/h${i}" send C.${m[2]}`,
   );
   return `system M {
   user { id: guid  dept: string  role: string }

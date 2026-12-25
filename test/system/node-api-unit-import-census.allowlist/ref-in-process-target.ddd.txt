@@ -5,7 +5,5 @@ ref-in-process-target.ddd d/shop-api/org.routes.ts repository directory/org.repo
 ref-in-process-target.ddd d/shop-api/rate.routes.ts repository prod/rate.repository
 ref-in-process-target.ddd d/shop-api/routes.ts host-schema host/schema
 ref-in-process-target.ddd d/shop-api/routes.ts repository directory/org.repository
-ref-in-process-target.ddd d/shop-api/routes.ts repository prod/acct.repository
 ref-in-process-target.ddd d/shop-api/routes.ts repository prod/rate.repository
-ref-in-process-target.ddd d/shop-api/routes.ts repository sales/loc.repository
 ref-in-process-target.ddd d/shop-api/routes.ts repository sales/order.repository
