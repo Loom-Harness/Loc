@@ -318,9 +318,9 @@ The reader is routed as `GET /api/<bases>` (plus `GET /api/<bases>/{id}` under T
 // <context>/party.repository.ts — same shape under TPH and TPC:
 // delegate to each concrete repo, union the results
 export class PartyRepository {
-  constructor(db: Db, events: DomainEventDispatcher) {
-    this.customerRepo = new CustomerRepository(db, events);
-    this.supplierRepo = new SupplierRepository(db, events);
+  constructor(work: Work<StoreCaller>) {
+    this.customerRepo = new CustomerRepository(work);
+    this.supplierRepo = new SupplierRepository(work);
   }
   async findById(id: Ids.PartyId): Promise<Party | null> {
     const customerRepoHit = await this.customerRepo.findById(id as unknown as Ids.CustomerId);

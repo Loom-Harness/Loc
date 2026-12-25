@@ -113,11 +113,10 @@ workflow Pay {
 ```
 
 ```ts
-// node — the rollback marker leaves the transaction; nothing is flushed or dispatched
+// node — the rollback marker leaves the transaction, so nothing it raised goes out
   if (workflowResult.type === "PaymentDeclined") throw rollback;
 });
 } catch (err) { if (err !== rollback) throw err; }
-if (!(workflowResult.type === "PaymentDeclined")) await deferredEvents.flush();
 if (workflowResult.type === "PaymentDeclined") return httpCtx.json({ ...workflowResult, … status: 409 … }, 409, …);
 ```
 

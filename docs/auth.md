@@ -1255,9 +1255,9 @@ workflow touchLedgers {
 ```ts
 // node / Hono — the body's changes run in one transaction; each handler
 // loads its row through `getById` (the write-scope load) before the mutation
-await db.transaction(async (tx) => {
+await work.transaction(async (work) => {
   for (const l of rows) {
-    await dispatchTouchLedgerCommand(tx, deferredEvents, { id: l.id });
+    await dispatchTouchLedgerCommand(work, { id: l.id });
   }
 });
 ```

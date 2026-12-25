@@ -81,14 +81,14 @@ queryHandler OrderChangeCount(orderId: Order id): int {
 == node
 ```ts
 // <context>/order.history.query.ts — the reader the history route and the handler share
-export async function readOrderHistory(db: NodePgDatabase<typeof schema>, id: string) {
-  const row = await new OrderRepository(db, NoopDomainEventDispatcher).findById(Ids.OrderId(id));
+export async function readOrderHistory(work: Work<StoreCaller>, id: string) {
+  const row = await new OrderRepository(work).findById(Ids.OrderId(id));
   if (row === null) return null;
-  const entries = await openOrderHistory(db).trail(row);
+  const entries = await work.run((db) => openOrderHistory(db).trail(row));
   return wireList(entries.map((e) => orderHistoryWire(e)));
 }
 // the handler
-const h = await readOrderHistory(db, orderId);
+const h = await readOrderHistory(work, orderId);
 if (!h) throw new AggregateNotFoundError(`Order ${orderId} not found`);
 ```
 == dotnet
