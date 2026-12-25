@@ -81,16 +81,20 @@ stays the same unless the row says otherwise.
 | W1d | The gated functions take `work` in place of `(caller, db)`; ships `work.ts` | `gates-builder.ts` | W1c, step 10's first head |
 | W2 | One restricted-imports module | done, waits for a train | #8154 |
 | W3 | Dropped. ARCHB10's generated `platform/auth/callers.ts` makes the caller and its tenant; W4 uses `work.caller` | | |
-| W4a | The statement target: gates, `factory-let`, `op-call`, `repo-delete`, `saveBefore`; `ownCopies` uses `isOrder`. **Fixes #8109** | `workflow-builder.ts` | W1b, W1c, the #8111 fix, step 4, and the lanes before it on these files |
-| W4b | The save lines of the four handler and route emitters | `workflow-builder.ts`, `explicit-handlers-builder.ts` | W4a. The audit row a handler inserts after `save` belongs to step 4; converting before it would do those lines twice |
-| W5 | Derived routes, if any are left | `routes-builder.ts` | W4, the dead-routes removal |
-| W7 | Seeds, observers, generated tests. The gated create of an event-sourced aggregate is new behaviour: its own fixture and head | `emit/seed.ts`, `emit/integration-tests.ts`, `emit/aggregate.ts` | W4, #7822 |
+| W4 | W4a and W4b as one change: a body's create, call and delete go through the gated functions, and each save sits beside its act | `body-acts.ts` (new), `workflow/statements.ts`, `workflow/counted.ts`, `workflow/route.ts`, `explicit-handlers/dispatch.ts`, `gates-builder.ts` | W1b, W1c, W1d, the file splits, ARCHB10's repositories, ARCHB6's store wiring |
+| W5 | Empty: no derived route writes a row any more (ARCHB4, #7878 comment 8049084647) | | |
+| W7 | Seeds and the `SystemScope` rule (ARCHA2); observers and generated tests (ARCHB4). The gated create of an event-sourced aggregate is new behaviour: its own fixture and head | `emit/seed.ts`, `emit/integration-tests.ts`, `emit/aggregate.ts`, `read-record.ts` | W4 |
 | W6 | Hand-written handlers get `work` and the read-only row. **Breaks them once** (owner, decision 5), A1's result half lands before it; fixes #8101. Takes the narrowing with it: `save` takes only `ChangedOrder`, reads answer `LoadedOrder`, `delete` goes; and the import check of hand-written files (#8523) | `hatch-wrapper.ts`, the stub, `docs/extern.md`, the repositories, `src/cli` | W7, A1 |
 | W7b | A body moves out of its entry's file and receives `work` | the workflow and handler builders | with step 6 and ARCHB6 |
 | W8 | Close it: the class and the caller makers join the restricted table, no generated body casts a row, the censuses this makes needless retire. Proof: undo each conversion in turn, and `tsc` or the generator must refuse it | the W2 table | all of the above on `main` |
 
 Every slice carries: wire goldens unchanged on both adapters, `exists-gate-in-transaction`
 green, `npm run test:leaks` with no new finding, the corpus `tsc` leg, and its numbers on #7878.
+
+**Whom a gate judges.** A caller that has a user. A reaction has one, the system principal,
+so it is judged like any other (D-REACTOR-SYSTEM-PRINCIPAL). A `SystemScope` (a seed, an
+observer) has only a reason and is not judged. W7 adds that arm, in one helper for
+create, operation and destroy.
 
 A gate's `exists` reads through a find of the asked aggregate's own repository. So it
 sees the rows the caller may read, and with `for write` only those the caller may also
