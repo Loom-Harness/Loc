@@ -46,7 +46,7 @@ system FileUpload {
       title: "New attachment"
       body: Stack {
         Heading { "New attachment", level: 1 },
-        CreateForm { of: Attachment }
+        CreateForm { DocsApi.createAttachment }
       }
     }
 
@@ -81,9 +81,9 @@ system FileUpload {
   deployable webApp {
     platform: web
     targets: api
-    ui: WebApp
+    ui: WebApp { DocsApi: api }
     port: 3001
-    design: mantine
+    design: shadcn
   }
 }
 

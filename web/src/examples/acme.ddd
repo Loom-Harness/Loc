@@ -105,17 +105,17 @@ system Acme {
         port: 8080
     }
 
-    ui WebApp has scaffold(subdomains: [Catalog, Sales], api: [CatalogApi]) {
+    ui WebApp has pages(of: [CatalogApi, SalesApi]), home {
     }
 
-    // React + React Query + Zod + Mantine frontend.  Inherits its
+    // React + React Query + Zod + shadcn frontend.  Inherits its
     // module set from the `api` backend, so pages cover Catalog +
     // Sales aggregates against the same wire shape.
     deployable webApp {
         platform: web
-        design: mantine
+        design: shadcn
         targets: api
-        ui: WebApp { CatalogApi: api }
+        ui: WebApp { CatalogApi: api, SalesApi: api }
         port: 3001
     }
 

@@ -111,7 +111,7 @@ system ExpressionShowcase {
     // The THIRD shape — a READ-BEARING component — lives here now.  It used to
     // be barred from this fixture because it did not compile on React / Vue /
     // Svelte: the component walk was handed an EMPTY api-param list where the
-    // page shell passes the ui's real one, so `CatalogApi.Product.all` resolved to
+    // page shell passes the ui's real one, so `CatalogApi.listProducts()` resolved to
     // nothing and the body emitted `/* unresolved: Catalog */ undefined.Product
     // .all.isLoading` — a guaranteed TypeError, and TS18050 under
     // `generated-react-build`.  The three emitters now thread `ui.apiParams`
@@ -124,7 +124,7 @@ system ExpressionShowcase {
     component RecentProducts(title: string) {
       body: Stack {
         Heading { title, level: 3 },
-        QueryView { of: CatalogApi.Product.all, data: rows => Stack {
+        QueryView { of: CatalogApi.listProducts(), data: rows => Stack {
           For { each: rows, p => Text { p.name } }
         } }
       }
@@ -244,7 +244,7 @@ system ExpressionShowcase {
     page ProductList {
       route: "/products"
       state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
-      body: QueryView { of: CatalogApi.Product.all(pageNum, 20, sortKey, sortDir), paged: true, data: rows => Table {
+      body: QueryView { of: CatalogApi.listProducts(page: pageNum, pageSize: 20, sortKey: sortKey, sortDir: sortDir), paged: true, data: rows => Table {
         Column { "Name", p => p.name, sortable: true, field: "name" },
         Column { "Shout", p => p.shoutName },
         Column { "Sku head", p => p.skuHead },
@@ -277,7 +277,7 @@ system ExpressionShowcase {
     // delete one `case` from `_walker/primitives/timeline.ts` and this page
     // starts carrying the comment.
     //
-    // NOTE the BARE `Product.history(id)` — not `CatalogApi.Product.history(id)`
+    // NOTE the BARE `CatalogApi.getProductHistory(id: id)` — not `CatalogApi.CatalogApi.getProductHistory(id: id)`
     // like every other read in this file.  The derived history read is added
     // in phase ⑥ enrichment, but `checkApiBodyRefs`'s allowlist
     // (`listValidApiOperations`, a phase-④ AST validator) is built from
@@ -291,7 +291,7 @@ system ExpressionShowcase {
     page ProductHistory {
       route: "/products/:id/history"
       body: QueryView {
-        of: Product.history(id),
+        of: CatalogApi.getProductHistory(id: id),
         data: entries => Timeline { of: entries, testid: "product-history" }
       }
     }
@@ -317,7 +317,7 @@ system ExpressionShowcase {
     // ---- route `id` + detail scope ---------------------------------------
     page ProductDetail {
       route: "/products/:id"
-      body: QueryView { of: CatalogApi.Product.byId(id), single: true, data: p => Stack {
+      body: QueryView { of: CatalogApi.getProductById(id: id), single: true, data: p => Stack {
         Heading { p.name },
         // an intrinsic on a WIRE field, in the detail scope
         Stat { "Upper", p.name.toUpper() },
@@ -336,7 +336,7 @@ system ExpressionShowcase {
 
   deployable web_app {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     port: 3001
     ui: Showcase { CatalogApi: api }

@@ -41,7 +41,7 @@ system GridDemo {
                 // A sibling reading the selection is the whole reason
                 // `selection:` exists.
                 Text { `Selected: {selectedIds.length}` },
-                QueryView { of: SalesApi.Customer.all, data: rows => DataGrid {
+                QueryView { of: SalesApi.listCustomers(), data: rows => DataGrid {
                     // Simple member accessors become TanStack `accessorKey`s,
                     // which is what makes sort + filter work by value.
                     Column { "Name", o => o.name, sortable: true, filterable: true },
@@ -75,7 +75,7 @@ system GridDemo {
         platform: web
         targets: api
         ui: Console { SalesApi: api }
-        design: mantine
+        design: shadcn
         port: 3001
     }
 }

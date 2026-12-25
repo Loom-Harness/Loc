@@ -28,7 +28,7 @@ system ActionShowcase {
 
   api SalesApi has routes(of: Sales)
 
-  ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
     // Hand-authored panel: instance-qualified Action buttons bound to
     // the order's operations.  `order` is a typed aggregate prop, so
     // each Action wires a `use<Op>Order(order.id)` mutation.
@@ -49,7 +49,7 @@ system ActionShowcase {
     page OrderConsole {
       route: "/console/:id"
       body: QueryView {
-        of: SalesApi.Order.byId(id),
+        of: SalesApi.getOrderById(id: id),
         single: true,
         loading: Loader {},
         empty: Empty { "Order not found" },
@@ -75,7 +75,7 @@ system ActionShowcase {
 
   deployable webApp {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     ui: WebApp { SalesApi: api }
     port: 3001

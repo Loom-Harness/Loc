@@ -25,7 +25,7 @@ system MockedCatalog {
 
   api CatalogApi has routes(of: Catalog)
 
-  ui Backoffice has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
+  ui Backoffice has pages(of: [CatalogApi]), home {
   }
 
   // The api's contract, answered from generated rows.
@@ -38,7 +38,7 @@ system MockedCatalog {
 
   deployable backoffice {
     platform: web
-    design: mantine
+    design: shadcn
     targets: catalogApi
     ui: Backoffice { CatalogApi: catalogApi }
     port: 3001

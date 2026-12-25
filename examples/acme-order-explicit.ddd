@@ -64,7 +64,7 @@ system AcmeOrderExplicit {
                            testid: "orders-list-create"}
                 },
                 QueryView {
-                    of:      SalesApi.Order.all(pageNum, 20, sortKey, sortDir),
+                    of:      SalesApi.listOrders(page: pageNum, pageSize: 20, sortKey: sortKey, sortDir: sortDir),
                     paged: true,
                     loading: Skeleton { count: 5 },
                     error:   Alert { "Couldn't load orders" },
@@ -91,7 +91,7 @@ system AcmeOrderExplicit {
         }
 
         // OrderNew — replaces scaffold's `aggregate-new` archetype.
-        // CreateForm { of: Order } handles all the RHF + zodResolver +
+        // CreateForm { SalesApi.createOrder } handles all the RHF + zodResolver +
         // useCreate<Aggregate> wiring; the page chrome (breadcrumbs,
         // title, card wrapper) is composed by hand.
         page OrderNew {
@@ -103,7 +103,7 @@ system AcmeOrderExplicit {
                     Text { "New" }
                 },
                 Heading { "Create order", level: 2 },
-                Card { CreateForm { of: Order, testid: "orders-new" } },
+                Card { CreateForm { SalesApi.createOrder, testid: "orders-new" } },
                 testid: "orders-new-page"
             }
         }
@@ -121,7 +121,7 @@ system AcmeOrderExplicit {
 
     deployable web {
         platform: web
-        design: mantine
+        design: shadcn
         targets: api
         ui: WebApp { SalesApi: api }
         port: 3001

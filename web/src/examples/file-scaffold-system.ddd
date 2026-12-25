@@ -15,7 +15,7 @@ system FileScaffold {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Media], api: [DocsApi]) { }
+  ui WebApp has pages(of: [DocsApi]), home { }
 
   api DocsApi has routes(of: Media)
   storage primary { type: postgres }
@@ -32,7 +32,7 @@ system FileScaffold {
   }
   deployable webApp {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     ui: WebApp { DocsApi: api }
   }
