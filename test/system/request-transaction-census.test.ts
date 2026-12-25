@@ -27,7 +27,7 @@ const SITES: Readonly<Record<string, string>> = {
   "src/platform/hono/shared/idempotency-builder.ts":
     "RequestTransaction, declaredIsolation, declaresCount",
   "src/platform/hono/shared/command-entry.ts": "atIsolation, countsFirst",
-  "src/platform/hono/shared/workflow-builder.ts": "counted",
+  "src/platform/hono/shared/workflow/counted.ts": "counted",
 };
 
 const EXPORTS = /tsNamed\(NODE_MODULES\.requestTransaction, "(\w+)"\)/g;
