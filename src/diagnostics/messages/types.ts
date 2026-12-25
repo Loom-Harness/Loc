@@ -135,6 +135,10 @@ export const messages = {
     name: unknown;
     ctxName: unknown;
   }) => `Duplicate payload '${p.name}' in context '${p.ctxName}'.`,
+  "loom.payload-name-conflict#duplicate-payload-at-root": (p: { name: unknown }) =>
+    `Duplicate payload '${p.name}' at the model root — declare it once in the project.`,
+  "loom.payload-name-conflict#root-collides": (p: { name: unknown; peer: unknown }) =>
+    `Payload '${p.name}' collides with a ${p.peer} of the same name at the model root.  Rename one.`,
   "loom.payload-name-conflict#payload-collides-with-a": (p: {
     name: unknown;
     peerNames: unknown;
@@ -233,19 +237,14 @@ export const messages = {
   // src/ir/validate/checks/structural-checks.ts
   // ----------------------------------------------------------------------
   "loom.collection-op-in-ui#distinct":
-    "collection op '.distinct' isn't available in a page body — the frontends render " +
-    "the ops that RESHAPE a collection (count, where, any, all, map, sortBy, take, " +
-    "skip, join), but not this one: it needs VALUE equality, and Flutter's generated " +
-    "wire models define no 'operator ==', so a page would silently keep the " +
-    "duplicates. Do the transformation server-side instead — a view, a 'derived', or " +
-    "a 'projection' read model.",
+    "collection op '.distinct' isn't available in a page body — the frontends render the ops that RESHAPE a collection (count, where, any, all, map, sortBy, take, skip, join), but not this one: it needs VALUE equality, and Flutter's generated wire models define no 'operator ==', so a page would silently keep the duplicates. Do the transformation server-side instead — a 'derived' or a 'projection' read model.",
   "loom.collection-op-in-ui#any-op": (p: { member: unknown }) =>
     `collection op '.${p.member}' isn't available in a page body — the frontends ` +
     `render the ops that RESHAPE a collection (count, where, any, all, map, sortBy, ` +
     `take, skip, join), but not this one: it folds arithmetic over the projected ` +
     `values, and 'money' is a Decimal object on React/Vue/Svelte/Angular and Phoenix ` +
     `but a native scalar on Feliz and Flutter. Do the transformation server-side ` +
-    `instead — a view, a 'derived', or a 'projection' read model.`,
+    `instead — a 'derived' or a 'projection' read model.`,
 
   // --- M-T5.34 / #2864 D6, decision D-2 -----------------------------------
   "loom.distinct-non-scalar":
@@ -281,9 +280,8 @@ export const messages = {
     receiver: unknown;
     op: unknown;
     variants: unknown;
-    first: unknown;
   }) =>
-    `'${p.receiver}.${p.op}()' invokes an operation on an 'or'-union value (${p.variants}) — it holds ONE of those variants, so there is no aggregate to run it on until the value is discriminated. Load it with a find declared ': ${p.first}' (absent → 404) or 'get', or branch on the variant with 'match'.`,
+    `'${p.receiver}.${p.op}()' invokes an operation on an 'or'-union value (${p.variants}) — it holds ONE of those variants, so there is no aggregate to run it on until the value is discriminated. Load it with 'get' (absent → 404), or branch on the variant with 'match'.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/template.ts
@@ -344,6 +342,15 @@ export const messages = {
   // --- the M-T9.56 drain of `types.ts` ------------------------------------
   "loom.operator-non-bool-operands": (p: { op: unknown; left: unknown; right: unknown }) =>
     `Operator '${p.op}' requires boolean operands; got '${p.left}' and '${p.right}'.`,
+  "loom.operator-operand-mismatch#never-absent":
+    "The left of '??' is a literal, which is never absent, so the right is never used. Write the literal alone.",
+  "loom.operator-operand-mismatch#coalesce": (p: { left: unknown; right: unknown }) =>
+    `The two sides of '??' have no common type: '${p.left}' and '${p.right}'.`,
+  "loom.operator-operand-mismatch#unary": (p: {
+    op: unknown;
+    actual: unknown;
+    expected: unknown;
+  }) => `'${p.op}' takes ${p.expected}, got '${p.actual}'.`,
   "loom.operator-operand-mismatch": (p: {
     op: unknown;
     left: unknown;
@@ -381,19 +388,14 @@ export const messages = {
     `An invariant / check / derived is a PURE predicate over the instance: it runs in the per-instance floor with only 'this' in scope, ` +
     `so it may not call a repository, an operation, or a workflow (the same rule a pure 'function' follows). ` +
     `Emitting it anyway produces an unresolvable identifier in the generated backend. ` +
-    `Denormalize the value onto this aggregate (copy the field at write time) and assert over that, or move the rule into the operation / workflow that already loads '${p.name}'.`,
+    `Denormalize the value onto this aggregate (copy the field at write time) and assert over that, or move the rule into a workflow that loads both.`,
   "loom.rule-expr-impure#operation": (p: { where: unknown; name: unknown }) =>
     `This ${p.where} calls '${p.name}', which is an action (operation / create / destroy) on this aggregate. ` +
     `A rule expression is a PURE predicate over the instance — it runs inside the invariant floor that the action itself triggers, ` +
     `so calling back into the mutating layer is both unrenderable and unbounded. ` +
     `Extract the logic into a pure 'function' and call that from both places.`,
   "loom.collection-op-in-ui#avg":
-    "collection op '.avg' isn't available in a page body — the frontends render the " +
-    "ops that RESHAPE a collection (count, where, any, all, map, sortBy, take, skip, " +
-    "join), but not this one: it desugars to a sum over the projected values, and " +
-    "'money' is a Decimal object on React/Vue/Svelte/Angular and Phoenix but a native " +
-    "scalar on Feliz and Flutter. Do the transformation server-side instead — a view, " +
-    "a 'derived', or a 'projection' read model.",
+    "collection op '.avg' isn't available in a page body — the frontends render the ops that RESHAPE a collection (count, where, any, all, map, sortBy, take, skip, join), but not this one: it desugars to a sum over the projected values, and 'money' is a Decimal object on React/Vue/Svelte/Angular and Phoenix but a native scalar on Feliz and Flutter. Do the transformation server-side instead — a 'derived' or a 'projection' read model.",
   "loom.avg-non-numeric": "`.avg` requires a numeric projection (int, long, decimal, or money).",
   "loom.nullable-receiver": (p: { member: unknown; recv: unknown }) =>
     `'${p.member}' can't be read on '${p.recv}' — the receiver may be null and every backend emits a bare dereference. ` +
@@ -429,14 +431,9 @@ export const messages = {
   "loom.union-position#built-variant": (p: { owner: unknown; union: unknown }) =>
     `${p.owner} answers '${p.union}', a union with no 'error' variant, with a value that is one ` +
     `variant.  Such a handler may only pass on a result that already is the union ` +
-    `('let r = order.classify(kind)  return r').  Return one record, or add an 'error' variant ` +
+    `('let r = Pricing.classify(kind)  return r', a 'domainService' call).  Return one record, or add an 'error' variant ` +
     `to the result.`,
-  "loom.union-position#payload-field":
-    `An inline 'or' union cannot be a payload field: the tagged union wire is emitted only ` +
-    `at the top of an operation or find return, and no backend renders one nested inside a ` +
-    `record (an error payload, a command or workflow input).  Return the union from the ` +
-    `operation itself ('operation x(): A or B'), or give the payload one field per variant ` +
-    `('circle: Circle?', 'square: Square?').`,
+  "loom.union-position#payload-field": `An inline 'or' union cannot be a payload field: the tagged union wire is emitted only at the top of an operation or find return, and no backend renders one nested inside a record (an error payload, a command or workflow input).  Return the union from the operation itself ('operation x(): A or B'), or, when the variants are value objects, give the payload one field per variant ('circle: Circle?', 'square: Square?').`,
   "loom.transport-type-position": (p: {
     name: unknown;
     kind: unknown;
@@ -482,13 +479,9 @@ export const messages = {
   // string, so a nested primitive there renders EMPTY — the fix is to replace
   // the call.  `Stat` / `KeyValueRow` walk a nested primitive in their value
   // slot on purpose, so the fix is to wrap in place.
-  "loom.money-in-text-slot#replace": (p: {
-    primitive: unknown;
-    path: unknown;
-    aggregate: unknown;
-  }) =>
+  "loom.money-in-text-slot#replace": (p: { primitive: unknown; path: unknown; value: unknown }) =>
     `\`${p.primitive} { ${p.path} }\` renders a \`money\` value ` +
-    `(\`${p.aggregate}.${String(p.path).split(".").pop()}\`) as TEXT.  \`money\` crosses the wire ` +
+    `(\`${p.value}\`) as TEXT.  \`money\` crosses the wire ` +
     `as a decimal string and deserialises client-side to a \`Decimal\` OBJECT, which is not a ` +
     `renderable node — the generated frontend fails to TYPECHECK (\`TS2322: Type 'Decimal' is ` +
     `not assignable to type 'ReactNode'\`), and the other frontends have the same hole in their ` +
@@ -496,9 +489,9 @@ export const messages = {
     `is what the scaffolded table renders every money column through, so the amount also comes ` +
     `out WITH its currency.  \`${p.primitive} { Money { … } }\` does NOT work — a one-slot text ` +
     `primitive coerces its slot to a string and a nested primitive there renders empty.`,
-  "loom.money-in-text-slot#wrap": (p: { primitive: unknown; path: unknown; aggregate: unknown }) =>
+  "loom.money-in-text-slot#wrap": (p: { primitive: unknown; path: unknown; value: unknown }) =>
     `\`${p.primitive}\`'s value slot renders a \`money\` value ` +
-    `(\`${p.aggregate}.${String(p.path).split(".").pop()}\`) as TEXT.  \`money\` crosses the wire ` +
+    `(\`${p.value}\`) as TEXT.  \`money\` crosses the wire ` +
     `as a decimal string and deserialises client-side to a \`Decimal\` OBJECT, which is not a ` +
     `renderable node — the generated frontend fails to TYPECHECK (\`TS2322: Type 'Decimal' is ` +
     `not assignable to type 'ReactNode'\`), and the other frontends have the same hole in their ` +
@@ -526,6 +519,10 @@ export const messages = {
 
   // src/language/validators/types.ts — comparison operands
   // ----------------------------------------------------------------------
+  "loom.compare-type-mismatch#null-order": (p: { op: unknown }) =>
+    `'null' has no order, so '${p.op}' never holds. Test for a value with '!= null', for none with '== null'.`,
+  "loom.compare-type-mismatch#no-order": (p: { op: unknown; type: unknown }) =>
+    `Two '${p.type}' values have no order, so '${p.op}' cannot compare them. Compare with '==' or '!=', or compare a field of theirs.`,
   "loom.compare-type-mismatch": (p: { op: unknown; lt: unknown; rt: unknown }) =>
     `Operator '${p.op}' cannot compare '${p.lt}' with '${p.rt}'. ` +
     `Operands must be the same type, both numeric (int / long / decimal), both money, ` +

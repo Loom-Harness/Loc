@@ -56,11 +56,8 @@ import { canPromoteLiteralTo, envForAggregate, envForPart, envForValueObject } f
 import { misfit, notBool } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
 import {
-  checkConstructionArgTypes,
   checkCreate,
   checkDestroy,
-  checkEmit,
-  checkExprCallArgs,
   checkOperation,
   checkWorkflowBodyCallStmts,
 } from "./statements.js";
@@ -378,28 +375,14 @@ function checkWorkflow(wf: Workflow, accept: ValidationAcceptor): void {
     });
   }
 
-  // M-T6.18 gap #3 — a workflow's create / on / apply bodies and its
-  // create param defaults are never fed to the statement walk (that fires
-  // only for aggregate operations + create/destroy), so their record
-  // constructions (`X { … }`), free/member call args, emit-field types, and
-  // param defaults went unchecked — a wrong-typed one compiled the .ddd and only
-  // failed the emitted backend. Wire the SAME shared checks the aggregate body
-  // gets, under each executable member's lexical env (`envForNode` binds its
-  // params + threaded lets). Emit statements can nest inside if/for blocks, so
-  // they're found by streaming the member. (`Agg.create(…)` create-input
-  // VALUES are already covered model-wide by `checkFactoryCreateFieldTypes`.)
+  // The aggregate statement walk does not reach a workflow's create / on /
+  // apply bodies, so their call statements and param defaults are
+  // checked here, each under its own scope.
   for (const m of wf.members) {
     if (isWorkflowCreateDecl(m) || isOnDecl(m) || isApply(m)) {
-      const env = envForNode(m);
-      checkConstructionArgTypes(m, env, accept);
-      checkExprCallArgs(m, env, accept);
-      // Bare operation/function-call STATEMENTS (`o.bump(x)`) — an LValue, not a
-      // PostfixChain, so `checkExprCallArgs` above doesn't see them.  Now that a
-      // factory-loaded receiver types as its aggregate, these resolve.
+      // Bare call STATEMENTS (`o.bump(x)`) are an LValue, not a PostfixChain,
+      // so `checkValueSites` does not visit them.
       checkWorkflowBodyCallStmts(m, accept);
-      for (const n of AstUtils.streamAst(m)) {
-        if (isEmitStmt(n)) checkEmit(n, envForNode(n), accept);
-      }
     }
     if (isWorkflowCreateDecl(m)) {
       for (const p of m.params) checkParameterDefault(p, envForNode(p), accept);

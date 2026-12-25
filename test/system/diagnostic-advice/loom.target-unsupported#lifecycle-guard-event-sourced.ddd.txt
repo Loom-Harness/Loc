@@ -1,0 +1,18 @@
+// advice: in a `commandHandler` whose header carries the `requires`
+system S {
+  user { id: string  role: string }
+  roles { admin }
+  subdomain D { context C has handlers {
+    event Opened { acct: Account id, owner: string }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      create(owner: string) { emit Opened { acct: id, owner: owner } }
+      apply(e: Opened) { owner := e.owner }
+    }
+    commandHandler OpenIt(owner: string) requires currentUser.role == admin { let a = Account.create(owner: owner) }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: eventLog, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
+}

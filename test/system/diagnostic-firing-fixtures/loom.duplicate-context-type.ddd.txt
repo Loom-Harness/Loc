@@ -1,0 +1,2 @@
+enum V { p, q }
+system S { subdomain D { context C { valueObject V { n: int }  aggregate A { v: V } } } }

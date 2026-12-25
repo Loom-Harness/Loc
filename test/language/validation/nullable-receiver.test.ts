@@ -70,6 +70,34 @@ describe("loom.nullable-receiver", () => {
     expect(await codes(member)).toEqual([NULLABLE]);
   });
 
+  // A bare call changes the aggregate only when it names an operation.
+  it.each([
+    [
+      "a duration",
+      "function due(t: datetime): datetime? = limit != null ? t + minutes(limit) : null",
+    ],
+    [
+      "a function",
+      "function twice(n: int): int = n * 2  derived d: int = limit != null ? twice(limit) : 0",
+    ],
+    [
+      "a function between the test and the use",
+      'function ok(): bool = name != ""  derived some: bool = note != null && ok() && note.length > 0',
+    ],
+  ])("narrows across %s", async (_what, member) => {
+    expect(await codes(`limit: int?  ${member}`)).toEqual([]);
+  });
+
+  it("does not narrow across an operation inherited from a base aggregate", async () => {
+    const src = `
+system Demo { subdomain S { context C {
+  abstract aggregate Base { note: string?  operation wipe(): bool { note := null  return true } }
+  aggregate R extends Base has crud { derived some: bool = note != null && wipe() && note.length > 0 }
+} } }`;
+    const { diagnostics } = await parseString(src, { validate: true });
+    expect(lspCodes(diagnostics)).toContain(NULLABLE);
+  });
+
   it("does not narrow across an operation call between the test and the use", async () => {
     expect(
       await codes(`

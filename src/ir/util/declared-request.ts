@@ -30,6 +30,15 @@ function createCommandName(agg: AggregateIR): string {
   return `${es?.name ? upperFirst(es.name) : "Create"}${agg.name}Command`;
 }
 
+export function declaredOperationCommandFor(
+  payloads: readonly PayloadIR[],
+  agg: AggregateIR,
+  opName: string,
+): PayloadIR | undefined {
+  const name = `${upperFirst(opName)}${agg.name}Command`;
+  return payloads.find((p) => p.kind === "command" && p.name === name);
+}
+
 /** The declared record carrying a derived operation's request, or undefined
  *  for a kind the scaffold declares none for (a find, a permission probe) or
  *  a context that declares none. */
@@ -47,7 +56,7 @@ export function declaredRequestFor(
       return declaredCreateCommandFor(payloads, agg);
     case "operation":
       return op.operation
-        ? named("command", `${upperFirst(op.operation.name)}${agg.name}Command`)
+        ? declaredOperationCommandFor(payloads, agg, op.operation.name)
         : undefined;
     case "destroy":
       return named("command", `Destroy${agg.name}Command`);

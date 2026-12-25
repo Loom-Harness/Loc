@@ -1,0 +1,6 @@
+{
+  "kind": "byte-identical",
+  "why": "The derived operation list moves to ir/util/derived-operations.ts; only import paths change (frozen-output lock unchanged)",
+  "reviewUntil": "2027-01-23",
+  "hash": "22214bced4a2ef37f666f01c9f5ce3d580da2ad348a2decb53c83b1f0d4cc4fb"
+}

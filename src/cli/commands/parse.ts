@@ -1,11 +1,11 @@
 import * as path from "node:path";
 import type { Command } from "commander";
-import { validate } from "../../api/index.js";
+import { validateDocuments } from "../../api/index.js";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { sharedContexts } from "../../ir/plan/event-org.js";
 import { tenancyViews } from "../../ir/util/tenancy-view.js";
 import { validateLoomModel } from "../../ir/validate/validate.js";
-import { hostValidateOptions, parseProject, readSource, withJsonStdout } from "../project.js";
+import { hostValidateOptions, loadDocuments, parseProject, withJsonStdout } from "../project.js";
 import {
   ALL_WARNINGS_FLAG,
   ALL_WARNINGS_HELP,
@@ -93,12 +93,15 @@ async function runParse(file: string, opts: { allWarnings?: boolean } = {}) {
 /**
  * `ddd parse --json` — the structured-diagnostics contract
  * (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/ai-diagnostics-contract.md).  Thin wrapper over the toolkit
- * `validate()`: prints the `ValidateReport` to stdout, exits 1 when not `ok`.
+ * `validateDocuments()`, over the same project the human command loads: prints the `ValidateReport` to stdout, exits 1 when not `ok`.
  */
 async function runParseJson(file: string): Promise<void> {
-  const { absolute, source } = readSource(file);
-  const report = await withJsonStdout(() =>
-    validate(source, { path: absolute, ...hostValidateOptions(absolute) }),
+  const absolute = path.resolve(file);
+  const report = await withJsonStdout(async () =>
+    validateDocuments(await loadDocuments(absolute), {
+      path: absolute,
+      ...hostValidateOptions(absolute),
+    }),
   );
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   if (!report.ok) process.exit(1);

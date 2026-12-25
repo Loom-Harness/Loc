@@ -17,9 +17,10 @@ import { contextMembers } from "../../../language/builtin-libraries.js";
 //
 // `destroy` is deliberately NOT emitted here — see the note on `handlerTargets`.
 
-import { AstUtils } from "langium";
+import { type AstNode, AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { declaredInheritanceOf, declaredShapeOf } from "../../../language/binding-layout.js";
+import { projectSystemMembers } from "../../../language/composed-roots.js";
 import { isEventSourcedAst } from "../../../language/event-stream-ast.js";
 import type {
   Aggregate,
@@ -810,12 +811,6 @@ export function workflowStartTargets(ctx: BoundedContext): readonly {
   readonly record: string;
   readonly createName: string | undefined;
 }[] {
-  const commands = new Set(
-    (ctx.members ?? [])
-      .filter(isPayloadDecl)
-      .filter((p) => p.kind === "command")
-      .map((p) => p.name),
-  );
   const out: { workflow: Workflow; record: string; createName: string | undefined }[] = [];
   for (const workflow of (ctx.members ?? []).filter(isWorkflow)) {
     const creates = workflow.members.filter(isWorkflowCreateDecl);
@@ -828,7 +823,7 @@ export function workflowStartTargets(ctx: BoundedContext): readonly {
     const sole = create.params.length === 1 ? create.params[0]!.type : undefined;
     const named = sole?.base.$type === "NamedType" ? sole.base.target.$refText : undefined;
     const declared =
-      named !== undefined && commands.has(named) && !sole?.array && !sole?.optional
+      named !== undefined && namesCommand(ctx, named) && !sole?.array && !sole?.optional
         ? named
         : undefined;
     out.push({
@@ -838,6 +833,17 @@ export function workflowStartTargets(ctx: BoundedContext): readonly {
     });
   }
   return out;
+}
+
+/** Whether `name`, written in `ctx`, names a `command` record: the context's
+ *  own declaration of that name, else one of the project's system or root
+ *  level, which every context sees.  Read by name, as a macro expands before
+ *  linking. */
+function namesCommand(ctx: BoundedContext, name: string): boolean {
+  const named = (m: AstNode): boolean => (m as { name?: unknown }).name === name;
+  const local = (ctx.members ?? []).find(named);
+  const decl = local ?? projectSystemMembers(ctx).find((m) => isPayloadDecl(m) && named(m));
+  return decl !== undefined && isPayloadDecl(decl) && decl.kind === "command";
 }
 
 /** `Start<W>` / `<Name><W>` — the implicit record a positional workflow

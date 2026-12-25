@@ -17,12 +17,15 @@ import { joinCatalog, splitCatalog } from "../../src/i18n/namespace.js";
 const source = (agg: string, migration = "") => `
   system S {
     subdomain M {
-      context C {
+      context C has handlers {
         aggregate ${agg} has crud { qty: int }
       }
     }
+    api MApi has routes(of: M)
     ui WebApp has scaffold(subdomains: [M]) { }
-    deployable api { platform: node, contexts: [C], port: 3000, serves: none }
+    storage pg { type: postgres }
+    resource stC { for: C, kind: state, use: pg }
+    deployable api { platform: node, contexts: [C], dataSources: [stC], port: 3000, serves: MApi }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
   ${migration}

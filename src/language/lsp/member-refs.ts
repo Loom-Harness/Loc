@@ -18,6 +18,7 @@ import {
   isEntityPart,
   isEnumDecl,
   isEnumValue,
+  isEventDecl,
   isFunctionDecl,
   isLambda,
   isLetStmt,
@@ -26,6 +27,7 @@ import {
   isNameRef,
   isOnDecl,
   isOperation,
+  isPayloadDecl,
   isPostfixChain,
   isValueObject,
   isWorkflowCreateDecl,
@@ -61,6 +63,10 @@ export function isRenameableMember(node: AstNode): boolean {
   // / member access (`Status.Open`) the cross-reference index can't see, so —
   // like aggregate members — they rename through the member-usage path.
   if (isEnumValue(node)) return true;
+  // an event's or a record's field is read through member access and written by
+  // `emit` / `send` or a literal
+  if (node.$type === "Property" && (isEventDecl(node.$container) || isPayloadDecl(node.$container)))
+    return true;
   if (!isEntityLike(node.$container)) return false;
   const t = node.$type;
   return (
@@ -236,23 +242,27 @@ function localShadows(node: AstNode, name: string): boolean {
   return false;
 }
 
-/** A bare `this`-member assignment target rooted at the enclosing entity:
- *  `status := …`, `lines += …`, `a.b := …`. Heads are always member names
- *  (the grammar's LValueIdent has no `this` prefix). Walks head + tail through
- *  the type system, collecting the segment tokens that resolve to `target`. */
+/** The member segments of an `LValue` — a `this`-member target (`status := …`,
+ *  `a.b := …`) or a call statement on a value (`order.confirm()`).  A head that
+ *  is a member of the enclosing entity is itself a usage; any other head is the
+ *  local, parameter or loop variable it resolves to, and only the segments after
+ *  it are.  Walks them through the type system, collecting the tokens that
+ *  resolve to `target`. */
 function collectLValueUsages(lv: LValue, target: AstNode, out: CstNode[]): void {
   const owner = nearestEntity(lv);
-  if (!owner) return;
   const head = lv.head;
-  if (localShadows(lv, head)) return; // head is a local binding, not a member
-  const info = iterateEntityMembers(owner).find((m) => m.name === head);
-  if (!info) return;
-  if (info.node === target) pushCst(memberNameCstOf(lv, "head"), out);
-  let cur: Ty = info.type;
+  const info =
+    owner && !localShadows(lv, head)
+      ? iterateEntityMembers(owner).find((m) => m.name === head)
+      : undefined;
+  if (info?.node === target) pushCst(memberNameCstOf(lv, "head"), out);
+  let cur: Ty | undefined = info?.type ?? envForNode(lv).resolve(head)?.type;
+  if (!cur) return;
   const tailCsts = GrammarUtils.findNodesForProperty(lv.$cstNode, "tail");
   lv.tail.forEach((seg, i) => {
-    if (stepIntoNode(cur, seg) === target) pushCst(tailCsts[i], out);
-    cur = stepInto(cur, seg);
+    const recv: Ty = cur!.kind === "optional" ? cur!.inner : cur!;
+    if (stepIntoNode(recv, seg) === target) pushCst(tailCsts[i], out);
+    cur = stepInto(recv, seg);
   });
 }
 

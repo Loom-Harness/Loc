@@ -389,3 +389,35 @@ describe("RenameProvider — system-scoped declarations", () => {
     expect(result).not.toMatch(/\bsubdomain Sales\b/);
   });
 });
+
+// A macro argument names its target as a plain name, which the cross-reference
+// index does not hold.
+describe("RenameProvider — macro arguments", () => {
+  const source = (at: (spot: string) => string) => `
+system S {
+  api SalesApi has routes(of: ${at("routes")}Sales)
+  ui Web has scaffold(subdomains: [${at("list")}Sales], api: [SalesApi]) { api Shop: SalesApi }
+  subdomain ${at("decl")}Sales {
+    context Orders has handlers { aggregate Order has crud { n: int } }
+  }
+}`;
+
+  it.each(["decl", "routes", "list"])("renames a subdomain from the %s site", async (spot) => {
+    const result = await renameAt(
+      source((s) => (s === spot ? "<|>" : "")),
+      "Selling",
+    );
+    expect(result).toBe(source(() => "").replace(/\bSales\b/g, "Selling"));
+  });
+
+  it("lists the macro arguments among the references", async () => {
+    const text = source(() => "");
+    const doc = await parseDocument(services, text);
+    const refs = await services.lsp.ReferencesProvider!.findReferences(doc, {
+      textDocument: { uri: doc.textDocument.uri },
+      position: doc.textDocument.positionAt(text.indexOf("Sales {")),
+      context: { includeDeclaration: true },
+    });
+    expect(refs.map((r) => doc.textDocument.getText(r.range))).toEqual(["Sales", "Sales", "Sales"]);
+  });
+});

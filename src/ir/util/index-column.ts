@@ -1,15 +1,17 @@
-// Which declared fields a manual `resource index:` can sit on — whether the
-// relational layout gives the field a column of its own name.  One fact for the
-// validator that refuses the spec and the lint that suggests it.
+// Where a manual `resource index:` sits: whether the relational layout gives the
+// field a column of its own name (one fact for the validator that refuses the
+// spec and the lint that suggests it), and which tables hold that column (one
+// for the migration that creates the index and the ORM schema that declares it).
 
-import type { EnrichedAggregateIR, FieldIR } from "../types/loom-ir.js";
+import type { AggregateIR, EnrichedAggregateIR, FieldIR, ManualIndexIR } from "../types/loom-ir.js";
+import { storingAggregates } from "./inheritance.js";
 import { isRefCollectionType } from "./ref-collection.js";
 import { isValueCollectionType } from "./value-collections.js";
 
 /** Why `<entity>.<field>` has no column of that name, or null when it has one.
  *  `entity` is `agg` itself or one of its contained parts; `voNames` are the
  *  value objects the schema flattens. */
-export function indexColumnObstacle(
+function indexColumnObstacle(
   agg: EnrichedAggregateIR,
   entity: string,
   field: FieldIR,
@@ -33,5 +35,44 @@ export function indexColumnObstacle(
   const type = field.type.kind === "optional" ? field.type.inner : field.type;
   if (type.kind === "valueobject" && voNames.has(type.name))
     return `value object '${type.name}' is stored as one column per field, none of them named for '${field.name}'`;
+  return null;
+}
+
+/** Manual indexes moved to the entities whose tables hold their columns
+ *  (`storingAggregates`); one naming a contained part stays on the part. */
+export function onStoringEntities(
+  specs: readonly ManualIndexIR[],
+  pool: readonly AggregateIR[],
+): ManualIndexIR[] {
+  return specs.flatMap((spec): ManualIndexIR[] => {
+    const agg = pool.find((a) => a.name === spec.entity);
+    if (!agg) return [spec];
+    return storingAggregates(agg, pool).map((a) => ({ ...spec, entity: a.name }));
+  });
+}
+
+/** Why no table can carry an `index:` entry `<entity>.<field>`, or null when
+ *  every table that holds the field has a column for it.  A subtype's or a
+ *  base's rows may sit in other tables than its own (`storingAggregates`, the
+ *  answer the migration builder places the index by). */
+export function manualIndexObstacle(
+  agg: EnrichedAggregateIR,
+  entity: string,
+  field: FieldIR,
+  voNames: ReadonlySet<string>,
+  pool: readonly EnrichedAggregateIR[],
+): string | null {
+  const holders = storingAggregates(agg, pool as EnrichedAggregateIR[]) as EnrichedAggregateIR[];
+  if (holders.length === 0)
+    return `'${entity}' is an abstract 'ownTable' base with no concrete subtype, so no table holds it`;
+  for (const holder of holders) {
+    const why = indexColumnObstacle(
+      holder,
+      entity === agg.name ? holder.name : entity,
+      field,
+      voNames,
+    );
+    if (why) return why;
+  }
   return null;
 }

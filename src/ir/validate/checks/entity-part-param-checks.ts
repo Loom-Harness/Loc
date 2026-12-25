@@ -40,6 +40,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { BoundedContextIR, OperationIR, TypeIR } from "../../types/loom-ir.js";
+import { macroNameOf } from "../../types/origin.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** The entity name a parameter type bottoms out in, looking through the
@@ -68,18 +69,36 @@ export function validateEntityPartParams(ctx: BoundedContextIR, diags: LoomDiagn
       for (const param of op.params) {
         const hit = entityTypeOf(param.type);
         if (!hit || !partNames.has(hit.name)) continue;
+        const written = `${param.name}: ${hit.collection ? `${hit.name}[]` : hit.name}`;
+        // A macro's action has no line the author can edit, and retyping the
+        // part would change the model; declaring the action replaces it.
+        const macro = macroNameOf(op.origin);
+        const others = op.params
+          .filter((p) => !partNames.has(entityTypeOf(p.type)?.name ?? ""))
+          .map((p) => `'${p.name}'`);
         diags.push({
           severity: "error",
           code: "loom.entity-part-param-unsupported",
-          message: diagMessage("loom.entity-part-param-unsupported", {
-            name: agg.name,
-            opName: op.name,
-            param: `${param.name}: ${hit.collection ? `${hit.name}[]` : hit.name}`,
-            part: hit.name,
-            collection: hit.collection,
-          }),
+          message:
+            macro === undefined
+              ? diagMessage("loom.entity-part-param-unsupported", {
+                  name: agg.name,
+                  opName: op.name,
+                  param: written,
+                  part: hit.name,
+                  collection: hit.collection,
+                })
+              : diagMessage("loom.entity-part-param-unsupported#macro", {
+                  name: agg.name,
+                  opName: op.name,
+                  param: written,
+                  part: hit.name,
+                  macro,
+                  others:
+                    others.length > 0 ? others.join(", ") : `none: 'operation ${op.name}() { }'`,
+                }),
           source: `${ctx.name}/${agg.name}`,
-          origin: agg.origin,
+          origin: macro === undefined ? agg.origin : op.origin,
         });
       }
     }

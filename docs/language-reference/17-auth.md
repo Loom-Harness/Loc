@@ -502,7 +502,7 @@ The two compiler-derived reads — the list `GET /api/<plural>` and the by-id `G
 
 ### Anonymous routes — `requires true`
 
-On an `auth: required` deployable every route signs the caller in first, except a route whose only gate is `requires true`: that route answers an anonymous caller, with no principal. Its other routes still answer 401 without a token.
+On an `auth: required` deployable every route signs the caller in first, except a route whose only gate is `requires true`: that route answers an anonymous caller, with no principal. Its other routes still answer 401 without a token. No token is verified there, so nothing the route runs may read `currentUser`, for a signed-in caller either: the handler or operation body, a row filter on a row it reads, an `observe` block, a server-evaluated default, or a claim stamped into a required id (`loom.currentuser-not-in-request-scope`). A `mask unless` field is served redacted.
 
 ```ddd
 policy {
@@ -1134,7 +1134,7 @@ The request principal is unchanged on the wire: `isSystem` / `causedBy` are opti
 Two diagnostics follow from the rule:
 
 - **`loom.reactor-gate-unsatisfiable`** (warning) — a reactor reaches a `requires` (its own, or the hoisted gate of an operation it calls) that reads `currentUser` and that no data lets the system principal pass (it admits only through `currentUser.isSystem`, every claim being absent). That gate refuses every event with 403. Add the disjunct, call an ungated operation, or move the check onto the command that emits the event.
-- **`loom.timer-tenant-read`** (error) — a reactor on a `timerSource` tick reads a `tenantOwned` aggregate. A tick has no originating request, so the system principal has no tenant and the read's tenant filter matches nothing. Make the cross-tenant read explicit — a `find` (or inline `Repo.all`) with `ignoring tenantOwned`.
+- **`loom.timer-tenant-read`** (error) — a reactor on a `timerSource` tick reads a `tenantOwned` aggregate. A tick has no originating request, so the system principal has no tenant and the read's tenant filter matches nothing. Make the cross-tenant read explicit — a `find` (or inline `Repo.all`) with `ignoring tenantOwned`. The rule covers every read in the body (`let`, an `if let` source, a called domain service’s read); a read inside `with currentTenant = … { … }` is scoped and allowed.
 
 ## Service principals
 
@@ -1338,6 +1338,7 @@ string("Ticket(" <> "id: " <> to_string(record.id) <> ", " <> "subject: " <> "'"
 | `policy { … }` rule problems (unknown target, non-tenant-owned, duplicate, dead allow) | `loom.policy-unknown-aggregate`, `loom.policy-deny-unknown-aggregate`, `loom.policy-target-not-tenant-owned`, `loom.policy-duplicate-target`, `loom.policy-deny-duplicate`, `loom.policy-deny-shadows-allow` |
 | `mask unless` references a row field / an unsupported backend / a projection source | `loom.field-mask-not-current-user` / `loom.field-mask-unsupported` / `loom.mask-flow` |
 | `currentUser` in an invariant / derived / function body | `loom.currentuser-not-in-request-scope` |
+| `currentUser` read on a route answered without sign-in (`requires true`) | `loom.currentuser-not-in-request-scope` |
 | A read gate (policy `read` / projection / workflow header) references a row field | `loom.policy-read-gate-not-current-user` / `loom.projection-gate-not-current-user` / `loom.workflow-gate-not-current-user` |
 | Workflow body calls a `currentUser`-bound find | `loom.workflow-currentuser-find` |
 | Ungated client-reachable surface under `denyByDefault` / ungated change history | `loom.default-deny-ungated` / `loom.audit-history-ungated` |

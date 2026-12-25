@@ -11,8 +11,8 @@
 // read, `for f in Follow.all(FollowersOf(e.author)) { … }` (an inline read is
 // now hoisted into a `let`, `src/ir/lower/hoist-reads.ts`, so that spelling
 // is supported; the cases below iterate a non-array instead).  In a `create`
-// body that is rejected by `loom.workflow-foreach-source` ("must iterate a
-// `let xs = Repo.all(...)` result").  In a reactor body it validated CLEAN and
+// body that is rejected by `loom.workflow-foreach-source` (it must iterate a
+// `let xs = Repo.all(...)` result).  In a reactor body it validated CLEAN and
 // reached codegen, where each backend failed differently:
 //
 //   * elixir  — `dispatch-emit` threw `unsupported reactor statement kind
@@ -102,7 +102,7 @@ describe("workflow reactor / handler bodies are validated (not just the create f
     // The diagnostic must name the loop variable and the remedy, so the author
     // can act on it without reading the compiler.
     expect(hit?.message).toContain("for f in");
-    expect(hit?.message).toContain("Repo.all(...)");
+    expect(hit?.message).toContain("'<Aggregate>.all(<Criterion>(…))'");
   });
 
   it("accepts the supported `let xs = Repo.all(...)` + `for x in xs` spelling in a reactor", async () => {

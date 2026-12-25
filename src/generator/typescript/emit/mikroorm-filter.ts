@@ -9,6 +9,7 @@
 import { existsScopePredicates } from "../../../ir/enrich/read-scope.js";
 import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
+import { orderingCollatesByCodePoint } from "../../../ir/plan/sort-order.js";
 import type { AssociationIR, EnrichedAggregateIR, ExprIR } from "../../../ir/types/loom-ir.js";
 import { orientComparison } from "../../../ir/util/comparison-operands.js";
 import {
@@ -225,6 +226,10 @@ const RAW_COMPARE_OP: Record<string, string> = {
   ">=": ">=",
 };
 
+/** The column side of comparison `e`: an ordering of text is by code point. */
+const collated = (e: Extract<ExprIR, { kind: "binary" }>, sql: string): string =>
+  orderingCollatesByCodePoint(e) ? `${sql} collate "C"` : sql;
+
 /** Render EITHER side of a comparison to raw SQL: a column (or an intrinsic
  *  over one) inlines, a temporal interval recurses, and anything else binds as
  *  a `?`.  Null for a shape with no raw spelling at all. */
@@ -325,7 +330,7 @@ function comparisonEntry(e: Extract<ExprIR, { kind: "binary" }>, acc: string): s
     const r = l === null ? null : mikroColumnSql(e.right, params, acc);
     const rawOp = RAW_COMPARE_OP[e.op];
     if (l !== null && r !== null && rawOp)
-      return rawEntry({ sql: `${l} ${rawOp} ${r}`, params }, "[]");
+      return rawEntry({ sql: `${collated(e, l)} ${rawOp} ${r}`, params }, "[]");
   }
   // FilterQuery keys are entity PROPERTY names (== field names), not DB
   // columns — or, for an intrinsic over a column, a `raw()` SQL fragment.
@@ -336,9 +341,9 @@ function comparisonEntry(e: Extract<ExprIR, { kind: "binary" }>, acc: string): s
   if (oriented === null)
     throw new Error("mikroorm: unsupported find predicate (neither operand is this.<field>)");
   const col = thisFieldColumn(oriented.column);
-  if (col === null) {
-    // …unless the column side is an intrinsic over a column, which has no
-    // FilterQuery spelling at all — it becomes a `raw()` KEY with the
+  if (col === null || orderingCollatesByCodePoint(e)) {
+    // …unless the column side is an intrinsic over a column, or a collated
+    // one, which have no FilterQuery spelling at all — it becomes a `raw()` KEY with the
     // comparison's value (or operator object) as the payload.
     const params: string[] = [];
     const sql = mikroColumnSql(oriented.column, params, acc);
@@ -348,7 +353,7 @@ function comparisonEntry(e: Extract<ExprIR, { kind: "binary" }>, acc: string): s
     if (oriented.op === "==") return rawEntry({ sql, params }, rhs);
     const rawOp = FILTER_OP[oriented.op];
     if (!rawOp) throw new Error(`mikroorm: unsupported operator '${oriented.op}' in find`);
-    return rawEntry({ sql, params }, `{ ${rawOp}: ${rhs} }`);
+    return rawEntry({ sql: collated(e, sql), params }, `{ ${rawOp}: ${rhs} }`);
   }
   const rhs = boundValue(oriented.value, filterValue(oriented.value, acc), oriented.column);
   if (oriented.op === "==") return `${col}: ${rhs}`;
@@ -914,7 +919,7 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
       if (l === null) return null;
       const r = rawOperandSql(e.right, sc);
       if (r === null) return null;
-      return `${l} ${op} ${r}`;
+      return `${collated(e, l)} ${op} ${r}`;
     }
     case "member":
     case "ref": {

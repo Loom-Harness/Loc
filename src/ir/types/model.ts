@@ -376,6 +376,9 @@ export type EnrichedSystemIR = EnrichedDeclaredSystemIR & Pick<SystemIR, "tenanc
 /** The enriched twin of {@link DeclaredSystemIR}. */
 export type EnrichedDeclaredSystemIR = Omit<DeclaredSystemIR, "subdomains"> & {
   subdomains: EnrichedSubdomainIR[];
+  /** The model's `language` dictionary, on the system because most derivations
+   *  hold a system and not its model (`inLanguageOf`, `src/util/naming.ts`). */
+  language: LanguageTermIR[];
   /** The system as each of its tenancies sees it, each view enriched on its
    *  own.  Set only when the system declares several tenancies; read it through
    *  `tenancyViews` (`src/ir/util/tenancy-view.ts`). */

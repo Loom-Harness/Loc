@@ -59,6 +59,8 @@ import { macroCallSiteOf } from "./macro-origin.js";
 import { misplacedDeclaration } from "./misplaced-declaration.js";
 import {
   accessModifierAfterDefault,
+  bareConditionForm,
+  declaredFind,
   refineParseErrorOffset,
   reservedDeclarationName,
   ruleParserOf,
@@ -168,6 +170,8 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
       channelTenantClause(first, text) ??
       reservedDeclarationName(first, text) ??
       accessModifierAfterDefault(first, text) ??
+      bareConditionForm(first, text) ??
+      declaredFind(first, text) ??
       misplacedDeclaration(first, text);
     if (!refined) return;
     const start = offsetToPosition(text, refined.offset);

@@ -316,6 +316,7 @@
   "problem.referenced-in-use": "This is still in use and cannot be deleted.",
   "problem.state-gate": "Not allowed in the current state.",
   "problem.unauthenticated": "Please sign in.",
+  "problem.unavailable": "The service is temporarily unavailable. Try again in a moment.",
   "problem.unique-conflict": "This already exists.",
   "problem.unsupported-media-type": "The request could not be read.",
   "problem.version-conflict": "Someone else changed this. Reload and try again."

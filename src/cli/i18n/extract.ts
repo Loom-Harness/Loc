@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Source-catalog extraction for the `ddd i18n` CLI (M-T1.11, i18n.md).
 //
-// Runs pipeline phases ①–⑥ over a `.ddd` project (parse → lower → enrich) and
+// Runs pipeline phases ①–⑦ over a `.ddd` project (the gate every command uses) and
 // returns the flat `{ key: message }` source catalog (runtime keys) — the THEIRS input to the
 // three-way merge, and what `ddd i18n extract` writes to
 // `<out>/messages.<source>.json`.  It stops short of per-backend codegen: the
@@ -9,27 +9,19 @@
 // the same builder phase ⑨ uses), so extraction is fast and backend-agnostic.
 //
 // Lives under `src/cli/i18n/` (imported BY `main.ts`, never the reverse) so the
-// layering stays one-directional; it re-derives the small parse-project spine
-// rather than reaching back into `main.ts`.
+// layering stays one-directional.
 // ---------------------------------------------------------------------------
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { URI } from "langium";
-import { NodeFileSystem } from "langium/node";
 import { withSourceOverrides } from "../../generator/_i18n/source-text.js";
 import type { Catalog } from "../../i18n/merge.js";
 import { namespaceNamesOf } from "../../i18n/namespace.js";
 import type { DeclaredRenames } from "../../i18n/renames.js";
-import { enrichLoomModel } from "../../ir/enrich/enrichments.js";
-import { lowerProject } from "../../ir/lower/lower.js";
 import { DEFAULT_SOURCE_LOCALE, sourceLocaleOf } from "../../ir/types/loom-ir.js";
 import { aggregateProblemKeys } from "../../ir/util/wire-policy.js";
-import { createDddServices } from "../../language/ddd-module.js";
-import type { Model } from "../../language/generated/ast.js";
-import { loadProject } from "../../language/project-loader.js";
 import { buildMessageCatalog, buildMessageSites } from "../../system/i18n-catalog.js";
-import { InputError } from "../input-error.js";
+import { InvalidModelError, loadValidProject } from "../project.js";
 import { type DirOption, loadSourceOverrides } from "./tree.js";
 
 /** What extraction learns about a project. */
@@ -82,8 +74,10 @@ function lineAt(
   return line;
 }
 
-/** Parse + lower + enrich the project rooted at `entryFile`, then merge every
+/** Load and validate the project rooted at `entryFile`, then merge every
  *  system's message catalog into one flat, key-sorted `{ key: message }`.
+ *  A model with errors has no catalog: the diagnostics are printed and this
+ *  throws, so no `ddd i18n` command writes from it.
  *
  *  The source-language overrides under `<locales>/<source>/` are read and
  *  applied, so the catalog is the text the generated apps actually carry: an
@@ -93,30 +87,10 @@ export async function extractProject(
   entryFile: string,
   options: DirOption = {},
 ): Promise<ProjectCatalog> {
-  const services = createDddServices(NodeFileSystem);
   const absolute = path.resolve(entryFile);
-  if (!fs.existsSync(absolute)) {
-    throw new InputError(`File not found: ${absolute}`);
-  }
-  const { all } = await loadProject(URI.file(absolute), services.shared);
-  const loom = enrichLoomModel(lowerProject(all.map((doc) => doc.parseResult.value as Model)));
+  const loom = await loadValidProject(entryFile, false);
+  if (!loom) throw new InvalidModelError(entryFile);
 
-  // One translator tree holds one source language: a project whose systems
-  // declare different `i18n { source }` values has no single answer, and filing
-  // the later system's keys under the first one's language would silently
-  // mislabel them.
-  const sources = new Map<string, string[]>();
-  for (const sys of loom.systems) {
-    const lang = sourceLocaleOf(sys);
-    sources.set(lang, [...(sources.get(lang) ?? []), sys.name]);
-  }
-  if (sources.size > 1) {
-    const detail = [...sources].map(([lang, systems]) => `${lang} (${systems.join(", ")})`);
-    throw new Error(
-      `Systems declare different i18n source languages: ${detail.join("; ")}. ` +
-        "A translator tree has one source language: give every system the same `i18n { source }`, or run `ddd i18n` over each system's own file.",
-    );
-  }
   const source = loom.systems[0] ? sourceLocaleOf(loom.systems[0]) : DEFAULT_SOURCE_LOCALE;
   const overrides = loadSourceOverrides(entryFile, { ...options, source });
   const names = new Set<string>();
