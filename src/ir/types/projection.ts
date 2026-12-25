@@ -1,7 +1,6 @@
 import type { Bypassing, CriterionReified, Filtered, ReadGated } from "./context.js";
 import type { ExprIR } from "./expr.js";
 import type { FieldIR, ParamIR, WireField } from "./members.js";
-import type { StmtIR } from "./stmt.js";
 import type { Sourced, TypeIR } from "./types.js";
 import type { Correlating } from "./workflow.js";
 
@@ -204,6 +203,4 @@ export interface ProjectionOnIR {
    *  runtime then routes by `e.<correlationField>` (the key field is required
    *  present on every subscribed event). */
   correlation?: ExprIR;
-  /** The fold body — pure assignments / derivations against the row (`this`). */
-  statements: StmtIR[];
 }

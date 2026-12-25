@@ -94,9 +94,11 @@ import { aggregateArg } from "../types/loom-ir.js";
 import {
   type LoweredAggregateIR,
   type LoweredFieldIR,
+  type LoweredProjectionOnIR,
   type LoweredWireField,
   loweredAggregate,
   loweredField,
+  loweredProjectionOn,
   loweredWireField,
 } from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
@@ -579,7 +581,7 @@ const PROJECTION_QUERY: Slots<ProjectionQueryIR> = {
   },
 };
 
-const PROJECTION_ON: Slots<ProjectionOnIR> = {
+const PROJECTION_ON: Slots<LoweredProjectionOnIR> = {
   correlation: (h, at, e) =>
     exprBody(e, at, "correlation", h, "ProjectionOnIR.correlation", h.correlation),
   statements: (h, at, e) =>
@@ -596,7 +598,8 @@ const PROJECTION: Slots<ProjectionIR> = {
   query: (p, at, e) => {
     if (p.query) visit(PROJECTION_QUERY, p.query, at, e);
   },
-  handlers: (p, at, e) => each(PROJECTION_ON, p.handlers, at, (h) => `on(${h.event})`, e),
+  handlers: (p, at, e) =>
+    each(PROJECTION_ON, p.handlers.map(loweredProjectionOn), at, (h) => `on(${h.event})`, e),
 };
 
 const CRITERION: Slots<CriterionIR> = {

@@ -50,7 +50,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { aggregateArg, allContexts } from "../types/loom-ir.js";
-import { loweredAggregate } from "../types/lowered.js";
+import { loweredAggregate, loweredProjectionOn } from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 import type { DeclaredSystemIR } from "../types/system.js";
 import { uiContextsByPrecedence } from "../util/ui-contexts.js";
@@ -1286,7 +1286,7 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
         operations: new Set(),
         origin: p.origin,
       },
-      h.statements,
+      loweredProjectionOn(h).statements,
       [h.correlation],
       out,
     );

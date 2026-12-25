@@ -2,7 +2,7 @@
 //
 // `FieldIR`, `WireField`, `AggregateIR`, `UniqueKeyIR`,
 // `OperationIR`, `EventIR`, `EnumIR`, `ValueObjectIR`, `PayloadIR`,
-// `DataSourceIR` and `DeclaredSystemIR` are the types everything outside
+// `DataSourceIR`, `ProjectionOnIR` and `DeclaredSystemIR` are the types everything outside
 // `src/ir/` holds.  They do not name the members declared here, so a generator
 // that reads one does not compile: what it needs is the answer of a function
 // in `src/ir/`.  The object is the same one; the doors here are the only way
@@ -18,6 +18,8 @@ import type { EnumIR, EventIR, PayloadIR, ValueObjectIR } from "./context.js";
 import type { DataSourceIR } from "./deployment.js";
 import type { ExprIR } from "./expr.js";
 import type { FieldIR, OperationIR, UniqueKeyIR, WireField } from "./members.js";
+import type { ProjectionOnIR } from "./projection.js";
+import type { StmtIR } from "./stmt.js";
 import type { DeclaredSystemIR, RoleDeclIR } from "./system.js";
 
 /** A `mask unless <expr>` read-mask predicate (authorization.md §5) — a
@@ -114,6 +116,18 @@ export interface LoweredDataSourceIR extends DataSourceIR {
 }
 
 export const loweredDataSource = (d: DataSourceIR): LoweredDataSourceIR => d;
+
+/** A fold handler as lowering builds it. */
+export interface LoweredProjectionOnIR extends ProjectionOnIR {
+  /** The fold body — pure assignments / derivations against the row (`this`).
+   *  A target renders `foldSteps` (`src/ir/plan/projection-fold.ts`). */
+  statements: StmtIR[];
+}
+
+/** Required, so this casts, as `loweredAggregate` does: lowering returns the
+ *  full type and enrichment spreads it. */
+export const loweredProjectionOn = (h: ProjectionOnIR): LoweredProjectionOnIR =>
+  h as LoweredProjectionOnIR;
 
 /** A system as lowering builds it. */
 export interface LoweredSystemIR extends DeclaredSystemIR {
