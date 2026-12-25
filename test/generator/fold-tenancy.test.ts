@@ -9,7 +9,7 @@
 //
 // Also the event-origin accuracy folds depend on: a buffered dispatch runs in
 // the frame the event was raised in (dotnet `DomainEventDeferral`, node
-// `deferredDispatcher`, python `PostCommitDispatcher`, java's after-commit
+// `platform/delivery.ts`, python `PostCommitDispatcher`, java's after-commit
 // reactor listener).
 
 import fs from "node:fs";
