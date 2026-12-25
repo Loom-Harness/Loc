@@ -23,7 +23,11 @@ system WorkflowCreateGate {
     context Desk has handlers, multitenancy {
       aggregate Grant is optimisticallyConcurrent {
         title: string
-        create(title: string) requires currentUser.role == hr { title := title }
+        // It admits the system principal by one title: a gate that never does is refused at
+        // compile time where a reaction sends the create.
+        create(title: string) requires currentUser.role == hr || (currentUser.isSystem && title == "allowed") {
+          title := title
+        }
       }
       aggregate Badge is optimisticallyConcurrent {
         title: string

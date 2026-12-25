@@ -5,6 +5,7 @@
 //
 //   create of     a user without the role   a reaction   the seed
 //   Rule          403                       refused      refused at compile time
+//                                           by the name
 //   Badge         403                       admitted     admitted
 //
 // `Contact` has a create whose body reads `currentUser`: a seeded one is made by the
@@ -17,7 +18,9 @@ system SeedGated {
     context Desk has handlers {
       aggregate Rule is optimisticallyConcurrent {
         name: string
-        create(name: string) requires currentUser.role == agent {
+        // Never saying `isSystem` is refused at compile time where a reaction sends the
+        // create (`loom.reactor-gate-unsatisfiable`), so this one says it and still refuses.
+        create(name: string) requires currentUser.role == agent || (currentUser.isSystem && name == "allowed") {
           name := name
         }
       }
@@ -41,7 +44,7 @@ system SeedGated {
       }
       event CardFiled { card: Card id  title: string }
 
-      // The gate of `Rule` does not say `isSystem`: this one writes nothing.
+      // The gate of `Rule` refuses the system principal this name: it writes nothing.
       workflow ruleFromCard {
         card: Card id
         create(e: CardFiled) by e.card { send CreateRule { name: e.title } }
@@ -94,7 +97,7 @@ system SeedGated {
     expect(DeskApi.getRuleById(id: r.id).name).toBe("hers")
   }
 
-  test e2e "a reaction is judged too, and passes only a gate that says isSystem" against d {
+  test e2e "a reaction is judged too, and passes only a gate that admits the system principal" against d {
     as { id: "alice", role: "agent", email: "alice@acme.test" }
     let c = DeskApi.createCard(title: "from a card")
     DeskApi.fileCard(id: c.id)
