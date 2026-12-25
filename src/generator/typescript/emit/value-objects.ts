@@ -214,8 +214,11 @@ function fieldEquals(a: string, b: string, t: TypeIR): string {
         `${b}[__i]!`,
         t.element,
       )}))`;
-    case "optional":
-      return `(${a} === null || ${b} === null ? ${a} === ${b} : ${fieldEquals(a, b, t.inner)})`;
+    case "optional": {
+      // `tsc` forgets in the callback of a list's `every` that `b` is there.
+      const there = t.inner.kind === "array" ? `${b}!` : b;
+      return `(${a} === null || ${b} === null ? ${a} === ${b} : ${fieldEquals(a, there, t.inner)})`;
+    }
     default:
       return `${a} === ${b}`;
   }
