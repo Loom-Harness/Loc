@@ -100,9 +100,7 @@ describe("React variant-`match await` (MVU Stage 2)", () => {
     expect(api).toContain('export const PlaceOrderResponse = z.discriminatedUnion("type", [');
     expect(api).toContain('OrderResponse.extend({ type: z.literal("Order") })');
     expect(api).toContain('z.object({ type: z.literal("Failed"), reason: z.string() })');
-    expect(api).toContain(
-      "export type PlaceOrderResponse = z.infer<typeof PlaceOrderResponse>;",
-    );
+    expect(api).toContain("export type PlaceOrderResponse = z.infer<typeof PlaceOrderResponse>;");
   });
 });
 

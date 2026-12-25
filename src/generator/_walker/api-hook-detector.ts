@@ -94,11 +94,7 @@ export interface ApiHookDetectorContext {
   aggregatesByName: {
     has(name: string): boolean;
     /** The walk's view of one, for the client name of an operation. */
-    get?(
-      name: string,
-    ):
-      | { readonly operations?: readonly { readonly name: string; readonly baseName?: string }[] }
-      | undefined;
+    get?(name: string): unknown;
   };
   /** Container of workflow names declared in the bound modules.
    *  Patterns F / G (`<Workflow>.instances.…`) match against this set.
@@ -120,7 +116,10 @@ function ownName(
   aggregate: string,
   operation: string,
 ): { shortName?: string } {
-  const op = ctx.aggregatesByName.get?.(aggregate)?.operations?.find((o) => o.name === operation);
+  const agg = ctx.aggregatesByName.get?.(aggregate) as
+    | { readonly operations?: readonly { readonly name: string; readonly baseName?: string }[] }
+    | undefined;
+  const op = agg?.operations?.find((o) => o.name === operation);
   return op && op.baseName === upperFirst(op.name) ? { shortName: op.name } : {};
 }
 
@@ -312,6 +311,7 @@ export function tryDetectApiHook(
       operation: expr.member,
       args: [],
       kind: "aggregate",
+      ...ownName(ctx, expr.receiver.name, expr.member),
     };
   }
   // Pattern E: method-call(ref:<Aggregate>, op, args) — parameterised
@@ -326,6 +326,7 @@ export function tryDetectApiHook(
       operation: expr.member,
       args: expr.args,
       kind: "aggregate",
+      ...ownName(ctx, expr.receiver.name, expr.member),
     };
   }
   return null;
