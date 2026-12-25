@@ -87,78 +87,78 @@ system RowRulesWithoutTenant {
 
   test e2e "each buyer reads and changes their own orders, an admin every one" against d {
     as { id: "ann", role: "buyer" }
-    let a = api.orders.create({ note: "ann", open: false })
+    let a = ShopApi.createOrder(note: "ann", open: false)
     as { id: "bob", role: "buyer" }
-    let b = api.orders.create({ note: "bob", open: false })
-    expect(api.orders.all().total).toBe(1)
-    expect(api.sales.ordersUnfiltered().length).toBe(1)
-    expect(api.sales.getOrderCount().orders).toBe(1)
-    expect(api.orders.getById(a)).toThrow(404)
-    expect(api.orders.update(a, { note: "mine", open: true })).toThrow(404)
-    expect(api.orders.settle(a)).toThrow(404)
-    expect(api.orders.destroy(a)).toThrow(404)
+    let b = ShopApi.createOrder(note: "bob", open: false)
+    expect(ShopApi.listOrders().total).toBe(1)
+    expect(ShopApi.ordersUnfiltered().length).toBe(1)
+    expect(ShopApi.getOrderCount().orders).toBe(1)
+    expect(ShopApi.getOrderById(id: a.id)).toThrow(404)
+    expect(ShopApi.updateOrder(id: a.id, note: "mine", open: true)).toThrow(404)
+    expect(ShopApi.settleOrder(id: a.id)).toThrow(404)
+    expect(ShopApi.destroyOrder(id: a.id)).toThrow(404)
     as { id: "ada", role: "admin" }
-    expect(api.orders.all().total).toBe(2)
-    expect(api.sales.ordersUnfiltered().length).toBe(2)
-    expect(api.sales.getOrderCount().orders).toBe(2)
-    api.orders.settle(b)
-    expect(api.orders.getById(b).note).toBe("settled")
+    expect(ShopApi.listOrders().total).toBe(2)
+    expect(ShopApi.ordersUnfiltered().length).toBe(2)
+    expect(ShopApi.getOrderCount().orders).toBe(2)
+    ShopApi.settleOrder(id: b.id)
+    expect(ShopApi.getOrderById(id: b.id).note).toBe("settled")
     as { id: "bob", role: "buyer" }
-    api.orders.destroy(b)
+    ShopApi.destroyOrder(id: b.id)
     as { id: "ann", role: "buyer" }
-    expect(api.orders.getById(a).note).toBe("ann")
+    expect(ShopApi.getOrderById(id: a.id).note).toBe("ann")
   }
 
   test e2e "a `where` narrows a role to some rows, and a write needs a write rule" against d {
     as { id: "ann", role: "buyer" }
-    let shown = api.orders.create({ note: "open", open: true })
-    let hidden = api.orders.create({ note: "closed", open: false })
+    let shown = ShopApi.createOrder(note: "open", open: true)
+    let hidden = ShopApi.createOrder(note: "closed", open: false)
     as { id: "cleo", role: "clerk" }
-    expect(api.orders.all().total).toBe(1)
-    expect(api.orders.getById(shown).note).toBe("open")
-    expect(api.orders.getById(hidden)).toThrow(404)
-    expect(api.orders.settle(shown)).toThrow(404)
+    expect(ShopApi.listOrders().total).toBe(1)
+    expect(ShopApi.getOrderById(id: shown.id).note).toBe("open")
+    expect(ShopApi.getOrderById(id: hidden.id)).toThrow(404)
+    expect(ShopApi.settleOrder(id: shown.id)).toThrow(404)
     as { id: "gus", role: "guest" }
-    expect(api.orders.all().total).toBe(0)
-    expect(api.sales.ordersUnfiltered().length).toBe(0)
-    expect(api.sales.getOrderCount().orders).toBe(0)
-    expect(api.orders.getById(shown)).toThrow(404)
+    expect(ShopApi.listOrders().total).toBe(0)
+    expect(ShopApi.ordersUnfiltered().length).toBe(0)
+    expect(ShopApi.getOrderCount().orders).toBe(0)
+    expect(ShopApi.getOrderById(id: shown.id)).toThrow(404)
   }
 
   test e2e "and on a document" against d {
     as { id: "ann", role: "buyer" }
-    let m = api.memos.create({ body: "ann" })
+    let m = ShopApi.createMemo(body: "ann")
     as { id: "bob", role: "buyer" }
-    api.memos.create({ body: "bob" })
-    expect(api.memos.all().length).toBe(1)
-    expect(api.memos.getById(m)).toThrow(404)
-    expect(api.memos.update(m, { body: "mine" })).toThrow(404)
+    ShopApi.createMemo(body: "bob")
+    expect(ShopApi.listMemos().length).toBe(1)
+    expect(ShopApi.getMemoById(id: m.id)).toThrow(404)
+    expect(ShopApi.updateMemo(id: m.id, body: "mine")).toThrow(404)
     as { id: "ada", role: "admin" }
-    expect(api.memos.all().length).toBe(2)
+    expect(ShopApi.listMemos().length).toBe(2)
   }
 
   test e2e "a reference resolves among the rows its writer may read" against d {
     as { id: "ann", role: "buyer" }
-    let a = api.orders.create({ note: "ann", open: true })
-    let m = api.memos.create({ body: "ann" })
-    let r = api.refunds.create({ order: a.id, memo: m.id })
+    let a = ShopApi.createOrder(note: "ann", open: true)
+    let m = ShopApi.createMemo(body: "ann")
+    let r = ShopApi.createRefund(order: a.id, memo: m.id)
     as { id: "bob", role: "buyer" }
-    expect(api.refunds.create({ order: a.id })).toThrow(422)
-    let b = api.orders.create({ note: "bob", open: false })
-    expect(api.refunds.create({ order: b.id, memo: m.id })).toThrow(422)
-    expect(api.sales.knownRefunds().length).toBe(0)
+    expect(ShopApi.createRefund(order: a.id)).toThrow(422)
+    let b = ShopApi.createOrder(note: "bob", open: false)
+    expect(ShopApi.createRefund(order: b.id, memo: m.id)).toThrow(422)
+    expect(ShopApi.knownRefunds().length).toBe(0)
     as { id: "ann", role: "buyer" }
-    expect(api.sales.knownRefunds().length).toBe(1)
+    expect(ShopApi.knownRefunds().length).toBe(1)
   }
 
   test e2e "a listener reads and changes what another user wrote" against d {
     as { id: "ann", role: "buyer" }
-    let a = api.orders.create({ note: "open", open: true })
-    let r = api.refunds.create({ order: a.id })
+    let a = ShopApi.createOrder(note: "open", open: true)
+    let r = ShopApi.createRefund(order: a.id)
     as { id: "bob", role: "buyer" }
-    api.refunds.file(r)
+    ShopApi.fileRefund(id: r.id)
     as { id: "ann", role: "buyer" }
-    expect(api.orders.getById(a).note).toBe("settled")
+    expect(ShopApi.getOrderById(id: a.id).note).toBe("settled")
   }
 }
 

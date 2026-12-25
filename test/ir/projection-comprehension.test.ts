@@ -321,8 +321,10 @@ describe("projection comprehension — Hono emission", () => {
     const files = await generateSystemFiles(SYS("node"));
     const qp = dotnetFile(files, "host/query-projections.ts");
     expect(qp, "query-projections file emitted").toBeDefined();
-    // Route + response schema.
-    expect(qp).toContain(`path: "/orders_view"`);
+    // The route is the written one, over the projection's paged reader.
+    const http = dotnetFile(files, "/a/routes.ts");
+    expect(http).toContain(`path: "/projections/orders_view"`);
+    expect(http).toContain("await readQueryOrdersViewPage(");
     expect(qp).toContain(`const OrdersViewResponse = z.array(OrdersViewRow)`);
     // Sources rows via the synthesised repo find (repository-builder.ts).
     expect(qp).toContain("const rows = await repo.ordersView();");

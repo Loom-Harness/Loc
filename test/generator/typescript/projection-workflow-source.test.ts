@@ -53,7 +53,7 @@ describe("node/Hono projection `from <Workflow>` emission", () => {
 
   it("imports the Drizzle operator the `where` needs", async () => {
     const r = await routes();
-    expect(r).toContain('import { gt } from "drizzle-orm";');
+    expect(r).toMatch(/import \{[^}]*\bgt,[^}]*\} from "drizzle-orm";/);
   });
 
   it("projects instance fields off each row", async () => {

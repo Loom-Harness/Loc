@@ -50,34 +50,34 @@ system AbsentClaim {
 
   test e2e "an optional claim reaches currentUser; a principal lacking it is refused" against d {
     as { id: "ann", role: "customer", customerId: "c-1", regions: ["eu"] }
-    let q = api.quotes.create({ title: "Desk", customer: "c-1", approved: false })
+    let q = QuotingApi.createQuote(title: "Desk", customer: "c-1", approved: false)
 
     // The caller holding the claim passes every gate that reads it.
-    api.quotes.approve(q)
-    expect(api.quotes.getById(q).approved).toBe(true)
-    api.quotes.claim(q)
-    expect(api.quotes.getById(q).approved).toBe(false)
-    api.quotes.dispatch(q)
+    QuotingApi.approveQuote(id: q.id)
+    expect(QuotingApi.getQuoteById(id: q.id).approved).toBe(true)
+    QuotingApi.claimQuote(id: q.id)
+    expect(QuotingApi.getQuoteById(id: q.id).approved).toBe(false)
+    QuotingApi.dispatchQuote(id: q.id)
 
     // Another customer's claim is a different value, not an absent one.
     as { id: "bob", role: "customer", customerId: "c-2", regions: ["us"] }
-    expect(api.quotes.approve(q)).toThrow(403)
-    api.quotes.claim(q)
-    api.quotes.dispatch(q)
+    expect(QuotingApi.approveQuote(id: q.id)).toThrow(403)
+    QuotingApi.claimQuote(id: q.id)
+    QuotingApi.dispatchQuote(id: q.id)
 
     // A principal that omits the claims LACKS them: every gate that needs
     // them refuses, and none falls back to a built-in value.
     as { id: "cat", role: "customer" }
-    expect(api.quotes.approve(q)).toThrow(403)
-    expect(api.quotes.claim(q)).toThrow(403)
-    expect(api.quotes.dispatch(q)).toThrow(403)
-    expect(api.quotes.getById(q).approved).toBe(false)
+    expect(QuotingApi.approveQuote(id: q.id)).toThrow(403)
+    expect(QuotingApi.claimQuote(id: q.id)).toThrow(403)
+    expect(QuotingApi.dispatchQuote(id: q.id)).toThrow(403)
+    expect(QuotingApi.getQuoteById(id: q.id).approved).toBe(false)
 
     // The ungated routes stay open to the principal lacking the claims.
-    api.quotes.update(q, { title: "Chair", customer: "c-1", approved: false })
-    expect(api.quotes.all().total).toBe(1)
-    api.quotes.destroy(q)
-    expect(api.quotes.all().total).toBe(0)
+    QuotingApi.updateQuote(id: q.id, title: "Chair", customer: "c-1", approved: false)
+    expect(QuotingApi.listQuotes().total).toBe(1)
+    QuotingApi.destroyQuote(id: q.id)
+    expect(QuotingApi.listQuotes().total).toBe(0)
   }
 }
 

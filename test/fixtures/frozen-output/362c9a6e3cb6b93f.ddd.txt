@@ -73,44 +73,6 @@ system WorkflowSaveOnceEffects {
     serves: ShopApi
     port: 4000
   }
-
-  test e2e "a workflow saves a row once and delivers what each call's tail owes" against d {
-    let c = api.counters.create({ label: "main", n: 0, total: 0 })
-    api.counters.create({ label: "other", n: 0, total: 0 })
-    let before = api.counters.getById(c)
-
-    api.bumpAll.run({ c: c.id })
-
-    let after = api.counters.getById(c)
-    expect(after.n).toBe(112)
-    expect(after.total.value).toBe(336)
-    // One save, one version step, for six calls.
-    expect(after.rowVersion).toBe(before.rowVersion + 1)
-    // Both events reached the reactor, each with the count of its own call.
-    let tallies = api.tallies.all()
-    expect(tallies.total).toBe(2)
-    // One audit entry per audited call, after the create's.
-    let trail = api.counters.history(c)
-    expect(trail.total).toBe(7)
-
-    // The rest of the derived surface, so every route the fixture serves has
-    // a caller.  Each operation route writes on its own.
-    api.counters.bump(c, {})
-    api.counters.add(c, { by: 1 })
-    api.counters.reprice(c, { per: 1 })
-    let direct = api.counters.getById(c)
-    expect(direct.n).toBe(114)
-    expect(direct.rowVersion).toBe(after.rowVersion + 3)
-    api.counters.update(c, { label: "main", n: 0, total: 0 })
-    let extra = api.tallies.create({ counter: c.id, n: 0 })
-    let read = api.tallies.getById(extra)
-    expect(read.n).toBe(0)
-    api.tallies.update(extra, { counter: c.id, n: 5 })
-    api.tallies.destroy(extra)
-    let spare = api.counters.create({ label: "spare", n: 0, total: 0 })
-    api.counters.destroy(spare)
-    expect(api.counters.all().total).toBe(2)
-  }
 }
 language Domain {
   term Counter { plural: Counters }

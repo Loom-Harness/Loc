@@ -94,34 +94,34 @@ system WorkflowEmitterNames {
   }
 
   test e2e "reactors read through a domain service, and every handler of an event runs" against d {
-    let t1 = api.tags.create({ label: "a" })
-    let t2 = api.tags.create({ label: "b" })
-    let t3 = api.tags.create({ label: "b" })
-    let o = api.orders.create({ code: "o" })
-    expect(api.orders.getById(o).code).toBe("o")
-    expect(api.tags.getById(t1).label).toBe("a")
-    expect(api.tags.all().total).toBe(3)
-    expect(api.orders.all().total).toBe(1)
-    api.orders.poke(o, {})
-    expect(api.seens.all().total).toBe(1)
-    api.orders.recheck(o, {})
+    let t1 = DeskApi.createTag(label: "a")
+    let t2 = DeskApi.createTag(label: "b")
+    let t3 = DeskApi.createTag(label: "b")
+    let o = DeskApi.createOrder(code: "o")
+    expect(DeskApi.getOrderById(id: o.id).code).toBe("o")
+    expect(DeskApi.getTagById(id: t1.id).label).toBe("a")
+    expect(DeskApi.listTags().total).toBe(3)
+    expect(DeskApi.listOrders().total).toBe(1)
+    DeskApi.pokeOrder(id: o.id)
+    expect(DeskApi.listSeens().total).toBe(1)
+    DeskApi.recheckOrder(id: o.id)
     // the `Watch` reactor and both `Bill` handlers
-    expect(api.seens.all().total).toBe(3)
-    expect(api.seconds.all().total).toBe(1)
-    expect(api.watch.instances().count()).toBe(1)
-    api.watch.instance(o)
-    expect(api.bill.instances().count()).toBe(1)
-    api.bill.instance(o)
+    expect(DeskApi.listSeens().total).toBe(3)
+    expect(DeskApi.listSeconds().total).toBe(1)
+    expect(DeskApi.listWatchInstances().items.count()).toBe(1)
+    DeskApi.getWatchInstance(id: o.id)
+    expect(DeskApi.listBillInstances().items.count()).toBe(1)
+    DeskApi.getBillInstance(id: o.id)
   }
 
   test e2e "a let named like its repository, and a value object in a union result" against d {
-    let b = api.buckets.create({})
-    api.buckets.visit(b, {})
-    api.tally.run({ start: b.id })
-    expect(api.buckets.getById(b).visits).toBe(2)
-    expect(api.buckets.all().total).toBe(1)
+    let b = DeskApi.createBucket()
+    DeskApi.visitBucket(id: b.id)
+    DeskApi.startTally(start: b.id)
+    expect(DeskApi.getBucketById(id: b.id).visits).toBe(2)
+    expect(DeskApi.listBuckets().total).toBe(1)
 
-    let got = api.fetch.run({ title: "hello" })
+    let got = DeskApi.startFetch(title: "hello")
     expect(got.author.name).toBe("hello")
   }
 

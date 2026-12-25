@@ -52,30 +52,30 @@ system RecordDefaults {
   }
 
   test e2e "a construction holds the declared default of a field it leaves out" against d {
-    let p = api.parcels.create({ name: "p", box: { width: 9, size: "small", price: "1.00", note: "n" } })
-    api.parcels.repack(p, { large: "sku-1" })
-    let read = api.parcels.getById(p)
+    let p = ShopApi.createParcel(name: "p", box: { width: 9, size: small, price: "1.00", note: "n" })
+    ShopApi.repackParcel(id: p.id, large: "sku-1")
+    let read = ShopApi.getParcelById(id: p.id)
     expect(read.box.width).toBe(1)
-    expect(read.box.size).toBe("large")
+    expect(read.box.size).toBe(large)
     expect(read.box.price).toBe("5.0000")
     expect(read.box.note).toBe("std")
     expect(read.items.first().sku).toBe("sku-1")
     expect(read.items.first().qty).toBe(3)
-    let l = api.parcels.summarize(p)
+    let l = ShopApi.summarizeParcel(id: p.id)
     expect(l.text).toBe("none")
     expect(l.copies).toBe(2)
     expect(l.memo).toBe("p")
-    api.parcels.update(p, { name: "q", box: { width: 2, size: "small", price: "1.00", note: "n" } })
-    expect(api.parcels.getById(p).box.note).toBe("n")
-    expect(api.parcels.all().total).toBe(1)
-    api.parcels.destroy(p)
-    expect(api.sales.blank().copies).toBe(2)
-    expect(api.sales.blank().memo).toBe(null)
+    ShopApi.updateParcel(id: p.id, name: "q", box: { width: 2, size: small, price: "1.00", note: "n" })
+    expect(ShopApi.getParcelById(id: p.id).box.note).toBe("n")
+    expect(ShopApi.listParcels().total).toBe(1)
+    ShopApi.destroyParcel(id: p.id)
+    expect(ShopApi.blank().copies).toBe(2)
+    expect(ShopApi.blank().memo).toBe(null)
   }
 
   test e2e "a field a constructed command leaves out reads as null" against d {
-    expect(api.sales.omitted({ n: 1 })).toBe("absent")
-    expect(api.sales.given({ n: 1 })).toBe("here")
+    expect(ShopApi.omitted(n: 1)).toBe("absent")
+    expect(ShopApi.given(n: 1)).toBe("here")
   }
 }
 
