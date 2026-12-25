@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { livePages } from "../_helpers/live-pages.js";
 import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
 const API_PORT = 4105;
@@ -25,7 +26,8 @@ function model(backend: string, frontend?: { framework: string; design?: string 
   // Every scaffolded ui needs its aggregate's routes served; only the reference
   // pair also names the api its scaffold reads through.
   const referencePair = frontend?.framework === "react" && frontend.design === "shadcn";
-  return bindUiApis(`
+  return livePages(
+    bindUiApis(`
   system Clinic {
     subdomain Care {
       context Scheduling has handlers {
@@ -55,7 +57,8 @@ function model(backend: string, frontend?: { framework: string; design?: string 
         : ""
     }
   }
-`);
+`),
+  );
 }
 
 /** The `PORT ?? <n>` / `PORT || "<n>"` default a native run falls back to. */

@@ -740,7 +740,7 @@ system DevPlatform {
     }
 
     // ----- UI 3: scaffold-only (sugar binding target, no api params) -----
-    ui Admin has scaffold(subdomains: [Accounts], api: [AccountsApi]) {
+    ui Admin has pages(of: [AccountsApi]), home {
     }
 
     // ----- DataSources: per-(context, kind) bindings to physical storages -----
