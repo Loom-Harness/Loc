@@ -32,6 +32,7 @@ import {
   polymorphicReadMasked,
   QUERY_PARAM_MISMATCH_MESSAGES,
   routedPolymorphicRead,
+  workflowsDedupe,
 } from "../../../ir/plan/index.js";
 import {
   contextReadsCommand,
@@ -344,7 +345,7 @@ import {
 import { buildFilesStore } from "./files-store-builder.js";
 import { answeredParts, answersInstance, contextRecordWires } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
-import { renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
+import { renderClaimDelivery, renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
 import { instanceRecord } from "./instance-answer.js";
 import { renderMembershipsStore } from "./memberships-store-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
@@ -364,7 +365,11 @@ import { buildProjectionStoreFile } from "./projection-store-builder.js";
 import { renderCountCall, renderRateLimitStore } from "./rate-limit-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
-import { renderSendResultPurge, renderSendResultStore } from "./send-result-store-builder.js";
+import {
+  renderSendOnce,
+  renderSendResultPurge,
+  renderSendResultStore,
+} from "./send-result-store-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
 import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
@@ -1917,11 +1922,14 @@ export function generateTypeScriptForContexts(
   }
   // The consumer inbox's retention purge, wherever the deployable carries it.
   if (inboxPurge) {
+    if (workflowsDedupe(merged, chPlan.receivesDurable))
+      out.set(NODE_FILES.claimDelivery, renderClaimDelivery());
     out.set(NODE_FILES.inboxPurge, renderInboxPurge());
     writeStore(NODE_FILES.inboxStore, renderInboxStore(usingMikro, systemTables));
   }
-  // The purge of what the sends to another database stored.
+  // What the sends to another database stored: written by `sendOnce`, and purged.
   if (sendResultPurge) {
+    out.set(NODE_FILES.sendOnce, renderSendOnce());
     out.set(NODE_FILES.sendResultPurge, renderSendResultPurge());
     writeStore(NODE_FILES.sendResultStore, renderSendResultStore(systemTables));
   }

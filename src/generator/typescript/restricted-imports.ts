@@ -36,6 +36,7 @@ const WIRING: ReadonlySet<string> = new Set([
 
 /** Modules that start work, so they say who it is for. */
 const ENTRIES: ReadonlySet<string> = new Set([
+  NODE_FILES.claimDelivery,
   NODE_FILES.hostApp,
   NODE_FILES.hostBoot,
   NODE_FILES.idempotency,
@@ -45,6 +46,7 @@ const ENTRIES: ReadonlySet<string> = new Set([
   NODE_FILES.purgeTenant,
   NODE_FILES.rateLimit,
   NODE_FILES.scheduler,
+  NODE_FILES.sendOnce,
   NODE_FILES.sendResultPurge,
 ]);
 

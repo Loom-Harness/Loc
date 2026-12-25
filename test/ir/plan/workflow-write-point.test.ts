@@ -47,12 +47,25 @@ describe("workflowWritePoint", () => {
     expect(p["Ledger.Doubled"]).toMatchObject({ transaction: "from-send", opensAt: 1 });
   });
 
-  it("opens at the first command send of a body that says no `transactional`", async () => {
+  it("opens at the first command send of a stateless body that says no `transactional`", async () => {
     const p = await pointsOf("workflow-block-transaction");
-    expect(p["Ledger.Pair"]).toMatchObject({ transaction: "from-send", opensAt: 3 });
     expect(p["Ledger.Settle"]).toMatchObject({ transaction: "from-send", opensAt: 1 });
-    expect(p["Ledger.Open"]?.transaction).toBe("end");
+    // Sends nothing and keeps nothing.
+    expect(p["Ledger.Quote"]?.transaction).toBe("end");
+    // Both keep a state row, one with sends after its reads and one without.
+    expect(p["Ledger.Pair"]?.transaction).toBe("held");
+    expect(p["Ledger.Open"]?.transaction).toBe("held");
     expect(p["Ledger.Transfer"]).toMatchObject({ transaction: "held", level: "serializable" });
+  });
+
+  it("holds the transaction from the load of a workflow that keeps a state row, without a level", async () => {
+    const p = await pointsOf("workflow-create-state");
+    const stateful = Object.values(p).filter((wp) => kinds(wp)?.includes("state-row-save"));
+    expect(stateful.length).toBeGreaterThan(0);
+    for (const wp of stateful) {
+      expect(wp).toMatchObject({ transaction: "held" });
+      expect(wp.level).toBeUndefined();
+    }
   });
 
   it("writes a durable emit's outbox row inside the transaction, whether or not the workflow is transactional", async () => {
