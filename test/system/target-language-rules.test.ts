@@ -210,7 +210,7 @@ describe("the update", () => {
 /** Grammar words the page does not name; the language reference documents them. */
 const UNNAMED_WORDS =
   "PATCH PUT abstract clientId clientSecret dotnet elixir env favicon feliz flutter java keyPrefix " +
-  "ogImage python readonly sessions sql tablePrefix urlStyle valueobject";
+  "ogImage python readonly sessions sql tablePrefix urlStyle";
 
 describe("the words of the grammar", () => {
   it("are on the page, or listed here and in the language reference", () => {
