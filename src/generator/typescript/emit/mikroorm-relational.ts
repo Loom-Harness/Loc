@@ -322,7 +322,7 @@ function partProjection(
     { fieldName: "id", expr: `${varExpr}.id as string` },
     { fieldName: "parentId", expr: parentIdExpr ?? `${varExpr}.parentId as string` },
     ...part.fields.flatMap((f) =>
-      isValueCollectionType(f.type) ? [] : projectFieldEntries(f, varExpr, ctx),
+      isValueCollectionType(f.type) ? [] : projectFieldEntries(f, varExpr, ctx, true),
     ),
   ]);
 }

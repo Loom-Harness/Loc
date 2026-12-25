@@ -1,0 +1,8 @@
+{
+  "title": "A list taken from a value object, a part or a parameter is the row's own: appending to one changes no other, in a relational, an embedded and a document row",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "node assigned the list itself, so `notes := labels.tags  notes += \"x\"` stored the element in both.  The only fixture that stores a list of scalars inside a value object and inside a part"
+}
