@@ -113,6 +113,10 @@ export interface Env {
    *  page-primitive validator keyed on the CallIR (arity, children, slots)
    *  silently stopped applying to it.  Inside a ui body the primitive wins. */
   ui?: boolean;
+  /** True in a `test e2e` body that calls an api: a bare enum value of the
+   *  project resolves, and which enum declares it does not matter, since every
+   *  enum's value crosses the wire as its name. */
+  wireValues?: boolean;
   aggregate?: Aggregate;
   part?: EntityPart;
   valueObject?: ValueObject;

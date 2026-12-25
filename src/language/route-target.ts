@@ -86,22 +86,22 @@ function recordStarts(
 
 /** The workflow `create` a `send` route starts: the sent record's one catcher
  *  is a workflow's command create (it takes the record as its only parameter,
- *  or it is the positional primary create of the implicit `Start<W>`), and the
- *  route is not that workflow's own command route.  The AST twin of the plan's
- *  `routedStart` (`src/ir/plan/route-handler.ts`). */
+ *  or it is the positional primary create of the implicit `Start<W>`).  `own`:
+ *  the route is that workflow's own command route.  The AST twin of the plan's
+ *  `routedStart` / `startedWorkflow` (`src/ir/plan/route-handler.ts`). */
 export function routeStartCreate(
   route: Route,
   ctx: BoundedContext | undefined,
-): { workflow: Workflow; create: WorkflowCreateDecl } | undefined {
+): { workflow: Workflow; create: WorkflowCreateDecl; own: boolean } | undefined {
   const record = route.sends?.record;
   if (!record || !ctx || routeHandlerName(route, ctx) !== undefined) return undefined;
   const found = recordStarts(record, ctx);
   const only = found.length === 1 ? found[0] : undefined;
   if (!only) return undefined;
   // The workflow's own command route answers its primary create's record.
-  const ownRoute =
+  const own =
     route.method.toUpperCase() === "POST" &&
     route.path === `/workflows/${snake(only.workflow.name)}` &&
     only.workflow.members.some((m) => isWorkflowCreateDecl(m) && !m.name && !m.correlation);
-  return ownRoute ? undefined : only;
+  return { ...only, own };
 }

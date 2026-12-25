@@ -9,7 +9,7 @@
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { camelId, opHandler } from "../../util/openapi-ids.js";
 import { type RoutedHandler, resolveRoute, startedWorkflow } from "../plan/route-handler.js";
-import type { BoundedContextIR, RouteIR, TypeIR } from "../types/loom-ir.js";
+import type { BoundedContextIR, RouteIR, TypeIR, WorkflowIR } from "../types/loom-ir.js";
 import { type RoutedParamSource, routedParamBindings } from "./routed-handler.js";
 
 /** One slot a route parses from the request. */
@@ -83,23 +83,40 @@ export function routeOperationsOf(
   contexts: readonly BoundedContextIR[],
 ): RouteOperation[] {
   const out: RouteOperation[] = resolvedRouteOperations(routes, contexts).map((r) => r.operation);
-  // A workflow's own command route reaches no handler (the command route
-  // answers its slot), so it is named by the start record it sends.
-  for (const route of routes) {
-    const b = route.binding;
-    if (b.kind !== "send") continue;
-    const ctx = contexts.find((c) => c.name === b.context);
-    const wf = ctx && startedWorkflow(route, ctx);
-    if (!wf) continue;
-    const id = camelId(opHandler(b.record));
+  for (const { id, route, workflow } of workflowStartRoutes(routes, contexts)) {
     if (out.some((o) => o.id === id)) continue;
     out.push({
       id,
       method: "POST",
       path: `${API_BASE_PATH}${route.path}`,
       params: [],
-      startsWorkflow: wf.name,
+      startsWorkflow: workflow.name,
     });
   }
   return out;
+}
+
+/** A route that is a workflow's own command route. */
+export interface WorkflowStartRoute {
+  /** The operation id: it reaches no handler (the command route answers its
+   *  slot), so it is named by the start record it sends. */
+  readonly id: string;
+  readonly route: RouteIR;
+  readonly context: BoundedContextIR;
+  readonly workflow: WorkflowIR;
+}
+
+/** The workflow command routes among `routes`. */
+export function workflowStartRoutes(
+  routes: readonly RouteIR[],
+  contexts: readonly BoundedContextIR[],
+): WorkflowStartRoute[] {
+  return routes.flatMap((route) => {
+    const b = route.binding;
+    const context = b.kind === "send" ? contexts.find((c) => c.name === b.context) : undefined;
+    const workflow = context && startedWorkflow(route, context);
+    return b.kind === "send" && context && workflow
+      ? [{ id: camelId(opHandler(b.record)), route, context, workflow }]
+      : [];
+  });
 }

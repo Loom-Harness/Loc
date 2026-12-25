@@ -26,11 +26,9 @@ import { NodeFileSystem } from "langium/node";
 import { createDddServices } from "../out/language/ddd-module.js";
 import { enrichLoomModel } from "../out/ir/enrich/enrichments.js";
 import { lowerModel } from "../out/ir/lower/lower.js";
-import { polymorphicReadOperations } from "../out/ir/plan/repo-polymorphic.js";
+import { e2eOperations } from "../out/ir/plan/e2e-calls.js";
 import { commandCreateResult, workflowRunPath } from "../out/ir/util/workflow-command-route.js";
 import { routedParamBindings } from "../out/ir/util/routed-handler.js";
-import { resolveRoute, startedWorkflow } from "../out/ir/plan/route-handler.js";
-import { camelId, opHandler } from "../out/util/openapi-ids.js";
 import { lowerFirst, plural, snake } from "../out/util/naming.js";
 import { routeSegmentFor } from "../out/util/storage-names.js";
 
@@ -86,38 +84,20 @@ function legacyRequest(slug, verb, contexts, args) {
   return undefined;
 }
 
-/** Every operation an api writes a route for: its id, slot and parameters. */
-function operationsOf(api, contexts) {
-  const out = [];
-  for (const route of api.routes) {
-    const resolved = resolveRoute(route, contexts);
-    if (resolved) {
-      const h = resolved.routed.handler;
-      out.push({
-        api: api.name,
-        id: camelId(opHandler(h.name)),
-        context: resolved.context.name,
-        handler: h.name,
-        slot: slot(route.method.toUpperCase(), route.path),
-        bindings: routedParamBindings(route, h, resolved.context),
-      });
-      continue;
-    }
-    const b = route.binding;
-    const ctx = b.kind === "send" && contexts.find((c) => c.name === b.context);
-    const wf = ctx && startedWorkflow(route, ctx);
-    if (wf)
-      out.push({
-        api: api.name,
-        id: camelId(opHandler(b.record)),
-        context: ctx.name,
-        handler: b.record,
-        workflow: wf,
-        slot: slot("POST", route.path),
-        bindings: wf.params.map((p) => ({ param: p, slots: [{ ...p, source: "body" }] })),
-      });
-  }
-  return out;
+/** The operations `server` answers, each with its slot, the handler it reaches
+ *  and the arguments the old positional call bound. */
+function operationsOf(server, sys, contexts) {
+  return e2eOperations(server, sys.apis, contexts).map((o) => ({
+    api: o.api,
+    id: o.id,
+    context: o.context.name,
+    handler: o.routed?.handler.name,
+    slot: slot(o.method, o.path.replace(/^\/api/, "")),
+    params: o.params,
+    bindings: o.routed
+      ? routedParamBindings(o.routed.route, o.routed.handler, o.context)
+      : o.params.map((param) => ({ param })),
+  }));
 }
 
 async function load(source) {
@@ -150,33 +130,6 @@ export async function rewriteModel(source) {
   }
 }
 
-/** The apis `d` serves. */
-const servedBy = (sys, d) => sys.apis.filter((a) => (d.serves ?? []).includes(a.name));
-
-/** An abstract base's polymorphic reads, which its context's api serves. */
-function baseReads(api, contexts) {
-  const routed = new Set(
-    api.routes.flatMap((r) => resolveRoute(r, contexts)?.context.name ?? r.binding.context ?? []),
-  );
-  return contexts
-    .filter((c) => routed.has(c.name))
-    .flatMap((c) =>
-      c.aggregates
-        .filter((a) => a.isAbstract)
-        .flatMap((a) => polymorphicReadOperations(a, c))
-        .map((o) => ({
-          api: api.name,
-          id: o.id,
-          context: c.name,
-          handler: "",
-          slot: slot(o.method.toUpperCase(), o.path.replace(/^\/api/, "")),
-          bindings: o.params
-            .filter((p) => p.location === "path")
-            .map((p) => ({ param: p, slots: [{ name: p.name, type: p.type, source: "path" }] })),
-        })),
-    );
-}
-
 /** The old calls of one `test e2e` block, each rewritten through `edits`. */
 function rewriteBlock(block, loom, edits, missed) {
   const name = block.deployable.$refText;
@@ -192,10 +145,7 @@ function rewriteBlock(block, loom, edits, missed) {
   const contexts = sys.subdomains
     .flatMap((m) => m.contexts)
     .filter((c) => (server.contextNames ?? []).includes(c.name));
-  const operations = servedBy(sys, server).flatMap((a) => [
-    ...operationsOf(a, contexts),
-    ...baseReads(a, contexts),
-  ]);
+  const operations = operationsOf(server, sys, contexts);
   // What the old client did with a `let` passed where an id belongs: any but a
   // workflow's bare result gave its `.id`; inside a body only a record did.
   const lets = { all: new Set(), bare: new Set(), record: new Set() };
@@ -227,13 +177,13 @@ function rewriteBlock(block, loom, edits, missed) {
     let roles = legacy?.roles;
     let op = legacy && operations.find((o) => o.slot === slot(...legacy.request));
     if (!op) {
-      op = operations.find((o) => !o.workflow && same(o.context, slug) && same(o.handler, verb));
+      op = operations.find((o) => o.handler && same(o.context, slug) && same(o.handler, verb));
       roles = op?.bindings.map((b) =>
         b.record ? "body" : { name: b.param.name, type: b.param.type },
       );
     }
     if (!op) return miss(legacy ? `no served api routes ${legacy.request.join(" ")}` : "names nothing");
-    const slots = op.bindings.flatMap((b) => b.slots);
+    const slots = op.params;
     const mine = [];
     for (const [i, a] of args.entries()) {
       const role = roles[i];

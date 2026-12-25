@@ -58,7 +58,7 @@ export const messages = {
   "loom.matcher-e2e-only#cached":
     "'toBeCached' reads a by-id read's cache status, an HTTP response header, and is only valid in a 'test e2e' block against a backend.",
   "loom.cached-subject-invalid#shape": (p: { actual: unknown }) =>
-    `'toBeCached()' asks whether a by-id read was answered from the cache, so 'expect(...)' must be given one: \`expect(api.<aggregates>.getById(<id>)).toBeCached()\`.  Got ${p.actual}.`,
+    `'toBeCached()' asks whether a by-id read was answered from the cache, so 'expect(...)' must be given one: \`expect(SalesApi.getOrderById(id: o.id)).toBeCached()\`.  Got ${p.actual}.`,
   "loom.cached-subject-invalid#ui": (p: { deployable: unknown }) =>
     `'toBeCached()' reads a backend route's cache status, and this test runs against '${p.deployable}', which renders a ui.  Point the test at the backend deployable.`,
   "loom.cached-subject-invalid#uncached": (p: { aggregate: unknown; deployable: unknown }) =>

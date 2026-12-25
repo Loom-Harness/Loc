@@ -1479,11 +1479,11 @@ function applySuffixToRecv(
     // `ctx` to scan and the root-level index is blind to a context-nested enum,
     // so resolve through the document-wide index the BARE form uses below —
     // otherwise the receiver stays unresolved and the frontends emit
-    // `undefined.Public`.  Gated to ui bodies for the same reason the bare form
-    // is (see `resolveNameRef`): an `e2e` body must keep reporting instead.
+    // `undefined.Public`.  Gated to ui bodies and to test bodies that call an api, as the
+    // bare form is (`enumCandidatesFor`).
     const uiEnum =
       !env.ctx &&
-      (env.actions !== undefined || env.stores !== undefined) &&
+      (env.actions !== undefined || env.stores !== undefined || env.wireValues === true) &&
       uiEnumOwnersFor(ms.member, suffix).includes(enumName);
     // `Kind.Fire` naming a sibling context's enum — see `enumCandidatesFor`.
     const siblingEnum = !!env.ctx && siblingEnumOwnersFor(ms.member, env.ctx).includes(enumName);
@@ -2784,6 +2784,7 @@ function enumCandidatesFor(name: string, env: Env, node?: AstNode): readonly str
   // A `ui` body has no enclosing context — see the ui arm of `resolveNameRef`
   // for why this is gated to ui bodies rather than every ctx-less body.
   if (env.actions !== undefined || env.stores !== undefined) return uiEnumOwnersFor(name, node);
+  if (env.wireValues) return uiEnumOwnersFor(name, node).slice(0, 1);
   return [];
 }
 
@@ -3421,13 +3422,15 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // locals / params / state / derived / actions / criteria, so a same-named
   // binding still shadows the enum member exactly as before.
   //
-  // Gated to UI bodies: an `e2e` test body is likewise ctx-less, and there a
-  // bare domain name must STAY unresolved so `loom.e2e-unresolved-ref` can
-  // tell the author to write the wire string (test/ir/e2e-unresolved-ref).
+  // Gated to ui bodies and to `test e2e` bodies that call an api
+  // (`wireValues`), where the value is its wire string.
   // The two ui-only Env indices mark the body: `actions` is set on every
   // page/component/store body env, `stores` on every body of a ui that
   // declares one (a store's own state inits lower before `actions` binds).
-  if (!env.ctx && (env.actions !== undefined || env.stores !== undefined)) {
+  if (
+    !env.ctx &&
+    (env.actions !== undefined || env.stores !== undefined || env.wireValues === true)
+  ) {
     const ref = enumValueRef(name, enumCandidatesFor(name, env, node));
     if (ref) return ref;
   }
