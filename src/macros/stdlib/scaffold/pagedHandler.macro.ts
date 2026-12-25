@@ -41,7 +41,7 @@ import { criterionAggName, type PagedReadSource, pagedHandlerName } from "./_pag
  * The handler returns the aggregate's wire shape (`Order paged`); the
  * read-rewire (M-T5.10) AUTO-PROJECTS that to `OrderResponse paged`, so no
  * `response` record is hand-rolled.  The handler takes one query record,
- * `<Handler>Query`, whose fields are the read's own params, each read back as
+ * named like the handler, whose fields are the read's own params, each read back as
  * `query.<field>`; they ride the query string field by field, and `page` /
  * `pageSize` / `sort` / `dir` are route-level query params supplied by the
  * paged infra, never record fields.  A

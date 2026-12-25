@@ -44,7 +44,7 @@ context Sales has handlers {
   workflow placeOrder {
     create(customerId: Customer id, placedAt: datetime) {
       let customer = Customer.get(customerId)
-      let order: Order id = send CreateOrderCommand {
+      let order: Order id = send CreateOrder {
         customerId: customerId, status: Draft, placedAt: placedAt
       }
       emit OrderPlaced { order: order, at: placedAt }
@@ -55,8 +55,8 @@ context Sales has handlers {
   workflow transferCredit transactional {
     create(src: Customer id, dst: Customer id, amount: decimal) {
       precondition amount > 0
-      send DeductCreditCustomerCommand { id: src, amount: amount }
-      send AddCreditCustomerCommand { id: dst, amount: amount }
+      send DeductCreditCustomer { id: src, amount: amount }
+      send AddCreditCustomer { id: dst, amount: amount }
     }
   }
 }
@@ -85,14 +85,14 @@ for the operation, or one of your own:
 
 ```ddd
 workflow Finish {
-  create(id: Order id) { send CloseOrderCommand { id: id } }
+  create(id: Order id) { send CloseOrder { id: id } }
 }
 ```
 
 ```ts
 // node — host/workflows.ts
 await db.transaction(async (tx) => {
-  await dispatchCloseOrderCommand(tx, deferredEvents, { id: id });
+  await dispatchCloseOrder(tx, deferredEvents, { id: id });
 });
 ```
 
@@ -147,7 +147,7 @@ retrieval Due(asOf: datetime) of Ticket { where DueOpen(asOf) }
 
 // in the workflow / timer body
 let due = Ticket.all(Due(now()))
-for t in due { send FlagBreachedTicketCommand { id: t.id } }
+for t in due { send FlagBreachedTicket { id: t.id } }
 ```
 
 A criterion that selects only `dueAt < asOf` would also pick up tickets
@@ -168,7 +168,7 @@ workflow scheduleWorkOrder transactional {
   create(workOrderId: WorkOrder id, assignTo: Technician id) {
     let tech = Technician.get(assignTo)   // ERROR — `Technician` is Directory's
     let wo   = WorkOrder.get(workOrderId) // fine — Dispatch's own
-    send AssignWorkOrderCommand { id: wo.id }
+    send AssignWorkOrder { id: wo.id }
   }
 }
 ```
@@ -191,7 +191,7 @@ criterion ForTech(t: Technician id) of TechReplica = tech == t
 workflow replicateTechs {
   tech: Technician id                       // the correlation field
   create(e: TechnicianRegistered) by e.tech {
-    send CreateTechReplicaCommand { tech: e.tech, skills: e.skills }
+    send CreateTechReplica { tech: e.tech, skills: e.skills }
   }
 }
 workflow assign {
@@ -218,7 +218,7 @@ or branch on a nullable, so the lookup and the branch are one construct —
 workflow ReserveSeat {
   create(c: ReserveSeat) {
     if let seat = Seat.find(AvailableSeat) {
-      send ReserveSeatCommand { id: seat.id, holder: c.holder }   // `seat` is non-null here
+      send ReserveSeat { id: seat.id, holder: c.holder }   // `seat` is non-null here
     } else {
       emit NoSeatAvailable { event: c.event }
     }
@@ -339,7 +339,7 @@ workflow FulfillOrder {
   function slaDays(priority: int): int = priority > 5 ? 1 : 5
 
   create(orderId: Order id, priority: int) {
-    send ScheduleShipmentOrderCommand { id: orderId, days: slaDays(priority) }   // ← call
+    send ScheduleShipmentOrder { id: orderId, days: slaDays(priority) }   // ← call
   }
 }
 ```
@@ -354,7 +354,7 @@ per-backend-cased name.  The Hono/TS backend:
 // generated api/http/workflows.ts
 function fulfillOrderSlaDays(priority: number): number { return priority > 5 ? 1 : 5; }
 // … inside the create handler:
-await dispatchScheduleShipmentOrderCommand(tx, deferredEvents, { id: orderId, days: fulfillOrderSlaDays(priority) });
+await dispatchScheduleShipmentOrder(tx, deferredEvents, { id: orderId, days: fulfillOrderSlaDays(priority) });
 ```
 
 and the Python/FastAPI backend:
@@ -364,7 +364,7 @@ and the Python/FastAPI backend:
 def fulfill_order_sla_days(priority: int) -> int:
     return 1 if priority > 5 else 5
 # … inside the create handler:
-await handle_schedule_shipment_order_command(session, ScheduleShipmentOrderCommand(id=order_id, days=fulfill_order_sla_days(priority)))
+await handle_schedule_shipment_order(session, ScheduleShipmentOrder(id=order_id, days=fulfill_order_sla_days(priority)))
 ```
 
 Both body forms an aggregate `function` supports are allowed, identically — the
@@ -401,15 +401,15 @@ published OpenAPI response carries its schema.
 ```ddd
 workflow openAccount {
   create(owner: Customer id, number: string): Account id {
-    let account: Account id = send CreateAccountCommand { owner: owner, number: number, balance: 0 }
+    let account: Account id = send CreateAccount { owner: owner, number: number, balance: 0 }
     return account
   }
 }
 
 workflow transfer transactional {
   create(fromAccount: Account id, toAccount: Account id, amount: int): int {
-    send WithdrawAccountCommand { id: fromAccount, amount: amount }
-    send DepositAccountCommand { id: toAccount, amount: amount }
+    send WithdrawAccount { id: fromAccount, amount: amount }
+    send DepositAccount { id: toAccount, amount: amount }
     let source = Account.get(fromAccount)
     return source.balance          // read inside the tx, answered after commit
   }
@@ -430,8 +430,8 @@ async (c) => {
   let workflowResult!: number;
   await db.transaction(async (tx) => {
     const accounts = new AccountRepository(tx, deferredEvents);
-    await dispatchWithdrawAccountCommand(tx, deferredEvents, { id: fromAccount, amount: amount });
-    await dispatchDepositAccountCommand(tx, deferredEvents, { id: toAccount, amount: amount });
+    await dispatchWithdrawAccount(tx, deferredEvents, { id: fromAccount, amount: amount });
+    await dispatchDepositAccount(tx, deferredEvents, { id: toAccount, amount: amount });
     const source = await accounts.getById(fromAccount);
     workflowResult = source.balance;
   });
@@ -499,7 +499,7 @@ or from the `return` / `fail` ending each arm of its terminal `match`; a
 ```ddd
 workflow Pay transactional {
   create(account: Account id, amt: int): Receipt or PaymentDeclined {
-    let r = send WithdrawAccountCommand { id: account, amt: amt }
+    let r = send WithdrawAccount { id: account, amt: amt }
     match r {
       int left => { return Receipt { left: left } }
       Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
@@ -739,7 +739,7 @@ what a sent command did to it; the read runs in the same transaction:
 ```ddd
 workflow TouchThenCheck {
   create(o: Order id) {
-    send TouchOrderCommand { id: o }          // qty + 1
+    send TouchOrder { id: o }          // qty + 1
     let touched = Order.get(o)
     precondition touched.qty < 10                // the touched row; a refusal undoes the touch
   }
@@ -750,7 +750,7 @@ workflow TouchThenCheck {
 // node — host/workflows.ts
 await db.transaction(async (tx) => {
   const orders = new OrderRepository(tx, deferredEvents);
-  await dispatchTouchOrderCommand(tx, deferredEvents, { id: o });
+  await dispatchTouchOrder(tx, deferredEvents, { id: o });
   const touched = await orders.getById(o);
   if (!(touched.qty < 10)) throw new DomainError(…);
 });
@@ -862,7 +862,7 @@ A workflow that declares no state field keeps no instance, so its `on(e: Event)`
 
 ```ddd
 workflow ShipOnPlacement {
-  on(e: OrderPlaced) { send CreateShipmentCommand { orderRef: e.ref, status: "Pending" } }
+  on(e: OrderPlaced) { send CreateShipment { orderRef: e.ref, status: "Pending" } }
 }
 ```
 
@@ -888,7 +888,7 @@ workflow AskForRating {
   ticket: Ticket id
   create(e: TicketResolved) by e.ticket {
     precondition e.email != "boom@example.test"
-    send CreateSurveyCommand { ticket: e.ticket, email: e.email }
+    send CreateSurvey { ticket: e.ticket, email: e.email }
   }
 }
 ```
