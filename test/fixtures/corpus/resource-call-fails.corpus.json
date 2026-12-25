@@ -4,6 +4,45 @@
   "backends": [
     "node"
   ],
-  "note": "the frozen backends answer a failed resource call 500",
-  "behavioural": {}
+  "note": "the frozen backends answer a failed call as if the object were absent; Java and Dapper do not compile a server without tables",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8652",
+        "expect": "fail",
+        "tests": {
+          "a missing object is absent and a failed call is a 502": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen backend: a failed resource call answers as if the object were absent"
+      },
+      "dapper": {
+        "issue": "#8652",
+        "expect": "error",
+        "match": "CA1825",
+        "reason": "frozen backend: the schema list of a server without tables does not compile"
+      },
+      "java": {
+        "issue": "#8652",
+        "expect": "error",
+        "match": "ProblemDetails",
+        "reason": "frozen backend: a server without aggregates lacks the problem-details class its routes import"
+      },
+      "python": {
+        "issue": "#8652",
+        "expect": "fail",
+        "tests": {
+          "a missing object is absent and a failed call is a 502": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen backend: a failed resource call answers as if the object were absent"
+      },
+      "elixir": {
+        "issue": "#8652",
+        "expect": "fail",
+        "tests": {
+          "a missing object is absent and a failed call is a 502": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen backend: a failed resource call answers as if the object were absent"
+      }
+    }
+  }
 }
