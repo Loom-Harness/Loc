@@ -1,3 +1,6 @@
+// The generated gated functions (D-GATED-WRITES): what a handler can write against
+// them, and what they do when they run.
+
 import ts from "typescript";
 import { beforeAll, describe, expect, it } from "vitest";
 import { gateNames } from "../../../src/generator/typescript/gates-builder.js";

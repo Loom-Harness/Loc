@@ -1,5 +1,5 @@
 // The undo table: every way a body, a store or a serializer applies a rule, taken
-// out again, and who refuses the result.
+// out again, and who refuses the result (D-GATED-WRITES).
 //
 //   tsc        the generated types: a store takes only what a gated function returned
 //   generator  the import table (`restricted-imports.ts`), as a module is written

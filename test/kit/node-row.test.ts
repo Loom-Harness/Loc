@@ -1,5 +1,5 @@
 // The node kit's row marks (`kit/node/platform/row`) and the wait for an act
-// whose gate queries (`kit/node/platform/gate`).  What must NOT compile is
+// whose gate queries (`kit/node/platform/gate`), which D-GATED-WRITES rests on.  What must NOT compile is
 // stated with `@ts-expect-error`: `npm run test:typecheck` fails when one of
 // those lines starts to compile.
 import { describe, expect, it } from "vitest";
