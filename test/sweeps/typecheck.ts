@@ -199,8 +199,14 @@ export class TypeChecker {
     };
   }
 
+  /** Remove the install, and the compiler loaded from it: `require` would keep
+   *  one compiler per sweep for as long as the process runs. */
   dispose(): void {
-    if (this.root) fs.rmSync(this.root, { recursive: true, force: true });
+    if (!this.root) return;
+    const { cache } = createRequire(path.join(this.root, "package.json"));
+    const inside = `${fs.realpathSync(this.root)}${path.sep}`;
+    for (const file of Object.keys(cache)) if (file.startsWith(inside)) delete cache[file];
+    fs.rmSync(this.root, { recursive: true, force: true });
   }
 
   /** Every diagnostic of every project, as strict `tsc --noEmit` reports it. */

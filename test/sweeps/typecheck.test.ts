@@ -4,6 +4,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { programsOf } from "./harness.js";
 import { type Project, TypeChecker } from "./typecheck.js";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -129,5 +130,24 @@ describe("a declaration that reaches past its importers", () => {
   it("is fine when every project has it", () => {
     const files = { ...shared, ...ambient["declare global"] };
     expect(failing([project("one", files), project("two", files)])).toEqual([]);
+  });
+});
+
+describe("the projects of one program", () => {
+  const sizes = (projects: readonly Project[], count: number): string[] =>
+    programsOf(projects, count).map((b) => b.map((p) => p.id).join(""));
+  const text = (id: string, chars: number): Project =>
+    project(id, { "src/a.ts": id.repeat(chars) });
+
+  it("are bounded by their number", () => {
+    expect(sizes([text("a", 1), text("b", 1), text("c", 1)], 2)).toEqual(["ab", "c"]);
+  });
+
+  it("are bounded by their distinct text, and one project always goes", () => {
+    const large = [text("a", 1e6), text("b", 1e6), text("c", 2e6), text("d", 1)];
+    expect(sizes(large, 9)).toEqual(["a", "b", "c", "d"]);
+    // The same text counts once.
+    const same = ["a", "b", "c"].map((id) => ({ ...text("x", 1e6), id }));
+    expect(sizes(same, 9)).toEqual(["abc"]);
   });
 });

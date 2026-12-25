@@ -45,6 +45,7 @@ import { declarerIn } from "../../../ir/util/merge-contexts.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { instanceRecordName } from "../../../util/instance-record.js";
 import { snake } from "../../../util/naming.js";
+import { tenantOfUser } from "./workflow/state.js";
 
 /** Which of `wf`'s two instance reads the deployable serves by themselves: an api
  *  covers the context and no explicit route owns the slot. */
@@ -86,18 +87,6 @@ export function instanceInBody(row: string, wf: WorkflowIR, ctx: BoundedContextI
 /** Whether an answered instance of `wf` is recorded. */
 const recordsInstances = (wf: { readonly name: string }, ctx: EnrichedBoundedContextIR): boolean =>
   recordsState({ kind: "workflow", name: wf.name }, declarerIn(ctx, "workflows", wf));
-
-/** The tenant `user` works in: whose instances the store hands it, and whose trail
- *  the entry of one belongs in. */
-export function tenantOfUser(
-  wf: WorkflowIR,
-  user: string,
-  tenantMember: string | undefined,
-): string {
-  if (tenantMember === undefined)
-    throw new Error(`internal: workflow '${wf.name}' has scoped instances but no tenant source`);
-  return `String(${user}.${tenantMember})`;
-}
 
 /** How the serializer of `wf`'s instances names the one it answers, showing `fields`;
  *  undefined where nobody records them.  Another tenant's instance is never read, so
