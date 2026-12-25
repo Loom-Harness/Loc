@@ -55,6 +55,7 @@ export const RUNTIME_ROUTES = {
   testClock: "/__test/clock",
   testSettle: "/__test/settle",
   testFailSend: "/__test/fail-send",
+  testMember: "/__test/member",
 } as const;
 
 /** Environment variables a generated deployable reads. */

@@ -7,6 +7,7 @@ import {
   type MembershipRolePlan,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
+import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
@@ -41,6 +42,7 @@ import {
   resetTableDiscoverySql,
   TEST_CLOCK_PATH,
   TEST_FAIL_SEND_PATH,
+  TEST_MEMBER_PATH,
   TEST_RESET_ENV,
   TEST_RESET_HEADER,
   TEST_RESET_PATH,
@@ -173,6 +175,23 @@ function renderTestFailSendRoute(): string[] {
   ];
 }
 
+/** `as { role: … }`: give a test's principal the membership it names. */
+function renderTestMemberRoute(
+  /** The membership's database, on a deployable with several. */
+  database: string | undefined,
+): string[] {
+  const on = database === undefined ? "db" : `${T.databaseHandle}(${JSON.stringify(database)})`;
+  const seat = ref(tsNamed(NODE_MODULES.membershipStore, "seatMember"));
+  return [
+    `    app.post(${JSON.stringify(TEST_MEMBER_PATH)}, async (c) => {`,
+    ...testHookGuard(),
+    "      const member = (await c.req.json()) as { user: string; tenant: string; role: string; email: string | null };",
+    `      await ${seat}(${on}, ${T.systemScope}("test member"), member.user, member.tenant, member.role, member.email);`,
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("ok"), 200);`,
+    "    });",
+  ];
+}
+
 /** The test clock's hook (`src/util/test-reset.ts`), inside the reset's opt-in:
  *  `{ ms }` moves this process's clock forward and runs the timers that came
  *  due, `{ reset: true }` puts it back on the wall clock.  A production process
@@ -270,6 +289,7 @@ function renderTestResetRoute(
   noMigrator = false,
   testClock?: { timerTables: readonly string[] },
   testDelivery?: { settle: boolean; faults: boolean; outbox: boolean },
+  testMembers?: { database: string | undefined },
 ): string[] {
   // `await asMigrator(<handle>, async (db) => { … }[, url])`, or the same
   // body called on the handle itself.
@@ -369,6 +389,7 @@ function renderTestResetRoute(
       ? renderTestSettleRoute(usingMikro, tables, severalDatabases, testDelivery.outbox)
       : []),
     ...(testDelivery?.faults ? renderTestFailSendRoute() : []),
+    ...(testMembers ? renderTestMemberRoute(testMembers.database) : []),
     "  }",
   ];
 }
@@ -412,6 +433,9 @@ export function renderHttpIndex(
     /** The model's tests settle or fail a send: those hooks, under the reset's
      *  opt-in.  \`outbox\` is false on a deployable with no durable delivery. */
     testDelivery?: { settle: boolean; faults: boolean; outbox: boolean };
+    /** The model's tests seat members (`as { role: … }`): that hook, under the
+     *  reset's opt-in, on the deployable that hosts the membership. */
+    testMembers?: boolean;
     authRequired?: boolean;
     /** The browser signs in with a cookie (`auth { oidc }`), so a request that
      *  carries it is checked for its origin. */
@@ -646,6 +670,9 @@ export function renderHttpIndex(
     !!options.noMigrator,
     options.testClock,
     options.testDelivery,
+    authRequired && options.testMembers && options.membershipRole
+      ? { database: options.membershipDatabase }
+      : undefined,
   );
   // Auth session routes mount under the API base (`/api/auth`): `/api/auth/me`
   // (the frontend guard's session probe) always, plus the OIDC login redirect
@@ -723,6 +750,7 @@ export function renderHttpIndex(
   ]);
   if (rootHasUniqueKeys) rootProblemStatuses.add(rootUniquenessStatus);
   if (rootNeedsConcurrency) rootProblemStatuses.add(rootConcurrencyStatus);
+  if (fileUpload) rootProblemStatuses.add(UPSTREAM_FAILED.status);
   const rootProblemUnion = [...rootProblemStatuses].sort((a, b) => a - b).join(" | ");
   const rootLadderErrorClasses = [
     "AggregateNotFoundError",
@@ -781,6 +809,14 @@ export function renderHttpIndex(
         ]
       : []),
     ...savePreconditionArmLines([ctx]),
+    // The file routes call the object store from this app.
+    ...(fileUpload
+      ? [
+          `    if (err instanceof ${T.UpstreamFailed}) {`,
+          `      return problem(${UPSTREAM_FAILED.status}, ${JSON.stringify(UPSTREAM_FAILED.title)}, ${JSON.stringify(UPSTREAM_FAILED.detail)}, ${JSON.stringify(UPSTREAM_FAILED.code)});`,
+          "    }",
+        ]
+      : []),
     `    if (err instanceof ${T.ExternHandlerError}) {`,
     `      ${renderHonoBaseLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")}`,
     // RS-28 — sanitized: the operator gets op + aggregate + the inner message on

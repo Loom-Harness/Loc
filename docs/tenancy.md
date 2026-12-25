@@ -25,10 +25,11 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 
 ```ddd
 system Billder {
-  user { id: guid  email: string  tenantId: string }
+  user { id: guid  email: string  tenantId: string  permissions: string[] }
 
   subdomain Billing {
     tenancy using Organization                  // the registry
+    permissions { orgFound }
     context Catalog has handlers {                              // shared data: no marker
       aggregate Plan is optimisticallyConcurrent { code: string  monthlyPrice: decimal }
     }
@@ -37,13 +38,13 @@ system Billder {
     }
     context Accounts has handlers {
       // The registry — named by `tenancy using`, no tenancy marker.  `has crud` is not
-      // decoration: the signup bootstrap two sections down turns on `POST
+      // decoration: the founding bootstrap two sections down turns on `POST
       // /tenants` existing, and an aggregate with no `create` emits a
       // read-only API.  `tenancy-owned.ddd` — the fixture that pins the
       // bootstrap end-to-end — declares it the same way.
       aggregate Organization is optimisticallyConcurrent, has crud { name: string }
-      // Founding a tenant is gated like any write; `true` is self-service signup.
-      policy { write Organization requires true }
+      // Founding a tenant is gated by a token permission: the new row has no tenant to hold a role in.
+      policy { write Organization requires currentUser.permissions.contains(permissions.orgFound) }
     }
   }
   storage primary { type: postgres }
@@ -241,11 +242,13 @@ async all(): Promise<Organization[]> {
 So `GET /tenants/<own id>` → 200, `GET /tenants/<other id>` →
 404 (existence hidden), and the list contains exactly your own tenant.
 
-**Claim-less signup bootstrap.** Filters never gate creates and the registry
-carries no stamp, so `POST /tenants` works for any authenticated
-principal — including one whose token has **no (or a foreign) tenant claim**.
+**Founding needs no tenant claim.** Filters never gate creates and the registry
+carries no stamp, so `POST /tenants` admits any principal who passes the
+create's gate — including one whose token has **no (or a foreign) tenant claim**.
+Tenants are created by seed data or by a system admin; there is no self-service
+sign-up.
 The created tenant's `id` is then a valid `tenantId` claim value (that's the
-identity), closing the signup loop: create tenant → issue token with
+identity), closing the loop: create tenant → issue token with
 `tenantId = <tenant id>` → read it back. Pinned end-to-end by
 `test/e2e/tenancy-isolation.test.ts` (`LOOM_TENANCY_E2E=1`).
 
@@ -1733,9 +1736,10 @@ names the home tenant.
 
 ```ddd
 system TenantContext {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: string  permissions: string[] }
   subdomain Core {
     tenancy using Org
+    permissions { orgFound }
     context Books {
       aggregate Account is tenantOwned, optimisticallyConcurrent has crud {   // filter + stamp: currentTenant
         label: string
@@ -1743,7 +1747,7 @@ system TenantContext {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      policy { write Org requires true }   // any signed-in caller may found a tenant
+      policy { write Org requires currentUser.permissions.contains(permissions.orgFound) }
     }
   }
   // … an `auth: required`, `tenant: user.tenantId` deployable hosting Books

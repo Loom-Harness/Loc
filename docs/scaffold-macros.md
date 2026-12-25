@@ -999,7 +999,7 @@ context Sales has softDelete(requires: RecordsManager) { … }
 ## `sharing` — row sharing, emitted beside the aggregate
 
 `has sharing` on a `tenantOwned` aggregate X emits its share surface as
-**siblings** of X, into X's context, and tags X `shareable` (what
+**siblings** of X, into X's context, and writes `is shareable` on X (what
 `allow share on X` names). Every emitted name carries X. A plain share names
 one person of the row's tenant; `sharing(partners: P)` adds a tenant grantee,
 typed by the stdlib's grantee-kind enum `ShareGranteeKind`
@@ -1028,8 +1028,9 @@ policy CategorySharedWithMe(x: Category): bool =
   exists CategoryShare as s where s.category == x.id && CategoryGranteeIsMe(s)
 ```
 
-`unfold` keeps the `has sharing` (the tag stays) and prints only what the
-context does not already declare. The semantics are in
+`unfold` replaces the `has sharing` with `is shareable`
+(`aggregate Category is tenantOwned, optimisticallyConcurrent, shareable`) and
+prints only what the context does not already declare. The semantics are in
 [`auth.md`](auth.md#sharing--shareable).
 
 ## Authoring a macro

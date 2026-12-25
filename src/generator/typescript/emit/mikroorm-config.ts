@@ -29,11 +29,12 @@ export function renderMikroConfig(
   const options = [
     "  entities,",
     ...(sharesTable
-      ? [
-          "  // The dead letters are rows of the outbox table, so two entities map it.",
-          "  discovery: { checkDuplicateTableNames: false },",
-        ]
+      ? ["  // The dead letters are rows of the outbox table, so two entities map it."]
       : []),
+    // MikroORM refuses to start on an empty list, and a deployable may keep no
+    // table: one whose handlers only call resources.
+    "  // A server that keeps no table maps no entity.",
+    `  discovery: { warnWhenNoEntities: false${sharesTable ? ", checkDuplicateTableNames: false" : ""} },`,
     "  // No RequestContext middleware in the generated server, so repositories",
     "  // fork the EntityManager per call instead of relying on the global EM.",
     "  allowGlobalContext: true,",

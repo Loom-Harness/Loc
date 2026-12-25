@@ -113,7 +113,7 @@ function lowerRule(r: PolicyReadRule, ctx: BoundedContext, env: Env, out: Lowere
   if (r.effect !== "allow") return;
   // `allow share on X [when C]` — the share gate; C in the bare env.
   if (r.verb === "share" && !r.binding) {
-    const when = r.when ? lowerExpr(r.when, env) : undefined;
+    const when = r.when ? callerCondition(lowerExpr(r.when, env)) : undefined;
     out.policyShareGates.push({
       aggregate: r.target,
       ...(when ? { when } : {}),
@@ -138,7 +138,7 @@ function lowerRule(r: PolicyReadRule, ctx: BoundedContext, env: Env, out: Lowere
   // registry are phase ⑦ errors).  A rule still spelled with the removed
   // `crossTenant` word is refused at the AST and lowers the same way.
   if (r.level === undefined && !r.binding) {
-    const when = r.when ? lowerExpr(r.when, env) : undefined;
+    const when = r.when ? callerCondition(lowerExpr(r.when, env)) : undefined;
     const rule = {
       aggregate: r.target,
       level: "crossTenant" as const,
@@ -161,7 +161,7 @@ function lowerRule(r: PolicyReadRule, ctx: BoundedContext, env: Env, out: Lowere
     return;
   }
   const level: PolicyLevel = r.level;
-  const when = r.when ? lowerExpr(r.when, env) : undefined;
+  const when = r.when ? callerCondition(lowerExpr(r.when, env)) : undefined;
   const where = r.row && r.binding ? rowPredicate(r.row, r.binding) : undefined;
   const source =
     `allow ${verb}${level} on ${r.target}` +
@@ -178,6 +178,32 @@ function lowerRule(r: PolicyReadRule, ctx: BoundedContext, env: Env, out: Lowere
   if (access === "write") out.policyWriteLevels.push(rule);
   else out.policyReadLevels.push(rule);
 }
+
+/** A `when` with each bool claim that stands by itself written as the principal
+ *  term it means (`currentUser.isSystem` → `currentUser.isSystem == true`), so
+ *  every query renderer decides it once per request like any other term. */
+function callerCondition(e: ExprIR): ExprIR {
+  if (e.kind === "paren") return { ...e, inner: callerCondition(e.inner) };
+  if (e.kind === "unary" && e.op === "!") return { ...e, operand: callerCondition(e.operand) };
+  if (e.kind === "binary" && (e.op === "&&" || e.op === "||"))
+    return { ...e, left: callerCondition(e.left), right: callerCondition(e.right) };
+  const isClaim =
+    e.kind === "member" && e.receiver.kind === "ref" && e.receiver.refKind === "current-user";
+  if (!isClaim) return e;
+  const claimType = e.memberType.kind === "optional" ? e.memberType.inner : e.memberType;
+  if (claimType.kind !== "primitive" || claimType.name !== "bool") return e;
+  return paren({
+    kind: "binary",
+    op: "==",
+    left: e,
+    right: { kind: "literal", lit: "bool", value: "true" },
+    leftType: e.memberType,
+    rightType: claimType,
+    resultType: claimType,
+  });
+}
+
+const paren = (inner: ExprIR): ExprIR => ({ kind: "paren", inner });
 
 /** The rule's `as <row>` binding IS the filtered row: rewrite every reference
  *  to it into `this`, so the predicate is an ordinary row filter every

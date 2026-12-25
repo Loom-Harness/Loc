@@ -340,7 +340,7 @@ async function runOn(persistence) {
     await stopServer(server);
     await waitForPortFree(PORT);
     await start();
-    await until("the server's look deletes the file", async () => (await record(last)) === "gone").catch(() => undefined);
+    await until("the server's look deletes the file", async () => (await record(last)) === "gone" && /"uploads_cleaned"/.test(log)).catch(() => undefined);
     check("start: the server looks when it starts", !there(last) && /"uploads_cleaned"/.test(log), await record(last));
   } catch (err) {
     check("harness", false, `${err instanceof Error ? err.stack : err}\n${err?.stdout ?? ""}${err?.stderr ?? ""}\n${log.slice(-2000)}`);

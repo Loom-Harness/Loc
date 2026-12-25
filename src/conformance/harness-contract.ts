@@ -27,11 +27,11 @@
 import { RUNTIME_HEADERS, RUNTIME_ROUTES } from "../util/runtime-wire-names.js";
 
 /** The contract version a harness config names in `harnessContract`. */
-export const HARNESS_CONTRACT_VERSION = 3;
+export const HARNESS_CONTRACT_VERSION = 4;
 
 /** The versions a config may name.  A version that only adds an optional
  *  requirement leaves a server built against the earlier one judged the same. */
-const HARNESS_ACCEPTED_VERSIONS: readonly number[] = [1, 2, HARNESS_CONTRACT_VERSION];
+const HARNESS_ACCEPTED_VERSIONS: readonly number[] = [1, 2, 3, HARNESS_CONTRACT_VERSION];
 
 export interface HarnessRequirement {
   /** Stable id, cited by a verdict that a requirement was not met. */
@@ -108,6 +108,14 @@ export const HARNESS_REQUIREMENTS: readonly HarnessRequirement[] = [
     level: "optional",
     statement: `With header \`${RUNTIME_HEADERS.testResetToken}: <token>\`: \`POST <baseUrl>${RUNTIME_ROUTES.testSettle}\` with \`{}\` answers once no listener is still owed a delivery, as \`{ "settled": true, "parked": [{ "type", "destination", "error" }] }\` listing what parked since the last answer (\`settled: false\` when it gave up waiting; \`{ "forget": true }\` reports nothing and forgets what parked); \`POST <baseUrl>${RUNTIME_ROUTES.testFailSend}\` makes the workflow sends named in \`{ "records": ["<Context>.<Record>"] }\` fail until \`{ "clear": true }\`. A wrong token answers 403. Served only when the operator enables it, never in production.`,
     why: "Needed only by a model whose `test e2e` suite writes `settle`, `toPark` or `fail send` (run with `--suite`): without them those blocks fail. The probes use neither.",
+    config: ["reset.token"],
+  },
+  {
+    id: "H8-member",
+    title: "Test member entry",
+    level: "optional",
+    statement: `\`POST <baseUrl>${RUNTIME_ROUTES.testMember}\` with header \`${RUNTIME_HEADERS.testResetToken}: <token>\`: the body \`{ "user", "tenant", "role", "email" }\` (\`email\` may be null) gives that person one active membership in that tenant with that role, replacing the role of the one they hold, and answers 2xx. A wrong token answers 403. Served only when the operator enables it, never in production.`,
+    why: "Needed only by a model that binds a membership and whose `test e2e` suite names a role (`as { role: … }`, run with `--suite`): without it those blocks fail. The probes seat their members through the model's own invite.",
     config: ["reset.token"],
   },
 ];
