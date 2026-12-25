@@ -9,9 +9,9 @@ using Api.Orders.Domain.Criteria;
 
 namespace Api.Orders.Domain.Orders;
 
-public sealed class FindAllByOrdersByCustomerSpec : Specification<Order>
+public sealed class OrdersByCustomerSpec : Specification<Order>
 {
-    public FindAllByOrdersByCustomerSpec(string customerId)
+    public OrdersByCustomerSpec(string customerId)
     {
         Query.Where(new OrdersByCustomerCriterion(customerId).ToExpression()).OrderBy(x => x.Id);
     }

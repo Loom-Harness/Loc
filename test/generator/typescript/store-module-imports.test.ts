@@ -105,6 +105,7 @@ describe("the shrinking list of modules on the bridge", async () => {
   const apps = await Promise.all(
     [
       "audit-history-guarded",
+      "read-audit",
       "tenant-with",
       "cross-tenant-write",
       "file-download",

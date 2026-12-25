@@ -252,7 +252,7 @@ function walkRenderedPrimitives(
 // `walkBody` core — all six declare the `renderFilteredRows` +
 // `renderFilterInput` seams — and, since wave C2 packet 2m, on HEEx too: the
 // table renderer (`elixir/heex-table.ts` `renderTable`) emits the bound
-// `<.input type="search">` plus `LoomTable.filter_rows/2` around the bound
+// `<.input type="search">` plus `DataTable.filter_rows/2` around the bound
 // rows.  So the per-framework arm below is now a LATENT seam for a new
 // frontend, and what still bites is the second clause:
 //

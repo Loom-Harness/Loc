@@ -12,7 +12,7 @@
 import { ErrorHandler, Injectable, signal } from "@angular/core";
 
 @Injectable({ providedIn: "root" })
-export class LoomErrorHandler implements ErrorHandler {
+export class AppErrorHandler implements ErrorHandler {
   /** The last uncaught error, or null.  Read by the app shell. */
   readonly lastError = signal<Error | null>(null);
 

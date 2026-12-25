@@ -162,6 +162,7 @@ describe("node hand-written handler wrapper", () => {
     );
     const gated: HandlerHatch = { ...hatch, steps };
     const lines = renderHatchWrapper(gated, ctx, {
+      handler: h,
       implFn: "placeOrderImpl",
       ctxType: "PlaceOrderCtx",
       requestType: "PlaceOrderRequest",
@@ -177,6 +178,7 @@ describe("node hand-written handler wrapper", () => {
     expect(gateAt).toBeLessThan(text.indexOf(".transaction("));
     // The plan's own (empty) gate list renders no gate.
     const plain = renderHatchWrapper(hatch, ctx, {
+      handler: h,
       implFn: "placeOrderImpl",
       ctxType: "PlaceOrderCtx",
       requestType: "PlaceOrderRequest",

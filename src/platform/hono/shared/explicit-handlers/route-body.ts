@@ -270,10 +270,9 @@ export function routeBody(at: {
   let value: string | undefined;
   if (type) {
     const v = h.returnValue!;
-    const retExpr =
-      v.kind === "ref" && reads.answered(v.name) !== v.name
-        ? DOMAIN_NAMES.ts.binding(reads.answered(v.name))
-        : renderExprWithParams(v, paramExprs, "this", readScope);
+    const retExpr = reads.answered(v, (e) =>
+      renderExprWithParams(e, paramExprs, "this", readScope),
+    );
     out.push(
       ...maskBind(
         sent === undefined && answersMasked(type, ctx),
@@ -293,8 +292,8 @@ export function routeBody(at: {
     else if (idObject) value = retExpr;
     else {
       const spelled = absentIs404
-        ? answered(peelNullable(type), "__found", ctx)
-        : answered(type, retExpr, ctx);
+        ? answered(peelNullable(type), "__found", ctx, h.name)
+        : answered(type, retExpr, ctx, h.name);
       out.push(...spelled.pre.map((l) => `    ${l}`));
       value = spelled.value;
     }

@@ -276,8 +276,10 @@ describe.skipIf(!ENABLED)(
         );
         const proj = path.join(outDir, "api");
         const repo = dotnetDiskText(proj, "Infrastructure/Repositories/ProductRepository.cs");
-        expect(repo).toContain("public async Task<Product> GetBySku(string sku");
-        expect(repo).toContain("public async Task<Product?> FindByRegionAndName(string region");
+        expect(repo).toContain("public async Task<Product> GetBySkuAsync(string sku");
+        expect(repo).toContain(
+          "public async Task<Product?> FindByRegionAndNameAsync(string region",
+        );
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -428,7 +430,7 @@ describe.skipIf(!ENABLED)(
     // (`this.tenantId == currentUser.tenantId`) on an auth deployable.  These
     // had never build-compiled on Dapper (no stamp/principal-filter dapper
     // fixture existed); this cell proves the ambient-RequestContext accessor +
-    // `@__cu_<claim>` param binding compile under /warnaserror, and that no EF
+    // `@currentUser<Claim>` param binding compile under /warnaserror, and that no EF
     // SaveChangesInterceptor leaks onto the Dapper deployable.
     it("system `persistence: dapper` (dotnet) — principal stamps + filters build under /warnaserror", () => {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dapper-tenancy-"));
@@ -729,7 +731,7 @@ describe.skipIf(!ENABLED)(
     // static position with no `currentUser` local, so `currentUser.<field>`
     // must resolve through the ambient accessor (`RequestContext.Current!.
     // CurrentUser!`) the capability filters already use — without it the
-    // generated `MineRichSpec` names an unbound `currentUser` and fails to
+    // generated `AccountsMineRichSpec` names an unbound `currentUser` and fails to
     // compile (CS0103).  This cell is the regression guard for that bug.
     it("system principal `criterion` in a `retrieval` (dotnet) — spec binds the ambient principal under /warnaserror", () => {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dotnet-tenancy-retrieval-"));
@@ -740,7 +742,7 @@ describe.skipIf(!ENABLED)(
         );
         const proj = path.join(outDir, "api");
         // The spec binds the ambient principal (not an unbound `currentUser`).
-        const spec = dotnetDiskText(proj, "Domain/Accounts/MineRichSpec.cs");
+        const spec = dotnetDiskText(proj, "Domain/Accounts/AccountsMineRichSpec.cs");
         expect(spec).toContain("RequestContext.Current!.CurrentUser!.TenantId");
         expect(spec).not.toMatch(/Where\(x => x\.TenantId == currentUser\./);
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
@@ -786,7 +788,7 @@ describe.skipIf(!ENABLED)(
         const proj = path.join(outDir, "api");
         const docRepo = dotnetDiskText(proj, "Infrastructure/Repositories/NoteRepository.cs");
         // The document twin enforces IN-APP…
-        expect(docRepo).toContain("_CapabilityVisible");
+        expect(docRepo).toContain("CapabilityVisible");
         expect(docRepo).toContain("GetByIdForWriteAsync");
         // …while the RELATIONAL control keeps its EF query filter.  Asserted
         // here as well as in the fast tier because this build is the only place
@@ -1006,7 +1008,7 @@ describe.skipIf(!ENABLED)(
         const proj = path.join(outDir, "api");
         expect(dapperDdl(proj)).toContain("create table accounts_events");
         expect(dotnetDiskText(proj, "Infrastructure/Repositories/AccountRepository.cs")).toContain(
-          "_FromEvents",
+          "FromEvents",
         );
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
@@ -1058,9 +1060,9 @@ describe.skipIf(!ENABLED)(
     // aggregate with a collection containment + a single optional containment.
     // Each persists as one flat child table (`id` PK + `<agg>_id` FK + the
     // part's own columns); reads reconstruct the root through `HydrateAsync`
-    // (which loads each child table + slots them into `_Create(State)`), saves
+    // (which loads each child table + slots them into `Restore(State)`), saves
     // full-list-replace, deletes cascade the children first.  Build under
-    // /warnaserror — the part `_Create` State seam + VO/enum child columns are
+    // /warnaserror — the part `Restore` State seam + VO/enum child columns are
     // the type-sensitive parts this gate compiles.
     it("system `persistence: dapper` + nested entity parts — child tables + hydrate build under /warnaserror", () => {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dapper-parts-"));
@@ -1095,9 +1097,9 @@ describe.skipIf(!ENABLED)(
     // that itself declares `contains` — each nested part gets its own child
     // table FK'd to its DIRECT parent part (`labels.shipment_id`), not the root.
     // Reads recurse bottom-up (grandchildren grouped by parent-part id, threaded
-    // into the parent's `Map(row, __childByOwner…)` signature); saves recurse the
+    // into the parent's `Map(row, childByOwner…)` signature); saves recurse the
     // object graph; deletes rely on the FK cascade.  The dictionary-threaded
-    // `Map` params + nested `_Create(State)` seam are what /warnaserror compiles.
+    // `Map` params + nested `Restore(State)` seam are what /warnaserror compiles.
     it("system `persistence: dapper` + part-in-part (recursive containment) — grandchild tables build under /warnaserror", () => {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dapper-nested-parts-"));
       try {
@@ -1113,8 +1115,8 @@ describe.skipIf(!ENABLED)(
         expect(schema).toContain("create table stickers (");
         const repo = dotnetDiskText(proj, "Infrastructure/Repositories/OrderRepository.cs");
         // The parent part's `Map` takes the grandchild dictionaries and slots them.
-        expect(repo).toContain("MapShipment(__ShipmentRow r,");
-        expect(repo).toContain("MapShipment(g.First(), __labelByOwner, __stickersByOwner)");
+        expect(repo).toContain("MapShipment(ShipmentRow r,");
+        expect(repo).toContain("MapShipment(g.First(), labelByOwner, stickersByOwner)");
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -1164,7 +1166,7 @@ describe.skipIf(!ENABLED)(
     }, 600_000);
 
     // M-T6.9 wave 4: nested entity parts + a reference collection on the SAME
-    // aggregate.  Every read hydrates the child tables through `_Create(State)`
+    // aggregate.  Every read hydrates the child tables through `Restore(State)`
     // first, then LoadRefsAsync post-sets the ref-collection list — the two
     // hydrate passes compose in sequence.  Build under /warnaserror.
     it("system `persistence: dapper` + parts AND reference collection — composed hydrate builds under /warnaserror", () => {
@@ -1177,7 +1179,7 @@ describe.skipIf(!ENABLED)(
         const proj = path.join(outDir, "api");
         const repo = dotnetDiskText(proj, "Infrastructure/Repositories/OrderRepository.cs");
         expect(repo).toContain("await HydrateAsync(conn, rows.ToList(), cancellationToken)");
-        expect(repo).toContain("await LoadRefsAsync(conn, __roots, cancellationToken)");
+        expect(repo).toContain("await LoadRefsAsync(conn, roots, cancellationToken)");
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -1195,7 +1197,7 @@ describe.skipIf(!ENABLED)(
 
     // Event sourcing (appliers A2.2b): a `persistedAs: eventLog` aggregate on a
     // dotnet deployable emits the EF `<Agg>EventRecord` entity + config, the
-    // `_Apply`/`_FromEvents` fold on the aggregate, the record-and-apply `emit`,
+    // `Apply`/`FromEvents` fold on the aggregate, the record-and-apply `emit`,
     // the event-store repository (fold on load / append on save), and the
     // event-sourced `Create(...)` factory.  Build the dotnet deployable under
     // /warnaserror — the discriminated-union switch + STJ round-trip are the
@@ -1218,7 +1220,7 @@ describe.skipIf(!ENABLED)(
         expect(
           dotnetDiskHas(proj, "Infrastructure/Persistence/Events/AccountsEventRecord.cs"),
         ).toBe(true);
-        expect(dotnetDiskText(proj, "Domain/Accounts/Account.cs")).toContain("_FromEvents");
+        expect(dotnetDiskText(proj, "Domain/Accounts/Account.cs")).toContain("FromEvents");
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -1256,7 +1258,7 @@ describe.skipIf(!ENABLED)(
         // Sanity: the fold class + the event-record entity made it out (and no
         // mutable saga-state POCO for the event-sourced workflow).
         expect(dotnetDiskText(proj, "Application/Workflows/OrderFulfillmentState.cs")).toContain(
-          "_FromEvents",
+          "FromEvents",
         );
         // The workflow's event-record entity is named for its OWNING context
         // (Fulfillment), not a shared type.
@@ -1444,8 +1446,8 @@ describe.skipIf(!ENABLED)(
     // M-T6.9 wave 3: the Dapper adapter's TPC (`ownTable`) INHERITANCE surface —
     // each concrete is a standalone table carrying the merged base + own fields
     // (a normal Dapper repository); the abstract base owns no table; the
-    // polymorphic base reader delegates to each concrete's `All()`.  Build under
-    // /warnaserror — the merged-field `_Create(State)` hydration + the
+    // polymorphic base reader delegates to each concrete's `AllAsync()`.  Build under
+    // /warnaserror — the merged-field `Restore(State)` hydration + the
     // persistence-agnostic base reader on Dapper concretes are what this compiles.
     it("system `persistence: dapper` + TPC inheritance — merged-field concrete tables build under /warnaserror", () => {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dapper-tpc-"));
@@ -1460,7 +1462,7 @@ describe.skipIf(!ENABLED)(
         expect(schema).toContain("create table customers (");
         expect(schema).not.toContain("create table parties (");
         expect(dotnetDiskText(proj, "Infrastructure/Repositories/PartyRepository.cs")).toContain(
-          "_customerRepo.All(cancellationToken)",
+          "_customers.AllAsync(cancellationToken)",
         );
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
@@ -1530,7 +1532,7 @@ describe.skipIf(!ENABLED)(
     // collection.  The concrete owns no table (rows live in the shared base
     // `parties`), so its containment child tables + association join table FK
     // the SHARED BASE row's id (EF's TPT-via-contains).  The shared `<Base>Id`
-    // threaded through the recursive `_Create(State)` seam is what /warnaserror
+    // threaded through the recursive `Restore(State)` seam is what /warnaserror
     // compiles.
     it("system `persistence: dapper` + TPH-with-contains — child/join tables FK the base, build under /warnaserror", () => {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dapper-tph-parts-"));

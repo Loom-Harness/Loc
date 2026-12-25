@@ -205,8 +205,9 @@ export function writeAppendedMethodLines(agg: AggregateIR): string[] {
  *  the same `command`; a write outside any command (a first-boot seed) reads
  *  `isPublic` false.  `currentPrincipalCopy()` is `currentUser.copy`: the copy
  *  of the bound principal, or null when none is bound — always null on a
- *  deployable with no sign-in (`auth` false). */
-export function renderCommandModule(auth: boolean): string {
+ *  deployable with no sign-in (`auth` false).  `reads`: the module also carries
+ *  what a read recorder runs in. */
+export function renderCommandModule(auth: boolean, reads: boolean): string {
   return [
     "// Auto-generated.  Do not edit by hand.",
     'import { AsyncLocalStorage } from "node:async_hooks";',
@@ -232,6 +233,7 @@ export function renderCommandModule(auth: boolean): string {
     "  return commandStore.run({ name, id: randomUUID(), isPublic: true }, fn);",
     "}",
     "",
+    ...(reads ? recordOfReadLines(auth) : []),
     "/** A route's middleware: the rest of the request runs as one invocation of `name`. */",
     "export function command(name: string): MiddlewareHandler {",
     "  return (_c, next) => runCommand(name, next);",
@@ -266,4 +268,36 @@ export function renderCommandModule(auth: boolean): string {
     "}",
     "",
   ].join("\n");
+}
+
+/** What `<context>/read-recorder.ts` runs in. */
+function recordOfReadLines(auth: boolean): string[] {
+  return [
+    "/** Run the record of a read: in the command that made it, else as one invocation of `name`. */",
+    "export function runRead<T>(name: string, fn: () => Promise<T>): Promise<T> {",
+    "  return commandStore.getStore() ? fn() : runCommand(name, fn);",
+    "}",
+    "",
+    ...(auth
+      ? [
+          "type Reader = Record<string, unknown> & { isSystem?: boolean; causedBy?: string | null; causeCopy?: Record<string, unknown> | null };",
+          "",
+          "/** The person behind the read, as a record keeps them: the caller, also where a",
+          " *  block runs as a service principal for them.  `null` for an anonymous caller.",
+          " *  `undefined` when there is nobody: a reaction, a fold and the relay run as the",
+          " *  system, and a timer enters a service principal for no one. */",
+          "export function readerCopy(): Record<string, unknown> | null | undefined {",
+          "  const user = requestContext()?.currentUser as Reader | null | undefined;",
+          "  if (user == null) return null;",
+          "  if (user.isSystem) return undefined;",
+          "  // Only a frame entered on someone's behalf keeps a cause.",
+          '  if (!("causedBy" in user)) return principalCopy(user);',
+          "  if (user.causedBy == null) return undefined;",
+          "  const copy = principalCopy(user);",
+          "  return String(copy.id) === user.causedBy ? copy : (user.causeCopy ?? { ...copy, id: user.causedBy });",
+          "}",
+          "",
+        ]
+      : []),
+  ];
 }

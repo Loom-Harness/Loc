@@ -22,7 +22,7 @@
 //   node / mikroorm      qb.where({ tenantId: … })             not a property of OrderRow
 //   python               OrderRow.tenant_id == …               mypy / AttributeError 500
 //   elixir               record.tenant_id                      `mix compile` error
-//   dotnet / dapper      WHERE tenant_id = @__cu_org           Postgres 42703 → 500
+//   dotnet / dapper      WHERE tenant_id = @currentUserOrg           Postgres 42703 → 500
 //   dotnet / EF          _db.Orders.GroupBy(_ => 1).Count()    COMPILES — COUNTS EVERY TENANT
 //   java                 select count(e) from Order e where …  no @Entity → 500
 //

@@ -12,6 +12,7 @@ import {
 import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { PAGE_PARAMS, pageEnvelope } from "../../../../generator/typescript/list-page.js";
 import { STORE_WORK } from "../../../../generator/typescript/open-repository.js";
+import { recordedAnswer } from "../../../../generator/typescript/read-record.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T as TS } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
@@ -130,6 +131,8 @@ export function emitInstanceRoutes(
     `      ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
   const slug = snake(wf.name);
   const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
+  const answers = (value: string): string[] =>
+    answerLines(recordedAnswer(value, wf.name, `${TS.requestWork}(__c)`), 200);
   const all: string[] = [];
   let out: string[] = [];
   // List.
@@ -149,7 +152,7 @@ export function emitInstanceRoutes(
   out.push(`  async (__c) => {`);
   out.push(...gateLines("    "));
   out.push(`    const rows = await ${instancesReaderName(wf)}(${TS.requestWork}(__c));`);
-  out.push(...answerLines(`${kit("wireList")}(rows.map((__e) => ${wire("__e")}))`, 200));
+  out.push(...answers(`${kit("wireList")}(rows.map((__e) => ${wire("__e")}))`));
   out.push(`  },`);
   out.push(`);`);
   if (routes.list) all.push(...out);
@@ -180,7 +183,7 @@ export function emitInstanceRoutes(
   // RS-27: an instance read is addressed by id, so its 404 carries the same
   // sentence the aggregate getById route does.
   out.push(`    if (!row) ${tsNotFoundThrow(T, "id")}`);
-  out.push(...answerLines(wire("row"), 200));
+  out.push(...answers(wire("row")));
   out.push(`  },`);
   out.push(`);`);
   if (routes.byId) all.push(...out);

@@ -1,6 +1,7 @@
-import type { ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
+import type { BoundedContextIR, ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { ref } from "../_imports/symbol.js";
 import { refType, tsNamed } from "../_imports/ts.js";
+import { readOnlyRow } from "./gates-builder.js";
 import { barrel, resourceClientModule, resourceModule } from "./layout.js";
 import { renderTsExpr, renderTsType, type TsRenderContext } from "./render-expr.js";
 
@@ -54,4 +55,14 @@ export function renderModuleType(t: TypeIR, home: DomainTypeHome = inBarrel): st
   return renderTsType(t, (kind, name) =>
     kind === "entity" ? name : refType(tsNamed(home(name), name)),
   );
+}
+
+/** `renderModuleType` for a body, which holds an aggregate read-only and imports no
+ *  class of one. */
+export function renderBodyType(t: TypeIR, ctx: BoundedContextIR): string {
+  return renderTsType(t, (kind, name) => {
+    if (kind !== "entity") return refType(tsNamed(inBarrel(name), name));
+    const agg = ctx.aggregates.find((a) => a.name === name);
+    return agg ? readOnlyRow(agg, ctx) : name;
+  });
 }

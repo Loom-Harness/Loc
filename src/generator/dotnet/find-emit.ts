@@ -105,7 +105,7 @@ export function collectFindBodyUsings(
   return into;
 }
 
-/** LINQ clause fragments for a `retrieval`'s `Run<Name>Async` method
+/** LINQ clause fragments for a `retrieval`'s `<Query>Async` method
  *  (retrieval.md): the `where` predicate, the `sort` ordering, and the
  *  default-whole projection.  Paging (`Skip`/`Take`) is spliced from the
  *  call-site `page` argument by the impl emitter, not here. */

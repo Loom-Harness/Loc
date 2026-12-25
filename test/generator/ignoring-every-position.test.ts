@@ -247,7 +247,7 @@ describe("context integration test — `Agg.find(id) ignoring …` reads through
     [
       "dotnet",
       "OrderingIntegrationTests.cs",
-      "await orderRepo.FindByIdIgnoringSoftDeletable(o.Id)",
+      "await orderRepo.FindByIdIgnoringSoftDeletableAsync(o.Id)",
     ],
     [
       "java",
@@ -257,7 +257,7 @@ describe("context integration test — `Agg.find(id) ignoring …` reads through
     [
       "elixir",
       "test/ordering_integration_test.exs",
-      "Api.Ordering.find_by_id_ignoring_soft_deletable_order(o.id)",
+      "Api.Ordering.find_order_by_id_ignoring_soft_deletable(o.id)",
     ],
   ];
   for (const [platform, suffix, call] of cases) {
@@ -327,16 +327,16 @@ describe("domainService — a widened list read runs its own retrieval, on every
     it(`${platform}: the service passes the stance as the retrieval's \`bypass:\``, async () => {
       const svc = file(await gen(SERVICE, platform), "Domain/Services/Q.cs");
       expect(svc).toContain(
-        'var xs = (await _orders.RunFindAllByBigIgnoringSoftDeletableAsync(min, bypass: FilterBypass.Bypass("softDeletable"), cancellationToken: cancellationToken));',
+        'var xs = (await _orders.FindBigIgnoringSoftDeletableAsync(min, bypass: FilterBypass.Bypass("softDeletable"), cancellationToken: cancellationToken));',
       );
       expect(svc).toContain(
-        '(await _orders.RunFindAllByBigIgnoringSoftDeletableAsync(min, bypass: FilterBypass.Bypass("softDeletable"), cancellationToken: cancellationToken))).Count > 0',
+        '(await _orders.FindBigIgnoringSoftDeletableAsync(min, bypass: FilterBypass.Bypass("softDeletable"), cancellationToken: cancellationToken))).Count > 0',
       );
       expect(svc).toContain(
-        "var ys = (await _orders.RunRecentIgnoringAllAsync(bypass: FilterBypass.BypassAll(), cancellationToken: cancellationToken));",
+        "var ys = (await _orders.FindRecentIgnoringAllAsync(bypass: FilterBypass.BypassAll(), cancellationToken: cancellationToken));",
       );
       expect(svc).toContain(
-        "var zs = (await _orders.RunFindAllByBigAsync(min, cancellationToken: cancellationToken));",
+        "var zs = (await _orders.FindBigAsync(min, cancellationToken: cancellationToken));",
       );
     });
   }

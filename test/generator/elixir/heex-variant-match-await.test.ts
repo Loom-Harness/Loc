@@ -67,7 +67,7 @@ describe("HEEx `match await` (Stage 2) — server-side variant-match", () => {
     expect(src!).toContain("case PhoenixApp.C.get_order(socket.assigns.id) do");
     // The op is dispatched through `apply/3` so Elixir 1.18's type checker can't
     // narrow an always-rejecting op's result and flag the `{:ok, _}` arm unused.
-    expect(src!).toContain("case apply(PhoenixApp.C, :confirm_order, [record, %{}]) do");
+    expect(src!).toContain("case apply(PhoenixApp.C, :confirm_order, [order, %{}]) do");
     // Success variant → `{:ok, binder}`, the arm body threads socket assigns.
     expect(src!).toContain("{:ok, o} ->");
     expect(src!).toContain("|> assign(:message, o.code)");

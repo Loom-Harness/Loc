@@ -62,6 +62,9 @@ export interface TraceCtx {
    *  along with the text.  Every other host (functions, domain services,
    *  event-sourced appliers) keeps the text-only throw. */
   domainFloorCodes?: BoundedContextIR;
+  /** The local an `emit` lands in, for a body with no aggregate to hold its
+   *  events: a read observer's. */
+  raised?: string;
   /** The entity whose members the body reads, for what a `precondition` may
    *  echo in its wire `params` (`tsRuleParams`). */
   owner?: Parameters<typeof tsRuleParams>[2];
@@ -297,7 +300,7 @@ function tsStmtTarget(
         const raise = ref(tsNamed(authModule("middleware"), "raiseInOrg"));
         return `${INDENT}this._events.push(${raise}<Events.DomainEvent>(${rx(s.inOrg)}, ${ev}));`;
       }
-      return `${INDENT}this._events.push(${ev});`;
+      return `${INDENT}${traceCtx.raised ?? "this._events"}.push(${ev});`;
     },
 
     call: (s) => {

@@ -23,7 +23,13 @@ import {
 } from "../../../../ir/util/entry-result.js";
 import { repositoryName } from "../../../../util/naming.js";
 import { WORK } from "../body-frame.js";
-import { answered, answersMasked, MASK_USER, refusalType } from "../handler-answer.js";
+import {
+  answered,
+  answeredInTransaction,
+  answersMasked,
+  MASK_USER,
+  refusalType,
+} from "../handler-answer.js";
 import { workflowStateType } from "../workflow-store-builder.js";
 
 /** The TS test that the answered `workflowResult` is an `error` variant. */
@@ -109,19 +115,44 @@ export function workflowResultTs(
   return [...successes, refusalType(er, ctx)].join(" | ");
 }
 
+const MASK_USER_LINE = `const ${MASK_USER} = ${WORK}.caller.user ?? null;`;
+
 /** The serialized answer of `workflowResult`, its refusals answered already, and
  *  the lines it needs ahead of it. */
 export function serializedResult(
   t: TypeIR,
+  name: string,
   ctx: EnrichedBoundedContextIR,
   /** The context that declares the workflow. */
   home: string,
 ): { pre: string[]; value: string } {
   const masked = answersMasked(t, ctx);
   return {
-    pre: masked ? [`    const ${MASK_USER} = ${WORK}.caller.user ?? null;`] : [],
-    value: answered(t, "workflowResult", ctx, home).value,
+    pre: masked ? [`    ${MASK_USER_LINE}`] : [],
+    value: answered(t, "workflowResult", ctx, name, home).value,
   };
+}
+
+/** The same, serialized in the start's transaction where the answer is recorded, or
+ *  undefined where it is not. */
+export function serializedInTransaction(
+  t: TypeIR,
+  name: string,
+  er: EntryResult | undefined,
+  ctx: EnrichedBoundedContextIR,
+  home: string,
+): ReturnType<typeof answeredInTransaction> {
+  const own = answeredInTransaction(
+    t,
+    "workflowResult",
+    ctx,
+    name,
+    er ? entryErrorTags(er) : [],
+    home,
+  );
+  if (!own) return undefined;
+  const mask = answersMasked(t, ctx) ? [MASK_USER_LINE] : [];
+  return { ...own, before: [...mask, ...own.before] };
 }
 
 /** Answer an expected-failure result's leaves, each through `answer`, which

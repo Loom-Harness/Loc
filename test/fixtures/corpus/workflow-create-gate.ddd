@@ -52,6 +52,10 @@ system WorkflowCreateGate {
         }
         sponsor: string?
         owner: string?
+        labels: string[]
+        operation label(labels: string[]) requires currentUser.role == hr && Tags.few(this.labels) {
+          this.labels := labels
+        }
         operation assign(to: string) requires currentUser.role == hr { owner := to }
         operation take(by: int): int requires currentUser.role == hr {
           amount := amount - by
@@ -66,6 +70,10 @@ system WorkflowCreateGate {
         b.spend(cmd.by)
       }
       // A service takes and answers a row it cannot change.
+      domainService Tags {
+        operation few(labels: string[]): bool { return labels.count < 9 }
+        operation labelsOf(b: Budget): string[] { return b.labels }
+      }
       domainService Funds {
         operation left(b: Budget): int { return b.amount }
         operation named(id: Budget id): Budget { return Budget.get(id) }
@@ -76,6 +84,15 @@ system WorkflowCreateGate {
         let b = Budget.get(cmd.id)
         precondition b.sponsor != null
         b.assign(b.sponsor)
+      }
+      // A list read off a row goes to an operation, a service and an answer.
+      command CopyLabels { id: Budget id  source: Budget id }
+      response LabelsAnswer { labels: string[]  few: bool }
+      commandHandler CopyLabelsHandler(cmd: CopyLabels): LabelsAnswer {
+        let b = Budget.get(cmd.id)
+        let other = Budget.get(cmd.source)
+        b.label(other.labels)
+        return LabelsAnswer { labels: Tags.labelsOf(other), few: Tags.few(other.labels) }
       }
       // Locals named as the generated code would name its own.
       command TakeTwice { id: Budget id }
@@ -123,6 +140,7 @@ system WorkflowCreateGate {
   api DeskApi has routes(of: Core) {
     route POST "/budgets/spend-some" send Desk.SpendSome
     route POST "/budgets/assign-sponsor" send Desk.AssignSponsor
+    route POST "/budgets/copy-labels" send Desk.CopyLabels
     route POST "/budgets/take-twice" send Desk.TakeTwice
   }
   storage primary { type: postgres }
@@ -171,7 +189,7 @@ system WorkflowCreateGate {
 
   test e2e "a refused caller learns nothing of the check between the load and the operation" against d {
     as { id: "hanna", tenantId: "initech", role: "hr" }
-    let b = api.budgets.create({ amount: 10 })
+    let b = api.budgets.create({ amount: 10, labels: [] })
     as { id: "carl", tenantId: "initech", role: "clerk" }
     expect(api.desk.spendSomeHandler({ id: b.id, by: 99 })).toThrow(403)
     expect(api.desk.spendSomeHandler({ id: b.id, by: 4 })).toThrow(403)
@@ -187,7 +205,7 @@ system WorkflowCreateGate {
 
   test e2e "a refused caller learns nothing of the value a precondition proves for the operation" against d {
     as { id: "hanna", tenantId: "umbrella", role: "hr" }
-    let b = api.budgets.create({ amount: 10 })
+    let b = api.budgets.create({ amount: 10, labels: [] })
     as { id: "carl", tenantId: "umbrella", role: "clerk" }
     expect(api.desk.assignSponsorHandler({ id: b.id })).toThrow(403)
     as { id: "hanna", tenantId: "umbrella", role: "hr" }
@@ -195,6 +213,9 @@ system WorkflowCreateGate {
     api.budgets.update(b, { sponsor: "ann" })
     api.desk.assignSponsorHandler({ id: b.id })
     expect(api.budgets.getById(b).owner).toBe("ann")
+    let other = api.budgets.create({ amount: 1, labels: ["a", "b"] })
+    expect(api.desk.copyLabelsHandler({ id: b.id, source: other.id }).labels.length).toBe(2)
+    expect(api.budgets.getById(b).labels.length).toBe(2)
     expect(api.desk.takeTwiceHandler({ id: b.id })).toBe(2)
     expect(api.budgets.getById(b).amount).toBe(7)
   }

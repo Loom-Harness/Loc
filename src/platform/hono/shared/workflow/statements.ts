@@ -14,13 +14,14 @@ import {
 } from "../../../../generator/_workflow/stmt-target.js";
 import { historyReaderRef } from "../../../../generator/typescript/emit/history-query.js";
 import { RECORD_OVERRIDE } from "../../../../generator/typescript/emit/history-store.js";
-import { readOnlyRow } from "../../../../generator/typescript/gates-builder.js";
 import {
   authModule,
   historyStoreModule,
   NODE_MODULES,
 } from "../../../../generator/typescript/layout.js";
+import { readHeld } from "../../../../generator/typescript/read-record.js";
 import { renderTsExpr } from "../../../../generator/typescript/render-expr.js";
+import { renderBodyType } from "../../../../generator/typescript/render-module-expr.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow, tsRuleParams } from "../../../../generator/typescript/wire-policy-ts.js";
 import { type BranchAnswer, branchAnswer } from "../../../../ir/plan/branch-answer.js";
@@ -40,6 +41,7 @@ import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import { isScalarVariant, variantTag } from "../../../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
+  type EnrichedBoundedContextIR,
   type ExprIR,
   isQueryTimeProjection,
   type TypeIR,
@@ -54,9 +56,13 @@ import { type RepoOp, repoOpVerb, repoVerbMethod } from "../../../../util/reposi
 import type { BodyActs } from "../body-acts.js";
 import { type BodyStores, currentUserLine, WORK } from "../body-frame.js";
 import { messageKeyBase } from "../effect-key-builder.js";
+import { heldLocal, recordsHistory } from "../handler-reads.js";
 import { instanceInBody } from "../instance-answer.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "../projection-builder.js";
-import { queryProjectionReaderName } from "../projection-query-routes-builder.js";
+import {
+  holdsProjectionRows,
+  queryProjectionReaderName,
+} from "../projection-query-routes-builder.js";
 import { honoSendLeaf, type SendRendering, structuralResultTs } from "../workflow-send-builder.js";
 import { taggedRecord } from "./exits.js";
 import { instanceReaderName, instancesReaderName } from "./instances.js";
@@ -67,6 +73,23 @@ import {
   renderExprWithParams,
   stemHandle,
 } from "./shared.js";
+
+/** The lines binding `name` to the read `call`.  A held one is unwrapped for
+ *  the body; the answer takes the held rows (`answerHeld`). */
+function boundRead(
+  name: string,
+  call: string,
+  held: boolean,
+  indent: string,
+  absent?: (v: string) => string,
+): string[] {
+  const local = DOMAIN_NAMES.ts.binding(held ? heldLocal(name) : name);
+  return [
+    `${indent}const ${local} = ${call};`,
+    ...(absent ? [`${indent}${absent(local)}`] : []),
+    ...(held ? [`${indent}const ${DOMAIN_NAMES.ts.binding(name)} = ${readHeld(local)};`] : []),
+  ];
+}
 
 /** The repository method a body's `repo-let` calls.  A whole-collection read
  *  lowers to `findAll`, which the document, embedded and event-sourced
@@ -105,12 +128,7 @@ export function carriedLetLines(
 ): { head: string[]; tail: string[] } {
   // A record has no declared TypeScript type, so it is spelled by its fields; one
   // name two branches type differently has no type in common.
-  const tsType = (t: TypeIR | undefined): string => {
-    if (!t) return "any";
-    // A branch may carry a loaded row or a created one.
-    const agg = t.kind === "entity" && ctx.aggregates.find((a) => a.name === t.name);
-    return agg ? readOnlyRow(agg, ctx) : structuralResultTs(t, ctx.payloads);
-  };
+  const tsType = (t: TypeIR | undefined): string => (t ? structuralResultTs(t, ctx) : "any");
   return {
     head: answer.carried.map(
       ({ name, type }) => `${indent}let ${carriedVar(name)}!: ${tsType(type)};`,
@@ -321,7 +339,7 @@ export function honoWorkflowStmtTarget(
     gatesAhead: (statements, indent) =>
       statements.flatMap((st) => gatesAtLoad(gates.beforeLoad(st), false, indent)),
     indentUnit: "  ",
-    ...(sends ? honoSendLeaf(sends, renderArg) : {}),
+    ...(sends ? honoSendLeaf(sends, renderArg, (t) => renderBodyType(t, ctx)) : {}),
     // A workflow body changes no row; a handler's saves are its announcer's.
     saveBefore: () => [],
     precondition: (st, indent) => {
@@ -596,11 +614,14 @@ export function honoWorkflowStmtTarget(
     historyLet: (st, indent) => {
       const agg = ctx.aggregates.find((a) => a.name === st.aggName);
       if (!agg) throw new Error(`history read over unknown aggregate '${st.aggName}'`);
-      const name = DOMAIN_NAMES.ts.binding(st.name);
-      return [
-        `${indent}const ${name} = await ${historyReaderRef(agg)}(${WORK}, ${renderArg(st.id)});`,
-        `${indent}if (!${name}) ${tsNotFoundThrow(agg.name, renderArg(st.id))}`,
-      ];
+      const id = renderArg(st.id);
+      return boundRead(
+        st.name,
+        `await ${historyReaderRef(agg)}(${WORK}, ${id})`,
+        recordsHistory(st.aggName, ctx as EnrichedBoundedContextIR),
+        indent,
+        (v) => `if (!${v}) ${tsNotFoundThrow(agg.name, id)}`,
+      );
     },
     // A workflow's instance rows through the module-scope instance readers in
     // `http/workflows.ts` — the bodies the instance routes call.  The read gate
@@ -646,7 +667,12 @@ export function honoWorkflowStmtTarget(
           (a, i) => `${queryTime.params[i]!.name}: ${renderArg(a)}`,
         );
         const args = entries.length > 0 ? [`{ ${entries.join(", ")} }`] : [];
-        return [`${indent}const ${name} = await ${reader}(${[WORK, ...args].join(", ")});`];
+        return boundRead(
+          st.name,
+          `await ${reader}(${[WORK, ...args].join(", ")})`,
+          holdsProjectionRows(queryTime, ctx as EnrichedBoundedContextIR),
+          indent,
+        );
       }
       if (st.read.op === "all") {
         const reader = ref(tsNamed(NODE_MODULES.projections, projectionRowsReaderName(p)));

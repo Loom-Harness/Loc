@@ -124,7 +124,6 @@ const TS_SYM = {
   ChannelTransport: tsNamed(NODE_MODULES.channels, "ChannelTransport"),
   ChannelBinding: tsNamed(NODE_MODULES.channels, "ChannelBinding"),
   DomainEventDispatcher: tsNamed(barrel("events"), "DomainEventDispatcher"),
-  deferredDispatcher: tsNamed(barrel("events"), "deferredDispatcher"),
   workflowsRoutes: tsNamed(NODE_MODULES.workflows, "workflowsRoutes"),
   realtimeRoutes: tsNamed(NODE_MODULES.realtime, "realtimeRoutes"),
   projectionsRoutes: tsNamed(NODE_MODULES.projections, "projectionsRoutes"),

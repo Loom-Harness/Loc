@@ -15,6 +15,7 @@
 import { declaredCreateParamNames } from "../../../ir/enrich/wire-projection.js";
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
 import { clientSortTieBreak, singleReadOrder } from "../../../ir/plan/index.js";
+import { withPageMethodNames } from "../../../ir/plan/query-method.js";
 import { hasIgnoring } from "../../../ir/plan/row-scope.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
 import {
@@ -101,7 +102,8 @@ export function emitVanillaRepositories(
     const aggSnake = N.stem(agg.name);
     const ctxSnake = N.stem(ctx.name);
     const appSnake = appModule.replace(/([A-Z])/g, (_, c, i) => (i ? "_" : "") + c.toLowerCase());
-    const repo = (ctx.repositories ?? []).find((r) => r.aggregateName === agg.name);
+    const declared = (ctx.repositories ?? []).find((r) => r.aggregateName === agg.name);
+    const repo = declared && withPageMethodNames(declared);
     // An abstract inheritance base is never instantiated — it gets a READ-ONLY
     // polymorphic reader (`find all <Base>`), not the CRUD seam.  TPH reads the
     // shared table in one query and loads each row by `kind`; TPC merges the
@@ -415,12 +417,12 @@ function renderRepository(
     total = Repo.aggregate(query, :count${listOpts ? `, ${listOpts}` : ""})
     offset = (page - 1) * page_size
 
-    sort_col =
+    __sort_field =
       case sort do
 ${listSortArms}${listSortArms ? "\n" : ""}        _ -> :id
       end
 
-    dir_atom = if dir == "desc", do: :desc, else: :asc
+    __direction = if dir == "desc", do: :desc, else: :asc
 
 ${exClientSortLines(agg)}
     items =
@@ -777,7 +779,7 @@ function renderFindFn(
     // backend emits.
     // Server-side sort (M-T2.6): map the whitelisted wire key to its schema
     // field atom (unknown → `:id`, the stable default order) and order the page
-    // query with a dynamic `field/2`; `sort_col` can only be a whitelisted atom,
+    // query with a dynamic `field/2`; `__sort_field` can only be a whitelisted atom,
     // so the dynamic column is injection-safe.
     const sortArms = sortableFields(agg)
       .filter((wf) => wf !== "id")
@@ -799,18 +801,18 @@ function renderFindFn(
     total = Repo.aggregate(query, :count${opts ? `, ${opts}` : ""})
     offset = (page - 1) * page_size
 
-    sort_col =
+    __sort_field =
       case sort do
 ${sortArms}${sortArms ? "\n" : ""}        _ -> ${declaredOrder ? "nil" : ":id"}
       end
 
-    dir_atom = if dir == "desc", do: :desc, else: :asc
+    __direction = if dir == "desc", do: :desc, else: :asc
 ${
   declaredOrder
     ? `
 ${exClientSortLines(agg, true)}
     order =
-      if sort_col, do: [{dir_atom, sort_expr}, ${exTieBreak()}], else: [${declaredOrder}]
+      if __sort_field, do: [{__direction, __sort_by}, ${exTieBreak()}], else: [${declaredOrder}]
 `
     : exClientSortLines(agg)
 }
@@ -865,22 +867,22 @@ function exCollatedSortColumns(agg: AggregateIR): string[] {
     .map((wf) => N.prop(wf));
 }
 
-/** The `sort_expr` binding a page sorted by the caller's whitelisted
- *  `sort_col` orders by — a collated column through `COLLATE "C"` — or
+/** The `__sort_by` binding a page sorted by the caller's whitelisted
+ *  `__sort_field` orders by — a collated column through `COLLATE "C"` — or
  *  nothing when no sortable column collates (the `field/2` order stands).
  *  `always` binds it even then, for a dynamic `order` list. */
 function exClientSortLines(agg: AggregateIR, always = false): string {
   const cols = exCollatedSortColumns(agg);
   if (cols.length === 0 && !always) return "";
-  const plain = "dynamic([record], field(record, ^sort_col))";
+  const plain = "dynamic([record], field(record, ^__sort_field))";
   const expr =
     cols.length === 0
       ? plain
-      : `if sort_col in [${cols.map((c) => `:${c}`).join(", ")}],
-        do: dynamic([record], fragment("? COLLATE \\"C\\"", field(record, ^sort_col))),
+      : `if __sort_field in [${cols.map((c) => `:${c}`).join(", ")}],
+        do: dynamic([record], fragment("? COLLATE \\"C\\"", field(record, ^__sort_field))),
         else: ${plain}`;
   return `
-    sort_expr =
+    __sort_by =
       ${expr}
 `;
 }
@@ -889,8 +891,8 @@ function exClientSortLines(agg: AggregateIR, always = false): string {
  *  tie-break. */
 function exClientOrderBy(agg: AggregateIR): string {
   return exCollatedSortColumns(agg).length === 0
-    ? `order_by([record], [{^dir_atom, field(record, ^sort_col)}, ${exTieBreak("record")}])`
-    : `order_by(^[{dir_atom, sort_expr}, ${exTieBreak()}])`;
+    ? `order_by([record], [{^__direction, field(record, ^__sort_field)}, ${exTieBreak("record")}])`
+    : `order_by(^[{__direction, __sort_by}, ${exTieBreak()}])`;
 }
 
 function exTieBreak(binding?: string): string {

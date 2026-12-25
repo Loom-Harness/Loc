@@ -138,32 +138,32 @@ export function renderPyHistoryMapper(
     const keys = unmasked.map((f) => JSON.stringify(f.name)).join(", ");
     body.push(
       `    for key in (${keys}${unmasked.length === 1 ? "," : ""}):`,
-      `        __b = ${AUDIT_SNAPSHOT_VALUE}(row.before, key)`,
-      `        __a = ${AUDIT_SNAPSHOT_VALUE}(row.after, key)`,
-      `        if ${AUDIT_VALUE_CHANGED}(__b, __a):`,
-      `            changes.append({"field": key, "before": __b, "after": __a})`,
+      `        __before = ${AUDIT_SNAPSHOT_VALUE}(row.before, key)`,
+      `        __after = ${AUDIT_SNAPSHOT_VALUE}(row.after, key)`,
+      `        if ${AUDIT_VALUE_CHANGED}(__before, __after):`,
+      `            changes.append({"field": key, "before": __before, "after": __after})`,
     );
   }
   if (masked.length > 0) {
     // The ambient principal, read through the NON-raising getter — an
     // unauthenticated caller yields None and every masked entry drops.
-    body.push(`    _mask_user = ${CURRENT_USER}()`);
+    body.push(`    __viewer = ${CURRENT_USER}()`);
   }
   for (const f of masked) {
     // The SAME `mask unless` predicate the entity read applies via
     // `to_wire_masked`, so history can never disclose a field the entity read
     // would have hidden.
-    const pred = renderPyExpr(f.seenWhen, { thisName: "self", currentUserExpr: "_mask_user" });
+    const pred = renderPyExpr(f.seenWhen, { thisName: "self", currentUserExpr: "__viewer" });
     const key = JSON.stringify(f.name);
     body.push(
       `    # \`${f.name}\`: \`mask unless\` — the change entry is DROPPED, not redacted.`,
       `    # A redacted-but-present entry would still disclose that it changed, when,`,
       `    # and by whom, which is the disclosure the mask exists to prevent.`,
-      `    if _mask_user is not None and (${pred}):`,
-      `        __b = ${AUDIT_SNAPSHOT_VALUE}(row.before, ${key})`,
-      `        __a = ${AUDIT_SNAPSHOT_VALUE}(row.after, ${key})`,
-      `        if ${AUDIT_VALUE_CHANGED}(__b, __a):`,
-      `            changes.append({"field": ${key}, "before": __b, "after": __a})`,
+      `    if __viewer is not None and (${pred}):`,
+      `        __before = ${AUDIT_SNAPSHOT_VALUE}(row.before, ${key})`,
+      `        __after = ${AUDIT_SNAPSHOT_VALUE}(row.after, ${key})`,
+      `        if ${AUDIT_VALUE_CHANGED}(__before, __after):`,
+      `            changes.append({"field": ${key}, "before": __before, "after": __after})`,
     );
   }
   body.push(
@@ -186,7 +186,7 @@ export function renderPyHistoryRepoMethod(agg: EnrichedAggregateIR): string {
   const row = pyRef(PYM.dbAudit, "AuditRecordRow");
   return lines(
     `    async def history(self, id: ${pyIdType(agg.name)}) -> ${pyRef("collections.abc", "Sequence")}[${row}]:`,
-    `        __stmt = (`,
+    `        __query = (`,
     `            ${pyRef("sqlalchemy", "select")}(${row})`,
     `            .where(`,
     `                ${row}.target_type == ${JSON.stringify(agg.name)},`,
@@ -194,6 +194,6 @@ export function renderPyHistoryRepoMethod(agg: EnrichedAggregateIR): string {
     `            )`,
     `            .order_by(${row}.at)`,
     `        )`,
-    `        return (await self._session.execute(__stmt)).scalars().all()`,
+    `        return (await self._session.execute(__query)).scalars().all()`,
   );
 }

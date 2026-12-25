@@ -33,6 +33,8 @@ change a row:
   (`<context>/repository-ports.ts`): the reads answer read-only rows, `insert`,
   `save` and `remove` take only what the table above names, and there is no delete
   by id. A domain service is handed the reads alone.
+- A list read off a row is copied where a body passes it on (`[...order.tags]`), so
+  whoever takes it cannot change the row through it.
 - A generated body casts no row, and imports neither an aggregate's class nor a
   caller maker.
 

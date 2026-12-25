@@ -128,7 +128,7 @@ public sealed class Customer : Party
 @DiscriminatorValue("Customer")
 public class Customer extends Party {
     @Column(name = "credit_limit") BigDecimal creditLimit;
-    public void _assertInvariants() { }   // the base's invariant is NOT inherited
+    public void assertInvariants() { }   // the base's invariant is NOT inherited
 }
 // customers/application/responses/CustomerResponse.java — the merged wire shape
 public record CustomerResponse(UUID id, String name, String email, double creditLimit, int version) { }
@@ -372,10 +372,10 @@ async def _dispatch(self, row: PartyRow) -> Party:
 
 # TPC — asset_repository.py: delegate + concatenate
 async def all(self) -> list[Asset]:
-    out: list[Asset] = []
-    out.extend(await MachineRepository(self._session, self._events).all())
-    out.extend(await VehicleRepository(self._session, self._events).all())
-    return out
+    assets: list[Asset] = []
+    assets.extend(await MachineRepository(self._session, self._events).all())
+    assets.extend(await VehicleRepository(self._session, self._events).all())
+    return assets
 ```
 == elixir
 ```elixir

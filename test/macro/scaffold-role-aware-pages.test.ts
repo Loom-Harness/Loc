@@ -145,8 +145,8 @@ describe("phoenix computes derived values off the loaded struct (U1/U2)", () => 
   it("Detail and the List label render the derived expression, never a struct key", async () => {
     const files = await generateSystemFiles(withPlurals(PHOENIX));
     const detail = file(files, "app/lib/app_web/live/ticket_detail_live.ex");
-    expect(detail).toContain('<%= (@data.number <> " " <> @data.subject) %>');
-    expect(detail).toContain('<%= if (@data.status != :Closed), do: "Yes", else: "No" %>');
+    expect(detail).toContain('<%= (@ticket.number <> " " <> @ticket.subject) %>');
+    expect(detail).toContain('<%= if (@ticket.status != :Closed), do: "Yes", else: "No" %>');
     expect(detail).not.toMatch(/@data\.(display|is_open)\b/);
     const list = file(files, "app/lib/app_web/live/ticket_list_live.ex");
     expect(list).toContain(

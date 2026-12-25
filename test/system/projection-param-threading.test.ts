@@ -88,10 +88,10 @@ describe("parameterised query-time projection — the parameter is threaded", ()
   it("dotnet: the query record, handler and controller each carry it", async () => {
     const files = await generateSystemFiles(system("dotnet"));
     const src = allSrc(files);
-    expect(src).toMatch(/Task<List<Thing>> MyThings\(string o,/);
+    expect(src).toMatch(/Task<List<Thing>> MyThingsAsync\(string o,/);
     expect(src).toContain("record MyThingsQpQuery(string o)");
     expect(src).toContain("var o = query.o;");
-    expect(src).toContain("_repo.MyThings(o, cancellationToken)");
+    expect(src).toContain("_thing.MyThingsAsync(o, cancellationToken)");
     expect(src).toContain("MyThings([FromQuery] string o)");
     expect(src).toContain("new MyThingsQpQuery(o)");
   });

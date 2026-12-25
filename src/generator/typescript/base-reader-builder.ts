@@ -61,6 +61,7 @@ import {
 } from "./layout.js";
 import { OWN_CALLER, openOnWork, queryMember, STORE_WORK, workMember } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
+import { recordedAnswer, recordsRow, servedArg, servedParam } from "./read-record.js";
 import { renderTsExpr } from "./render-expr.js";
 import { hydrateRootExpr } from "./repository-find-hydrate.js";
 import {
@@ -322,15 +323,20 @@ export function buildBaseWireFile(
   base: EnrichedAggregateIR,
   read: PolymorphicRead,
   masked: ReadonlySet<string>,
+  ctx: EnrichedBoundedContextIR,
 ): string {
-  const param = masked.size > 0 ? `, currentUser: ${TT.User} | null` : "";
+  const recorded = new Set(
+    ctx.aggregates.filter((a) => !a.isAbstract && recordsRow(a, ctx)).map((a) => a.name),
+  );
+  const records = read.variants.some((v) => recorded.has(v.aggregate));
+  const param = `${masked.size > 0 ? `, currentUser: ${TT.User} | null` : ""}${records ? servedParam() : ""}`;
   const arm = ref(tsNamed(NODE_MODULES.wire, "wireArm"));
   const instance = instanceLocal(base);
   return lines(
     "// Auto-generated.  Do not edit by hand.",
     `export function ${aggregateWireName(base.name)}(${instance}: ${refType(tsNamed(aggregateModule(base.name), base.name))}${param}) {`,
     ...read.variants.map((v) => {
-      const wire = `${aggregateWireRef(v.aggregate)}(${instance}${masked.has(v.aggregate) ? ", currentUser" : ""})`;
+      const wire = `${aggregateWireRef(v.aggregate)}(${instance}${masked.has(v.aggregate) ? ", currentUser" : ""}${recorded.has(v.aggregate) ? servedArg : ""})`;
       return `  if (${instance} instanceof ${ref(tsNamed(aggregateModule(v.aggregate), v.aggregate))}) return ${arm}(${JSON.stringify(v.tag)}, ${wire});`;
     }),
     `  throw new Error("unknown ${base.name} subtype");`,
@@ -561,7 +567,10 @@ export function buildBaseRoutesFile(
           `        ${forbidden}: { description: ${JSON.stringify(reasonPhrase(forbidden))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
         ]
       : [];
-  const wireArgs = masked.size > 0 ? ", currentUser" : "";
+  const recorded = recordsRow(base, ctx);
+  const wireArgs = `${masked.size > 0 ? ", currentUser" : ""}${recorded ? servedArg : ""}`;
+  const readName = (kind: "find" | "getById"): string => `${B}.${kind}`;
+  const list = `${kit("wirePage")}(result, (r) => ${aggregateWireRef(B)}(r${wireArgs}))`;
   // An explicit route on a base read's slot is mounted first and answers it, so
   // the base router leaves the slot alone: registering it too would overwrite
   // the route's entry in the served OpenAPI document (D-EXPLICIT-ROUTE-WINS).
@@ -602,14 +611,14 @@ export function buildBaseRoutesFile(
           ...handlerHead,
           `      const params = c.req.valid("query");`,
           `      const result = await ${requestRepository(B)}.findPage(params.page, params.pageSize);`,
-          `      return ${kit("answer")}(c, ${kit("wirePage")}(result, (r) => ${aggregateWireRef(B)}(r${wireArgs})), 200);`,
+          `      return ${kit("answer")}(c, ${recordedAnswer(list, readName("find"), `${T.requestWork}(c)`)}, 200);`,
           `    },`,
           `  );`,
           "",
         ]
       : []),
     ...(mounts("getById")
-      ? byIdRouteLines(B, handlerHead, forbiddenResponse("getById"), wireArgs)
+      ? byIdRouteLines(B, handlerHead, forbiddenResponse("getById"), wireArgs, readName("getById"))
       : []),
     `  return app;`,
     `}`,
@@ -668,6 +677,7 @@ function byIdRouteLines(
   handlerHead: readonly string[],
   forbiddenResponse: readonly string[],
   wireArgs: string,
+  read: string,
 ): string[] {
   return [
     `  app.openapi(`,
@@ -689,7 +699,7 @@ function byIdRouteLines(
     `      const { id } = c.req.valid("param");`,
     `      const found = await ${requestRepository(B)}.findById(${T.Ids}.${B}Id(id));`,
     `      if (!found) ${tsNotFoundThrow(B, "id")}`,
-    `      return ${kit("answer")}(c, ${aggregateWireRef(B)}(found${wireArgs}), 200);`,
+    `      return ${kit("answer")}(c, ${recordedAnswer(`${aggregateWireRef(B)}(found${wireArgs})`, read, `${T.requestWork}(c)`)}, 200);`,
     `    },`,
     `  );`,
     "",

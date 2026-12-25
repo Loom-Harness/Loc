@@ -63,8 +63,8 @@ describe("java command bus", () => {
     expect(bus).toContain("public void send(ShipOrder request) {");
     expect(bus).toContain("public String send(GetOrderCarrier request) {");
     expect(bus).toContain("return switch (request) {");
-    expect(bus).toContain("case ShipOrder r -> { dispatch.shipOrder(r); yield null; }");
-    expect(bus).toContain("case GetOrderCarrier r -> dispatch.getOrderCarrier(r);");
+    expect(bus).toContain("case ShipOrder command -> { router.dispatch(command); yield null; }");
+    expect(bus).toContain("case GetOrderCarrier query -> router.dispatch(query);");
     expect(bus, "no default arm: the sealed switch is the exhaustiveness check").not.toContain(
       "default",
     );

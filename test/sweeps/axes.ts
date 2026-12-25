@@ -294,9 +294,8 @@ const READS: Readonly<Record<string, Point>> = Object.fromEntries(
     projectionRow: ["Board", "Board.get(h)"],
     projectionRows: ["Board paged", "Board.all()"],
     queryRows: ["Rows paged", "Rows.all()"],
-    // A workflow's row has no type an author can name.
     instance: ["int", "Saga.instance(h)", "r.n"],
-    instances: ["int", "Saga.instances()", "r.count"],
+    instances: ["SagaInstance paged", "Saga.instances()"],
     history: ["AuditEntry paged", "H.history(h)"],
   }).map(([kind, [type, read, answer]]) => [
     kind,

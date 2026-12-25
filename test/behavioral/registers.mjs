@@ -131,7 +131,7 @@ export const BEHAVIOURAL_SKIP = {
     // green on elixir — no elixir skips remain. (B11: `T or <primitive>` union return
     // now mints a valid PascalCase module alias; openapi-emit.ts.)
     // (B9: single `contains`
-    // arms the `__put_assoc_parts/1` helper on an `assign` mutation + the helper
+    // arms the `put_assoc_parts/1` helper on an `assign` mutation + the helper
     // handles a single `has_one` struct; context-emit.ts. B10: parent-table
     // migrations ordered FK-topologically so a cross-aggregate reference target
     // is created first; migrations-emit.ts.)

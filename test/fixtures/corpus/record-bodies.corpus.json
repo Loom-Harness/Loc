@@ -26,8 +26,10 @@
       },
       "python": {
         "issue": "#7954",
-        "expect": "error",
-        "match": "name 'Add' is not defined",
+        "expect": "fail",
+        "tests": {
+          "a whole record on the way in, and its omitted fields on the way out against d": "500 Internal Server Error"
+        },
         "reason": "a record parameter of a routed handler is never declared"
       },
       "elixir": {

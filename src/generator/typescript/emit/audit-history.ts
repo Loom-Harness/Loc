@@ -27,13 +27,14 @@ import {
   type PrincipalCopyEntry,
 } from "../../../ir/plan/principal-copy.js";
 import { genericInstanceName } from "../../../ir/stdlib/generics.js";
-import type { EnrichedAggregateIR, PayloadIR } from "../../../ir/types/loom-ir.js";
+import type { BoundedContextIR, EnrichedAggregateIR } from "../../../ir/types/loom-ir.js";
 import { historyDiffFields } from "../../../ir/util/audit-history.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
-import { historyWireModule, NODE_MODULES } from "../layout.js";
+import { aggregateModule, historyWireModule, NODE_MODULES } from "../layout.js";
+import { servedHistoryLines, servedParam } from "../read-record.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
 
 /** The per-project `auth/principal-copy.ts` module: `principalCopy(user)`,
@@ -224,24 +225,25 @@ const historyWireName = (agg: { name: string }): string => `${lowerFirst(agg.nam
 
 /** `<aggregate>.history.wire.ts`: `row → AuditEntry`, one change per field that
  *  moved, marked as a value a route can answer. */
-export function renderHistoryWire(
-  payloads: readonly PayloadIR[],
-  agg: EnrichedAggregateIR,
-): string {
+export function renderHistoryWire(ctx: BoundedContextIR, agg: EnrichedAggregateIR): string {
+  // A recorded entry names the row it is of to the answer that holds it.
+  const served = servedHistoryLines(agg, ctx);
+  const row = refType(tsNamed(aggregateModule(agg.name), agg.name));
   const snapshotValue = ref(history("auditSnapshotValue"));
-  const keys = historyDiffFields(payloads, agg).map((f) => JSON.stringify(f.name));
+  const keys = historyDiffFields(ctx.payloads, agg).map((f) => JSON.stringify(f.name));
   return lines(
     "// Auto-generated.  Do not edit by hand.",
     "",
     `/** One entry of the history of a row of ${agg.name}, as recorded: who may read the trail is`,
     " *  decided ahead of the read. */",
-    `export function ${historyWireName(agg)}(row: ${refType(history("AuditHistoryRow"))}) {`,
+    `export function ${historyWireName(agg)}(row: ${refType(history("AuditHistoryRow"))}${served.length > 0 ? `, current: ${row}${servedParam()}` : ""}) {`,
     `  const changes: ${refType(history("AuditFieldChange"))}[] = [];`,
     `  for (const key of [${keys.join(", ")}]) {`,
     `    const before = ${snapshotValue}(row.before, key);`,
     `    const after = ${snapshotValue}(row.after, key);`,
     `    if (${ref(history("auditValueChanged"))}(before, after)) changes.push({ field: key, before, after });`,
     "  }",
+    ...served.map((l) => `  ${l}`),
     `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({`,
     "    auditId: row.auditId,",
     // A `datetime` on the wire takes the canonical RS-4 form: a bare

@@ -103,20 +103,24 @@ describe("a field no read answers", () => {
     [
       "an aggregate",
       `response NoteResponse { text: string  pin: string }
+      response LineResponse { size: int }
       queryHandler Q(note: Note id): NoteResponse { let n = Note.get(note)  return n }`,
       ["loom.payload-response-field Work/NoteResponse"],
     ],
     [
       "a part",
       `response LineResponse { size: int  maker: string }
+      response NoteResponse { text: string }
       queryHandler Q(note: Note id): LineResponse[] { let n = Note.get(note)  return n.lines }`,
       ["loom.payload-response-field Work/LineResponse"],
     ],
     [
       "a projection",
       `projection P keyed by note { note: Note id  tone: string secret  on(r: Rung) { tone := r.tone } }
+      response NoteResponse { text: string }
+      response LineResponse { size: int }
       response Tone { tone: string }
-      queryHandler Q(note: Note id): Tone[] { let r = P.all()  return r.map(x => Tone { tone: x.tone }) }`,
+      queryHandler Q(note: Note id): Tone { let r = P.get(note)  return Tone { tone: r.tone } }`,
       ["loom.mask-flow Work/Q"],
     ],
   ])("cannot be named by a record %s is answered as", async (_, context, at) => {

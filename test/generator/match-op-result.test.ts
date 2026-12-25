@@ -90,9 +90,9 @@ describe("matched op result — java", () => {
     expectBlock(src, ["var r = a.withdraw(amt);", "switch (r) {"]);
     expectBlock(src, [
       "case intOrInsufficient_Insufficient e -> {",
-      "accountsRepository.discard(a);",
+      "accountRepository.discard(a);",
     ]);
-    expectBlock(src, ["default -> {", "accountsRepository.save(a);"]);
+    expectBlock(src, ["default -> {", "accountRepository.save(a);"]);
     expect(src).toContain("import com.loom.d.ledger.domain.intOrInsufficient_Insufficient;");
   });
 });

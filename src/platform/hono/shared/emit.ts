@@ -170,6 +170,7 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { portRowTypes } from "../../../generator/typescript/marked-rows.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { renderReadRecorder } from "../../../generator/typescript/read-record.js";
 import {
   type ReadScopeSpec,
   renderReadScopesFile,
@@ -223,6 +224,7 @@ import {
   readModelNotices,
   workflowNotices,
 } from "../../../ir/plan/read-model-notices.js";
+import { hasReadObservers } from "../../../ir/plan/read-observers.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { servicePrincipals, usesWithUser } from "../../../ir/plan/service-principals.js";
@@ -349,7 +351,7 @@ import { buildFilesStore, buildFilesWire } from "./files-store-builder.js";
 import { answeredParts, answersInstance, contextRecordWires } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { renderClaimDelivery, renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
-import { instanceRecord } from "./instance-answer.js";
+import { instanceRecord, servedInstance } from "./instance-answer.js";
 import { renderMembershipsStore } from "./memberships-store-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
 import {
@@ -1739,7 +1741,7 @@ export function generateTypeScriptForContexts(
       fields: payload?.fields ?? [],
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
-      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx.payloads) } : {}),
+      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx) } : {}),
       ...resultRevival(returnType, contexts),
     });
   };
@@ -1776,7 +1778,7 @@ export function generateTypeScriptForContexts(
       ...databaseOfRecord(start.context),
       ...(answer.kind === "result"
         ? {
-            resultTs: structuralResultTs(answer.type, ctx.payloads),
+            resultTs: structuralResultTs(answer.type, ctx),
             ...resultRevival(answer.type, contexts),
           }
         : answer.kind === "instance-id"
@@ -1818,7 +1820,14 @@ export function generateTypeScriptForContexts(
     // The instances a workflow's own routes answer, where no record says the same.
     const wires = merged.workflows
       .filter((wf) => answersInstance(wf, merged) && !instanceRecord(wf, merged))
-      .map((wf) => renderInstanceWire(wf, merged, workflowStateType(wf)));
+      .map((wf) =>
+        renderInstanceWire(
+          wf,
+          merged,
+          workflowStateType(wf),
+          servedInstance(wf, merged, wf.instanceWireShape ?? []),
+        ),
+      );
     if (wires.length > 0)
       out.set(
         NODE_FILES.workflowWires,
@@ -2274,6 +2283,9 @@ export function generateTypeScriptForContexts(
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
     // No-op (byte-identical) for a context with none.
     emitExternHandlerImpls(ctx, out, hatchHost);
+    // What the context's read observers write for a served row.
+    const recorder = renderReadRecorder(ctx, authRequired, databaseOfContext(ctx.name));
+    if (recorder) out.set(contextFiles(ctx.name).readRecorder, recorder);
     // The serializers of the records the context's handlers answer.
     const recordWires = contextRecordWires(ctx);
     if (recordWires)
@@ -2362,7 +2374,7 @@ export function generateTypeScriptForContexts(
       if (repo?.historyFind) {
         const put = (category: "history-wire" | "history-query", text: string): void =>
           place(ctx.name, category, agg.name, text, agg.origin, construct);
-        put("history-wire", renderHistoryWire(ctx.payloads, agg));
+        put("history-wire", renderHistoryWire(ctx, agg));
         put("history-query", renderHistoryQuery(ctx, agg, databaseOfContext(ctx.name)));
       }
       const eventStreamWire = buildEventStreamWireFile(agg, ctx);
@@ -2568,7 +2580,7 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "aggregate-wire",
         base.name,
-        buildBaseWireFile(base, read, masked),
+        buildBaseWireFile(base, read, masked, ctx),
         base.origin,
         baseConstruct,
       );
@@ -2615,7 +2627,7 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "aggregate-wire",
         base.name,
-        buildBaseWireFile(base, read, masked),
+        buildBaseWireFile(base, read, masked, ctx),
         base.origin,
         baseConstruct,
       );
@@ -2742,6 +2754,8 @@ export function generateTypeScriptForContexts(
     if (text !== undefined) writeStore(contextFiles(c.name).historyStore, text);
   }
   if (settles) out.set(NODE_FILES.settledWrites, kitFile("node", NODE_FILES.settledWrites));
+  const recordsReads = contexts.some(hasReadObservers);
+  if (recordsReads) out.set(NODE_FILES.recordingReads, kitFile("node", NODE_FILES.recordingReads));
   // The command frame and caller copy an observer or an `override` entry reads
   // (`command`, `currentUser.copy`).
   if (
@@ -2753,11 +2767,12 @@ export function generateTypeScriptForContexts(
           observersRead(a, "principal-copy") ||
           observerAppendTargets(a).includes(AUDIT_ENTRY_AGGREGATE),
       ),
-    )
+    ) ||
+    recordsReads
   ) {
     out.set(
       obsFile("command"),
-      renderCommandModule(authRequired && principalCopy(system.sys) !== undefined),
+      renderCommandModule(authRequired && principalCopy(system.sys) !== undefined, recordsReads),
     );
   }
   // Per-module Postgres migrations + journal — emitted whenever the system

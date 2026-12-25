@@ -106,7 +106,7 @@ describe("dapper read-scope census — emitted repositories", () => {
     expect(repo, "the TPH base reader is emitted").toBeDefined();
     expect(repo).toContain('["Crane"] = reader.GetRowParser<BaseRow>(typeof(CraneRow))');
     expect(repo).toContain('["Forklift"] = reader.GetRowParser<BaseRow>(typeof(ForkliftRow))');
-    expect(repo).toContain("ORDER BY id LIMIT @__take OFFSET @__offset");
+    expect(repo).toContain("ORDER BY id LIMIT @take OFFSET @skip");
     expect(repo).toContain("SELECT COUNT(*) FROM equipments");
     // The base read spells no scope predicate: it splices the base's polymorphic scope.
     expect(repo).toContain("EquipmentScope.Polymorphic");

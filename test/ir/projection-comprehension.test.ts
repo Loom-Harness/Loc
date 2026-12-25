@@ -346,17 +346,17 @@ describe("projection comprehension — Hono emission", () => {
   it("emits the Python twin — synthesised find + join map + alias select", async () => {
     const files = await generateSystemFiles(SYS("python"));
     const qp = [...files.entries()].find(([p]) =>
-      p.endsWith("host/query_projections_routes.py"),
+      p.endsWith("host/query_projection_routes.py"),
     )?.[1];
     expect(qp, "python query-projections file emitted").toBeDefined();
     expect(qp).toContain('@router.get("/orders_view"');
     expect(qp).toContain("rows = await repo.orders_view()");
     expect(qp).toContain(
-      "customer_by_id = {str(a.id): a for a in await customer_repo.find_many_by_ids([r.customer_id for r in rows])}",
+      "customer_by_id = {str(customer.id): customer for customer in await customer_repo.find_many_by_ids([order.customer_id for order in rows])}",
     );
     // LEFT-JOIN shape (wave 1, G2667-D3): a guarded walrus lookup, None when absent.
     expect(qp).toContain(
-      '"customerName": (__j0.name if (__j0 := customer_by_id.get(str(r.customer_id))) is not None else None),',
+      '"customerName": (joined.name if (joined := customer_by_id.get(str(order.customer_id))) is not None else None),',
     );
     const repo = [...files.entries()].find(([, t]) =>
       t.includes("async def orders_view(self)"),
@@ -372,23 +372,23 @@ describe("projection comprehension — Hono emission", () => {
     // inlined (enum → dumped declared string under the Ecto query context).
     // Both reads start from their aggregate's scoped `base_query/0`.
     expect(mod).toContain(
-      'from(record in D.Orders.Order.base_query(), where: record.status == ^"Confirmed")',
+      'from(order in D.Orders.Order.base_query(), where: order.status == ^"Confirmed")',
     );
     expect(mod).toContain("|> RepoRecords.all(current_user: current_user)");
     // `join Customer as c on o.customerId` → a batched id→struct map…
     expect(mod).toContain("customer_by_id =");
     expect(mod).toContain(
-      "from(row in D.Orders.Customer.base_query(), where: row.id in ^Enum.map(rows, fn record -> record.customer_id end))",
+      "from(row in D.Orders.Customer.base_query(), where: row.id in ^Enum.map(rows, fn order -> order.customer_id end))",
     );
     expect(mod).toContain("|> Map.new(&{&1.id, &1})");
     // …and the `select customerName = c.name` reads through the loaded map —
-    // LEFT-JOIN shape (wave 1, G2667-D3): the total `__joined/2` reader, nil when absent.
+    // LEFT-JOIN shape (wave 1, G2667-D3): the total `joined/2` reader, nil when absent.
     expect(mod).toContain(
-      "customerName: __joined(Map.get(customer_by_id, record.customer_id), :name)",
+      "customerName: joined(Map.get(customer_by_id, order.customer_id), :name)",
     );
     // `select orderId = o.id` / `lineCount = o.lineCount` render off `record`.
-    expect(mod).toContain("orderId: record.id");
-    expect(mod).toContain("lineCount: record.line_count");
+    expect(mod).toContain("orderId: order.id");
+    expect(mod).toContain("lineCount: order.line_count");
     // A project-wide controller exposes `GET /api/projections/orders_view`.
     const ctrl = [...files.entries()].find(([p]) =>
       p.endsWith("/query_projections_controller.ex"),
@@ -402,10 +402,12 @@ describe("projection comprehension — Hono emission", () => {
     const svc = dotnetFile(files, "OrdersQueryProjections.java");
     expect(svc, "java query-projection service emitted").toBeDefined();
     // Source rows via the synthesised repo find (queryProjectionFindsFor).
-    expect(svc).toContain("ordersRepository.ordersView().stream()");
+    expect(svc).toContain("orderRepository.ordersView().stream()");
     // `join Customer as c on o.customerId` → a bulk-load-by-id Map…
-    expect(svc).toContain("var customerById = customersRepository.findAll().stream()");
-    expect(svc).toContain(".collect(Collectors.toMap(__a -> __a.id().value(), __a -> __a));");
+    expect(svc).toContain("var customerById = customerRepository.findAll().stream()");
+    expect(svc).toContain(
+      ".collect(Collectors.toMap(loaded -> loaded.id().value(), loaded -> loaded));",
+    );
     // …and `select customerName = c.name` reads through the loaded map —
     // LEFT-JOIN shape (wave 1/2, G2667-D3): a null-guarded lookup, wire `null`
     // when the join target is absent (soft-deleted / out-of-tenant / dangling).
@@ -426,10 +428,10 @@ describe("projection comprehension — Hono emission", () => {
     const handler = dotnetFile(files, "Application/Projections/OrdersViewQpHandler.cs");
     expect(handler, "dotnet query-projection handler emitted").toBeDefined();
     // Source rows via the synthesised repo find (mergeViewsAsFinds).
-    expect(handler).toContain("var domain = await _repo.OrdersView(cancellationToken);");
+    expect(handler).toContain("var rows = await _orders.OrdersViewAsync(cancellationToken);");
     // `join Customer as c on o.customerId` → a bulk-load-by-id Dictionary…
     expect(handler).toContain(
-      "var customerById = (await _customerRepo.FindManyByIdsAsync(domain.Select(d => d.CustomerId).ToList(), cancellationToken)).ToDictionary(__a => __a.Id);",
+      "var customerById = (await _customers.FindManyByIdsAsync(rows.Select(d => d.CustomerId).ToList(), cancellationToken)).ToDictionary(item => item.Id);",
     );
     // …and `select customerName = c.name` reads through the loaded dictionary,
     // via the TOTAL lookup (G2667-D3): a join target the joined aggregate's own
@@ -438,11 +440,11 @@ describe("projection comprehension — Hono emission", () => {
     expect(handler).toContain(
       // … and the absent branch is wire `null`, the present one cast to the
       // row's nullable member type (RS-34 — `default!` read `0` for a value type).
-      "(customerById.TryGetValue(d.CustomerId, out var __j0) ? (string?)(__j0.Name) : null)",
+      "(customerById.TryGetValue(d.CustomerId, out var joined) ? (string?)(joined.Name) : null)",
     );
     // The synthesised find lands on the Order repository impl with the inlined `where`.
     const repo = dotnetFile(files, "Repositories/OrderRepository.cs");
-    expect(repo).toContain("public async Task<List<Order>> OrdersView(");
+    expect(repo).toContain("public async Task<List<Order>> OrdersViewAsync(");
     expect(repo).toContain("x.Status == OrderStatus.Confirmed");
     // Route under /projections; no phantom folded <Proj>Row EF DbSet.
     const ctrlCs = dotnetFile(files, "Api/OrdersQueryProjectionsController.cs");

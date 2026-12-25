@@ -19,7 +19,7 @@
 //     meaningless for a high-frequency poll and JobRunr cron is minute-granular.
 //
 // Every tick builds its event struct and publishes it through Spring's
-// `ApplicationEventPublisher` — the SAME in-process channel the `<Ctx>Dispatcher`
+// `ApplicationEventPublisher` — the SAME in-process channel the `<Ctx>EventListener`
 // saga `@EventListener`s subscribe to, so an `on(t)` / `create(t) by …` reactor
 // fires with no new dispatch machinery.  Emitted ONLY when the deployable owns a
 // timerSource of the matching cadence; unused paths are byte-identical.
@@ -155,7 +155,7 @@ export function renderJavaTimerScheduler(
     `import org.springframework.transaction.PlatformTransactionManager;`,
     `import org.springframework.transaction.support.TransactionTemplate;`,
     ``,
-    `import ${configPkg(basePkg)}.CatalogLog;`,
+    `import ${configPkg(basePkg)}.StructuredLog;`,
     projectTypesImport(basePkg),
     projectTypesImport(basePkg),
     ``,
@@ -190,19 +190,19 @@ export function renderJavaTimerScheduler(
     `    // replica.`,
     `    private void tick(String name, String claimSql, AtomicBoolean running, Supplier<Object> build) {`,
     `        if (!running.compareAndSet(false, true)) {`,
-    `            CatalogLog.event(${javaLogEvent("timerSkippedOverlap")}, "timer", name);`,
+    `            StructuredLog.event(${javaLogEvent("timerSkippedOverlap")}, "timer", name);`,
     `            return;`,
     `        }`,
     `        try {`,
     `            List<Map<String, Object>> claimed = jdbc.queryForList(claimSql);`,
     `            if (claimed.isEmpty()) {`,
-    `                CatalogLog.event(${javaLogEvent("timerLockContended")}, "timer", name);`,
+    `                StructuredLog.event(${javaLogEvent("timerLockContended")}, "timer", name);`,
     `                return;`,
     `            }`,
     `            tx.executeWithoutResult(status -> events.publishEvent(build.get()));`,
-    `            CatalogLog.event(${javaLogEvent("timerFired")}, "timer", name);`,
+    `            StructuredLog.event(${javaLogEvent("timerFired")}, "timer", name);`,
     `        } catch (Exception err) {`,
-    `            CatalogLog.event(`,
+    `            StructuredLog.event(`,
     `                ${javaLogEvent("timerEmitFailed")}, "timer", name, "error", String.valueOf(err.getMessage()));`,
     `        } finally {`,
     `            running.set(false);`,
@@ -240,7 +240,7 @@ export function renderJavaTimerJob(
     `import org.springframework.context.ApplicationEventPublisher;`,
     `import org.springframework.stereotype.Component;`,
     ``,
-    `import ${configPkg(basePkg)}.CatalogLog;`,
+    `import ${configPkg(basePkg)}.StructuredLog;`,
     projectTypesImport(basePkg),
     projectTypesImport(basePkg),
     ``,
@@ -263,9 +263,9 @@ export function renderJavaTimerJob(
     `    public void execute() {`,
     `        try {`,
     `            events.publishEvent(${construct});`,
-    `            CatalogLog.event(${javaLogEvent("timerFired")}, "timer", ${JSON.stringify(ts.name)});`,
+    `            StructuredLog.event(${javaLogEvent("timerFired")}, "timer", ${JSON.stringify(ts.name)});`,
     `        } catch (RuntimeException err) {`,
-    `            CatalogLog.event(`,
+    `            StructuredLog.event(`,
     `                ${javaLogEvent("timerEmitFailed")}, "timer", ${JSON.stringify(ts.name)},`,
     `                "error", String.valueOf(err.getMessage()));`,
     `            throw err; // let JobRunr's automatic retry engage`,
