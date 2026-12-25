@@ -76,7 +76,7 @@ export const PLANNED_MACRO_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 /** Built-in types planned after version 1. */
-export const PLANNED_TYPE_NAMES: ReadonlySet<string> = new Set([
+const PLANNED_TYPE_NAMES: ReadonlySet<string> = new Set([
   "map",
   "text",
   "markdown",
