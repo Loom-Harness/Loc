@@ -47,38 +47,6 @@ system AbsentClaim {
     port: 4000
     auth: required
   }
-
-  test e2e "an optional claim reaches currentUser; a principal lacking it is refused" against d {
-    as { id: "ann", role: "customer", customerId: "c-1", regions: ["eu"] }
-    let q = api.quotes.create({ title: "Desk", customer: "c-1", approved: false })
-
-    // The caller holding the claim passes every gate that reads it.
-    api.quotes.approve(q)
-    expect(api.quotes.getById(q).approved).toBe(true)
-    api.quotes.claim(q)
-    expect(api.quotes.getById(q).approved).toBe(false)
-    api.quotes.dispatch(q)
-
-    // Another customer's claim is a different value, not an absent one.
-    as { id: "bob", role: "customer", customerId: "c-2", regions: ["us"] }
-    expect(api.quotes.approve(q)).toThrow(403)
-    api.quotes.claim(q)
-    api.quotes.dispatch(q)
-
-    // A principal that omits the claims LACKS them: every gate that needs
-    // them refuses, and none falls back to a built-in value.
-    as { id: "cat", role: "customer" }
-    expect(api.quotes.approve(q)).toThrow(403)
-    expect(api.quotes.claim(q)).toThrow(403)
-    expect(api.quotes.dispatch(q)).toThrow(403)
-    expect(api.quotes.getById(q).approved).toBe(false)
-
-    // The ungated routes stay open to the principal lacking the claims.
-    api.quotes.update(q, { title: "Chair", customer: "c-1", approved: false })
-    expect(api.quotes.all().total).toBe(1)
-    api.quotes.destroy(q)
-    expect(api.quotes.all().total).toBe(0)
-  }
 }
 language Domain {
   term Quote { plural: Quotes }

@@ -186,7 +186,7 @@ route POST "/workflows/ship" send Ordering.StartShip
 
 A workflow whose `create` takes one declared `command` record (`create(c: FileClaim)`) is started the same way: `route POST "/workflows/claim_handling" send Claims.FileClaim`. The body is the record itself, flat: its fields, with no `c` key around them.
 
-A route at any other path to a record a workflow `create` catches starts that workflow: the route builds the record, runs the create through the record's `dispatch<Record>` (the same entry a workflow `send` of the record runs), and answers the create's declared result at 200 (an expected failure at its error status), else 204.  A `test e2e` call names the route after the workflow (`api.ledger.tab(…)`).  The reference backend renders it; a frozen backend refuses it (`loom.target-frozen-unsupported`).
+A route at any other path to a record a workflow `create` catches starts that workflow: the route builds the record, runs the create through the record's `dispatch<Record>` (the same entry a workflow `send` of the record runs), and answers the create's declared result at 200 (an expected failure at its error status), else 204.  A `test e2e` calls the route by its operation (`LedgerApi.startTab(…)`).  The reference backend renders it; a frozen backend refuses it (`loom.target-frozen-unsupported`).
 
 ```ddd
 command OpenTab { acct: Account id, n: int }
@@ -290,7 +290,7 @@ The handler must return a declared `response` or `payload` record; a mismatch is
 responses: { 200: { description: "OK", headers: z.object({ "Content-Disposition": z.string() }), content: { "text/csv": { schema: z.string() } } } },
 // …
 const result = await dispatchExportOrders(db, events, q);
-return replyWith(c, result as unknown as Record<string, unknown>, 200, { raw: { field: "content", mediaType: "text/csv", bytes: false }, headers: [], attachment: "name" }) as never;
+return answerReplyBody(c, result, 200, { field: "content", mediaType: "text/csv", bytes: false, headers: [], attachment: "name" });
 ```
 ::: end
 
@@ -319,7 +319,7 @@ A Location is allowed when it is a same-origin path (`/landing/abc`, never `//ho
 // <api>/routes.ts
 responses: { 302: { description: "Found", headers: z.object({ "Location": z.string() }) } },
 // …
-return replyWith(c, result as unknown as Record<string, unknown>, 302, { headers: [["url", "location"]], redirect: { origins: ["https://shop.example"] } }) as never;
+return answerReplyRedirect(c, result, 302, { origins: ["https://shop.example"], headers: [["url", "location"]] });
 ```
 ::: end
 

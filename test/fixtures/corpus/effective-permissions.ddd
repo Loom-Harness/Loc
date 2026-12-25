@@ -63,38 +63,38 @@ system Perms {
 
   test e2e "a member's permissions are the role's grants, not the token's" against d {
     as { id: "ada", tenantId: "acme", permissions: [] }
-    api.members.create({ email: "cleo@x.test", role: "clerk" })
-    api.members.create({ email: "max@x.test", role: "manager" })
-    let o = api.orders.create({ title: "Desk" })
+    PermsApi.createMember(email: "cleo@x.test", role: "clerk")
+    PermsApi.createMember(email: "max@x.test", role: "manager")
+    let o = PermsApi.createOrder(title: "Desk")
     as { id: "cleo", tenantId: "acme", email: "cleo@x.test", emailVerified: true, permissions: ["shop.ordersClose"] }
-    expect(api.orders.close(o)).toThrow(403)
+    expect(PermsApi.closeOrder(id: o.id)).toThrow(403)
     as { id: "max", tenantId: "acme", email: "max@x.test", emailVerified: true, permissions: [] }
-    api.orders.close(o)
-    expect(api.orders.getById(o).open).toBe(false)
+    PermsApi.closeOrder(id: o.id)
+    expect(PermsApi.getOrderById(id: o.id).open).toBe(false)
   }
 
   test e2e "the token's permissions do not admit a member to a gate their role does not grant" against d {
     as { id: "ada", tenantId: "acme", permissions: [] }
-    api.members.create({ email: "mia@x.test", role: "manager" })
+    PermsApi.createMember(email: "mia@x.test", role: "manager")
     as { id: "mia", tenantId: "acme", email: "mia@x.test", emailVerified: true, permissions: ["shop.membersAdd"] }
-    expect(api.members.create({ email: "zoe@x.test", role: "clerk" })).toThrow(403)
+    expect(PermsApi.createMember(email: "zoe@x.test", role: "clerk")).toThrow(403)
     as { id: "ada", tenantId: "acme", permissions: [] }
-    api.members.create({ email: "zoe@x.test", role: "clerk" })
+    PermsApi.createMember(email: "zoe@x.test", role: "clerk")
     as { id: "zoe", tenantId: "acme", email: "zoe@x.test", emailVerified: true, permissions: [] }
-    expect(api.sales.myMemberships().first().role).toBe("clerk")
+    expect(PermsApi.myMemberships().first().role).toBe("clerk")
   }
 
   test e2e "the erasure fan-out runs as the system principal" against d {
     as { id: "ada", tenantId: "acme", permissions: [] }
-    let f = api.members.create({ email: "fay@x.test", role: "clerk" })
+    let f = PermsApi.createMember(email: "fay@x.test", role: "clerk")
     as { id: "fay", tenantId: "acme", email: "fay@x.test", emailVerified: true, permissions: [] }
-    let r = api.memberErasures.create({ user: "fay" })
+    let r = PermsApi.createMemberErasure(user: "fay")
     as { id: "ada", tenantId: "acme", permissions: [] }
-    expect(api.members.getById(f).status).toBe("erased")
+    expect(PermsApi.getMemberById(id: f.id).status).toBe(erased)
     // A shared event starts the fan-out workflow, so its instance has no tenant
     // and no reader: its instance reads are closed.
-    expect(api.memberEraseEverywhere.instances()).toThrow(403)
-    expect(api.memberEraseEverywhere.instance(r)).toThrow(403)
+    expect(PermsApi.listMemberEraseEverywhereInstances()).toThrow(403)
+    expect(PermsApi.getMemberEraseEverywhereInstance(id: r.id)).toThrow(403)
   }
 }
 

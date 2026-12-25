@@ -6,7 +6,7 @@
 //   - `pageSize` rows a page, ordered by the row's key, with the whole read's
 //     `total` on every page and an empty page past the end, for each way the
 //     rows are held: a state-stored and an event-stored workflow, a folded
-//     projection, and a query-time one plain, joined, with a parameter and
+//     projection, and a query-time one plain, keyed, joined, with a parameter and
 //     grouped (where `total` counts the GROUPS);
 //   - a filter runs before the cut, so `total` counts the rows it keeps;
 //   - the gate of the workflow or projection refuses a page like the list it
@@ -81,6 +81,23 @@ system PagedLists {
         select code = o.code, sold = count
       }
 
+      // Declared `keyed by` and computed from a query: rows, read with `all()`.
+      projection OrderBoard keyed by order requires currentUser.role == agent {
+        order: Order id
+        code: string
+        from Order as o
+        select order = o.id, code = o.code
+      }
+
+      // A list parameter rides the query string, one key per element.
+      projection Picked(codes: string[]) requires currentUser.role == agent {
+        order: Order id
+        code: string
+        picked: string?
+        from Order as o
+        select order = o.id, code = o.code, picked = codes.first
+      }
+
       policy { read Order requires currentUser.role == agent }
 
       queryHandler ShippedWorth(): int { let t = ShippingTotals.get()  return t.worth + t.parcels }
@@ -115,50 +132,56 @@ system PagedLists {
   }
 
   test e2e "instances and projection rows are answered as pages" against d {
-    let shop = api.shops.create({ name: "North" })
-    let first = api.orders.create({ code: "a", total: 10, shop: shop })
-    api.orders.create({ code: "b", total: 20, shop: shop })
-    api.orders.create({ code: "a", total: 30, shop: shop })
-    api.orders.create({ code: "z", total: 500, shop: shop })
+    let shop = SalesApi.createShop(name: "North")
+    let first = SalesApi.createOrder(code: "a", total: 10, shop: shop.id)
+    SalesApi.createOrder(code: "b", total: 20, shop: shop.id)
+    SalesApi.createOrder(code: "a", total: 30, shop: shop.id)
+    SalesApi.createOrder(code: "z", total: 500, shop: shop.id)
 
-    let ships = api.selling.shipments()
+    let ships = SalesApi.shipments()
     expect(ships.page).toBe(1)
     expect(ships.total).toBe(4)
     expect(ships.totalPages).toBe(1)
     expect(ships.items.length).toBe(4)
     expect(ships.items.first().worth).toBe(10)
-    expect(api.selling.audits().total).toBe(4)
-    expect(api.selling.audits().items.first().seen).toBe(10)
-    expect(api.selling.placed().total).toBe(4)
-    expect(api.selling.placed().items.first().worth).toBe(10)
-    expect(api.selling.cheap().total).toBe(3)
-    expect(api.selling.under(20).total).toBe(1)
-    expect(api.selling.under(20).items.first().code).toBe("a")
-    expect(api.selling.withShop().total).toBe(4)
-    expect(api.selling.withShop().items.first().shopName).toBe("North")
-    expect(api.selling.byCode().total).toBe(3)
+    expect(SalesApi.audits().total).toBe(4)
+    expect(SalesApi.audits().items.first().seen).toBe(10)
+    expect(SalesApi.placed().total).toBe(4)
+    expect(SalesApi.placed().items.first().worth).toBe(10)
+    expect(SalesApi.cheap().total).toBe(3)
+    expect(SalesApi.under(max: 20).total).toBe(1)
+    expect(SalesApi.under(max: 20).items.first().code).toBe("a")
+    expect(SalesApi.withShop().total).toBe(4)
+    expect(SalesApi.withShop().items.first().shopName).toBe("North")
+    expect(SalesApi.byCode().total).toBe(3)
 
     // The reads `has handlers` writes answer the same page.
-    expect(api.selling.listShippingInstances().total).toBe(4)
-    expect(api.selling.listOrdersByCode().total).toBe(3)
-    expect(api.selling.listOrders().total).toBe(4)
-    expect(api.selling.listShops().total).toBe(1)
+    expect(SalesApi.listShippingInstances().total).toBe(4)
+    expect(SalesApi.listOrdersByCode().total).toBe(3)
+    expect(SalesApi.listOrdersUnder(max: 20).total).toBe(1)
+    expect(SalesApi.listShopOrders().total).toBe(4)
+    expect(SalesApi.listOrders().total).toBe(4)
+    expect(SalesApi.listShops().total).toBe(1)
 
-    expect(api.selling.shippedWorth()).toBe(564)
-    expect(api.selling.getShippingTotals().parcels).toBe(4)
+    expect(SalesApi.shippedWorth()).toBe(564)
+    expect(SalesApi.getShippingTotals().parcels).toBe(4)
 
     // One row of each.
-    expect(api.selling.getOrderById({ id: first.id }).code).toBe("a")
-    expect(api.selling.getShopById({ id: shop.id }).name).toBe("North")
-    expect(api.selling.getPlacements({ key: first.id }).worth).toBe(10)
-    expect(api.selling.getShippingInstance({ id: first.id }).worth).toBe(10)
-    expect(api.selling.getAuditInstance({ id: first.id }).seen).toBe(10)
+    expect(SalesApi.getOrderById(id: first.id).code).toBe("a")
+    expect(SalesApi.getShopById(id: shop.id).name).toBe("North")
+    expect(SalesApi.getPlacements(key: first.id).worth).toBe(10)
+    expect(SalesApi.getShippingInstance(id: first.id).worth).toBe(10)
+    expect(SalesApi.getAuditInstance(id: first.id).seen).toBe(10)
 
-    // A test's own list reads answer the rows of every page.
-    expect(api.shipping.instances().length).toBe(4)
-    expect(api.audit.instances().first().seen).toBe(10)
-    expect(api.placements.list().length).toBe(4)
-    expect(api.cheapOrders.list().count()).toBe(3)
+    // The rows of the lists not read above.
+    expect(SalesApi.listShippingInstances().items.length).toBe(4)
+    expect(SalesApi.listAuditInstances().items.first().seen).toBe(10)
+    expect(SalesApi.listPlacements().items.length).toBe(4)
+    expect(SalesApi.listCheapOrders().items.count()).toBe(3)
+    expect(SalesApi.listOrderBoard().total).toBe(4)
+    expect(SalesApi.listOrderBoard().items.first().code).toBe("a")
+    expect(SalesApi.listPicked(codes: ["z"]).items.first().picked).toBe("z")
+    expect(SalesApi.listPicked(codes: ["y", "z"]).items.first().picked).toBe("y")
   }
 }
 

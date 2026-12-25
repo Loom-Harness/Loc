@@ -16,17 +16,5 @@
       "route:DELETE /api/orders/{id}": "destroy",
       "route:GET /api/projections/totals/{key}": "getById"
     }
-  },
-  "typing": {
-    "unknown{no-rule}": {
-      "n": 1,
-      "why": "the `Price` object literal the `test e2e` body passes to a handler as a positional argument: the pass has no rule for it",
-      "issue": "#7806"
-    },
-    "nobody-knows": {
-      "n": 1,
-      "why": "the `Price` object literal the `test e2e` body passes to a handler as a positional argument: the pass has no rule for it",
-      "issue": "#7806"
-    }
   }
 }

@@ -77,7 +77,7 @@ describe("Hono canonical-destroy → DELETE route", () => {
     expect(repo).toContain(
       "async delete(id: Ids.WidgetId, expectedVersion?: number): Promise<void>",
     );
-    expect(repo).toContain("this.db.delete(schema.widgets).where(and(eq(schema.widgets.id, id), ");
+    expect(repo).toContain("tx.delete(schema.widgets).where(and(eq(schema.widgets.id, id), ");
   });
 
   it("does NOT emit a DELETE route or delete() for a plain aggregate (gating)", async () => {

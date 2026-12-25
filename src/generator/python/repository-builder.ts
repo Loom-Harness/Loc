@@ -1,6 +1,7 @@
 import { type ReadOrderTerm, readSortFor } from "../../ir/enrich/read-scope.js";
 import { clientSortTieBreak, singleReadOrder } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
+import { projectionQueryParams } from "../../ir/plan/projection-params.js";
 import { queryMethodName } from "../../ir/plan/query-method.js";
 import {
   hasIgnoring,
@@ -707,7 +708,7 @@ export function queryProjectionViews(
     .map((p) => ({
       name: p.name,
       source: { kind: "aggregate" as const, name: agg.name },
-      params: p.params ?? [],
+      params: [...projectionQueryParams(p, ctx)],
       ...(p.query?.filter ? { filter: p.query.filter } : {}),
       ...(p.query?.bypassAll ? { bypassAll: true } : {}),
       ...(p.query?.bypassCaps ? { bypassCaps: p.query.bypassCaps } : {}),

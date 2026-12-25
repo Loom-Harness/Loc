@@ -5,6 +5,7 @@
 import { destroyVersionCheck } from "../../ir/enrich/version-check.js";
 import { refusesAlways, savePreconditionTokenField } from "../../ir/plan/index.js";
 import type { AggregateIR } from "../../ir/types/loom-ir.js";
+import { inWork } from "./open-repository.js";
 import {
   deleteReadsWriter,
   EXPECTED_PARAM,
@@ -19,7 +20,7 @@ import {
   storedDocumentField,
 } from "./save-precondition-sql.js";
 import { rowGone } from "./saved-version.js";
-import { T } from "./ts-symbols.js";
+import { DB, T } from "./ts-symbols.js";
 
 /** Where the root's scalars live: their own columns, or the `data` document. */
 export type GuardedShape = "columns" | "document";
@@ -118,8 +119,8 @@ export function savePreconditionDeleteMethod(
         ]
       : []),
     ...(observe?.before ?? []),
-    ...wrapInTransaction(observe, [
-      `    const deleted = await ${observe ? "tx" : "this.db"}.delete(${t}).where(and(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
+    ...onHandle(observe, [
+      `    const deleted = await tx.delete(${t}).where(and(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
       `    if (deleted.length === 0) {`,
       ...failureLines(
         agg,
@@ -128,7 +129,7 @@ export function savePreconditionDeleteMethod(
         "      ",
         host,
         (g) =>
-          `(await this.db.select({ id: ${t}.id }).from(${t}).where(and(eq(${t}.id, id), ${drizzlePrecondition(g)})).limit(1)).length > 0`,
+          `(await tx.select({ id: ${t}.id }).from(${t}).where(and(eq(${t}.id, id), ${drizzlePrecondition(g)})).limit(1)).length > 0`,
       ),
       `    }`,
     ]),
@@ -140,21 +141,24 @@ export function savePreconditionDeleteMethod(
 export interface DeleteObserve {
   before: string[];
   inTx: string[];
-  after: string[];
 }
 
-/** `body` (4-space indent) run in a transaction followed by the observer step,
- *  or unchanged when there is none. */
-export function wrapInTransaction(observe: DeleteObserve | undefined, body: string[]): string[] {
-  if (!observe) return body;
+/** `body` (4-space indent, over `tx`) in one store call, or in a transaction followed
+ *  by the observer step when there is one. */
+export function onHandle(observe: DeleteObserve | undefined, body: string[]): string[] {
+  if (observe) {
+    // The observers write through the same `work`, after the row itself is gone.
+    return inWork(DB, "    ", "", indented(body), observe.inTx);
+  }
   return [
-    `    await this.db.transaction(async (tx) => {`,
+    `    await this.work.run(async (handle) => {`,
+    `      const tx = ${T.sqlOf}<${DB}>(handle);`,
     ...body.map((l) => `  ${l}`),
-    ...observe.inTx,
     `    });`,
-    ...observe.after,
   ];
 }
+
+const indented = (body: string[]): string[] => body.map((l) => `    ${l}`);
 
 /** Whether this aggregate's destroy compares the built-in row version: its
  *  `delete` then takes the version the caller loaded and removes only that one. */
@@ -185,8 +189,8 @@ export function rowVersionDeleteMethod(
   return [
     `  async delete(id: ${opts.idType}, expectedVersion?: number): Promise<void> {`,
     ...(observe?.before ?? []),
-    ...wrapInTransaction(observe, [
-      `    const deleted = await ${observe ? "tx" : "this.db"}.delete(${t}).where(and(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
+    ...onHandle(observe, [
+      `    const deleted = await tx.delete(${t}).where(and(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
       `    if (expectedVersion !== undefined && deleted.length === 0) {`,
       `      throw new ${T.ConcurrencyError}("${agg.name}", id as string);`,
       `    }`,

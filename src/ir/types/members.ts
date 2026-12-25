@@ -21,15 +21,6 @@ export interface Defaulted {
   default?: ExprIR;
 }
 
-/** A `mask unless <expr>` read-mask predicate (authorization.md §5) — a
- *  `currentUser`-only bool (+ constants, never the row, like a `requires`
- *  gate).  The field's wire value is REDACTED (null) UNLESS it holds; every
- *  wire consumer that redacts reads it, and the reference OpenAPI document
- *  types the field nullable.  Absent = the field is always visible. */
-export interface Masked {
-  maskUnless?: ExprIR;
-}
-
 /** A declared `: T` return type (exception-less.md) — an `or`-union or a
  *  plain type.  When present the body produces the value via a `return` and
  *  the route translates an `error`-variant result to a ProblemDetails
@@ -57,7 +48,7 @@ export type FieldAccess = "editable" | "immutable" | "managed" | "token" | "inte
 
 /** A field's `default` is consumed when synthesising a create for an
  *  aggregate with no explicit one. */
-export interface FieldIR extends Sourced, Defaulted, Masked {
+export interface FieldIR extends Sourced, Defaulted {
   name: string;
   type: TypeIR;
   optional: boolean;
@@ -233,12 +224,10 @@ export interface InvariantIR extends Messaged {
  *  rule — no two rows may share the `columns` tuple.  The compiler DERIVES
  *  its enforcement (never runs it in the per-instance invariant floor): a DB
  *  unique index (partial under `softDeletable`) named deterministically so a
- *  23505 violation can be mapped back to a field → 409.  `columns` are
- *  aggregate field names, validated to exist. */
+ *  23505 violation can be mapped back to a field → 409.  The fields an index
+ *  covers are `uniqueKeyFields` (`src/ir/plan/unique-key.ts`); the key as
+ *  written is off this type (`types/lowered.ts`). */
 export interface UniqueKeyIR {
-  /** The fields as written; the index columns are `uniqueKeyFields`
-   *  (`src/ir/plan/unique-key.ts`). */
-  columns: string[];
   source: string;
   /** `unique (…) ignoring <capability>` — the capability whose scope the key
    *  does not take (only `tenantOwned` is valid). */
@@ -304,9 +293,6 @@ export interface OperationIR extends Sourced, Returns {
    * itself does NOT get a method body for an extern operation;
    * the user owns the business decision. */
   extern: boolean;
-  /** Set only by the frozen view of a change-audited aggregate
-   *  (`plan/frozen-change-audit.ts`). */
-  audited: boolean;
   /** The `when Expr` canCommand state gate (criterion.md, use site 2):
    * a pure predicate over the aggregate's own state, evaluated against
    * the loaded instance before the body runs.  False → 409 Disallowed
@@ -359,8 +345,7 @@ export interface EntityPartIR {
  * wire shape.  See `src/ir/enrich/enrichments.ts`. */
 export type WireFieldSource = "id" | "property" | "containment" | "derived";
 
-/** A `property` wire field carries its originating `FieldIR.maskUnless`. */
-export interface WireField extends Masked {
+export interface WireField {
   /** JSON key on the wire.  Stays as the user wrote it in the
    * `.ddd` source — backends that prefer PascalCase / camelCase
    * decide their own casing rule. */

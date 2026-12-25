@@ -24,6 +24,7 @@ import type {
 import { isMaterializedProjection } from "../types/projection.js";
 import { consumedEventNames } from "../util/channel-consumption.js";
 import { realtimeEventTypes } from "../util/channels.js";
+import { fieldMask } from "../util/mask-of.js";
 import { findValueObjectInScope } from "../util/reachable-types.js";
 import { emitsInstanceRoutes } from "../util/workflow-instances.js";
 import { ephemeralOnlyEvents } from "./channel-plan.js";
@@ -180,6 +181,7 @@ function taggedOnTheRecord(fields: readonly FieldIR[], source: readonly FieldIR[
   return fields.flatMap((f) => {
     const from = source.find((s) => s.name === f.name);
     if (!f.sensitivity?.length || from?.sensitivity?.length) return [];
-    return [from?.maskUnless ? { ...f, maskUnless: from.maskUnless } : f];
+    const mask = from && fieldMask(from);
+    return [mask ? { ...f, maskUnless: mask } : f];
   });
 }

@@ -29,6 +29,7 @@ import type {
 } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
 import { type Body, type BodyKind, eachContextBody } from "../util/bodies.js";
+import { fieldMask } from "../util/mask-of.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { isNeverRead } from "../util/wire-access.js";
@@ -162,8 +163,9 @@ const EXCEPT = Object.fromEntries(
 
 /** Whether every term of `pred` is among the masks `field` declares. */
 function carries(field: FieldIR | undefined, pred: ExprIR): boolean {
-  if (!field?.maskUnless) return false;
-  const own = new Set(conjunctsOf(field.maskUnless).map(exprKey));
+  const mask = field && fieldMask(field);
+  if (!mask) return false;
+  const own = new Set(conjunctsOf(mask).map(exprKey));
   return conjunctsOf(pred).every((t) => own.has(exprKey(t)));
 }
 
@@ -263,7 +265,7 @@ export interface UnservedInput {
 /** What hides an input of a lineage, by the reason a refusal names. */
 const HIDDEN: Record<UnservedInput["hidden"], (f: FieldIR) => ExprIR | undefined> = {
   never: (f) => (isNeverRead(f) ? NOBODY : undefined),
-  masked: (f) => f.maskUnless,
+  masked: fieldMask,
 };
 
 /** Every served `provenanced` field a body of `ctx` writes from a value its
@@ -400,7 +402,7 @@ export function maskedStateLoggedInClear(ctx: BoundedContextIR): {
           const fromEvent =
             n.kind === "member" && n.receiver.kind === "ref" && n.receiver.name === ap.param;
           const clear = fromEvent && event?.fields.find((f) => f.name === n.member);
-          if (!clear || clear.access === "secret" || (!secret && clear.maskUnless)) return;
+          if (!clear || clear.access === "secret" || (!secret && fieldMask(clear))) return;
           reads.push(clear.name);
         });
         if (reads.length === 0) return;
@@ -419,7 +421,7 @@ export function maskedStateLoggedInClear(ctx: BoundedContextIR): {
           const name = s.target.segments[0];
           const state = agg.fields.find((f) => f.name === name);
           const secret = state?.access === "secret";
-          if (state && (secret || state.maskUnless)) visit(state.name, secret, s.value);
+          if (state && (secret || fieldMask(state))) visit(state.name, secret, s.value);
         });
       }
     }
@@ -458,7 +460,7 @@ export function brokerMasks(sys: SystemIR): BrokerMask[] {
     for (const b of brokerChannelBindings(d, sys)) {
       const ctx = contexts.get(b.contextName);
       for (const event of ctx?.events.filter((e) => b.events.includes(e.name)) ?? []) {
-        for (const field of event.fields.filter((f) => f.maskUnless || f.access === "secret")) {
+        for (const field of event.fields.filter((f) => fieldMask(f) || f.access === "secret")) {
           const key = `${b.contextName}/${b.channelName}/${event.name}/${field.name}`;
           if (out.has(key)) continue;
           out.set(key, {

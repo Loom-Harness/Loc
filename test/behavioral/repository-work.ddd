@@ -1,0 +1,74 @@
+// How a MikroORM repository works through its `work`: one tenant's aggregate per way a
+// row is stored, and a shared one kept as a stream of events (MikroORM scopes no stream
+// by tenant).  Checked by `repository-work.mjs`.
+system RepositoryWork {
+  roles { hr staff }
+  user { id: string  tenantId: string  role: string }
+  subdomain Core {
+    tenancy using Org
+    context Desk has handlers, getHandler(of: MineTitled), getHandler(of: Tagged) {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      event PlainAnnounced is tenantOwned { of: Plain id }
+      aggregate Plain is tenantOwned, attributed, optimisticallyConcurrent has crud {
+        title: string
+        contains lines: Line[]
+        operation announce() { emit PlainAnnounced { of: id } }
+        operation addLine(label: string) { lines += Line { label: label } }
+        entity Line { label: string }
+      }
+      event EmbeddedAnnounced is tenantOwned { of: Embedded id }
+      aggregate Embedded is tenantOwned, attributed, optimisticallyConcurrent has crud {
+        title: string
+        contains marks: Mark[]
+        operation announce() { emit EmbeddedAnnounced { of: id } }
+        entity Mark { label: string }
+      }
+      event DocumentAnnounced is tenantOwned { of: Document id }
+      aggregate Tag is tenantOwned, optimisticallyConcurrent has crud { title: string }
+      criterion Tagged(t: string) of Plain = this.title == t && exists Tag as g where g.title == t
+      aggregate Document is tenantOwned, attributed, optimisticallyConcurrent has crud {
+        title: string
+        operation announce() { emit DocumentAnnounced { of: id } }
+      }
+      event Opened { ledger: Ledger id, title: string }
+      event Noted { ledger: Ledger id, note: string }
+      aggregate Ledger persistedAs: eventLog {
+        title: string
+        notes: string[]
+        create open(title: string) { emit Opened { ledger: id, title: title } }
+        operation announce() { emit Noted { ledger: id, note: "n" } }
+        apply(e: Opened) { title := e.title }
+        apply(e: Noted) { notes += e.note }
+      }
+      criterion MineTitled(t: string) of Plain = this.title == t && this.createdBy == currentUser.id
+      policy {
+        write Org requires currentUser.role == hr
+        read Ledger requires currentUser.isSystem
+      }
+    }
+  }
+  api DeskApi has routes(of: Core), getRoute(of: MineTitled), getRoute(of: Tagged)
+  storage pg { type: postgres }
+  resource state { for: Desk, kind: state, use: pg, shape: { Document: document, Embedded: embedded } }
+  resource log { for: Desk, kind: eventLog, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Desk]
+    dataSources: [state, log]
+    serves: DeskApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Plain { plural: Plains }
+  term Embedded { plural: Embeddeds }
+  term Document { plural: Documents }
+  term Ledger { plural: Ledgers }
+  term Tag { plural: Tags }
+  term Line { plural: Lines }
+  term Mark { plural: Marks }
+}

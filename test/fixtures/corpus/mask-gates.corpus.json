@@ -8,11 +8,6 @@
       "why": "the bare `null` in `Emp.find(…) != null`: the pass types it never?, the IR's untyped null literal carries the string placeholder"
     }
   },
-  "apiCaller": {
-    "unattributed": [
-      "api.adjust.run (no such aggregate)"
-    ]
-  },
   "authzGate": {
     "//": "A read mask redacts inside a 200; the fixture's own `test e2e` reads the row as both roles.",
     "find GET /api/emps": "maskIsNotAStatus",

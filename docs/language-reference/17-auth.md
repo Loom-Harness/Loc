@@ -803,9 +803,9 @@ subdomain People {
 
 test e2e "an invite binds on the first verified request" against api {
   as { id: "admin", tenantId: "acme" }
-  let h = api.members.create({ email: "Hana@X.test", role: "clerk" })
+  let h = PeopleApi.createMember(email: "Hana@X.test", role: "clerk")
   as { id: "hana", tenantId: "acme", email: "hana@x.test", emailVerified: true }
-  expect(api.people.myMemberships().first().role).toBe("clerk")
+  expect(PeopleApi.myMemberships().first().role).toBe("clerk")
 }
 ```
 
@@ -980,7 +980,7 @@ if (!(Objects.equals(currentUser.role(), "clerk"))) throw new ForbiddenException
 | The gate is not `bool` | `loom.requires-not-bool` |
 | A rule starts with a word other than `allow` / `deny` / `read` | `loom.policy-unknown-rule` |
 
-`read` is not a keyword: it heads a rule only inside `policy { }` and stays an ordinary identifier elsewhere (a permission, an operation, `let read = api.orders.getById(o)`). There is no `find … requires` clause (see [`../auth.md`](../auth.md#read-gates-live-in-the-policy-block)).
+`read` is not a keyword: it heads a rule only inside `policy { }` and stays an ordinary identifier elsewhere (a permission, an operation, `let read = SalesApi.getOrderById(id: o.id)`). There is no `find … requires` clause (see [`../auth.md`](../auth.md#read-gates-live-in-the-policy-block)).
 
 ## `mask unless` — field read redaction
 
@@ -1250,7 +1250,7 @@ await runInOrg(cmd.tenant, { site: "Billing:1877" }, async (currentUser) => {
 });
 ```
 
-Every entry writes one structured `tenant-override` log line (provider, value, site, `causedBy`, and whether the frame had a tenant before). A block that replaces a tenant the frame already has also warns (`loom.with-tenant-override`), unless its body is only emits that cross tenants (each passes the partner check instead); a block in a tenant-less body (a timer tick or a reaction to a shared event) enters a tenant from a frame that has none, so it is audited and not warned. `as tenant o { … }` is refused (`loom.removed-as-tenant`).
+Every entry writes one structured `tenant-override` log line (provider, value, site, `causedBy`, and whether the frame had a tenant before). In a context that uses the audit store it also leaves an `AuditEntry` of kind `override` in the tenant entered, kept when the block fails ([entries into another tenant](../audit.md#entries-into-another-tenant)). A block that replaces a tenant the frame already has also warns (`loom.with-tenant-override`), unless its body is only emits that cross tenants (each passes the partner check instead); a block in a tenant-less body (a timer tick or a reaction to a shared event) enters a tenant from a frame that has none, so it is audited and not warned. `as tenant o { … }` is refused (`loom.removed-as-tenant`).
 
 | Situation | Diagnostic |
 | --- | --- |

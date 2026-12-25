@@ -8,6 +8,7 @@
 
 import { PRINCIPAL_IS_SYSTEM, PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import type { AggregateIR, EventIR, ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
+import { loweredEvent } from "../types/lowered.js";
 
 /** The prelude capability that marks an aggregate as tenant-scoped
  *  (`is tenantOwned` — see `src/macros/prelude.ts`). */
@@ -489,10 +490,9 @@ export type EventOrg = "org" | "none";
  *  carrying `tenantOwned` (written `event X is tenantOwned`, or applied by its
  *  context's `has multitenancy`) carries the tenant of the row it is raised on,
  *  else the raiser's; every other event is shared. */
-export function eventOrg(
-  sys: Pick<SystemIR, "tenancy"> | undefined,
-  event: Pick<EventIR, "capabilities">,
-): EventOrg {
+export function eventOrg(sys: Pick<SystemIR, "tenancy"> | undefined, event: EventIR): EventOrg {
   if (!sys?.tenancy) return "none";
-  return (event.capabilities ?? []).includes(TENANT_OWNED_CAPABILITY) ? "org" : "none";
+  return (loweredEvent(event).capabilities ?? []).includes(TENANT_OWNED_CAPABILITY)
+    ? "org"
+    : "none";
 }

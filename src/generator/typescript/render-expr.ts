@@ -45,7 +45,7 @@ import { tsBackingSlot, tsBinding, tsRepoHandle } from "../_symbols/plan.js";
 import { type LiveTypeTarget, renderTypeWith } from "../_type/target.js";
 import { renderChangesCall } from "./emit/snapshot.js";
 import { obsModule, repositoryModule } from "./layout.js";
-import { openRepository } from "./open-repository.js";
+import { openOnWork, openRepository } from "./open-repository.js";
 import { T, TT } from "./ts-symbols.js";
 
 // ---------------------------------------------------------------------------
@@ -80,6 +80,8 @@ export interface TsRenderContext {
    *  that already holds one — a read through the outer pool would wait on the
    *  transaction's own connection. */
   existsHandle?: string;
+  /** The `work` it reads on instead, in code that is handed one. */
+  existsWork?: string;
   /** Read-repo handle expressions to PREPEND to a `domain-service` call's
    *  arguments (domain-services.md rev. 4 — the `reading` tier).  A
    *  `reading` service operation takes one read-repo parameter per repository
@@ -135,6 +137,9 @@ export interface TsRenderContext {
    *  module whose imports are derived spells it as a symbol (`domainTypeRef`);
    *  unset, the bare name the file imports by hand. */
   typeName?: (type: string) => string;
+  /** Text a resource client's helper renders as, `resource` absent for a typed
+   *  call of another deployable's api (one client module holds them all). */
+  clientHelper?: (helper: string, resource: string | undefined) => string;
 }
 
 const typeName = (ctx: TsRenderContext, type: string): string => ctx.typeName?.(type) ?? type;
@@ -262,11 +267,18 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   // domain-expression position consumes one today; emit a TS array literal
   // so unexpected uses still compile.
   list: (elements) => `[${elements.join(", ")}]`,
-  // An in-app `exists`: the gate's handler holds `db` + `events` (the router's
-  // transactional signature), so the quantified aggregate's repository is
-  // constructed in place, as a workflow does.
-  existsRead: (e, args, ctx) =>
-    `((await ${openRepository(importRef(tsNamed(`${repositoryModule(e.aggregate)}`, `${e.aggregate}Repository`)), ctx.existsHandle ?? "db", "events")}.${e.read.find}(${args.join(", ")})) !== null)`,
+  // An in-app `exists` opens the quantified aggregate's repository in place: on the
+  // `work` of a gated function, or on the `db` + `events` a handler holds.
+  existsRead: (e, args, ctx) => {
+    const repository = importRef(
+      tsNamed(repositoryModule(e.aggregate), `${e.aggregate}Repository`),
+    );
+    const opened =
+      ctx.existsWork === undefined
+        ? openRepository(repository, ctx.existsHandle ?? "db", "events")
+        : openOnWork(repository, ctx.existsWork);
+    return `((await ${opened}.${e.read.find}(${args.join(", ")})) !== null)`;
+  },
 };
 
 export function renderTsExpr(e: ExprIR, ctx: TsRenderContext = DEFAULT): string {
@@ -597,7 +609,8 @@ function renderCall(
       // the response parsed at the boundary.  Awaited inline so it composes in
       // any expression position, exactly like `resource-op`.
       const op = e.remoteApiOp!;
-      return `(await ${op.resourceName}$${op.operationId}(${argList}))`;
+      const helper = `${op.resourceName}$${op.operationId}`;
+      return `(await ${ctx.clientHelper?.(helper, undefined) ?? helper}(${argList}))`;
     }
     case "resource-op": {
       // A verb call on an ambient resource handle.  The
@@ -605,7 +618,8 @@ function renderCall(
       // helper that owns the SDK mapping; the call site is uniform and
       // awaited inline so it composes in any expression position.
       const op = e.resourceOp!;
-      return `(await ${op.resourceName}$${op.verb}(${argList}))`;
+      const helper = `${op.resourceName}$${op.verb}`;
+      return `(await ${ctx.clientHelper?.(helper, op.resourceName) ?? helper}(${argList}))`;
     }
     case "domain-service": {
       // `Pricing.quote(cart, customer)` — generated TS service namespace.  A

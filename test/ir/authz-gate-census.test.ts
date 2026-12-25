@@ -95,6 +95,7 @@ import {
   type BoundedContextIR,
   type ExprIR,
   exprUsesCurrentUser,
+  isQueryTimeProjection,
   type LoomModel,
   type ProjectionIR,
   type RepositoryIR,
@@ -103,6 +104,7 @@ import {
 } from "../../src/ir/types/loom-ir.js";
 import { aggregateSegment } from "../../src/ir/util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-lifecycle.js";
+import { fieldMask } from "../../src/ir/util/mask-of.js";
 import { lifecycleGates, operationGates } from "../../src/ir/util/op-gates.js";
 import { isAlwaysDenyGate } from "../../src/ir/util/read-gates.js";
 import { platformFor } from "../../src/platform/registry.js";
@@ -257,7 +259,7 @@ function aggregateSeamGates(agg: AggregateIR | undefined, routeClass: string): G
   // A read mask redacts a field of the RETURNED projection, so it is a gate on
   // read surfaces only.  `create` answers `{ id }` and `destroy` answers 204,
   // so neither carries the masked shape.
-  if (isRead && (agg.fields ?? []).some((f) => f.maskUnless)) out.push("mask");
+  if (isRead && (agg.fields ?? []).some(fieldMask)) out.push("mask");
   return out;
 }
 
@@ -282,7 +284,10 @@ function servedContexts(sys: SystemIR): Set<string> {
 function projectionRoutes(proj: ProjectionIR): { method: string; path: string }[] {
   const base = `${API_BASE_PATH}/projections/${snake(proj.name)}`;
   const out = [{ method: "GET", path: base }];
-  if (proj.correlationField) out.push({ method: "GET", path: `${base}/{id}` });
+  // A query-time projection keyed by a field is read as rows only; a folded
+  // one also has the read by key.
+  if (proj.correlationField && !isQueryTimeProjection(proj))
+    out.push({ method: "GET", path: `${base}/{id}` });
   return out;
 }
 

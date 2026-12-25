@@ -2,8 +2,8 @@
 // caller") and the stamps of a save with no user behind it.
 //
 // An audit row's `actor` is one fixed shape on every path:
-// `{ id, role, permissions, homeOrg, operatingTenant, isSystem, causedBy }`.  It
-// carries the declared `role` and `permissions`, the token's tenant (`homeOrg`)
+// `{ id, role, permissions, homeTenant, operatingTenant, isSystem, causedBy }`.  It
+// carries the declared `role` and `permissions`, the token's tenant (`homeTenant`)
 // and the tenant the request operated in (`operatingTenant`) — and no other claim:
 // `email` and `nickname` are custom claims, so neither reaches the record.
 //
@@ -81,10 +81,10 @@ system PrincipalCopy {
 
   test e2e "the audit actor is the fixed copy of the caller" against d {
     as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
-    let n = api.notes.create({ body: "hello" })
-    api.notes.edit(n, { body: "hello again" })
+    let n = NotesApi.createNote(body: "hello")
+    NotesApi.editNote(id: n.id, body: "hello again")
 
-    let trail = api.notes.history(n)
+    let trail = NotesApi.getNoteHistory(id: n.id)
     expect(trail.total).toBe(2)
     // The actor of each entry is the wire golden's record: the seven copy
     // fields, `email` and `nickname` absent.
@@ -93,21 +93,21 @@ system PrincipalCopy {
 
   test e2e "a save with no user behind it is stamped by the user who caused it" against d {
     as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
-    let n = api.notes.create({ body: "hello" })
-    api.notes.file(n)
-    let receipts = api.receipts.all()
+    let n = NotesApi.createNote(body: "hello")
+    NotesApi.fileNote(id: n.id)
+    let receipts = NotesApi.listReceipts()
     expect(receipts.total).toBe(1)
     expect(receipts.items.first().note).toBe("hello")
     expect(receipts.items.first().createdBy).toBe("alice")
     expect(receipts.items.first().updatedBy).toBe("alice")
     // The workflow the event started keeps one instance, keyed on the note.
-    expect(api.acknowledge.instances().count()).toBe(1)
-    api.acknowledge.instance(n)
+    expect(NotesApi.listAcknowledgeInstances().items.count()).toBe(1)
+    NotesApi.getAcknowledgeInstance(id: n.id)
   }
 
   test e2e "a save with no user at all is stamped by the system id" against d {
     as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
-    let topics = api.topics.all()
+    let topics = NotesApi.listTopics()
     expect(topics.total).toBe(1)
     expect(topics.items.first().createdBy).toBe("00000000-0000-0000-0000-000000000000")
     expect(topics.items.first().updatedBy).toBe("00000000-0000-0000-0000-000000000000")
@@ -115,11 +115,11 @@ system PrincipalCopy {
 
   test e2e "the history shows a changed sensitive field as recorded" against d {
     as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
-    let n = api.notes.create({ body: "hello" })
-    api.notes.dial(n, { phone: "555-0100" })
-    expect(api.notes.getById(n).phone).toBe("555-0100")
+    let n = NotesApi.createNote(body: "hello")
+    NotesApi.dialNote(id: n.id, phone: "555-0100")
+    expect(NotesApi.getNoteById(id: n.id).phone).toBe("555-0100")
 
-    let trail = api.notes.history(n)
+    let trail = NotesApi.getNoteHistory(id: n.id)
     expect(trail.total).toBe(2)
     let dial = trail.items.where(e => e.action == "dial").first()
     expect(dial.changes.count).toBe(1)

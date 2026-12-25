@@ -53,6 +53,10 @@ export {
   AUDIT_FIELD_CHANGE_TYPE,
   AUDIT_HISTORY_FIND,
 } from "../../util/audit-names.js";
+
+import { loweredWireField } from "../types/lowered.js";
+import { type MaskedWireField, maskedWireFields, wireMaskable } from "./mask-of.js";
+
 /** The fixed history wire shapes, which read no mask: re-exported from the
  *  leaf a frontend imports (`audit-wire.ts`). */
 export { auditEntryWireShape, auditFieldChangeWireShape } from "./audit-wire.js";
@@ -88,7 +92,9 @@ export function snapshotFields(payloads: readonly PayloadIR[], agg: AggregateIR)
  *  `snapshot(row)` a body takes has no such gate and keeps the masks. */
 export function historyDiffFields(payloads: readonly PayloadIR[], agg: AggregateIR): WireField[] {
   const rows = snapshotFields(payloads, agg);
-  return isChangeAudited(agg) ? rows.map(({ maskUnless: _shownAsRecorded, ...wf }) => wf) : rows;
+  return isChangeAudited(agg)
+    ? rows.map(loweredWireField).map(({ maskUnless: _shownAsRecorded, ...wf }) => wf)
+    : rows;
 }
 
 function containedPartName(t: TypeIR): string | undefined {
@@ -100,8 +106,11 @@ function containedPartName(t: TypeIR): string | undefined {
  *  entry is DROPPED (not redacted) when the caller fails the predicate.  Same
  *  predicate the aggregate's own read surface applies, so history can never
  *  disclose a field the entity read would have hidden. */
-export function maskedHistoryFields(payloads: readonly PayloadIR[], agg: AggregateIR): WireField[] {
-  return historyDiffFields(payloads, agg).filter((f) => f.maskUnless !== undefined);
+export function maskedHistoryFields(
+  payloads: readonly PayloadIR[],
+  agg: AggregateIR,
+): MaskedWireField[] {
+  return maskedWireFields(historyDiffFields(payloads, agg));
 }
 
 /** The diff fields with no mask — always visible to any caller who cleared the
@@ -110,7 +119,7 @@ export function unmaskedHistoryFields(
   payloads: readonly PayloadIR[],
   agg: AggregateIR,
 ): WireField[] {
-  return historyDiffFields(payloads, agg).filter((f) => f.maskUnless === undefined);
+  return historyDiffFields(payloads, agg).filter((f) => !wireMaskable(f));
 }
 
 /** True when this aggregate serves a history read: it has at least one audited

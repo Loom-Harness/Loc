@@ -1,3 +1,4 @@
+import { loweredUniqueKey } from "../../types/lowered.js";
 import { forEachModelExpr } from "../../util/model-exprs.js";
 
 // -------------------------------------------------------------------------
@@ -232,8 +233,8 @@ export function validateUniqueColumns(loom: EnrichedLoomModel, diags: LoomDiagno
       // the declaring base reports those, so one declaration reports once.
       const inherited = ancestorUniqueKeySet(agg, ctx.aggregates);
       for (const uk of agg.uniqueKeys) {
-        if (inherited.has(uk.columns.join(","))) continue;
-        for (const col of uk.columns) {
+        if (inherited.has(loweredUniqueKey(uk).columns.join(","))) continue;
+        for (const col of loweredUniqueKey(uk).columns) {
           const field = byName.get(col);
           if (!field) continue; // unknown-field already reported at AST level
           const base = field.type.kind === "optional" ? field.type.inner : field.type;
@@ -275,7 +276,7 @@ export function validateUniqueTpcBase(loom: EnrichedLoomModel, diags: LoomDiagno
           origin: agg.origin,
           message: diagMessage("loom.unique-tpc-not-hierarchy-wide", {
             name: agg.name,
-            columns: uk.columns.join(", "),
+            columns: loweredUniqueKey(uk).columns.join(", "),
             concretes: concretes.map((c) => tableNameFor(c.name)).join(", "),
           }),
         });

@@ -101,17 +101,17 @@ system Shapes {
   // RS-7 (Money VO subfields survive the document jsonb blob) + RS-8
   // (contained CartItem persists through the blob) + RS-2 (enum "Open").
   test e2e "create a document Cart, add an item, read the jsonb blob back" against api {
-    let cust = api.customers.create({ name: "Buyer" })
-    let cart = api.carts.create({ customerId: cust.id, status: "Open" })
-    api.carts.addItem(cart, { sku: "WIDGET-1", qty: 2, price: { amount: money("9.99"), currency: "USD" } })
-    let read = api.carts.getById(cart)
-    expect(read.status).toBe("Open")
+    let cust = ShoppingApi.createCustomer(name: "Buyer")
+    let cart = ShoppingApi.createCart(customerId: cust.id, status: Open)
+    ShoppingApi.addItemCart(id: cart.id, sku: "WIDGET-1", qty: 2, price: { amount: money("9.99"), currency: USD })
+    let read = ShoppingApi.getCartById(id: cart.id)
+    expect(read.status).toBe(Open)
     expect(read.items.length).toBe(1)
 
     // The by-id read of the RELATIONAL aggregate in the same system — the one
     // shape here that is neither document nor embedded, and the reference point
     // the other two are contrasted against.  It had no caller.
-    let readCust = api.customers.getById(cust)
+    let readCust = ShoppingApi.getCustomerById(id: cust.id)
     expect(readCust.name).toBe("Buyer")
 
     // The two LIST routes, and the contrast is the point: `Customer` is
@@ -121,20 +121,20 @@ system Shapes {
     // derive from the same enrichment rule, and this is the only place the two
     // arms of it are driven side by side.  For the cart the read is also the
     // bulk rehydration of the blob, a different loader from `getById`.
-    let customers = api.customers.all()
+    let customers = ShoppingApi.listCustomers()
     expect(customers.items.length).toBe(1)
     expect(customers.total).toBe(1)
-    let carts = api.carts.all()
+    let carts = ShoppingApi.listCarts()
     expect(carts.length).toBe(1)
   }
 
   // RS-8 (embedded-shape contained WishItem folds into the jsonb column and
   // reads back) — the root columns stay queryable, the parts round-trip.
   test e2e "create an embedded Wishlist, add an item, read it back" against api {
-    let cust = api.customers.create({ name: "Wisher" })
-    let wl = api.wishlists.create({ customerId: cust.id, label: "Birthday" })
-    api.wishlists.addItem(wl, { sku: "GADGET-9" })
-    let read = api.wishlists.getById(wl)
+    let cust = ShoppingApi.createCustomer(name: "Wisher")
+    let wl = ShoppingApi.createWishlist(customerId: cust.id, label: "Birthday")
+    ShoppingApi.addItemWishlist(id: wl.id, sku: "GADGET-9")
+    let read = ShoppingApi.getWishlistById(id: wl.id)
     expect(read.label).toBe("Birthday")
     expect(read.items.length).toBe(1)
 
@@ -142,7 +142,7 @@ system Shapes {
     // still lists as a bare ARRAY (backends diverge on paging an embedded
     // root, so the derivation keeps it uniform).  The bulk read has to fold
     // each row's jsonb `items` column — the path `getById` does not take.
-    let wishlists = api.wishlists.all()
+    let wishlists = ShoppingApi.listWishlists()
     expect(wishlists.length).toBe(1)
   }
 }
