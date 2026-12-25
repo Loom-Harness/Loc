@@ -113,7 +113,7 @@ system TphCrossings {
     // carrying its courier — so only the filter can hide it.  A read that
     // dropped the predicate still answers 1 here; one that AND-ed it into the
     // page query but not the COUNT answers a total no caller can page to.
-    DepotApi.softDeleteParcel(id: p.id)
+    DepotApi.softDelete(id: p.id)
     expect(DepotApi.getParcelById(id: p.id)).toThrow(404)
     let after = DepotApi.listParcelsByCourier(c: "UPS")
     expect(after.items.length).toBe(0)
