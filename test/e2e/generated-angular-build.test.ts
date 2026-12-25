@@ -680,11 +680,7 @@ const OPTIONAL: Case = {
 /** A value object nested inside a value object, and inside an array row: each
  *  renders as a nested `FormGroup`, so the typed `getRawValue()` keeps the
  *  nested wire shape the request DTO declares.  `mustEmit` pins the nested
- *  group declaration.
- *
- *  `Address.zone` is `internal`: a value object is served whole, so its
- *  `AddressResponse` interface carries the field the detail page renders —
- *  without it `ng build` fails the template's `.zone` read (TS2339). */
+ *  group declaration, and the `AddressResponse` field the detail page reads. */
 const NESTED_VO: Case = {
   name: "nested-vo",
   angularDir: "web",
@@ -699,7 +695,7 @@ const NESTED_VO: Case = {
       subdomain Core {
         context Places has handlers {
           valueObject Geo { lat: decimal  lng: decimal }
-          valueObject Address { street: string  geo: Geo  zone: string internal }
+          valueObject Address { street: string  geo: Geo  zone: string }
           valueObject Stop { label: string  spot: Geo }
           aggregate Venue is optimisticallyConcurrent, has crud {
             name: string
@@ -744,7 +740,7 @@ const NESTED_ARRAY: Case = {
   mustEmit: [
     "tags: new FormControl<string[]>([], { nonNullable: true })",
     "rowsRouteStops(parent: AbstractControl | null)",
-    "@for (__row1 of rowsRoutesStops(__row)",
+    "@for (row2 of rowsRoutesStops(row)",
   ],
   source: `
     system AArrays {

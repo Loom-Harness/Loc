@@ -63,24 +63,16 @@
   "behavioural": {
     "xfail": {
       "dotnet": {
-        "//": "A frozen backend keeps the context-local reach: a foreign id is stored unchecked, so the first refused save answers 201.",
         "issue": "#6860",
-        "expect": "fail",
-        "tests": {
-          "a foreign id is saved only when the caller may read the row it names": "expected the call to reject, but it resolved",
-          "a save checks only the references it changes": "annotate → 422 .*references a record that does not exist"
-        },
-        "reason": "frozen target: the foreign-id check, and leaving an unchanged reference unprobed, are rendered on node only"
+        "expect": "error",
+        "match": "loom.dotnet-name-collision",
+        "reason": "frozen target: operation `slip` beside the type `Slip` is refused on .NET, so the leg never reaches the foreign-id check, which is rendered on node only"
       },
       "dapper": {
-        "//": "A frozen backend keeps the context-local reach: a foreign id is stored unchecked, so the first refused save answers 201.",
         "issue": "#6860",
-        "expect": "fail",
-        "tests": {
-          "a foreign id is saved only when the caller may read the row it names": "expected the call to reject, but it resolved",
-          "a save checks only the references it changes": "annotate → 422 .*references a record that does not exist"
-        },
-        "reason": "frozen target: the foreign-id check, and leaving an unchanged reference unprobed, are rendered on node only"
+        "expect": "error",
+        "match": "loom.dotnet-name-collision",
+        "reason": "frozen target: operation `slip` beside the type `Slip` is refused on .NET, so the leg never reaches the foreign-id check, which is rendered on node only"
       },
       "java": {
         "//": "A frozen backend keeps the context-local reach: a foreign id is stored unchecked, so the first refused save answers 201.",

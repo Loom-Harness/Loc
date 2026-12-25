@@ -94,7 +94,7 @@ const ROWS = [
   },
   {
     platform: "python",
-    file: "app/http/query_projections_routes.py",
+    file: "app/http/query_projection_routes.py",
     anchor: "class ByStatusRow(BaseModel):",
     columns: ["st: St", "n: Int32", "tot: str"],
   },

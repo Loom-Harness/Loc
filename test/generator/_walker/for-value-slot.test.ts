@@ -66,7 +66,7 @@ async function emitted(platform: "feliz" | "flutter", body: string): Promise<str
 describe("feliz: `For` splices only into a list slot", () => {
   it("a `QueryView` `data:` lambda body takes ONE element, not a `yield!`", async () => {
     const fs = await emitted("feliz", `QueryView { of: Sales.Order.all, data: rows => ${ITEM} }`);
-    expect(fs).toContain("React.fragment (allOrders |> List.map (fun o ->");
+    expect(fs).toContain("React.fragment (orders |> List.map (fun o ->");
     // The only `For` in this page is the one in the lambda, so a `yield!`
     // anywhere in the emitted app is the FS0747 shape coming back.
     expect(fs).not.toContain("yield!");
@@ -77,7 +77,7 @@ describe("feliz: `For` splices only into a list slot", () => {
       "feliz",
       `QueryView { of: Sales.Order.all, data: rows => flag ? ${ITEM} : Text { "off" } }`,
     );
-    expect(fs).toContain("React.fragment (allOrders |> List.map (fun o ->");
+    expect(fs).toContain("React.fragment (orders |> List.map (fun o ->");
     expect(fs).not.toContain("yield!");
   });
 
@@ -89,7 +89,7 @@ describe("feliz: `For` splices only into a list slot", () => {
          else => Text { "off" }
        } }`,
     );
-    expect(fs).toContain("React.fragment (allOrders |> List.map (fun o ->");
+    expect(fs).toContain("React.fragment (orders |> List.map (fun o ->");
     expect(fs).not.toContain("yield!");
   });
 });

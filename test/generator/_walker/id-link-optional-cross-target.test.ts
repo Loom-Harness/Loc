@@ -98,19 +98,19 @@ describe("IdLink — the JS/markup frontends guard an optional reference on trut
     {
       target: "svelte",
       listGuard: /\{#if row\.lastKnownLocation\}/,
-      detailGuard: /\{#if cargoById\.data\.lastKnownLocation\}/,
+      detailGuard: /\{#if cargo\.data\.lastKnownLocation\}/,
       absent: "<span>—</span>",
     },
     {
       target: "vue",
       listGuard: /<template v-if='row\.lastKnownLocation'>/,
-      detailGuard: /<template v-if='cargoById\.data\.lastKnownLocation'>/,
+      detailGuard: /<template v-if='cargo\.data\.lastKnownLocation'>/,
       absent: "<span>—</span>",
     },
     {
       target: "angular",
       listGuard: /@if \(row\.lastKnownLocation\) \{/,
-      detailGuard: /@if \(cargoById\.data\(\)!\.lastKnownLocation\) \{/,
+      detailGuard: /@if \(cargo\.data\(\)!\.lastKnownLocation\) \{/,
       absent: "<span>—</span>",
     },
   ];

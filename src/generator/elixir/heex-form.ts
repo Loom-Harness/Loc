@@ -51,6 +51,10 @@ import {
 } from "./heex-walker-core.js";
 import { pgettextCall } from "./i18n.js";
 
+/** The binding that holds a value object's map at `depth` of a nested read:
+ *  `value`, then `value2`. */
+const valueName = (depth: number): string => (depth === 0 ? "value" : `value${depth + 1}`);
+
 /** `CreateForm(of: Agg, testid: "...", ...)` → `<.simple_form>` with auto
  *  inputs derived from the aggregate/workflow args.
  *  `runs: Wf` (workflow form) also emits a `<.simple_form>` but
@@ -441,10 +445,10 @@ function renderVoLeafInputs(
       // unset field, a loaded struct's non-map member) reads as unset.
       const binds = subPath
         .slice(0, -1)
-        .map((k, i) => `%{} = m${i + 1} <- Map.get(m${i}, ${elixirString(k)})`);
-      const value = `{with ${[`%{} = m0 <- ${field}.value`, ...binds].join(", ")}, do: Map.get(m${
-        subPath.length - 1
-      }, ${elixirString(subPath[subPath.length - 1]!)}), else: (_ -> nil)}`;
+        .map((k, i) => `%{} = ${valueName(i + 1)} <- Map.get(${valueName(i)}, ${elixirString(k)})`);
+      const value = `{with ${[`%{} = ${valueName(0)} <- ${field}.value`, ...binds].join(", ")}, do: Map.get(${valueName(
+        subPath.length - 1,
+      )}, ${elixirString(subPath[subPath.length - 1]!)}), else: (_ -> nil)}`;
       const tid = subTestid ? ` data-testid="${escapeHeexAttr(subTestid)}"` : "";
       if (subInner.kind === "enum" && enumsByName) {
         const en = enumsByName.get(subInner.name);

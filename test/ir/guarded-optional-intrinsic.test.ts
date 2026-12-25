@@ -182,8 +182,8 @@ describe("F2 — the recommended form compiles on all five backends", () => {
   it("elixir — `String.upcase/1` / `String.trim/1`, never a dotted `.to_upper()`", async () => {
     files ??= await generate();
     const src = emitted("/note_controller.ex");
-    expect(src).toContain("String.upcase(record.note2)");
-    expect(src).toContain("String.trim(record.note2)");
+    expect(src).toContain("String.upcase(note.note2)");
+    expect(src).toContain("String.trim(note.note2)");
     expect(src).not.toContain("record.note2.to_upper()");
   });
 });

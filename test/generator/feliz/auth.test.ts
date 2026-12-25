@@ -69,7 +69,7 @@ describe("feliz auth gate", () => {
     expect(app).toContain("| SessionChecked of bool");
     // Reads wait for the session: `init` fires none, `Authed` fires them.
     expect(app).toContain(
-      "| SessionChecked true -> (let __m = { model with Session = Authed } in __m, Cmd.OfAsync.perform Api.allProducts () AllProductsLoaded)",
+      "| SessionChecked true -> (let nextModel = { model with Session = Authed } in nextModel, Cmd.OfAsync.perform Api.allProducts () ProductsLoaded)",
     );
     expect(app).not.toContain("Cmd.batch [\n    Cmd.OfAsync.perform Api.allProducts");
     expect(app).toContain("| SessionChecked false -> { model with Session = Anon }, Cmd.none");

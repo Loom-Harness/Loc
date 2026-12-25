@@ -241,8 +241,8 @@ describe("D7 — every custom page gets its own Playwright page object", () => {
       DUPLICATE_NAME_ACROSS_AREAS(SVELTE, "framework: svelte"),
     );
     const objects = [...files.keys()].filter((k) => k.startsWith("sv/e2e/pages/"));
-    expect(objects).toContain("sv/e2e/pages/ops_dashboard.ts");
-    expect(objects).toContain("sv/e2e/pages/finance_dashboard.ts");
+    expect(objects).toContain("sv/e2e/pages/ops-dashboard.ts");
+    expect(objects).toContain("sv/e2e/pages/finance-dashboard.ts");
     expect(objects).not.toContain("sv/e2e/pages/dashboard.ts");
   });
 });

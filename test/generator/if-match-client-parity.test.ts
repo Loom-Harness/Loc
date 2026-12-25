@@ -67,7 +67,7 @@ const SENDS: Record<string, { file: RegExp; call: RegExp }> = {
   },
   angular: {
     file: /src\/api\/doc\.ts$/,
-    call: /service\.update\(vars\.id, vars\.input, ifMatch\(/,
+    call: /service\.update\(id, input, ifMatch\(queryClient\.getQueryData<DocResponse>\(\["doc", id\]\)\?\.rowVersion\)\)/,
   },
 };
 
@@ -190,15 +190,15 @@ describe("If-Match: the self-hosted frontends send the loaded version", () => {
     const files = await generateSystemFiles(withPlurals(selfHosted("feliz")));
     const app = [...files].find(([p]) => p.endsWith("src/App.fs"))![1];
     expect(app).toContain(
-      "let updateDoc (id: string) (ifMatch: string option) (form: UpdateDocOpForm)",
+      "let updateDoc (id: string) (ifMatch: string option) (form: UpdateDocForm)",
     );
     expect(app, "the entity-tag must be QUOTED (RFC 9110 §8.8.3)").toContain(
-      '|> (fun req -> match ifMatch with | Some v -> req |> Http.header (Headers.create "If-Match" (sprintf "\\"%s\\"" v)) | None -> req)',
+      '|> (fun request -> match ifMatch with | Some v -> request |> Http.header (Headers.create "If-Match" (sprintf "\\"%s\\"" v)) | None -> request)',
     );
     // The version comes from the Model's byId read, and only when it is the
     // record the route id addresses.
     expect(app).toContain(
-      "  | SubmitUpdateDocOpForm id -> { model with UpdateDocOpFormServer = ServerErrors.empty; UpdateDocOpFormPending = true }, Cmd.OfAsync.either (Api.updateDoc id (match model.DocById with | Loaded (Some __loaded) when __loaded.id = id -> Some (string __loaded.rowVersion) | _ -> None)) model.UpdateDocOpForm UpdateDocOpDone (fun _ -> UpdateDocOpDone (Error ServerErrors.unreachable))",
+      "  | SubmitUpdateDoc id -> { model with UpdateDocFormErrors = ServerErrors.empty; UpdateDocFormPending = true }, Cmd.OfAsync.either (Api.updateDoc id (match model.Doc with | Loaded (Some loaded) when loaded.id = id -> Some (string loaded.rowVersion) | _ -> None)) model.UpdateDocForm UpdateDocCompleted (fun _ -> UpdateDocCompleted (Error ServerErrors.unreachable))",
     );
   }, 90_000);
 
@@ -214,7 +214,7 @@ describe("If-Match: the self-hosted frontends send the loaded version", () => {
     );
     const detail = [...files].find(([p]) => p.endsWith("lib/pages/doc_detail_page.dart"))![1];
     expect(detail).toContain(
-      "UpdateDocForm(id: id, expectedVersion: docById.rowVersion, record: docById.toJson())",
+      "UpdateDocForm(id: id, expectedVersion: doc.rowVersion, record: doc.toJson())",
     );
   }, 90_000);
 
@@ -228,8 +228,8 @@ describe("If-Match: the self-hosted frontends send the loaded version", () => {
       );
     const feliz = await generateSystemFiles(withPlurals(withRename("feliz")));
     const app = [...feliz].find(([p]) => p.endsWith("src/App.fs"))![1];
-    expect(app).toContain("let renameDoc (id: string) (form: RenameDocOpForm)");
-    expect(app).toContain("(Api.renameDoc id) model.RenameDocOpForm");
+    expect(app).toContain("let renameDoc (id: string) (form: RenameDocForm)");
+    expect(app).toContain("(Api.renameDoc id) model.RenameDocForm");
     const flutter = await generateSystemFiles(withPlurals(withRename("flutter")));
     const forms = [...flutter].find(([p]) => p.endsWith("lib/forms.dart"))![1];
     expect(forms).toContain("const RenameDocForm({super.key, required this.id});");

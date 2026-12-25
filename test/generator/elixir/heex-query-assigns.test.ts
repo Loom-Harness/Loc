@@ -1,10 +1,8 @@
 // Two `QueryView`s on one LiveView page each load into their own assign.
 //
-// The assign a read loads into is named after its `data:` lambda param (`rows`
-// reads as `items`).  Two reads whose lambdas share the param used to load
-// into ONE assign: both `handle_params` loads wrote `:items`, both ladders
-// read `@items`, and the second load overwrote the first, so the Customers
-// table showed Orders.
+// The assign a read loads into is named after what it reads.  Two reads that
+// loaded into ONE assign would show the second read's rows in both tables, so
+// the lambdas here share their param.
 //
 // Why emitted text: the booted LiveView tiers drive scaffolded pages only (the
 // `test e2e` DSL creates and reads records through the scaffold's page
@@ -72,7 +70,9 @@ describe("HEEx: two QueryViews with the same data param", () => {
   it("each read loads into, and its ladder reads, its own assign", async () => {
     const files = await generateSystemFiles(SYSTEM);
     const live = files.get("app/lib/app_web/live/both_live.ex") ?? "";
-    expect(loads(live)).toEqual(new Set(["list_customers -> items", "list_orders -> items_2"]));
-    expect(ladders(live)).toEqual(["items", "items_2"]);
+    expect(loads(live)).toEqual(
+      new Set(["list_customers -> customer_page", "list_orders -> order_page"]),
+    );
+    expect(ladders(live)).toEqual(["customer_page", "order_page"]);
   });
 });

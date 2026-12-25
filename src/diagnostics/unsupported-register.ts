@@ -476,7 +476,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "`GlobalKey<ScaffoldMessengerState>` installed on MaterialApp, the same shape " +
       "`navigate(…)` has used since Wave C1 packet 1e-ii, emitted use-driven off one marker so " +
       "a non-toasting app stays byte-identical.  A realtime handler's toast is IN the widget " +
-      "tree (`LoomRealtime`) and deliberately keeps `ScaffoldMessenger.maybeOf(context)`.  Both " +
+      "tree (`AppRealtime`) and deliberately keeps `ScaffoldMessenger.maybeOf(context)`.  Both " +
       "shapes emitted a `// TODO(flutter full-parity)` comment into the Dart before Wave C1 " +
       "1d-ii — the action was wired and silently did nothing." +
       "  Flutter is frozen, so the limit stands with no owning work while it is.",
@@ -622,7 +622,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "The six `walkBody` targets declare `renderFilteredRows` + `renderFilterInput`, and wave " +
       "HEEx's `renderTable` override renders the same pair — the bound " +
       '`<.input type="search">` (same `data-testid="table-filter"` the React seam uses) plus ' +
-      "`LoomTable.filter_rows/2` around the bound rows, which walks every row value " +
+      "`DataTable.filter_rows/2` around the bound rows, which walks every row value " +
       "case-insensitively exactly as React's `Object.values(row)` filter does.  No server-side " +
       "`list/4` filter param was needed: the client leg filters the bound list, and a " +
       "SERVER-paged table's filter is refused by the sibling code " +

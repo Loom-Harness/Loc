@@ -244,7 +244,7 @@ export interface WalkResult {
    *  targets import per-component and leave it unread. */
   usesDataGrid: boolean;
   /** The default tab value of the first `Tabs` on the body, when any — the
-   *  shell declares the controlled tab state (`const __loomTab = ref(<default>)`)
+   *  shell declares the controlled tab state (`const __activeTab__0 = ref(<default>)`)
    *  for targets that v-model the tab group (Vue/Vuetify). Undefined when the
    *  body has no `Tabs`; targets with uncontrolled tabs (React) ignore it. */
   tabsDefault?: string;

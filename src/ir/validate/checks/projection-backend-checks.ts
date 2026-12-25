@@ -107,7 +107,7 @@ export function validateColumnlessProjectionSources(sys: SystemIR, diags: LoomDi
 //   node/mikroorm   `qb.where({ tenantId: … })`            not a property of OrderRow
 //   python          `OrderRow.tenant_id == …`              AttributeError / mypy
 //   elixir          `record.tenant_id`                     `mix compile` error
-//   dotnet/dapper   `WHERE tenant_id = @__cu_org`          Postgres 42703 at runtime
+//   dotnet/dapper   `WHERE tenant_id = @currentUserOrg`          Postgres 42703 at runtime
 //   dotnet/EF       — NOTHING —                            counts every tenant's rows
 //
 // The last row is why this is refused universally instead of being left to the

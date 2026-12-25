@@ -204,7 +204,7 @@ describe("M-T6.46 — java response decimal narrows to double", () => {
     // Optional narrows behind a null guard (the component is `Double`).
     expect(resp).toContain("value.margin() == null ? null : (value.margin()).doubleValue()");
     // `decimal[]` narrows per element.
-    expect(resp).toContain("value.samples().stream().map(__x -> __x.doubleValue()).toList()");
+    expect(resp).toContain("value.samples().stream().map(item -> item.doubleValue()).toList()");
   });
 
   it("narrows a decimal on a value object nested in a response, not on its request twin", async () => {

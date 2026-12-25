@@ -141,7 +141,7 @@ describe("flutter a11y — the runtime guideline gate (Phase C)", () => {
     // — see `a11y-per-page.test.ts`, and the seeded-violation proof in its
     // header.)
     expect(dart).toContain("tester.ensureSemantics()");
-    expect(dart).toContain("await tester.pumpWidget(_probe(const ScreenPage()))");
+    expect(dart).toContain("await tester.pumpWidget(_wrapPage(const ScreenPage()))");
     // The four built-in WCAG guidelines — the axe analogue Flutter can carry.
     expect(dart).toContain("meetsGuideline(androidTapTargetGuideline)");
     expect(dart).toContain("meetsGuideline(iOSTapTargetGuideline)");

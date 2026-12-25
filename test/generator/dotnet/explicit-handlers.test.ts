@@ -61,7 +61,7 @@ describe(".NET — extern commandHandler / queryHandler", () => {
     // The body is called as `(request, ctx)`, the request built from the same
     // flat fields the Mediator record carries.
     expect(handler).toContain("new PlaceOrderRequest(command.Code)");
-    expect(handler).toContain("await _impl.Handle(__request, __ctx, cancellationToken);");
+    expect(handler).toContain("await _impl.Handle(request, context, cancellationToken);");
   });
 
   it("emits a scaffold-once [ExternHandler] impl that throws", async () => {
@@ -188,7 +188,7 @@ describe("dotnet — paged-run queryHandler over run(criterion)", () => {
   it("the aggregate controller does NOT auto-expose the synthesized find", async () => {
     const m = await generateSystemFiles(PAGED_SRC);
     const key = dotnetPaths(m, "Api/OrdersController.cs")[0];
-    if (key) expect(m.get(key)!).not.toContain("FindAllByInRegion");
+    if (key) expect(m.get(key)!).not.toContain("PageInRegion");
   });
 });
 

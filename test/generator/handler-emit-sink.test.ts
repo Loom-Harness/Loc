@@ -87,9 +87,9 @@ describe("an `emit` in a commandHandler goes to a declared, dispatched sink", ()
       "private final org.springframework.context.ApplicationEventPublisher eventPublisher;",
     );
     inOrder(src, [
-      "var __events = new java.util.ArrayList<com.loom.aj.kernel.DomainEvent>();",
-      "__events.add(new Touched(i.qty()));",
-      "eventPublisher.publishEvent(__ev);",
+      "var events = new java.util.ArrayList<com.loom.aj.kernel.DomainEvent>();",
+      "events.add(new Touched(i.qty()));",
+      "eventPublisher.publishEvent(event);",
     ]);
   });
 });

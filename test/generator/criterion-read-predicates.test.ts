@@ -55,7 +55,7 @@ describe(".NET EF — reference-collection membership in a criterion read", () =
 
   it("a membership composed with a column test keeps both, in the repository", async () => {
     expect(await repo()).toContain(
-      ".Where(x => _db.TrainerParty.Any(__j => __j.TrainerId == x.Id && __j.PokemonId == p) && x.Name == n).WithSpecification(new FindAllByNamedWithSpec())",
+      ".Where(x => _db.TrainerParty.Any(link => link.TrainerId == x.Id && link.PokemonId == p) && x.Name == n).WithSpecification(new TrainersNamedWithSpec())",
     );
   });
 });

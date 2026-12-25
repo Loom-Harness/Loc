@@ -84,7 +84,7 @@ request: { body: { content: { "application/json": { schema: z.object({ code: z.s
 const cmd = { code: body.code, region: body.region };
 const o = Order.create({ code: cmd.code, region: cmd.region });
 await orders.save(o);
-return httpCtx.json(o.id as unknown, 200);
+return c.json(o.id as unknown, 200);
 ```
 == dotnet
 ```csharp
@@ -102,7 +102,7 @@ public async ValueTask<OrderId> Handle(PlaceCommand command, CancellationToken c
 // <context>/application/PlaceHandler.java
 public OrderId handle(String code, String region) {
     var o = Order.create(code, region);
-    ordersRepository.save(o);
+    orderRepository.save(o);
     return o.id();
 }
 ```
@@ -120,7 +120,7 @@ async def place(session: AsyncSession, code: str, region: str) -> OrderId:
 # lib/d/orders/handlers/place.ex
 def run(params) when is_map(params) do
   %{"code" => code, "region" => region} = params
-  with {:ok, o} <- Context.create_order(%{code: code, region: region}) do
+  with {:ok, o} <- Orders.create_order(%{code: code, region: region}) do
     {:ok, o.id}
   end
 end
@@ -315,7 +315,7 @@ return switch (result) {
 == python
 ```python
 # app/<api>/<segment>.py
-result = found.reserve(body.sku)
+result = order.reserve(body.sku)
 if result["type"] == "OutOfStock":
     return JSONResponse(
         {**result, "type": "/errors/out-of-stock", "title": "Out Of Stock", "status": 409, "detail": "Out Of Stock", "instance": request.url.path},

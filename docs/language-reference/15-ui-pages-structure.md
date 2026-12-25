@@ -374,7 +374,7 @@ class CartNotifier extends Notifier<CartState> {
   @override
   CartState build() {
     ref.listenSelf((_, next) => _persist(next));
-    final blob = LoomStorePersist.read(_persistKey);
+    final blob = StorePersist.read(_persistKey);
     return CartState(lines: _loadLines(blob), count: _loadCount(blob));
   }
   static const String _persistKey = 'shop.store.Cart';

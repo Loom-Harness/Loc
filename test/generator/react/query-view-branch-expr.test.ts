@@ -78,13 +78,13 @@ describe("QueryView branch in expression position", () => {
   // The markup-block frameworks never had the defect and must not change.
   it("vue: renders the `For` inside a v-for template, unwrapped", async () => {
     const vue = await pageFor("vue", FOR_BODY);
-    expect(vue).toContain('<template v-for="(r, rIdx) in itemList.data.items" :key="rIdx">');
+    expect(vue).toContain('<template v-for="(r, rIdx) in item.data.items" :key="rIdx">');
     expect(vue).not.toContain("<>");
   });
 
   it("svelte: renders the `For` as an {#each} block, unwrapped", async () => {
     const sv = await pageFor("svelte", FOR_BODY);
-    expect(sv).toContain("{#each itemList.data.items as r, rIdx (rIdx)}");
+    expect(sv).toContain("{#each item.data.items as r, rIdx (rIdx)}");
     expect(sv).not.toContain("<>");
   });
 });

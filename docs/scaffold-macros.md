@@ -423,15 +423,15 @@ createRoute({
   request: { query: z.object({ code: z.string() }) },
   …
 }),
-async (httpCtx) => {
-  const queryParams = httpCtx.req.valid("query");
+async (c) => {
+  const queryParams = c.req.valid("query");
   const code = queryParams.code;
   const orders = new OrderRepository(db, events);
   const x = (await orders.findByCode(code, { limit: 1 }))[0] ?? null;
   if (x === null) {
     throw new AggregateNotFoundError("not_found");
   }
-  return httpCtx.json(orders.toWire(x) as z.infer<typeof OrderResponse>, 200);
+  return c.json(orders.toWire(x) as z.infer<typeof OrderResponse>, 200);
 },
 ```
 

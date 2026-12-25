@@ -102,7 +102,7 @@ describe("OIDC audience — declared: an empty value rejects every token (fail c
     const src = await file("java", "/OidcUserVerifier.java");
     expectGuardBefore(
       src,
-      `if (AUDIENCE == null || AUDIENCE.isEmpty()) {\n            CatalogLog.event("auth_token_rejected", "debug", "reason", "${UNSET}");\n            return null;\n        }`,
+      `if (AUDIENCE == null || AUDIENCE.isEmpty()) {\n            StructuredLog.event("auth_token_rejected", "debug", "reason", "${UNSET}");\n            return null;\n        }`,
       "processor().process(",
     );
   });

@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "the mutating tier of a domainService is refused (loom.domain-service-changes-aggregate), so the frozen emitters lose its rendering; the live-let fact counts the workflow's own answer, so python keeps a returned send bound; the elixir workflow dispatcher answers a sent handler's missing row with 404; the .NET handler of a sent command imports the services its gates call, and a workflow route keeps If-Match from the handlers it sends to; a .NET workflow guards every load, since the row's operations now run in the handler it sends to; a java workflow's result switch reads a sent handler's wire union",
-  "reviewUntil": "2027-01-22",
-  "hash": "a4378030fe906ff8479ba20104f931545da681b556a4b05eef54e3d4722a3ee4"
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
+  "reviewUntil": "2027-01-23",
+  "hash": "efa4190c579c358653dd873bd8da7f978ea626494195594b264c68e9102df174"
 }

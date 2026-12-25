@@ -65,7 +65,7 @@ describe("python command bus", () => {
       "async def send(session: AsyncSession, request: GetOrderCarrier) -> str: ...",
     );
     expect(src).toContain("case ShipOrder():");
-    expect(src).toContain("return await dispatch_get_order_carrier(session, request)");
+    expect(src).toContain("return await handle_get_order_carrier(session, request)");
     expect(src).toContain("assert_never(request)");
   });
 

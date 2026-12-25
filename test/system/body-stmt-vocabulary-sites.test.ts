@@ -216,7 +216,7 @@ system R {
 }`;
     const files = await generateSystemFiles(src);
     const ex = fileMatching(files, /workflows\/fulfil\/on_noted\.ex$/);
-    expect(ex).toContain("o6 = case Api.C.run_find_all_by_placed_order(limit: 1) do");
+    expect(ex).toContain("o6 = case Api.C.find_order_placed(limit: 1) do");
     expect(ex).toContain("{:ok, [hit | _]} -> hit");
     expect(ex).toContain("_ = Api.Resources.Smtp.mail_send(");
   });

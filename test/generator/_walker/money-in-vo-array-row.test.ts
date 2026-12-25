@@ -18,7 +18,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const PAGE_OF: Record<string, RegExp> = {
   react: /\/src\/pages\/new-order\.tsx$/,
-  vue: /\/src\/pages\/new_order\.vue$/,
+  vue: /\/src\/pages\/new-order\.vue$/,
   svelte: /\+page\.svelte$/,
   angular: /\/src\/app\/pages\/new-order\.component\.ts$/,
 };

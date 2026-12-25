@@ -104,7 +104,7 @@ describe("money aggregate — the fixed wire scale, all five backends (#2549)", 
   });
 
   it("python routes money through money_str, importing it and Decimal", async () => {
-    const src = file(await build("python"), "query_projections_routes.py");
+    const src = file(await build("python"), "query_projection_routes.py");
     expect(src).toContain("money_str(Decimal(");
     expect(src).not.toMatch(/"revenue":\s*str\(/);
     // Emitting either call without its import is a NameError at request time —
@@ -136,19 +136,19 @@ describe("money aggregate — the fixed wire scale, all five backends (#2549)", 
     expect(src).not.toMatch(/\?\?\s*0m\)\.ToString\(CultureInfo\.InvariantCulture\)/);
   });
 
-  it("elixir rounds through __money_wire, and emits the helper it calls", async () => {
+  it("elixir rounds through money_to_wire, and emits the helper it calls", async () => {
     const files = await build("elixir");
     for (const [suffix, read] of [
       ["sales_totals.ex", "row.revenue"],
       ["by_status.ex", "row.revenue"],
     ] as const) {
       const src = file(files, suffix);
-      expect(src).toContain(`__money_wire(${read} || 0)`);
+      expect(src).toContain(`money_to_wire(${read} || 0)`);
       expect(src).not.toContain(`to_string(${read} || 0)`);
       // A `--warnings-as-errors` compile fails on a call to an undefined
       // private fn, so the helper must travel with the call.
       expect(src).toContain(
-        `defp __money_wire(%Decimal{} = dec), do: dec |> Decimal.round(${MONEY_WIRE_SCALE}, :half_even) |> to_string()`,
+        `defp money_to_wire(%Decimal{} = dec), do: dec |> Decimal.round(${MONEY_WIRE_SCALE}, :half_even) |> to_string()`,
       );
     }
   });
@@ -163,17 +163,17 @@ describe("money aggregate — the fixed wire scale, all five backends (#2549)", 
     );
     expect(node).not.toContain("total: String(r.total)");
 
-    const py = file(await build("python"), "query_projections_routes.py");
-    expect(py).toContain('"total": money_str(r[0])');
+    const py = file(await build("python"), "query_projection_routes.py");
+    expect(py).toContain('"total": money_str(row[0])');
     expect(py).not.toContain('"total": str(r[0])');
 
     const ex = file(await build("elixir"), "by_total.ex");
-    expect(ex).toContain("total: __money_wire(row.total)");
+    expect(ex).toContain("total: money_to_wire(row.total)");
     expect(ex).not.toContain("total: to_string(row.total)");
     // The key alone must pull the helper in — this projection aggregates no
     // money at all, so a gate that only looked at aggregates would emit the
     // call and not the `defp` (a `--warnings-as-errors` failure).
-    expect(ex).toContain("defp __money_wire(");
+    expect(ex).toContain("defp money_to_wire(");
 
     const java = file(await build("java"), "OrdersQueryProjections.java");
     expect(java).toMatch(

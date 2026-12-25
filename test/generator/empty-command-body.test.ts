@@ -132,7 +132,7 @@ describe("RS-39 — an empty request body is `{}`; a parameterless command's bod
     expect(lineWith(routes, "async def close_order(")).not.toContain("body");
     expect(lineWith(routes, "async def rename_order(")).toContain("body: RenameOrderRequest");
     expect(routes).toMatch(/^from fastapi import APIRouter, Depends/m);
-    expect(fileEndingWith(m, "app/http/workflows_routes.py")).toContain(
+    expect(fileEndingWith(m, "app/http/workflow_routes.py")).toContain(
       "body: Annotated[HousekeepingRequest, Body(default_factory=HousekeepingRequest)]",
     );
   });
