@@ -13,6 +13,22 @@
       "route:GET /api/orgs": "autoFindAll"
     }
   },
+  "authzGate": {
+    "//": "The two harness identities share a tenant.  The fixture's own `test e2e` arms refuse a clerk the ship and show another tenant no parcel.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/parcels": "tenancyProvenByFixture",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/parcels": "tenancyProvenByFixture",
+    "explicitHandler GET /api/parcels/{id}": "tenancyProvenByFixture",
+    "explicitHandler POST /api/parcels/{id}/ship": "tenancyProvenByFixture",
+    "explicitHandler POST /api/put": "signedInGate",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/parcels": "tenancyProvenByFixture",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/parcels/{id}": "tenancyProvenByFixture",
+    "operation POST /api/parcels/{id}/ship": "tenancyProvenByFixture"
+  },
   "behavioural": {
     "xfail": {
       "dotnet": {
