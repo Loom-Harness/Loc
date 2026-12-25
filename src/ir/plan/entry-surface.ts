@@ -105,6 +105,7 @@ import {
 import { usesTestClock } from "./test-clock.js";
 import { usesSendFaults, usesSettle } from "./test-delivery.js";
 import { servesSeatMember } from "./test-members.js";
+import { recordsUploads } from "./upload-records.js";
 import { sentHandlers } from "./workflow-route-status.js";
 
 /** Which surface an entry belongs to.
@@ -512,6 +513,15 @@ export const ENTRY_KINDS = {
     reads: "none",
   },
   inboxPurge: {
+    role: "internal",
+    via: "boot",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+    reads: "none",
+  },
+  uploadCleanup: {
     role: "internal",
     via: "boot",
     rows: "none",
@@ -1086,6 +1096,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   }
   if (plan.hasOutbox) internal("outboxRelay", { via: "boot" }, {}, "none");
   if (deployableNeedsInbox(contexts, plan)) internal("inboxPurge", { via: "boot" }, {}, "none");
+  if (recordsUploads(d, sys)) internal("uploadCleanup", { via: "boot" }, {}, "none");
 
   return { deployable: d.name, entries };
 }

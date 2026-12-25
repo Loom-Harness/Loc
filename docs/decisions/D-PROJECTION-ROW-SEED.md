@@ -1,5 +1,7 @@
 # D-PROJECTION-ROW-SEED — what a fresh projection row starts at
 
+**Reference:** [ch 10 § Folded — `keyed by` + `on(e: Event)`](../language-reference/10-repositories-and-queries.md#folded--keyed-by--one-event)
+
 **Status:** owner ruling, 2026-11-13.
 
 **Decision.** When a fold allocates a row for a new key, each non-key column

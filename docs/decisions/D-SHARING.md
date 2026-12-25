@@ -1,5 +1,7 @@
 # D-SHARING — visibility composes from the tenancy default; row rules and shares add to it; relations are predicates
 
+**Reference:** [ch 17 § Sharing — `shareable`](../language-reference/17-auth.md#sharing--shareable), [ch 17 § Row rules, `when` and `own`](../language-reference/17-auth.md#row-rules-when-and-own)
+
 **Status:** PINNED (owner ruling, 2026-11-09). Builds on D-TENANCY-FLAT.
 Implementation is tracked on GitHub (the tenancy & identity epic).
 

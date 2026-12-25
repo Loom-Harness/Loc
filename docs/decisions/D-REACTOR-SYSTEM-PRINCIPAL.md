@@ -1,5 +1,7 @@
 # D-REACTOR-SYSTEM-PRINCIPAL — event reactors run as a tenant-scoped system principal
 
+**Reference:** [ch 17 § Reactors — the system principal (`currentUser.isSystem`)](../language-reference/17-auth.md#reactors--the-system-principal-currentuserissystem)
+
 **Status:** PINNED (owner ruling D1, 2026-09-29, eval closure review); **amended by D-TENANCY-FLAT** (2026-11-09): the event origin is `{tenant, causedBy}` — no `orgPath`, no `loomorgpath` attribute.
 
 **Question.** A reactor — a workflow's event-triggered `create(e) by …`

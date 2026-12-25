@@ -1,5 +1,7 @@
 # D-ELIXIR-PLATFORM — `elixir` is the canonical language-ecosystem platform; `phoenix` is a back-compat alias
 
+**Reference:** [ch 02 § Backend platforms](../language-reference/02-systems-and-topology.md#backend-platforms)
+
 **Status:** PINNED. (Mirrors **D-NODE-PLATFORM**'s rename pattern; amends
 **D-PHOENIX-SURFACE**'s platform-name choice; depends on **D-REALIZATION-AXES**
 for the `transport:` axis. Spec in `proposals/elixir-platform-rename.md`.)

@@ -8,10 +8,18 @@
 // ---------------------------------------------------------------------------
 
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { createFastHost } from "../cli/fast/host.js";
+import { runTestsTool } from "../tools/index.js";
 import { createServer } from "./server.js";
 
 export async function main(): Promise<void> {
-  const server = createServer();
+  // Starts nothing until the first `loom_run_tests`; then the next run's
+  // process waits between calls, so a repeat run is fast.
+  const host = createFastHost({ keepWarm: true, onProgress: (line) => console.error(line) });
+  const server = createServer([runTestsTool(host)]);
+  process.stdin.once("end", () => {
+    void host.close().finally(() => process.exit(0));
+  });
   const transport = new StdioServerTransport();
   await server.connect(transport);
   // The process stays alive on the stdio transport until the host closes it.
