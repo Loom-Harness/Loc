@@ -9,6 +9,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { Context } from "hono";
 import { requestLog } from "~/platform/obs/als";
 import { CALLS_OTHER_SYSTEMS } from "~/platform/obs/service";
+import { answerProblem } from "~/platform/wire";
 
 /** The pool gave out no connection, so the statement was never sent. */
 export class DatabaseUnavailable extends Error {
@@ -94,16 +95,14 @@ export function databaseUnavailable(err: unknown, c: Context): Response | undefi
   const reads = c.req.method === "GET" || c.req.method === "HEAD";
   if (!reads && (CALLS_OTHER_SYSTEMS || sent.getStore()?.change !== false)) return undefined;
   requestLog().warn({ event: "database_unavailable", error: cause.message, status: 503 });
-  return c.body(
-    JSON.stringify({
-      type: "about:blank",
-      title: "Service Unavailable",
-      status: 503,
-      detail: "The service is temporarily unavailable. Try again in a moment.",
-      instance: c.req.path,
-      code: "problem.unavailable",
-    }),
+  return answerProblem(
+    c,
     503,
-    { "content-type": "application/problem+json", "retry-after": "2" },
+    {
+      title: "Service Unavailable",
+      detail: "The service is temporarily unavailable. Try again in a moment.",
+      code: "problem.unavailable",
+    },
+    { "retry-after": "2" },
   );
 }
