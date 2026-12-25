@@ -400,7 +400,8 @@ A request with defects at two stages answers the earlier one. The body is `appli
 | authorize | no credentials / `requires` | 401 / 403 | Unauthorized / Forbidden | — |
 | load | row absent or outside the read scope | 404 | Not Found | — |
 | state gate | `when` | 409 | Disallowed | — |
-| domain | `precondition`, `invariant`, value object | 422 | Unprocessable Entity | the named rule |
+| domain | `precondition`, value object, an `invariant` a create or an update breaks | 422 | Unprocessable Entity | the named rule |
+| domain | an aggregate `invariant` an operation body breaks | 500 | Internal Server Error | — |
 | persist | stale version, unique key | 409 | Conflict | — |
 | persist | dangling `X id` | 422 | Unprocessable Entity | — |
 

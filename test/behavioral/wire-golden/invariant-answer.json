@@ -1,0 +1,414 @@
+{
+  "case": "invariant-answer",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/carts",
+      "status": 422,
+      "body": {
+        "code": "Carts.Cart.rule.feeNotNegative",
+        "detail": "Fee not negative",
+        "errors": [
+          {
+            "code": "Carts.Cart.rule.feeNotNegative",
+            "message": "Fee not negative",
+            "params": {
+              "fee": "-5.0000"
+            },
+            "pointer": "/fee"
+          }
+        ],
+        "instance": "/api/carts",
+        "params": {
+          "fee": "-5.0000"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/carts",
+      "status": 422,
+      "body": {
+        "code": "Carts.Cart.rule.freightCap",
+        "detail": "Freight cap",
+        "errors": [
+          {
+            "code": "Carts.Cart.rule.freightCap",
+            "message": "Freight cap",
+            "params": {
+              "freight": 60
+            },
+            "pointer": "/freight"
+          }
+        ],
+        "instance": "/api/carts",
+        "params": {
+          "freight": 60
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/carts",
+      "status": 422,
+      "body": {
+        "code": "Carts.Cart.rule.totalCap",
+        "detail": "Total cap",
+        "errors": [
+          {
+            "code": "Carts.Cart.rule.totalCap",
+            "message": "Total cap",
+            "params": {
+              "total": 130
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/carts",
+        "params": {
+          "total": 130
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/carts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/carts/{id}/update",
+      "status": 422,
+      "body": {
+        "code": "Carts.Cart.rule.totalCap",
+        "detail": "Total cap",
+        "errors": [
+          {
+            "code": "Carts.Cart.rule.totalCap",
+            "message": "Total cap",
+            "params": {
+              "total": 130
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/carts/{id}/update",
+        "params": {
+          "total": 130
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/carts/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/carts/{id}/take",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/carts/{id}/take",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/carts/{id}/take_and_read",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/carts/{id}/take_and_read",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/carts/{id}/add_line",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/carts/{id}/add_line",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/take-all",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/take-all",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/carts/{id}/spend",
+      "status": 409,
+      "body": {
+        "code": "Carts.Overspent.message",
+        "detail": "Overspent",
+        "instance": "/api/carts/{id}/spend",
+        "params": {
+          "short": 20
+        },
+        "short": 20,
+        "status": 409,
+        "title": "Overspent",
+        "type": "/errors/overspent"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/carts/{id}",
+      "status": 200,
+      "body": {
+        "fee": "1.0000",
+        "freight": 40,
+        "goods": 12,
+        "id": "<volatile:key>",
+        "lines": [],
+        "rowVersion": 2,
+        "total": 52
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/projections/spends/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Spends {id} not found",
+        "instance": "/api/projections/spends/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/carts/{id}/take",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/carts/{id}/take_and_read",
+      "status": 200,
+      "body": 10
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/carts/{id}/add_line",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/carts/{id}/spend",
+      "status": 200,
+      "body": {
+        "type": "int",
+        "value": 7
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/projections/spends/{id}",
+      "status": 200,
+      "body": {
+        "cart": "<uuid>",
+        "times": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/carts/{id}",
+      "status": 200,
+      "body": {
+        "fee": "1.0000",
+        "freight": 40,
+        "goods": 7,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "qty": 2
+          }
+        ],
+        "rowVersion": 6,
+        "total": 47
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/carts",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "fee": "1.0000",
+            "freight": 40,
+            "goods": 7,
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "qty": 2
+              }
+            ],
+            "rowVersion": 6,
+            "total": 47
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 20,
+      "method": "DELETE",
+      "path": "/api/carts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 21,
+      "method": "PATCH",
+      "path": "/api/carts",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/carts",
+        "instance": "/api/carts",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/carts",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/carts",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/projections/spends/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Spends {id} not found",
+        "instance": "/api/projections/spends/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/carts/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Cart {id} not found",
+        "instance": "/api/carts/{id}/update",
+        "params": {
+          "type": "Carts.Cart"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}
