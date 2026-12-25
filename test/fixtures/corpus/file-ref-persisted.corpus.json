@@ -10,10 +10,7 @@
   "apiCaller": {
     "uncalled": {
       "route:DELETE /api/attachments/{id}": "destroy"
-    },
-    "unattributed": [
-      "api.attachmentFiles.list (no such aggregate)"
-    ]
+    }
   },
   "behavioural": {
     "xfail": {

@@ -39,13 +39,13 @@ system AbsentClaimStream {
 
   test e2e "a rule over an event log shows nothing to a caller without the claim" against d {
     as { id: "sue", tenantId: "acme", desk: "south" }
-    let e = api.entries.create({ desk: "east" })
-    expect(api.entries.all().length).toBe(1)
+    let e = ShopApi.createEntry(desk: "east")
+    expect(ShopApi.listEntries().length).toBe(1)
     as { id: "nia", tenantId: "acme", desk: "north" }
-    expect(api.entries.all().length).toBe(0)
+    expect(ShopApi.listEntries().length).toBe(0)
     as { id: "una", tenantId: "acme" }
-    expect(api.entries.all().length).toBe(0)
-    expect(api.entries.getById(e)).toThrow(404)
+    expect(ShopApi.listEntries().length).toBe(0)
+    expect(ShopApi.getEntryById(id: e.id)).toThrow(404)
   }
 }
 

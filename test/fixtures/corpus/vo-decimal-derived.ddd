@@ -55,8 +55,8 @@ system VoDecimalSys {
   // (the defect was in the shared serializer, so either would have caught it,
   // and a fixture that only creates would have caught neither).
   test e2e "a derived over a value object's decimal fields survives the round trip" against d {
-    let p = api.products.create({ name: "widget", weight: 3.5, size: { width: 2.5, height: 4.5 } })
-    let read = api.products.getById(p)
+    let p = CatalogApi.createProduct(name: "widget", weight: 3.5, size: { width: 2.5, height: 4.5 })
+    let read = CatalogApi.getProductById(id: p.id)
     expect(read.name).toBe("widget")
     // The value object itself round-trips through the jsonb column.
     expect(read.size.width).toBe(2.5)
@@ -69,21 +69,21 @@ system VoDecimalSys {
     // The list route runs the same serializer over a collection — the shape
     // the original repro hit first (`GET /api/products` 500-ed alongside the
     // by-id read).
-    let all = api.products.all()
+    let all = CatalogApi.listProducts()
     expect(all.items.length).toBe(1)
     expect(all.total).toBe(1)
 
     // Rewriting the value object must move the derived with it — the read is
     // the only place a stale or mis-typed jsonb decode shows, and the update
     // route writes the same column the create route did.
-    api.products.update(p, { name: "widget2", weight: 5.5, size: { width: 3.5, height: 4.5 } })
-    let updated = api.products.getById(p)
+    CatalogApi.updateProduct(id: p.id, name: "widget2", weight: 5.5, size: { width: 3.5, height: 4.5 })
+    let updated = CatalogApi.getProductById(id: p.id)
     expect(updated.topLevel).toBe(30.25)
     expect(updated.footprint).toBe(15.75)
 
-    api.products.destroy(p)
-    expect(api.products.getById(p)).toThrow(404)
-    let empty = api.products.all()
+    CatalogApi.destroyProduct(id: p.id)
+    expect(CatalogApi.getProductById(id: p.id)).toThrow(404)
+    let empty = CatalogApi.listProducts()
     expect(empty.items.length).toBe(0)
   }
 }

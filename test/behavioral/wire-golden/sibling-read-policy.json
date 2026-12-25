@@ -201,18 +201,24 @@
       "method": "GET",
       "path": "/api/projections/order_card",
       "status": 200,
-      "body": [
-        {
-          "contact": "ada@acme.test",
-          "customerEmail": "ada@acme.test",
-          "customerName": "Ada",
-          "dossierTitle": "open",
-          "emailLength": 13,
-          "greeting": "Dear Ada",
-          "item": "lamp",
-          "vaultCode": "V-1"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "contact": "ada@acme.test",
+            "customerEmail": "ada@acme.test",
+            "customerName": "Ada",
+            "dossierTitle": "open",
+            "emailLength": 13,
+            "greeting": "Dear Ada",
+            "item": "lamp",
+            "vaultCode": "V-1"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 17,
@@ -228,12 +234,18 @@
       "method": "GET",
       "path": "/api/projections/referral",
       "status": 200,
-      "body": [
-        {
-          "item": "lamp",
-          "referrerName": null
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "item": "lamp",
+            "referrerName": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 19,
@@ -312,43 +324,61 @@
       "method": "GET",
       "path": "/api/projections/vault_code",
       "status": 200,
-      "body": [
-        {
-          "code": "V-1"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "V-1"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 23,
       "method": "GET",
       "path": "/api/projections/dossier_title?min=1",
       "status": 200,
-      "body": [
-        {
-          "pages": 3,
-          "title": "open"
-        },
-        {
-          "pages": 7,
-          "title": "closing"
-        },
-        {
-          "pages": 1,
-          "title": "open"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "pages": 3,
+            "title": "open"
+          },
+          {
+            "pages": 7,
+            "title": "closing"
+          },
+          {
+            "pages": 1,
+            "title": "open"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
     },
     {
       "seq": 24,
       "method": "GET",
       "path": "/api/projections/dossier_title?min=7",
       "status": 200,
-      "body": [
-        {
-          "pages": 7,
-          "title": "closing"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "pages": 7,
+            "title": "closing"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 25,
@@ -403,7 +433,13 @@
       "method": "GET",
       "path": "/api/projections/dossier_title?min=7",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 29,
@@ -477,18 +513,24 @@
       "method": "GET",
       "path": "/api/projections/order_card",
       "status": 200,
-      "body": [
-        {
-          "contact": "ada@acme.test",
-          "customerEmail": "ada@acme.test",
-          "customerName": "Ada",
-          "dossierTitle": null,
-          "emailLength": 13,
-          "greeting": "Dear Ada",
-          "item": "lamp",
-          "vaultCode": "V-1"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "contact": "ada@acme.test",
+            "customerEmail": "ada@acme.test",
+            "customerName": "Ada",
+            "dossierTitle": null,
+            "emailLength": 13,
+            "greeting": "Dear Ada",
+            "item": "lamp",
+            "vaultCode": "V-1"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 34,
@@ -521,18 +563,24 @@
       "method": "GET",
       "path": "/api/projections/order_card",
       "status": 200,
-      "body": [
-        {
-          "contact": null,
-          "customerEmail": null,
-          "customerName": "Ada",
-          "dossierTitle": null,
-          "emailLength": null,
-          "greeting": "Dear Ada",
-          "item": "lamp",
-          "vaultCode": null
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "contact": null,
+            "customerEmail": null,
+            "customerName": "Ada",
+            "dossierTitle": null,
+            "emailLength": null,
+            "greeting": "Dear Ada",
+            "item": "lamp",
+            "vaultCode": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 37,
@@ -548,7 +596,13 @@
       "method": "GET",
       "path": "/api/projections/vault_code",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 39,

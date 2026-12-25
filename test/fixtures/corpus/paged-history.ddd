@@ -62,14 +62,14 @@ system PagedHistory {
   }
 
   test e2e "a row's trail is answered as a page, oldest first" against d {
-    let o = api.orders.create({ code: "a", note: "first" })
-    api.orders.rename(o, { to: "b" })
-    api.orders.annotate(o, { text: "second" })
-    api.orders.rename(o, { to: "c" })
-    api.orders.rename(o, { to: "d" })
-    let other = api.orders.create({ code: "z", note: "none" })
+    let o = SalesApi.createOrder(code: "a", note: "first")
+    SalesApi.renameOrder(id: o.id, to: "b")
+    SalesApi.annotateOrder(id: o.id, text: "second")
+    SalesApi.renameOrder(id: o.id, to: "c")
+    SalesApi.renameOrder(id: o.id, to: "d")
+    let other = SalesApi.createOrder(code: "z", note: "none")
 
-    let trail = api.ordering.orderTrail(o)
+    let trail = SalesApi.orderTrail(id: o.id)
     expect(trail.page).toBe(1)
     expect(trail.total).toBe(5)
     expect(trail.totalPages).toBe(1)
@@ -79,18 +79,18 @@ system PagedHistory {
     expect(trail.items.skip(2).first().action).toBe("annotate")
     expect(trail.items.skip(4).first().changes.first().after).toBe("d")
 
-    expect(api.ordering.orderTrail(other).total).toBe(1)
-    let slip = api.slips.create({ label: "s", pin: "1" })
-    expect(api.ordering.slipTrail(slip).total).toBe(1)
+    expect(SalesApi.orderTrail(id: other.id).total).toBe(1)
+    let slip = SalesApi.createSlip(label: "s", pin: "1")
+    expect(SalesApi.slipTrail(id: slip.id).total).toBe(1)
 
     // The history route `has handlers` writes answers the same page.
-    expect(api.ordering.getOrderHistory({ id: o.id }).total).toBe(5)
-    expect(api.ordering.getSlipHistory({ id: slip.id }).items.first().action).toBe("create")
-    expect(api.ordering.getOrderById({ id: o.id }).code).toBe("d")
-    expect(api.ordering.getSlipById({ id: slip.id }).label).toBe("s")
-    expect(api.ordering.listOrders().total).toBe(2)
-    expect(api.ordering.listSlips().total).toBe(1)
-    expect(api.ordering.orderTrail("00000000-0000-0000-0000-000000000000")).toThrow(404)
+    expect(SalesApi.getOrderHistory(id: o.id).total).toBe(5)
+    expect(SalesApi.getSlipHistory(id: slip.id).items.first().action).toBe("create")
+    expect(SalesApi.getOrderById(id: o.id).code).toBe("d")
+    expect(SalesApi.getSlipById(id: slip.id).label).toBe("s")
+    expect(SalesApi.listOrders().total).toBe(2)
+    expect(SalesApi.listSlips().total).toBe(1)
+    expect(SalesApi.orderTrail(id: "00000000-0000-0000-0000-000000000000")).toThrow(404)
   }
 }
 

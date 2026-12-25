@@ -45,7 +45,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `rowScopeSplit` is absent where no level rule narrows its rows, and each of
   // its two halves where none narrows that access.  Its `reachSlot` is absent
   // where the reach has a tenant floor to sit on, or no rule narrows a read.
-  "aggregate.ts": 31,
+  // `derivedSurface.writtenRoutes` is absent on a frozen backend's view, which
+  // derives every route.
+  "aggregate.ts": 32,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -64,8 +66,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // enum, value object and payload (absent on a context's own declaration),
   // `joinsTenancy` with its registry (absent on a context that writes no
   // `has multitenancy`, or names none), and a context's own `readObservers`
-  // (absent when it declares none).
-  "context.ts": 35,
+  // (absent when it declares none).  `derivedSurface.writtenRoutes` is absent on
+  // a frozen backend's view, which derives every route.
+  "context.ts": 36,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -158,7 +161,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `frame: extern from "<path>"`; `UiIR.subframes`: absent when the ui declares
   // no `subframe:`; `RouteIR.origin`: present only on a route a macro wrote.
   // `UiIR.readModelListeners`: absent when the ui listens to no read model.
-  "ui.ts": 19,
+  // `ApiIR.baseReadSlots`: present only on an emission's view that dropped a
+  // written base read from `routes`.
+  "ui.ts": 20,
 
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote;
   // `CommandHandlerIR.isolation`: present only on `isolation(<level>)`;

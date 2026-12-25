@@ -35,7 +35,8 @@ import { validateCrudishHardDelete } from "./checks/crud-hard-delete-checks.js";
 import { validateCustomDesignPacks } from "./checks/design-pack-checks.js";
 import type { LoomDiagnostic } from "./checks/diagnostic.js";
 import { validateDomainServices } from "./checks/domain-service-checks.js";
-import { validateE2ECallShapes } from "./checks/e2e-call-shape-checks.js";
+import { validateE2ECalls } from "./checks/e2e-call-checks.js";
+import { validateE2EUiCalls } from "./checks/e2e-ui-call-checks.js";
 import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks.js";
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
 import { validateEventKeys } from "./checks/event-key-checks.js";
@@ -277,9 +278,8 @@ import { validateUnresolvedTypes } from "./checks/unresolved-type-checks.js";
 // into the shared `diags` array.  Adding a check means adding a function
 // to the relevant module and one call below.
 //
-// What this catches today: `test e2e` bodies referencing
-// `api.<unknown>.<verb>` or `ui.<unknown>.<verb>`, or invoking an
-// unknown verb on a known aggregate.  Catching them here, rather than
+// What this catches today: `test e2e` bodies calling an operation no
+// served api routes, or a page the ui has no object for.  Catching them here, rather than
 // letting the e2e renderers throw lazily during generation, means:
 //
 //   - Errors are collected up-front (one pass over the model), not
@@ -343,7 +343,8 @@ function validateLoomModelIn(
   validateTestClock(loom, diags);
   validateTestDelivery(loom, diags);
   validateTestThrowShapes(loom, diags);
-  validateE2ECallShapes(loom, diags);
+  validateE2ECalls(loom, diags);
+  validateE2EUiCalls(loom, diags);
   for (const sys of loom.systems) {
     validateSystem(sys, diags);
     validateUnservedApis(sys, diags);

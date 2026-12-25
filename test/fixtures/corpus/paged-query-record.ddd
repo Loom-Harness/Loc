@@ -50,12 +50,12 @@ system PagedQueryRecord {
   }
 
   test e2e "the record's paging fields page the read" against d {
-    let a = api.orders.create({ code: "A", rank: 1 })
-    api.orders.create({ code: "B", rank: 2 })
-    api.orders.create({ code: "C", rank: 3 })
-    api.orders.create({ code: "D", rank: 4 })
+    let a = SalesApi.createOrder(code: "A", rank: 1)
+    SalesApi.createOrder(code: "B", rank: 2)
+    SalesApi.createOrder(code: "C", rank: 3)
+    SalesApi.createOrder(code: "D", rank: 4)
 
-    let second = api.ordering.bigOrders({ min: 1, page: 2, pageSize: 2, sort: "code", dir: "desc" })
+    let second = SalesApi.bigOrders(min: 1, page: 2, pageSize: 2, sortKey: "code", sortDir: "desc")
     expect(second.items.length).toBe(1)
     expect(second.items.first().code).toBe("B")
     expect(second.page).toBe(2)
@@ -63,19 +63,19 @@ system PagedQueryRecord {
     expect(second.total).toBe(3)
     expect(second.totalPages).toBe(2)
 
-    let codes = api.ordering.ordersByCode({ page: 3, pageSize: 1 })
+    let codes = SalesApi.ordersByCode(page: 3, pageSize: 1)
     expect(codes.items.first().code).toBe("C")
     expect(codes.total).toBe(4)
-    expect(api.ordering.listCodes().total).toBe(4)
+    expect(SalesApi.listCodes().total).toBe(4)
 
-    expect(api.ordering.bigOrders({ min: 1, page: 0, pageSize: 2, sort: "code", dir: "asc" })).toThrow(422)
-    expect(api.ordering.bigOrders({ min: 1, page: 1, pageSize: 2, sort: "nope", dir: "asc" })).toThrow(422)
+    expect(SalesApi.bigOrders(min: 1, page: 0, pageSize: 2, sortKey: "code", sortDir: "asc")).toThrow(422)
+    expect(SalesApi.bigOrders(min: 1, page: 1, pageSize: 2, sortKey: "nope", sortDir: "asc")).toThrow(422)
 
-    api.orders.update(a, { code: "A", rank: 9 })
-    expect(api.ordering.bigOrders({ min: 4, page: 1, pageSize: 5, sort: "code", dir: "asc" }).items.first().code).toBe("A")
-    expect(api.orders.getById(a).rank).toBe(9)
-    api.orders.destroy(a)
-    expect(api.orders.all().total).toBe(3)
+    SalesApi.updateOrder(id: a.id, code: "A", rank: 9)
+    expect(SalesApi.bigOrders(min: 4, page: 1, pageSize: 5, sortKey: "code", sortDir: "asc").items.first().code).toBe("A")
+    expect(SalesApi.getOrderById(id: a.id).rank).toBe(9)
+    SalesApi.destroyOrder(id: a.id)
+    expect(SalesApi.listOrders().total).toBe(3)
   }
 }
 

@@ -3,9 +3,5 @@
   "doc": "language",
   "backends": ["node"],
   "frozenRefused": ["dotnet", "java", "python", "vanilla"],
-  "note": "The chained join renders on the live targets only (`join:chained@projection`).  An absent optional key leaves the joined field null and keeps the source row.",
-  "apiCaller": {
-    "//": "The projection's own read, as in `projection-join`.",
-    "unattributed": ["api.orderCard.list (no such aggregate)"]
-  }
+  "note": "The chained join renders on the live targets only (`join:chained@projection`).  An absent optional key leaves the joined field null and keeps the source row."
 }

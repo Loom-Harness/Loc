@@ -9,10 +9,5 @@
     "java",
     "python",
     "vanilla"
-  ],
-  "apiCaller": {
-    "unattributed": [
-      "api.move.run (no such aggregate)"
-    ]
-  }
+  ]
 }

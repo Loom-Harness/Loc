@@ -11,15 +11,6 @@
     "vanilla"
   ],
   "note": "Every frozen backend refuses a projection over a masked source (`loom.target-frozen-unsupported`, `read:maskedSource@projection`).",
-  "apiCaller": {
-    "unattributed": [
-      "api.deskRow.list (no such aggregate)",
-      "api.payCard.list (no such aggregate)",
-      "api.payRow.list (no such aggregate)",
-      "api.startRow.list (no such aggregate)",
-      "api.wellPaid.list (no such aggregate)"
-    ]
-  },
   "authzGate": {
     "//": "A read mask redacts inside a 200; the fixture's own `test e2e` reads each surface as both roles.",
     "getById GET /api/emps/{id}": "maskIsNotAStatus",

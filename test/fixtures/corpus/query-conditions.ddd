@@ -129,57 +129,57 @@ system QueryConditions {
   }
 
   test e2e "a list parameter and an unguarded optional column decide a query" against d {
-    let a = api.orders.create({ code: "A", nick: "Blue whale", rank: 1, total: "10.50", kind: "Retail", day: "2026-01-01", parent: null })
-    let b = api.orders.create({ code: "B", nick: null, rank: 2, total: "20.00", kind: "Trade", day: "2026-01-02", parent: a.id })
-    let c = api.orders.create({ code: "C", nick: "red fox", rank: 3, total: "10.50", kind: "Retail", day: "2026-01-03", parent: a.id })
-    let line = api.lines.create({ order: a.id, sku: "s1" })
-    api.lines.create({ order: c.id, sku: "s2" })
+    let a = ShopApi.createOrder(code: "A", nick: "Blue whale", rank: 1, total: "10.50", kind: Retail, day: "2026-01-01", parent: null)
+    let b = ShopApi.createOrder(code: "B", nick: null, rank: 2, total: "20.00", kind: Trade, day: "2026-01-02", parent: a.id)
+    let c = ShopApi.createOrder(code: "C", nick: "red fox", rank: 3, total: "10.50", kind: Retail, day: "2026-01-03", parent: a.id)
+    let line = ShopApi.createLine(order: a.id, sku: "s1")
+    ShopApi.createLine(order: c.id, sku: "s2")
 
     // An id list, its negation, and the empty list both ways.
-    expect(api.shop.ordersPicked([a.id, c.id]).length).toBe(2)
-    expect(api.shop.ordersPicked([b.id]).first()).toBe("B")
-    expect(api.shop.ordersPicked([]).length).toBe(0)
-    expect(api.shop.ordersNotPicked([a.id, c.id]).first()).toBe("B")
-    expect(api.shop.ordersNotPicked([]).length).toBe(3)
+    expect(ShopApi.ordersPicked(ids: [a.id, c.id]).length).toBe(2)
+    expect(ShopApi.ordersPicked(ids: [b.id]).first()).toBe("B")
+    expect(ShopApi.ordersPicked(ids: []).length).toBe(0)
+    expect(ShopApi.ordersNotPicked(ids: [a.id, c.id]).first()).toBe("B")
+    expect(ShopApi.ordersNotPicked(ids: []).length).toBe(3)
 
     // A list against an optional column: an empty value is in no list.
-    expect(api.shop.ordersUnderAny([a.id]).length).toBe(2)
-    expect(api.shop.ordersNickIn(["red fox", "none"]).first()).toBe("C")
-    expect(api.shop.ordersNickIn(["red fox", "none"]).length).toBe(1)
-    expect(api.shop.ordersNickNotIn(["red fox"]).length).toBe(2)
+    expect(ShopApi.ordersUnderAny(parents: [a.id]).length).toBe(2)
+    expect(ShopApi.ordersNickIn(nicks: ["red fox", "none"]).first()).toBe("C")
+    expect(ShopApi.ordersNickIn(nicks: ["red fox", "none"]).length).toBe(1)
+    expect(ShopApi.ordersNickNotIn(nicks: ["red fox"]).length).toBe(2)
 
     // Every other element type.
-    expect(api.shop.ordersRankIn([2, 3, 9]).length).toBe(2)
-    expect(api.shop.ordersTotalIn(["10.50"]).length).toBe(2)
-    expect(api.shop.ordersTotalIn(["20"]).first()).toBe("B")
-    expect(api.shop.ordersKindIn(["Trade"]).first()).toBe("B")
-    expect(api.shop.ordersDayIn(["2026-01-03", "2026-01-01"]).length).toBe(2)
+    expect(ShopApi.ordersRankIn(ranks: [2, 3, 9]).length).toBe(2)
+    expect(ShopApi.ordersTotalIn(totals: ["10.50"]).length).toBe(2)
+    expect(ShopApi.ordersTotalIn(totals: ["20"]).first()).toBe("B")
+    expect(ShopApi.ordersKindIn(kinds: [Trade]).first()).toBe("B")
+    expect(ShopApi.ordersDayIn(days: ["2026-01-03", "2026-01-01"]).length).toBe(2)
 
     // Inside an `exists`, the empty list included.
-    expect(api.shop.ordersHasSku(["s2", "s9"]).first()).toBe("C")
-    expect(api.shop.ordersHasSku([]).length).toBe(0)
+    expect(ShopApi.ordersHasSku(skus: ["s2", "s9"]).first()).toBe("C")
+    expect(ShopApi.ordersHasSku(skus: []).length).toBe(0)
 
     // An unguarded text test: the empty nick does not match, and matches the
     // negation.
-    expect(api.shop.ordersNickHas("whale").first()).toBe("A")
-    expect(api.shop.ordersNickHas("").length).toBe(2)
-    expect(api.shop.ordersNickLacks("whale").length).toBe(2)
-    expect(api.shop.ordersNickLacks("").first()).toBe("B")
-    expect(api.shop.ordersNickLacksAnyCase("blue").length).toBe(2)
+    expect(ShopApi.ordersNickHas(q: "whale").first()).toBe("A")
+    expect(ShopApi.ordersNickHas(q: "").length).toBe(2)
+    expect(ShopApi.ordersNickLacks(q: "whale").length).toBe(2)
+    expect(ShopApi.ordersNickLacks(q: "").first()).toBe("B")
+    expect(ShopApi.ordersNickLacksAnyCase(q: "blue").length).toBe(2)
     // `!(nick starts with "red" || code == "red")`: A, and B with no nick.
-    expect(api.shop.ordersNickNotFrom("red").length).toBe(2)
+    expect(ShopApi.ordersNickNotFrom(q: "red").length).toBe(2)
 
     // A value written later decides the next read.
-    api.orders.update(b, { code: "B", nick: "red kite", rank: 2, total: "20.00", kind: "Trade", day: "2026-01-02", parent: a.id })
-    expect(api.shop.ordersNickNotFrom("red").first()).toBe("A")
-    expect(api.orders.getById(b).nick).toBe("red kite")
-    api.lines.update(line, { order: a.id, sku: "s2" })
-    expect(api.shop.ordersHasSku(["s2"]).length).toBe(2)
-    expect(api.lines.getById(line).sku).toBe("s2")
-    api.lines.destroy(line)
-    expect(api.lines.all().total).toBe(1)
-    api.orders.destroy(b)
-    expect(api.orders.all().total).toBe(2)
+    ShopApi.updateOrder(id: b.id, code: "B", nick: "red kite", rank: 2, total: "20.00", kind: Trade, day: "2026-01-02", parent: a.id)
+    expect(ShopApi.ordersNickNotFrom(q: "red").first()).toBe("A")
+    expect(ShopApi.getOrderById(id: b.id).nick).toBe("red kite")
+    ShopApi.updateLine(id: line.id, order: a.id, sku: "s2")
+    expect(ShopApi.ordersHasSku(skus: ["s2"]).length).toBe(2)
+    expect(ShopApi.getLineById(id: line.id).sku).toBe("s2")
+    ShopApi.destroyLine(id: line.id)
+    expect(ShopApi.listLines().total).toBe(1)
+    ShopApi.destroyOrder(id: b.id)
+    expect(ShopApi.listOrders().total).toBe(2)
   }
 }
 

@@ -50,35 +50,6 @@ system ScaffoldHandlersValueOps {
     serves: TallyApi
     port: 4000
   }
-
-  test e2e "a scaffolded operation handler answers its operation's value" against d {
-    let c = api.counters.create({ label: "a", total: 1, retired: false })
-
-    // A scalar result answers 200 with the value, and the change persists.
-    expect(api.counters.bump(c, { by: 4 })).toBe(5)
-    expect(api.counters.getById(c).total).toBe(5)
-    expect(api.counters.rename(c, { to: "b" })).toBe("b")
-    expect(api.counters.getById(c).label).toBe("b")
-
-    // The aggregate answers its wire projection.
-    let touched = api.counters.touch(c, { by: 1 })
-    expect(touched.id).toBe(c.id)
-    expect(touched.label).toBe("b")
-    expect(touched.total).toBe(6)
-
-    // The permission probe answers `{ allowed }`, and the gate it reports holds.
-    expect(api.counting.canRetireCounter({ id: c.id }).allowed).toBe(true)
-    api.counters.retire(c)
-    expect(api.counting.canRetireCounter({ id: c.id }).allowed).toBe(false)
-    expect(api.counters.retire(c)).toThrow(409)
-
-    // The remaining generated routes.
-    api.counters.update(c, { label: "z", total: 0 })
-    expect(api.counters.getById(c).label).toBe("z")
-    expect(api.counters.all().items.length).toBe(1)
-    api.counters.destroy(c)
-    expect(api.counters.getById(c)).toThrow(404)
-  }
 }
 language Domain {
   term Counter { plural: Counters }

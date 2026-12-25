@@ -101,24 +101,24 @@ system HandlerResourceOps {
     port: 4000
   }
   test e2e "handler and dispatcher resource ops reach the object store, queue and mailer" against d {
-    let o = api.orders.create({ name: "ada@hro.test" })
-    expect(api.sales.archiveOrder("ada@hro.test")).toBe(1)
-    expect(api.sales.peekArchive("ada@hro.test")).toBe(1)
+    let o = A.createOrder(name: "ada@hro.test")
+    expect(A.archiveOrder(name: "ada@hro.test")).toBe(1)
+    expect(A.peekArchive(name: "ada@hro.test")).toBe(1)
     // The transactional workflows read the archived file and send mail, and
     // commit their own row.
-    api.readArchived.run({ name: "ada@hro.test" })
-    api.notifyArchived.run({ name: "ada@hro.test" })
-    expect(api.orders.all().items.length).toBe(3)
+    A.startReadArchived(name: "ada@hro.test")
+    A.startNotifyArchived(name: "ada@hro.test")
+    expect(A.listOrders().items.length).toBe(3)
     // retire starts the ArchiveTrail instance the touch reactor then runs on.
-    api.orders.retire(o)
-    api.orders.touch(o)
-    expect(api.archiveTrail.instances().count()).toBe(1)
-    api.archiveTrail.instance(o)
-    expect(api.orders.getById(o).name).toBe("ada@hro.test")
-    api.orders.update(o, { name: "ada2@hro.test" })
-    expect(api.orders.getById(o).name).toBe("ada2@hro.test")
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
+    A.retireOrder(id: o.id)
+    A.touchOrder(id: o.id)
+    expect(A.listArchiveTrailInstances().items.count()).toBe(1)
+    A.getArchiveTrailInstance(id: o.id)
+    expect(A.getOrderById(id: o.id).name).toBe("ada@hro.test")
+    A.updateOrder(id: o.id, name: "ada2@hro.test")
+    expect(A.getOrderById(id: o.id).name).toBe("ada2@hro.test")
+    A.destroyOrder(id: o.id)
+    expect(A.getOrderById(id: o.id)).toThrow(404)
   }
 }
 

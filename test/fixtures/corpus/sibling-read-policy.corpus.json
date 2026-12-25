@@ -6,17 +6,11 @@
   ],
   "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`read:producerPolicy@projection`)",
   "apiCaller": {
-    "//": "The projection reads are not lifted to derived operations; the registry's reads are unreachable for the harness principal.",
+    "//": "The registry's reads are unreachable for the harness principal.",
     "uncalled": {
       "route:GET /api/orgs/{id}": "getById",
       "route:GET /api/orgs": "autoFindAll"
-    },
-    "unattributed": [
-      "api.dossierTitle.list (no such aggregate)",
-      "api.orderCard.list (no such aggregate)",
-      "api.referral.list (no such aggregate)",
-      "api.vaultCode.list (no such aggregate)"
-    ]
+    }
   },
   "authzGate": {
     "//": "The isolation rungs are cross-tenant / cross-role statements in the e2e body (another tenant's customer, a clerk refused the vault and the email), not refusal arms.",
