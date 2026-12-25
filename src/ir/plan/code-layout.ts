@@ -39,7 +39,7 @@ import type {
 } from "../types/loom-ir.js";
 import { apiSubdomains } from "../util/api-scope.js";
 import { namedTypes } from "../util/named-types.js";
-import { declaringContext } from "./gathered-read.js";
+import { declaringContext } from "../util/projection-source.js";
 import { isPublishedDecl, type PublishableDeclIR } from "./published-part.js";
 
 export { namedTypes };

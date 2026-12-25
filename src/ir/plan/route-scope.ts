@@ -25,10 +25,13 @@ import type {
 } from "../types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../types/projection.js";
 import { type FileHolderContext, holdsFiles } from "../util/file-field.js";
-import { projectionSourceAggregate, projectionSourceContext } from "../util/projection-source.js";
+import {
+  declaringContext,
+  projectionSourceAggregate,
+  projectionSourceContext,
+} from "../util/projection-source.js";
 import type { RowAccess } from "../util/row-scope.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
-import { declaringContext } from "./gathered-read.js";
 import { reposNeeded } from "./repos-needed.js";
 
 /** How an entry reaches an aggregate's rows.

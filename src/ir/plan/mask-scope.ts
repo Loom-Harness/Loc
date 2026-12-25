@@ -2,6 +2,7 @@
 // (`src/ir/enrich/mask-flow.ts`).
 
 import { type BodyScope, entityNameOf, type Label, labelOf, NOBODY } from "../enrich/mask-flow.js";
+import { conjoinPredicates } from "../enrich/mask-members.js";
 import type { BoundedContextIR, DerivedIR, ExprIR, FieldIR, FunctionIR } from "../types/loom-ir.js";
 
 /** A record whose fields a body can read or write. */
@@ -112,6 +113,22 @@ export function maskScope(
       );
     },
     isError: (tag) => errors.has(tag),
+    rowOf(projection) {
+      const p = ctx.projections.find((x) => x.name === projection);
+      const { rowMasks = [], joinMasks = [] } = p?.query ?? {};
+      if (!p || rowMasks.length + joinMasks.length === 0) return undefined;
+      const labelled = new Map<string, ExprIR>();
+      for (const { field, seenWhen } of [...rowMasks, ...joinMasks]) {
+        const other = labelled.get(field);
+        labelled.set(field, conjoinPredicates([...(other ? [other] : []), seenWhen])!);
+      }
+      return new Map(
+        p.stateFields.map(({ name }) => {
+          const seenWhen = labelled.get(name);
+          return [name, seenWhen ? new Map([[`${projection}.${name}`, seenWhen]]) : NONE] as const;
+        }),
+      );
+    },
     partOf(owner, member) {
       const entity = aggregates.get(owner) ?? parts.find((p) => p.name === owner);
       const contained = entity?.contains.find((c) => c.name === member)?.partName;

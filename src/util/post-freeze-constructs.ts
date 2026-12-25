@@ -178,7 +178,7 @@ const SORTED = [
   "read:historyActors@context",
   /** A projection whose `from` source carries a `mask unless` field, or whose
    *  row a mask nulls in part (`projectionReadMasks`,
-   *  `src/ir/plan/projection-mask-reads.ts`). */
+   *  `src/ir/enrich/projection-read-masks.ts`). */
   "read:maskedSource@projection",
   /** A `tenantMembership` aggregate: every request into a tenant needs the
    *  caller's active membership there, and `currentUser.role` is that
