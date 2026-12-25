@@ -17,6 +17,7 @@ import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
@@ -145,7 +146,7 @@ describe.skipIf(!ENABLED)(
 
     beforeAll(async () => {
       dir = mkdtempSync(join(tmpdir(), "loom-channels-e2e-tn-"));
-      writeFileSync(join(dir, "sys.ddd"), FIXTURE);
+      writeFileSync(join(dir, "sys.ddd"), asRoot(FIXTURE));
       sh(`node ${join(process.cwd(), "bin/cli.js")} generate system sys.ddd -o out`, dir);
       sh(
         `docker run -d --rm --name ${PG_NAME} -e POSTGRES_PASSWORD=postgres -p ${PG_PORT}:5432 postgres:18-alpine`,

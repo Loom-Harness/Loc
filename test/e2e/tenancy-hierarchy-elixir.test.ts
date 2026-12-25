@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
 import {
@@ -58,7 +59,10 @@ describe.skipIf(!ENABLED)(
           "utf8",
         );
         const dddPath = path.join(outDir, "tenancy-hierarchy-elixir.ddd");
-        fs.writeFileSync(dddPath, fixture.replace("__PLATFORM__", platformSource("elixir")));
+        fs.writeFileSync(
+          dddPath,
+          asRoot(fixture.replace("__PLATFORM__", platformSource("elixir"))),
+        );
         execSync(
           `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,
           {

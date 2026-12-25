@@ -7,6 +7,7 @@ import { EXTERN_FUNCTION_DIR } from "../../src/generator/_frontend/extern-shim.j
 import { forReferencePair } from "../_helpers/api-reads.js";
 import { injectDesign as rewriteDesign } from "../_helpers/design-inject.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
+import { asRoot } from "../_helpers/versioned.js";
 import {
   reactBuildExamples as examples,
   reactBuildPacks as PACKS,
@@ -189,7 +190,7 @@ describe.skipIf(!ENABLED)(
             const original = fs.readFileSync(path.join(repoRoot, ddd), "utf-8");
             const mutated = forReferencePair(injectDesign(original, packId(pack)));
             const dddPath = path.join(outDir, "_mutated.ddd");
-            fs.writeFileSync(dddPath, mutated);
+            fs.writeFileSync(dddPath, asRoot(mutated));
             await sh(
               `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,
               {

@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { forReferencePair } from "../_helpers/api-reads.js";
+import { asRoot } from "../_helpers/versioned.js";
 import { sampleWireBody, type WireOpenApiDocument } from "../_helpers/wire-sample.js";
 import { hasDocker as dockerAvailable } from "./support/docker-probe.js";
 import { type HexMirror, startHexMirror } from "./support/hex-mirror.js";
@@ -122,7 +123,7 @@ function generateAs(fw: string, work: string): string {
     .replace(/design: \w+/, `design: ${design}`);
   // React on shadcn reads through the api (`OpsApi.getJobById`); the frozen
   // frameworks keep the fixture's aggregate-shaped read.
-  fs.writeFileSync(path.join(work, "main.ddd"), forReferencePair(injected));
+  fs.writeFileSync(path.join(work, "main.ddd"), asRoot(forReferencePair(injected)));
   run(
     `node ${cli} scaffold ${work}/main.ddd -o ${work}/out && node ${cli} generate system ${work}/main.ddd -o ${work}/out`,
     repoRoot,

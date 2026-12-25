@@ -25,6 +25,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import pg from "pg";
+import { withVersionLine } from "../../out/language/language-version.js";
 import { stopServer, waitForPort } from "./proc.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -73,7 +74,9 @@ async function booted(databaseUrl, persistence, source, { dir, name, extra = [] 
     const src = join(genDir, "system.ddd");
     writeFileSync(
       src,
-      source.replace(/__PLATFORM__/, persistence === "mikroorm" ? "node { persistence: mikroorm }" : "node"),
+      withVersionLine(
+        source.replace(/__PLATFORM__/, persistence === "mikroorm" ? "node { persistence: mikroorm }" : "node"),
+      ),
     );
     const out = join(genDir, "out");
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", out], { stdio: "pipe" });

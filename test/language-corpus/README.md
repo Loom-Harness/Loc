@@ -27,13 +27,26 @@ The corpus that decides whether a language change is breaking. The gate is
 
 ## Taking a cut
 
+Each step reads the one before it, so the order matters.
+
 1. Empty `census-gaps.json` by adding surface fixtures.
-2. `LOOM_LANGUAGE_CORPUS_CUT=1 npx vitest run test/system/language-version.test.ts`
-   writes `v<LANGUAGE_VERSION>/` and prints the manifest digest.
-3. Pin the digest in `FROZEN_MANIFESTS` in the gate.
+2. Move the major of the package version and of `TOOLCHAIN_VERSION`
+   (`src/util/toolchain-version.ts`); the language version follows it.
+3. `npx tsc -b && node scripts/sweep-version-line.mjs` writes the new number into
+   every `.ddd` root and every whole program in the docs. It can run again at
+   any time; `--check` lists what still needs it.
+4. Re-record what a model's line numbers reach:
+   `npx vitest run -u test/cli/json-report.test.ts`.
+5. `npm run test:language-cut` writes `v<LANGUAGE_VERSION>/` and prints the
+   manifest digest.
+6. Pin the digest in `FROZEN_MANIFESTS` in the gate.
+
+The prose that states the current number is in
+`docs/language-reference/01-lexical-structure.md` and `docs/observability.md`
+(the `/info` example).
 
 ## A breaking change after a cut
 
 Bump the toolchain's major (the language version follows it), rewrite every
-shipped model to the new `version`, and write `docs/versions/<N+1>.md` naming
+shipped model, run the sweep, and write `docs/versions/<N+1>.md` naming
 each frozen root the change reaches. Then take the `v<N+1>` cut.

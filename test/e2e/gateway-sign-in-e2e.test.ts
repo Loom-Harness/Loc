@@ -33,6 +33,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 
 const ENABLED = process.env.LOOM_GATEWAY_E2E === "1";
 const PROJECT = "loomgatewaysignin";
@@ -96,7 +97,7 @@ describe.skipIf(!ENABLED)("gateway — one sign-in over the parts it gathers", (
     dir = mkdtempSync(join(tmpdir(), "loom-gateway-signin-"));
     out = join(dir, "out");
     const cli = `node ${join(process.cwd(), "bin/cli.js")}`;
-    writeFileSync(join(dir, "sys.ddd"), readFileSync(MODEL, "utf8"));
+    writeFileSync(join(dir, "sys.ddd"), asRoot(readFileSync(MODEL, "utf8")));
     // A German tree with one translation: the gateway's label for the console.
     execSync(`${cli} i18n init sys.ddd de`, { cwd: dir, stdio: "pipe" });
     const site = join(dir, "locales", "de", "site.json");
