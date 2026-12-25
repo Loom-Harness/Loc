@@ -56,7 +56,7 @@ system UploadCleanup {
       }
       channel Moves { carries: [Shown, Tracked, Logged, Kept]  delivery: broadcast  retention: ephemeral }
       channel Parcels { carries: Sent  delivery: queue  retention: work }
-      projection Board keyed by thing {
+      projection Overview keyed by thing {
         thing: Thing id
         file: File?
         on(e: Shown) { file := e.file }
@@ -113,7 +113,7 @@ language Domain {
   term Sheet { plural: Sheets }
   term Thing { plural: Things }
   term Note { plural: Notes }
-  term Board { plural: Boards }
+  term Overview { plural: Overviews }
   term Tracker { plural: Trackers }
   term Keeper { plural: Keepers }
   term Courier { plural: Couriers }
