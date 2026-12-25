@@ -14,8 +14,6 @@ const NOT_TARGETS: Record<string, string> = {
   LetStmt: "a local binding",
   Parameter: "a callable's parameter",
   AdapterParam: "an adapter's setting, read from its environment variable",
-  UiApiParam: "a removed form, parsed only to be refused (`loom.removed-ui-api-param`)",
-  UiChannelParam: "the removed ui channel parameter, parsed only to be refused",
   // Syntax that spells a name it does not declare.
   NameRef: "a use of a name",
   CallArg: "a named call argument",
@@ -38,7 +36,6 @@ const NOT_TARGETS: Record<string, string> = {
   LanguageTerm: "a dictionary term, matched to an aggregate by name",
   RequirementProp: "a requirement property key",
   ThemeProp: "a theme property key",
-  MenuLinkProp: "a menu link property key",
   MenuMetaEntry: "a page menu property key",
   TestPrincipalClaim: "a claim of a test's principal",
   TenantSource: "the value of a deployable's `tenant:` clause, not a declaration",

@@ -44,7 +44,7 @@ const sys = (body: string, opts: { extra?: string; agg?: string } = {}) =>
   bindUiApis(`
   system S {
     subdomain D {
-      context Sales {
+      context Sales has handlers {
         enum Status { Draft, Placed }
         valueObject Money2 { amount: decimal currency: string }
         aggregate ${opts.agg ?? "Widget has crud"} {
@@ -379,7 +379,7 @@ describe("e2e payload — a CREATE result is the { id } envelope", () => {
   it("refuses it on an `extends` subtype too — the envelope does not depend on the fields", async () => {
     const src = `
       system S {
-        subdomain D { context C {
+        subdomain D { context C has handlers {
           abstract aggregate Party is optimisticallyConcurrent { name: string }
           aggregate Customer extends Party is optimisticallyConcurrent, has crud { creditLimit: int }
         } }
@@ -464,7 +464,7 @@ describe("e2e payload — the gate defers where it has no ground truth", () => {
 const readSys = (body: string) =>
   bindUiApis(`
   system S {
-    subdomain D { context C {
+    subdomain D { context C has handlers {
       event Placed { orderId: Widget id  qty: int }
       abstract aggregate Party is optimisticallyConcurrent { name: string }
       aggregate Customer extends Party is optimisticallyConcurrent, has crud { creditLimit: int }

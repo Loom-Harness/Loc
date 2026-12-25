@@ -28,7 +28,7 @@ function model(backend: string, frontend?: { framework: string; design?: string 
   return bindUiApis(`
   system Clinic {
     subdomain Care {
-      context Scheduling${frontend ? " has handlers" : ""} {
+      context Scheduling has handlers {
         aggregate Doctor has crud {
           name: string
         }

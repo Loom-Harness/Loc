@@ -102,13 +102,8 @@ describe("policy levels — target validation (fail closed)", () => {
     expect(diags.map((d) => d.code)).toContain("loom.policy-unknown-aggregate");
   });
 
-  it("non-tenantOwned target → loom.policy-target-not-tenant-owned", async () => {
-    const diags = await policyDiags(
-      shop({
-        extra: "aggregate Plan { tier: string }",
-        policy: "allow write local on Plan",
-      }),
-    );
+  it("the tenant registry → loom.policy-target-not-tenant-owned", async () => {
+    const diags = await policyDiags(shop({ policy: "allow write local on Org" }));
     expect(diags.map((d) => d.code)).toContain("loom.policy-target-not-tenant-owned");
   });
 

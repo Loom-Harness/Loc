@@ -99,7 +99,7 @@ describe("dotnet — `System` member shadows the System namespace", () => {
       const files = await generateSystemFiles(`
 system S {
   subdomain Core {
-    context Probes {
+    context Probes has handlers {
       aggregate Probe {
         System: string
         check: int
@@ -142,7 +142,7 @@ language Domain { term Probe { plural: Probes } }
     const files = await generateSystemFiles(`
 system S {
   subdomain Core {
-    context Probes {
+    context Probes has handlers {
       aggregate Probe is optimisticallyConcurrent {
         name: string
         check: int

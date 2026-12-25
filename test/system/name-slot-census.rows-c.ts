@@ -20,7 +20,7 @@ const menuSys = (c: {
   base?: boolean;
 }): string => `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C has handlers {
     ${c.base ? "abstract aggregate Thing { name: string }\n    aggregate Sub extends Thing has crud { }" : "aggregate Thing has crud { name: string }"}
     ${c.handler ? `command Go { x: string }\n    commandHandler H(cmd: Go) ${c.handler} { let y = cmd.x }` : ""}
     ${c.workflow ? `workflow W ${c.workflow} { create(x: string) { let y = x } }` : ""}
@@ -32,18 +32,18 @@ system S {
 }`;
 
 const agg = (header: string): string =>
-  `system S { subdomain D { context C { aggregate Thing ${header} { name: string } } } }`;
+  `system S { subdomain D { context C has handlers { aggregate Thing ${header} { name: string } } } }`;
 
 const authSys = (clause: string): string => `
 system S {
   user { id: string  role: string }
   auth { provider: keycloak  oidc { issuer: "http://kc/realms/x" clientId: "c" } ${clause} }
-  subdomain D { context C { aggregate Thing has crud { name: string } } }
+  subdomain D { context C has handlers { aggregate Thing has crud { name: string } } }
 }`;
 
 const chanSys = (knobs: string): string => `
 system S {
-  subdomain D { context C {
+  subdomain D { context C has handlers {
     event Placed { at: datetime }
     channel Feed { carries: Placed, ${knobs} }
   } }
@@ -67,12 +67,12 @@ system S {
 }`;
 
 /** One context with one aggregate; the base the migration rows append to. */
-const MODEL = `system S { subdomain D { context C { aggregate Thing is optimisticallyConcurrent, has crud { name: string } } } }`;
+const MODEL = `system S { subdomain D { context C has handlers { aggregate Thing is optimisticallyConcurrent, has crud { name: string } } } }`;
 
 /** A storage-bearing system; `storage` is the one storage clause under test. */
 const storageSys = (clause: string): string => `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C has handlers {
     aggregate Thing has crud { name: string }
   } }
   storage pg { ${clause} }
@@ -150,7 +150,7 @@ export const ROWS_C: Record<string, SlotRow> = {
     fixture: slotFx(
       `
 system S {
-  subdomain M { context C {
+  subdomain M { context C has handlers {
     aggregate P is optimisticallyConcurrent { name: string }
     response Out { a: string }
     query Q { a: string }
@@ -202,7 +202,7 @@ system S {
     resolves: "loom.save-precondition-unknown-error",
     fixture: slotFx(
       `
-system S { subdomain D { context C {
+system S { subdomain D { context C has handlers {
   aggregate Order is optimisticallyConcurrent, has crud { n: int  precondition onDelete persisted.n == n else Nope }
 } } }`,
       "Nope",
@@ -346,7 +346,7 @@ system S {
   "TenancyEntry.kind": {
     resolves: "loom.tenancy-entry-kind",
     fixture: fx(
-      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org { friendship using T() } context C { aggregate Org is optimisticallyConcurrent { name: string } aggregate T is tenantOwned, optimisticallyConcurrent { name: string } } } }`,
+      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org { friendship using T() } context C has handlers { aggregate Org is optimisticallyConcurrent { name: string } aggregate T is tenantOwned, optimisticallyConcurrent { name: string } } } }`,
       "friendship",
     ),
   },
@@ -383,7 +383,7 @@ system S {
       `
 system S {
   user { id: string role: string }
-  subdomain D { context C {
+  subdomain D { context C has handlers {
     aggregate Note is optimisticallyConcurrent, has crud { text: string }
     test "t" as { nope: "a" } { let n = Note.create(text: "a") }
   } }
@@ -394,14 +394,14 @@ system S {
   "ThemeProp.name": {
     resolves: "loom.theme-property-unknown",
     fixture: slotFx(
-      `system S { theme { bogus: "#fff" } subdomain D { context C { aggregate Thing is optimisticallyConcurrent, has crud { name: string } } } }`,
+      `system S { theme { bogus: "#fff" } subdomain D { context C has handlers { aggregate Thing is optimisticallyConcurrent, has crud { name: string } } } }`,
       "bogus",
     ),
   },
   "ThemeProp.value": {
     resolves: "loom.theme-color-invalid",
     fixture: slotFx(
-      `system S { theme { primary: "notacolor" } subdomain D { context C { aggregate Thing is optimisticallyConcurrent, has crud { name: string } } } }`,
+      `system S { theme { primary: "notacolor" } subdomain D { context C has handlers { aggregate Thing is optimisticallyConcurrent, has crud { name: string } } } }`,
       "notacolor",
     ),
   },
@@ -409,34 +409,22 @@ system S {
     resolves: "loom.timer-cadence",
     fixture: slotFx(timerSys(`cron: "bogus"`), "bogus"),
   },
-  "TimerSource.timezone": {
-    resolves: "loom.reserved-not-emitted",
-    fixture: slotFx(timerSys(`cron: "*/5 * * * *", in: "Mars/Olympus"`), "Mars/Olympus"),
-  },
   "UiFunction.externPath": {
     free: "module path of the author's implementation file; a missing file is refused at generate time, the string names no declaration",
   },
   "Unique.columns": {
     resolves: "loom.unique-unknown-field",
     fixture: slotFx(
-      `system S { subdomain D { context C { aggregate Customer is optimisticallyConcurrent { email: string  unique (emial) } } } }`,
+      `system S { subdomain D { context C has handlers { aggregate Customer is optimisticallyConcurrent { email: string  unique (emial) } } } }`,
       "emial",
     ),
   },
   "Unique.ignoring": {
     resolves: "loom.unique-ignoring-invalid",
     fixture: slotFx(
-      `system S { subdomain D { context C { aggregate Customer is optimisticallyConcurrent { email: string  unique (email) ignoring tenantOwnd } } } }`,
+      `system S { subdomain D { context C has handlers { aggregate Customer is optimisticallyConcurrent { email: string  unique (email) ignoring tenantOwnd } } } }`,
       "tenantOwnd",
     ),
-  },
-  "Aggregate.legacyInheritanceUsing": {
-    resolves: "loom.removed-aggregate-layout-header",
-    fixture: slotFx(agg("inheritanceUsing: notALayout"), "notALayout"),
-  },
-  "Aggregate.legacyShape": {
-    resolves: "loom.removed-aggregate-layout-header",
-    fixture: slotFx(agg("shape: notAShape"), "notAShape"),
   },
   "Aggregate.persistedAs": {
     resolves: "loom.value-unknown",
@@ -473,9 +461,6 @@ system S {
       "ownTabel",
     ),
   },
-  "LayoutNamedSlot.name": {
-    free: "the slot name of the removed `layout` declaration, which is refused whole (loom.removed-layout); nothing reads it",
-  },
   "Resource.isolationLevel": {
     resolves: "loom.value-unknown",
     fixture: slotFx(menuSys({ resource: "isolationLevel: serialisable" }), "serialisable"),
@@ -483,10 +468,6 @@ system S {
   "Resource.kind": {
     resolves: "loom.value-unknown",
     fixture: slotFx(menuSys({ kind: "stat" }), "stat,"),
-  },
-  "Resource.legacyShape": {
-    resolves: "loom.removed-binding-shape-scalar",
-    fixture: slotFx(menuSys({ resource: "shape: notAShape" }), "notAShape"),
   },
   "ShapeEntry.shape": {
     resolves: "loom.value-unknown",

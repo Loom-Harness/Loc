@@ -523,6 +523,7 @@ system DevPlatform {
             use projects = ProjectsApi.listProjects()
             title: "Projects"
             requires currentUser.role == admin
+            state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
             body: Stack {
                 Breadcrumbs {
                     Anchor { "Home", to: "/" },
@@ -533,20 +534,22 @@ system DevPlatform {
                     Button { "New project", to: "/projects/new", testid: "projects-create" }
                 },
                 QueryView {
-                    of: ProjectsApi.Project.all,
+                    of: ProjectsApi.Project.all(pageNum, 20, sortKey, sortDir),
+                    paged: true,
                     loading: Skeleton { count: 5 },
                     error: Alert { "Couldn't load projects" },
                     empty: Empty { "No projects yet." },
                     data: rows => Paper {
                         Table {
-                            rows: rows,
+                            rows: rows.items,
+                            page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
                             striped: true,
                             highlight: true,
                             rowTestid: r => "projects-row-" + r.id,
-                            Column { "ID", o => IdLink { o.id, of: Project } },
-                            Column { "Name", o => Text { o.name } },
-                            Column { "Visibility", o => EnumBadge { o.visibility } },
-                            Column { "Created", o => DateDisplay { o.createdAt } }
+                            Column { "ID", o => IdLink { o.id, of: Project }, sortable: true, field: "id" },
+                            Column { "Name", o => Text { o.name }, sortable: true, field: "name" },
+                            Column { "Visibility", o => EnumBadge { o.visibility }, sortable: true, field: "visibility" },
+                            Column { "Created", o => DateDisplay { o.createdAt }, sortable: true, field: "createdAt" }
                         },
                         padding: "none"
                     },
@@ -687,7 +690,8 @@ system DevPlatform {
         page ProjectsBrowse {
             route: "/projects/browse"
             title: "Browse projects"
-            body: Stack { Heading { "Projects", level: 2 }, QueryView { of: ProjectsApi.Project.all, loading: Skeleton { count: 5 }, error: Alert { "Couldn't load projects" }, empty: Empty { "No rows." }, data: rows => Paper { Table { Column { "Name", o => Text { o.name } }, Column { "Description", o => Text { o.description } }, Column { "Visibility", o => EnumBadge { o.visibility } }, Column { "Active", o => Text { o.active ? "Yes" : "No" } }, Column { "Sequence", o => Text { o.sequence } }, Column { "External Id", o => Text { o.externalId } }, Column { "Budget", o => Text { o.budget } }, Column { "Created At", o => DateDisplay { o.createdAt } }, rows: rows, striped: true, highlight: true, sticky: true, keyExpr: "idx" } } }, testid: "projects-browse" }
+            state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
+            body: Stack { Heading { "Projects", level: 2 }, QueryView { of: ProjectsApi.Project.all(pageNum, 20, sortKey, sortDir), paged: true, loading: Skeleton { count: 5 }, error: Alert { "Couldn't load projects" }, empty: Empty { "No rows." }, data: rows => Paper { Table { Column { "Name", o => Text { o.name }, sortable: true, field: "name" }, Column { "Description", o => Text { o.description } }, Column { "Visibility", o => EnumBadge { o.visibility }, sortable: true, field: "visibility" }, Column { "Active", o => Text { o.active ? "Yes" : "No" } }, Column { "Sequence", o => Text { o.sequence }, sortable: true, field: "sequence" }, Column { "External Id", o => Text { o.externalId } }, Column { "Budget", o => Text { o.budget }, sortable: true, field: "budget" }, Column { "Created At", o => DateDisplay { o.createdAt }, sortable: true, field: "createdAt" }, rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, striped: true, highlight: true, sticky: true, keyExpr: "idx" } } }, testid: "projects-browse" }
         }
 
         // Build lookup — the way into `BuildDesk`: this ui reads no builds, so

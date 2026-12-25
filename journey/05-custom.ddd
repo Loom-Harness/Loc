@@ -86,6 +86,7 @@ system Todo {
     page Board {
       route: "/board"
       title: "All tasks"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: Stack {
         Breadcrumbs {
           Anchor { "Home", to: "/" },
@@ -96,18 +97,20 @@ system Todo {
           Button { "New task", to: "/tasks/new", testid: "tasks-create" }
         },
         QueryView {
-          of: WorkApi.Task.all,
+          of: WorkApi.Task.all(pageNum, 20, sortKey, sortDir),
+          paged: true,
           loading: Skeleton { count: 5 },
           error: Alert { "Couldn't load tasks" },
           empty: Empty { "No tasks yet." },
           data: rows => Paper {
             Table {
-              rows: rows,
+              rows: rows.items,
+              page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
               striped: true,
               rowTestid: t => "task-row-" + t.id,
-              Column { "Task", t => Anchor { t.title, to: "/tasks/" + t.id } },
-              Column { "Status", t => EnumBadge { t.status } },
-              Column { "Priority", t => EnumBadge { t.priority } },
+              Column { "Task", t => Anchor { t.title, to: "/tasks/" + t.id }, sortable: true, field: "title" },
+              Column { "Status", t => EnumBadge { t.status }, sortable: true, field: "status" },
+              Column { "Priority", t => EnumBadge { t.priority }, sortable: true, field: "priority" },
               Column { "Actions", t => TaskActions(task: t) }
             }
           },
@@ -164,6 +167,7 @@ system Todo {
     page ProjectList {
       route: "/projects"
       title: "Projects"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: Stack {
         Breadcrumbs {
           Anchor { "Home", to: "/" },
@@ -171,16 +175,18 @@ system Todo {
         },
         Heading { "Projects", level: 2 },
         QueryView {
-          of: WorkApi.Project.all,
+          of: WorkApi.Project.all(pageNum, 20, sortKey, sortDir),
+          paged: true,
           loading: Skeleton { count: 3 },
           error: Alert { "Couldn't load projects" },
           empty: Empty { "No projects." },
           data: rows => Paper {
             Table {
-              rows: rows,
+              rows: rows.items,
+              page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
               rowTestid: p => "project-row-" + p.id,
-              Column { "ID", p => IdLink { p.id, of: Project } },
-              Column { "Name", p => Text { p.name } },
+              Column { "ID", p => IdLink { p.id, of: Project }, sortable: true, field: "id" },
+              Column { "Name", p => Text { p.name }, sortable: true, field: "name" },
               Column { "Archived", p => Text { (p.archived ? "Yes" : "No") } }
             }
           },
@@ -213,6 +219,7 @@ system Todo {
     page Board {
       route: "/board"
       title: "All tasks"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: Stack {
         Breadcrumbs {
           Anchor { "Home", to: "/" },
@@ -223,18 +230,20 @@ system Todo {
           Button { "New task", to: "/tasks/new", testid: "tasks-create" }
         },
         QueryView {
-          of: WorkApi.Task.all,
+          of: WorkApi.Task.all(pageNum, 20, sortKey, sortDir),
+          paged: true,
           loading: Skeleton { count: 5 },
           error: Alert { "Couldn't load tasks" },
           empty: Empty { "No tasks yet." },
           data: rows => Paper {
             Table {
-              rows: rows,
+              rows: rows.items,
+              page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
               striped: true,
               rowTestid: t => "task-row-" + t.id,
-              Column { "Task", t => Anchor { t.title, to: "/tasks/" + t.id } },
-              Column { "Status", t => EnumBadge { t.status } },
-              Column { "Priority", t => EnumBadge { t.priority } },
+              Column { "Task", t => Anchor { t.title, to: "/tasks/" + t.id }, sortable: true, field: "title" },
+              Column { "Status", t => EnumBadge { t.status }, sortable: true, field: "status" },
+              Column { "Priority", t => EnumBadge { t.priority }, sortable: true, field: "priority" },
               Column { "Actions", t => TaskActions(task: t) }
             }
           },
@@ -291,6 +300,7 @@ system Todo {
     page ProjectList {
       route: "/projects"
       title: "Projects"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: Stack {
         Breadcrumbs {
           Anchor { "Home", to: "/" },
@@ -298,16 +308,18 @@ system Todo {
         },
         Heading { "Projects", level: 2 },
         QueryView {
-          of: WorkApi.Project.all,
+          of: WorkApi.Project.all(pageNum, 20, sortKey, sortDir),
+          paged: true,
           loading: Skeleton { count: 3 },
           error: Alert { "Couldn't load projects" },
           empty: Empty { "No projects." },
           data: rows => Paper {
             Table {
-              rows: rows,
+              rows: rows.items,
+              page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
               rowTestid: p => "project-row-" + p.id,
-              Column { "ID", p => IdLink { p.id, of: Project } },
-              Column { "Name", p => Text { p.name } },
+              Column { "ID", p => IdLink { p.id, of: Project }, sortable: true, field: "id" },
+              Column { "Name", p => Text { p.name }, sortable: true, field: "name" },
               Column { "Archived", p => Text { (p.archived ? "Yes" : "No") } }
             }
           },

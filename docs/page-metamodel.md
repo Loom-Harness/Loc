@@ -157,7 +157,7 @@ put_flash(socket, :info, "Order " <> to_string(e.order && e.order.id) <> " shipp
 
 ```ddd
 system Acme {
-  subdomain Sales { context Orders { ... } }
+  subdomain Sales { context Orders has handlers { ... } }
 
   theme { primary: "#3b82f6"  neutral: "#9ca3af" }
   user  { id: string  permissions: string[] }
@@ -992,7 +992,7 @@ the table below is the map.
 | `Money(value, currency?, decimals?, format?)`, `DateDisplay`, `EnumBadge`, `IdLink`, `FileLink` | Formatter primitives. `Money` renders the wire value **verbatim** by default — its own digits, locale-neutral, with no `Number()` coercion, no grouping separators, no currency symbol and no re-scaling, so a `NUMERIC(19,4)` value's 4th decimal is visible (Loom `money` has no currency dimension, so nothing may be invented for it). `decimals: n` re-scales the digit string to exactly *n* fraction digits, half-even — the backends' own rounding mode, never through a float. `currency: "EUR"` prefixes **the code you passed**, verbatim (`EUR 12.3456`). The contract is one shared implementation across all 15 design packs (`src/generator/_frontend/money-format.ts`; [design-packs.md](design-packs.md) § the money-display contract). Feliz renders the raw string and prefixes only a declared currency, so it matches by construction — it ignores `decimals:` on the verbatim path; Flutter follows the same contract through `LoomMoney.display` on the wire string. **`format: "locale"`** (or bare `format: locale`) is the opt-in locale mode: the same digits in the active locale's number conventions and currency placement (`1 234,50 €` in fr), formatted from the decimal string, never a float (`Intl.NumberFormat` on the JS frontends and Feliz, `intl`'s pattern on Flutter). Phoenix LiveView refuses it (`loom.target-unsupported#money-locale-format`). `Money(m)` over a built-in `Money` (`i.total`) shows `m.amount` with the code `m.currency`, a dash when an optional one is absent, and `format: "locale"` formats with `m.currency`; it renders on react + shadcn and a frozen design pack refuses it (`loom.target-frozen-unsupported`, `expr:moneyDisplay@ui`). |
 | `ProvenanceInfo(of:, field:)` | A "?" disclosure over a `provenanced` field's lineage (a native `<details>`/`<summary>`; [provenance.md](provenance.md)). Reads the co-located `<field>_provenance` lineage; scaffolded onto a provenanced field's detail row. Renders on **five of the six frontends** (all but Flutter) plus the Phoenix/HEEx server render — React/Vue/Svelte/Angular/Feliz off the JSON wire sibling; HEEx reads the string-keyed jsonb struct field server-side (`<%= if … %>`/`<%= for … %>`). |
 | `CodeBlock` | Syntax-highlighted code block. The highlighter is **vendored, not CDN-loaded**: a deployable with at least one `CodeBlock` gains a `highlight.js` dependency plus an emitted `src/lib/highlight.ts` (the 36-language `lib/common` bundle), so the app builds and runs air-gapped. It is loaded **lazily**: the module dynamic-imports the highlighter the first time an unhighlighted `pre code` appears, so it ships as its own chunk and a page with no code block never fetches it. An app without a `CodeBlock` gains neither, and a `language:` outside the bundled set degrades to plain text. `title:` is a user-visible slot — a caption above the sample, translated through the message catalog. The code SOURCE deliberately is not: translating code breaks it, so an untitled block leaves a page string-less. |
-| `Table`, `Column` | Tabular display (data lambda accessors). `Column` is the sub-element of `Table`/`DataGrid`. `filter: <state>` binds a client-side search box above the table; it renders on the six `walkBody` frontends and on a CLIENT-paged table only. On HEEx there is no filter seam (`loom.table-filter-unsupported`), and a server-paged table's rows are one server window, so a client filter there would narrow that page rather than the result set (`loom.table-filter-server-paged`) — note the auto-paged rewrite turns the simplest hand-written `Table { rows: rows, filter: q }` over a paged `.all` into the server-paged shape. |
+| `Table`, `Column` | Tabular display (data lambda accessors). `Column` is the sub-element of `Table`/`DataGrid`. `filter: <state>` binds a client-side search box above the table; it renders on the six `walkBody` frontends and on a CLIENT-paged table only. On HEEx there is no filter seam (`loom.table-filter-unsupported`), and a server-paged table's rows are one server window, so a client filter there would narrow that page rather than the result set (`loom.table-filter-server-paged`) — and a `Table { rows: rows, filter: q }` over a paged `.all` has no pager, which is refused (`loom.table-paged-read`). |
 | `DataGrid` | **React, Vue, Svelte, Angular, Feliz.** Interactive grid over the same `Column` children — multi-column sort, per-column filters, column-visibility toggles, client pagination, optional row selection. Backed by [TanStack Table](https://tanstack.com/table); see §9.1 below. Sort, filter and pagination all run over the `rows:` it was handed — the grid issues no server read of its own. Using it on HEEx or Flutter is a permanent compile error (`loom.target-unsupported#datagrid`) — use `Table`, which sorts and pages on every frontend (its client `filter:` is the six `walkBody` frontends, client-paged only — see the `Table` row). |
 | `For { each: T[], empty?: markup, item => markup }` | List comprehension — emits the item lambda's markup once per element. TSX lowers to a keyed `.map` + `<Fragment>`, Vue to `<template v-for :key>`, Svelte to a keyed `{#each}`, Angular to an `@for (… ; track …)` block, Phoenix LiveView to a `for … do … end` block. A child primitive (nest inside a layout container — it isn't a standalone page body); the list key is the loop index. The optional `empty:` arm is rendered when the collection is empty — Svelte's native `{:else}`, a TSX `length === 0 ? … : .map(…)` ternary, a Vue `v-if` sibling `<template>`, Angular's `@for`/`@empty` block, a HEEx `Enum.empty?/1` guard. |
 | `QueryView { of:, loading:, error:, forbidden?:, empty:, data:, single?:, paged?: }` | 4-arm query-state branching (collection or single-record), with an optional `forbidden:` arm that takes a 403 in place of `error:` (React with `shadcn` only). The `data:` binding also exposes the paged envelope's page metadata — see §9.2. |
@@ -1213,7 +1213,7 @@ QueryView {
   of: SalesApi.Order.all,
   data: rows => Stack {
     Text { rows.total },                     // 1 284 — across ALL pages
-    Table { rows: rows, Column { "ID", o => o.id } }   // this page's rows
+    For { each: rows, o => Text { o.id } }   // this page's rows
   }
 }
 ```
@@ -1222,7 +1222,7 @@ QueryView {
 const orders = useOrderList();
 …
 <Text>{orders.data.total}</Text>
-<Table>{ orders.data.items.map((row) => ( … )) }</Table>
+{ orders.data.items.map((o, oIdx) => ( … )) }
 ```
 
 Note the two different levels of the same envelope. Which one `rows` itself
@@ -1230,7 +1230,7 @@ binds to depends on the mode:
 
 | Mode | `rows` is | Written by |
 |---|---|---|
-| **auto-paged** — no `paged:` flag, but the query returns `paged<T>` | the row **array** (`.data.items`) | hand-written pages: the body was written for a collection, so `Table { rows: rows }` keeps iterating records |
+| **auto-paged** — no `paged:` flag, but the query returns `paged<T>` | the row **array** (`.data.items`) | a body that shows the rows without paging them, such as `For { each: rows, … }`, and reads the page's own numbers (`rows.total`) |
 | **explicit** `paged: true` | the **envelope** (`.data`) | the scaffold's server-paged list, whose `Table` reads `rows.items` and whose pager reads `rows.totalPages` |
 
 In **both** modes a page-metadata read (`rows.total`, `rows.pageSize`,
@@ -1251,47 +1251,52 @@ metadata deliberately, through the `renderPagedEnvelopeMember` seam:
 | **feliz** | the Elmish decoder splits it — rows into the read's `Remote<'T list>` field, metadata into a sibling `PageMeta` record — so `rows.total` resolves to `model.<Read>PageMeta.Total`. The list field stays a plain `'T list` because `View.idOptions` (FK selects) and the realtime refetch both read it |
 | **flutter** | the Riverpod provider yields `Paged<T>` rather than a bare `List<T>`, so `rows.total` is a field of the loaded value |
 
-### A bare `Table` over a paged read pages itself
+### A `Table` over a paged read declares its pager
 
-The simplest list page you can write is complete:
+A list read answers one page, 20 rows unless the caller asks otherwise. A
+`Table` that binds those rows and declares no pager is refused
+(`loom.table-paged-read`): it would show the first page and give no way to the
+rest. The paged form declares page state, passes it to the read, and gives the
+table the server's page count:
 
 ```ddd
 page TaskList {
   route: "/tasks"
-  body: QueryView { of: Api.Task.all, data: rows => Table { rows: rows,
-    Column { "Title", o => Text { o.title } } } }
+  state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
+  body: QueryView {
+    of: TasksApi.listTasks(page: pageNum, pageSize: 20, sortKey: sortKey, sortDir: sortDir),
+    paged: true,
+    data: rows => Table {
+      rows: rows.items,
+      page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+      Column { "Title", o => Text { o.title }, sortable: true, field: "title" } } }
 }
 ```
 
-`.all` is paged, so rendered as written this would show the backend's default
-first page — 20 rows, no pager, rows 21+ unreachable. A macro rewrites it into
-the shape the **scaffold** emits, so "a working
-paged table" has one definition rather than two:
-
-```ddd
-state { pageNum: int = 1  sortKey: string = ""  sortDir: string = "asc" }
-QueryView { of: Api.Task.all(pageNum, 20, sortKey, sortDir), paged: true,
-  data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey,
-    sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
-    Column { "Title", o => Text { o.title }, sortable: true, field: "title" } } }
+```tsx
+const [pageNum, setPageNum] = useState<number>(1);
+const tasks = useTaskList({ page: pageNum, pageSize: 20, sort: sortKey, dir: sortDir });
+…
+<button type="button" disabled={pageNum >= Math.max(1, tasks.data.totalPages)} onClick={() => setPageNum(pageNum + 1)}>Next</button>
 ```
 
-It runs at the **macro layer**, so `unfold` ejects that as real `.ddd` source
-you can edit — the rewrite is a starting point, not a black box.
+The editor's quick fix (the diagnostic's `fixHint`) writes this form over the
+bare table, and `node scripts/codemod-paged-table.mjs <files…>` applies it to
+whole files.
 
-**Taking control is the opt-out.** Any of these is left exactly as written:
+These tables are the author's own paging, and are not refused:
 
-| You wrote | Why it's left alone |
+| You wrote | Why |
 |---|---|
-| `paged: true` on the `QueryView` | you're binding the envelope and driving it yourself |
-| arguments on the read (`X.all(p, n, k, d)`) | you're threading your own controls |
+| `paged: true` on the `QueryView` | you bind the envelope and drive it yourself |
+| arguments on the read (`listTasks(page: 2, pageSize: 5)`) | you choose the page |
 | `page:` or `serverPaged:` on the `Table` | you own the pager |
-| a table over a plain array find | nothing to page — one response is the whole set |
+| a table over a plain array read | one response is the whole set |
 
-A column is made sortable only when its accessor is a **simple member read**
-(`o => o.name`, `o => Text { o.name }`). A computed column has no aggregate
-field behind it, and the backend's `sort` parameter is whitelisted per field —
-so leaving it unsortable is the correct answer, not a degradation.
+A column takes `sortable:` and `field:` only when its accessor is a **simple
+member read** (`o => o.name`, `o => Text { o.name }`) of a field the server
+orders by: a required scalar or enum field that the read shows to everyone. A
+computed column has no field behind it, so it does not sort.
 
 ### The flags are opt-ins; the shape is derived
 
@@ -1305,8 +1310,8 @@ HEEx renderer, and the Feliz and Flutter read collectors alike:
 | **paged** | the find returns `paged<T>` | `paged: true` also binds the ENVELOPE instead of unwrapping to the rows — a binding-shape choice the fact can't make for you (the scaffold's list reads `rows.items` itself) |
 | **single** | the read is `byId`, or the find returns `T` / `T?` | nothing the fact doesn't already say; kept as an override |
 
-Writing neither flag is the normal case and now works: a hand-written
-`QueryView { of: X.all, data: rows => Table { rows: rows } }` iterates records,
+Writing neither flag works: a hand-written
+`QueryView { of: X.all, data: rows => For { each: rows, … } }` iterates records,
 reports the true `rows.total`, and — on Phoenix — asks emptiness of the rows
 rather than of the envelope map. Taking these from the flags alone is what made
 the same page render blank on the JSX frontends and raise on LiveView.
@@ -1687,7 +1692,7 @@ unions and unrelated members elided.  The grammar file is the authority.
 // 1. `ui` is BOTH a SystemMember and a root-level ModelMember
 SystemMember:
     Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | AuthBlock
-  | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource
+  | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource
   | TimerSource | Capability | FunctionDecl;
 
 // 2. Deployable's ui binding, plus `hosts:`
@@ -1709,9 +1714,7 @@ UiMember:
     UiNotification | UiFunction
   | Page | Component | Store | Area | FrameClause | SubframeClause;
 
-UiApiParam:     'api' name=ID ':' apiRef=[Api:ID];
-UiChannelParam: 'channel' name=ID ':' context=[BoundedContext:ID] '.' channel=[Channel:ID];
-UiNotification: 'on' param=[UiChannelParam:ID] '.' event=[EventDecl:ID]
+UiNotification: 'on' context=[BoundedContext:ID] '.' event=[EventDecl:ID]
                     '(' bind=ID ')' '{' body+=AssignOrCallStmt* '}';
 UiFunction:     'function' name=ID '(' params? ')' ':' returnType=TypeRef
                     'extern' 'from' externPath=STRING;

@@ -53,7 +53,7 @@ describe("saving-shape capability validation", () => {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       aggregate Cart is optimisticallyConcurrent, has crud { total: int }
     }
   }
@@ -88,7 +88,7 @@ describe("vanilla shape: document scalar find/op scope (DEBT-07)", () => {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       aggregate Cart is optimisticallyConcurrent, has crud {
         reference: string
       }
@@ -108,7 +108,7 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       aggregate Cart is optimisticallyConcurrent, has crud {
         total: int
         operation bump() { total := total + 1 }
@@ -128,7 +128,7 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       error TooMany { message: string }
       aggregate Cart is optimisticallyConcurrent, has crud {
         total: int
@@ -152,7 +152,7 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       valueObject Cost { amount: int  currency: string }
       aggregate Cart is optimisticallyConcurrent, has crud {
         price: Cost
@@ -179,7 +179,7 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         contains lines: OrderLine[]
@@ -203,7 +203,7 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       aggregate Cart is changeAudited, optimisticallyConcurrent, has crud {
         total: int
         operation bump() { total := total + 1 }
@@ -225,7 +225,7 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       error TooMany { }
       aggregate Cart is changeAudited, optimisticallyConcurrent, has crud {
         total: int
@@ -255,7 +255,7 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         total: int
         tags: string[]
@@ -288,7 +288,7 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       aggregate Tag is optimisticallyConcurrent, has crud { label: string }
       aggregate Order is optimisticallyConcurrent, has crud {
         total: int
@@ -319,7 +319,7 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       aggregate Cart is optimisticallyConcurrent, has crud {
         total: int
         derived doubled: int = total * 2
@@ -340,7 +340,7 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       aggregate Cart is optimisticallyConcurrent, has crud {
         reference: string
       }
@@ -360,7 +360,7 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       error NotFound { }
       aggregate Cart is optimisticallyConcurrent, has crud {
         reference: string
@@ -381,7 +381,7 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       aggregate Cart is optimisticallyConcurrent, has crud { reference: string }
     }
   }
@@ -438,7 +438,7 @@ ${body}
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       valueObject Cost {
         amount: int
         currency: string

@@ -205,7 +205,7 @@ system Sweeper {
         }
       }
     }
-    context Accounts {
+    context Accounts has handlers {
       aggregate Organization has crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }

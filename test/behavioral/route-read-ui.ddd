@@ -25,7 +25,7 @@ system RouteReadUiSystem {
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }
 
-  ui Web has pages(of: [DeskApi]) {
+  ui Web has pages(of: [DeskApi]), home {
     framework: react
   }
 

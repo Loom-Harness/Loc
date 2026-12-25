@@ -149,7 +149,7 @@ describe("timerSource → Hono durable scheduler", () => {
   it("publishes a broker-bound tick through the channel tee", async () => {
     const src = `
 system T {
-  subdomain Up { context Clock {
+  subdomain Up { context Clock has handlers {
     aggregate Run is optimisticallyConcurrent, has crud { label: string }
     published event Tick { run: Run id, at: datetime }
     channel Ticks { carries: Tick  retention: ephemeral } } }
@@ -161,7 +161,7 @@ system T {
       return o.id
     }
 
-    workflow OnTick { run: Clock.Run id  create(t: Clock.Tick) by t.run { send CreateCut { at: t.at } } } } }
+    workflow OnTick { run: Clock.Run id  create(t: Clock.Tick) by t.run { send CreateCut { at: t.at } } } response CutResponse { at: datetime, rowVersion: int } } }
   storage pg { type: postgres }
   storage bus { type: redis }
   resource clockState { for: Clock, kind: state, use: pg }

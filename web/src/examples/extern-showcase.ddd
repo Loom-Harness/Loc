@@ -75,10 +75,11 @@ system ExternShowcase {
 
     page Orders {
       route: "/"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: Stack {
         Heading { "Orders", level: 1 },
         RiskBadge { score: 42, label: "Sample" },
-        Stack { Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Orders" } }, Toolbar { Heading { "Orders", level: 2 }, Button { "New order", to: "/orders/new", testid: "orders-list-create" } }, QueryView { of: Order.all, loading: Skeleton { count: 5 }, error: Alert { "Couldn't load orders" }, empty: Empty { "No orders yet." }, data: rows => Paper { Table { Column { "ID", o => IdLink { o.id, of: Order } }, Column { "Reference", o => Text { o.reference } }, Column { "Status", o => EnumBadge { o.status } }, Column { "Risk Score", o => Text { o.riskScore } }, rows: rows, striped: true, highlight: true, sticky: true, rowTestid: r => "orders-row-" + r.id } } }, testid: "orders-list" }
+        Stack { Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Orders" } }, Toolbar { Heading { "Orders", level: 2 }, Button { "New order", to: "/orders/new", testid: "orders-list-create" } }, QueryView { of: Order.all(pageNum, 20, sortKey, sortDir), paged: true, loading: Skeleton { count: 5 }, error: Alert { "Couldn't load orders" }, empty: Empty { "No orders yet." }, data: rows => Paper { Table { Column { "ID", o => IdLink { o.id, of: Order }, sortable: true, field: "id" }, Column { "Reference", o => Text { o.reference }, sortable: true, field: "reference" }, Column { "Status", o => EnumBadge { o.status }, sortable: true, field: "status" }, Column { "Risk Score", o => Text { o.riskScore }, sortable: true, field: "riskScore" }, rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, striped: true, highlight: true, sticky: true, rowTestid: r => "orders-row-" + r.id } } }, testid: "orders-list" }
       }
     }
   }

@@ -164,12 +164,15 @@ const SCAFFOLD: Case = {
         page ShopPage {
           route: "/shop"
           title: "Shop"
+          state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
           body: Stack {
             QueryView {
-              of: SalesApi.Product.all,
+              of: SalesApi.Product.all(pageNum, 20, sortKey, sortDir),
+              paged: true,
               data: rows => Table {
-                rows: rows,
-                Column { "Name", o => Text { o.name } }
+                rows: rows.items,
+                page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+                Column { "Name", o => Text { o.name }, sortable: true, field: "name" }
               }
             }
           }

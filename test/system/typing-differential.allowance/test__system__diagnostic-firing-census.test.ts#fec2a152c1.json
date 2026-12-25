@@ -1,0 +1,4 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#fec2a152c1 :: nobody-knows": {"n": 1, "why": "re-keyed: the model gained the response records it was given out of sight before"},
+  "test/system/diagnostic-firing-census.test.ts#fec2a152c1 :: unknown{unresolved-member}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

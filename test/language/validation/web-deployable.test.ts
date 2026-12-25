@@ -11,7 +11,7 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 // ---------------------------------------------------------------------------
 
 const BASE = `
-  subdomain M { context C { aggregate A is optimisticallyConcurrent { x: int } } }
+  subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
 `;
 
 const sys = (body: string): string => `
@@ -41,7 +41,7 @@ describe("validator: web deployable", () => {
     const { errors } = await parseString(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
           }
         }

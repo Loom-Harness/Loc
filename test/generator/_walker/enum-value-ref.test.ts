@@ -49,9 +49,10 @@ system EnumRef {
       body: Stack {
         QueryView {
           of: OpsApi.Doc.all,
+          paged: true,
           data: rows => Table {
             Column { "Vis", o => Text { o.vis == ${valueRef} ? "pub" : "priv" } },
-            rows: rows
+            rows: rows.items
           }
         }
       }

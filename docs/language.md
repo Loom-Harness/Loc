@@ -56,10 +56,10 @@ and tooling see [`tools.md`](tools.md).
 Loom keeps the *hard*-reserved set short: the words that are **not** field
 names are `apply`, `as`, `AuditEntry`, `bool`, `datetime`, `decimal`, `DELETE`, `derived`, `else`, `emit`, `entity`, `expect`, `fail`, `false`, `File`, `for`, `function`, `GET`, `guid`, `id`, `if`, `in`, `int`, `invariant`, `json`, `let`, `long`, `match`, `now`, `null`, `on`, `operation`, `PATCH`, `persist`, `POST`, `precondition`, `private`, `PUT`, `requires`, `return`, `Self`, `string`, `test`, `this`, `true`, `unique`, `unless`, `when`, `with`.  Every other word keyword —
 declaration heads (`system`, `subdomain`, `deployable`, `storage`, `api`,
-`ui`, `import`, `extends`, `abstract`, `extern`, `audited`, `mask`,
+`ui`, `import`, `extends`, `abstract`, `extern`, `mask`,
 `route`, …) included — is **soft**: reserved only where its own rule begins
 and admitted as an ordinary identifier elsewhere, so `aggregate Order {
-system: string  route: string  audited: string }` parses.  The full list and
+system: string  route: string  extern: string }` parses.  The full list and
 the reasons the hard words stay hard are in
 [chapter 1](language-reference/01-lexical-structure.md#soft-keywords).  A hard word
 in a name position reports `'File' is a Loom keyword, so it cannot be used as
@@ -86,7 +86,7 @@ exceptions are in
 [chapter 1](language-reference/01-lexical-structure.md#soft-keywords).
 
 ```ddd
-context Orders {
+context Orders has handlers {
   aggregate Order is optimisticallyConcurrent {
     state: string        // page-DSL `state {}` keyword — soft as a field
     kind: string         // resource clause key — soft as a field
@@ -109,7 +109,7 @@ system — or inside a `subdomain`:
 
 ```ddd
 // One project: a root-level context, folded into the project's system.
-context Sales {
+context Sales has handlers {
     // declarations...
 }
 system Shop {
@@ -121,8 +121,8 @@ system Shop {
 // Another project: subdomains and several deployables.  `generate system`
 // emits every deployable as its own project plus a docker-compose.yml.
 system Acme {
-    subdomain Catalog { context Products { … } }
-    subdomain Sales   { context Orders   { … } }
+    subdomain Catalog { context Products has handlers { … } }
+    subdomain Sales   { context Orders has handlers { … } }
     storage primary { type: postgres }
     resource productsState { for: Products, kind: state, use: primary }
     resource ordersState   { for: Orders,   kind: state, use: primary }
@@ -164,7 +164,7 @@ import "./shared/money.ddd"
 import "./orders.ddd"
 
 system Shop {
-    subdomain Sales { context Orders { … } }
+    subdomain Sales { context Orders has handlers { … } }
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable api {
@@ -185,7 +185,7 @@ enum Currency { USD, EUR, GBP }
 
 ```ddd
 // orders.ddd
-context Orders {
+context Orders has handlers {
     aggregate Order is optimisticallyConcurrent {
         total: Money            // root-level Money resolves here
         currency: Currency
@@ -243,7 +243,7 @@ preserved at [`plans/multi-file-source.md`](https://github.com/Loom-Harness/Loc/
 | `api Name has routes(of: <Subdomain>) [{ urlStyle: literal\|resource, <statuses>, <routes> }]` | First-class API contract over a subdomain's domain (aggregates expose `all / byId`, plus whatever lifecycle they DECLARE — `create` / `update` / `delete` appear only for an aggregate that declares an unnamed `create` / `destroy`, by hand or via `has crud`; an aggregate with none exposes reads and its operations only, with no diagnostic, because being constructed solely by a `workflow` is a legitimate design.  See [Identity and `X id`](#identity-and-x-id) and the `create` row in [Aggregate / entity-part members](#aggregate--entity-part-members)).  Repositories expose their finds, workflows expose mutations.  Backend deployables `serves:` an api; UIs reference one via `api X: <ApiName>` parameters; the optional body adds `httpStatus <Error> -> <code>` mappings and hand-written routes (`route GET\|POST\|PUT\|PATCH\|DELETE "/path" send <Ctx>.<Record>`) over `commandHandler` / `queryHandler` declarations, with an optional binding block naming where a field rides: `raw body`, `header "…"`, `query "…"`, `path "…"`, `form "…"` or `part "…"` ([14 · APIs](language-reference/14-apis-storage-resources-channels.md)). `raw body` and `part` serve wire formats a foreign client dictates; an app stores and serves its own files with `File` and `/files`.  See [`architecture.md`](architecture.md). |
 | `storage Name { type: <sourceType>, config: { k: v } }` | Typed physical store / service reusable across deployables.  A `connection:` or `instance:` clause parses but is refused (`loom.reserved-not-emitted`): no backend reads it.  `type:` names the built-in **sourceType**: relational `postgres` / `mysql` / `sqlite` / `inMemory`, `redis`, `kafka`, object stores `s3` / `localDisk`, queue `rabbitmq`, `restApi`, mailers `smtp` / `ses` / `sendgrid` — these bind to a `resource kind:` and activate dev-compose sidecars + client emission per the kind × sourceType matrix in [`resources.md`](resources.md#kinds) (`postgres` is the fully-supported state store).  The name is checked against the sourceType registry, not the grammar: any other name is `loom.storage-type-unknown` ([`resources.md`](resources.md#unknown-storage-types)). |
 | `resource Name { for: <Ctx>, kind: <k>, use: <storage>\|<api>, … }` | The configured binding from a bounded context's data of kind `state` / `eventLog` / `cache` / `objectStore` / `queue` / `api` / `mailer` to a physical `storage` (or, for `kind: api`, a sibling `api` served in the same system — a typed client).  Optional knobs: `schema`, `tablePrefix`, `keyPrefix`, `ttl` (a duration), `isolationLevel`, `readonly`, `shape: { <Agg>: relational\|embedded\|document }` and `inheritanceUsing: { <Agg>: sharedTable\|ownTable }` (per-aggregate layout maps, `kind: state` only; an entry naming a `persistedAs: eventLog` aggregate is `loom.resource-layout-on-event-sourced`), `index: [Entity.col, Entity.(a, b)]`, `config { … }`.  Every backend deployable hosting an aggregate must list a matching `resource` under its `dataSources:` field.  See [`resources.md`](resources.md) for the full model (sourceTypes, kinds, capabilities, interfaces) and workflow-level consumption. |
-| `channelSource Name { for: <channel>, use: <storage> }` / `timerSource Name { for: <Event>, cron: "…" \| every: 15s }` | System-scope transports: a `channelSource` binds a context `channel` to a broker `storage` (redis / rabbitmq / kafka) and is attached to deployables via `channels:` ([`channels.md`](channels.md)); a `timerSource` is a cron / cadence tick that raises the named event into a context (`loom.timer-*`; the target aggregate must be state-based — `loom.timer-needs-state`; `in:` and `overlap:` parse but are refused, `loom.reserved-not-emitted`). |
+| `channelSource Name { for: <channel>, use: <storage> }` / `timerSource Name { for: <Event>, cron: "…" \| every: 15s }` | System-scope transports: a `channelSource` binds a context `channel` to a broker `storage` (redis / rabbitmq / kafka) and is attached to deployables via `channels:` ([`channels.md`](channels.md)); a `timerSource` is a cron / cadence tick that raises the named event into a context (`loom.timer-*`; the target aggregate must be state-based — `loom.timer-needs-state`; there is no `in:` or `overlap:` clause, `loom.removed-timer-clause`). |
 | `ui Name [has scaffold(...)] { framework: react\|vue\|svelte\|angular\|feliz\|flutter\|phoenixLiveView, … }` | Block of pages, components, stores, areas, the frame, and api / channel parameters that a deployable binds via `ui:`.  See [`page-metamodel.md`](page-metamodel.md). |
 | `capability Name { … }` | A pure mixin (fields — which may be typed `Self id` — plus `filter` / `stamp` contributions) applied to aggregates via `is Name` in the declaration header; also declarable at file root.  See [`capabilities.md`](capabilities.md). |
 | `function name(params): T = Expr` | An ambient expression-form helper — same rule as at file root; see [Top-level helper functions](#top-level-helper-functions). |
@@ -454,7 +454,7 @@ Inside an aggregate or an `entity` part:
 | `unique (a, b)` | Set-level natural-key invariant — derived into a DB unique index (partial under `softDeletable`) plus a per-backend 23505 → 409 mapping (`loom.unique-*`).  A find that returns a single row (`T` / `T?`) by equality on fields no `unique (…)` covers gets the advisory `loom.single-row-find-not-unique` — with duplicates, every backend would return whichever row the database yields first. |
 | `function name(params): TypeRef = Expression` | Pure helper (expression form); a **public**, pure query: callable from any expression in the aggregate and, on a loaded aggregate, from workflows and domain services (every backend emits it public). Stays SQL-inlinable like a `criterion`. |
 | `function name(params): TypeRef { … }` | Pure helper (block form), public like the expression form; `let` + branch (ternary/`match`, or a statement `if`/`else`) + bug-regime `precondition`/`requires`, returning a value on **every path** (`loom.function-block-no-return` — a `return` inside an `if` counts, but an `if` with no `else` leaves one path valueless). Still **pure** — no mutation, no `emit`, no repository / operation / domain-service / extern call (the IR validator rejects each). **Not queryable** (a block-form call is rejected in a `where` / `criterion` filter). |
-| `[private] operation name(params) [: ReturnType] [extern] [requires Expr] [when Expr] { … }` | Mutating method (root only). `private` = callable only from within the same aggregate root (no route). `audited` records an `audit_records` row per call. `: A or B` declares an exception-less outcome returned via `return` (an `error` variant maps to a ProblemDetails status — [`payloads.md`](payloads.md)). `requires` is the authorization gate (403; [`auth.md`](auth.md)). |
+| `[private] operation name(params) [: ReturnType] [extern] [requires Expr] [when Expr] { … }` | Mutating method (root only). `private` = callable only from within the same aggregate root (no route). `: A or B` declares an exception-less outcome returned via `return` (an `error` variant maps to a ProblemDetails status — [`payloads.md`](payloads.md)). `requires` is the authorization gate (403; [`auth.md`](auth.md)). |
 | `operation name(params) extern { precondition … }` | Public op whose business decision lives in user code; body must contain only `precondition` statements. See [`extern.md`](extern.md). |
 | `operation name(params) when <pred> { … }` | **canCommand state gate** ([`criterion.md`](criterion.md), use site 2): `<pred>` is a pure bool predicate over the aggregate's own state — referencing an operation parameter is an error (move argument-aware checks into a `precondition`); evaluated against the loaded instance before the body. False → 409 "Disallowed" ProblemDetails; a side-effect-free `GET /{id}/can_<op>` companion returns `{ allowed }` for UI enablement when none of the operation's gates reads a parameter (so `when` on a `private` operation is rejected — nothing could read it). Named criteria / aggregate functions inline like any bool position. Supported on all five backends. Distinct from `requires` (auth, 403) and `precondition` (domain validity, 422). |
 | `create [name](params) [{ … }]` | Lifecycle factory — the unnamed form is the aggregate's canonical creator, and its parameter list IS the `POST /<plural>` request contract (a field it leaves out takes its declared default; the empty `create()` keeps the full field-derived input).  The body is optional: `create(title: string)` is the same declaration as `create(title: string) { }` (likewise a workflow starter).  On a state-based aggregate the body runs against the constructed instance like an operation body: a `requires` gates the route (403), a `precondition` refuses with the domain-floor 422, an `emit` publishes on save, and a `let` binds a value either reads.  Any other statement (a computed assignment, `+=`, a call) is refused by `loom.lifecycle-body-dropped`.  On a `persistedAs: eventLog` aggregate the `create` emits the creation event and the applier folds it.  See [`language-reference/06-behavior-and-statements.md`](language-reference/06-behavior-and-statements.md). |
@@ -936,7 +936,7 @@ Conventional tag names (not enforced):
 | `pii` | Personally identifiable information (name, email, phone, address). |
 | `phi` | Protected health information (HIPAA-adjacent). |
 | `cred` | Credentials (passwords, API keys, tokens). |
-| `audit` | The field's value lineage should be retained for audit. (Tags must not be Loom keywords; `audited` is refused.) |
+| `audit` | The field's value lineage should be retained for audit. (Tags must not be Loom keywords.) |
 
 ```ddd
 aggregate Patient is optimisticallyConcurrent {
@@ -1169,7 +1169,7 @@ call inside a `find … where` stays queryable.
 function isBlank(s: string): bool = s.trim().length == 0
 function withTax(amount: int, pct: int): int = amount + (amount * pct).divTrunc(100)
 
-context Sales {
+context Sales has handlers {
   aggregate Invoice is optimisticallyConcurrent {
     customerName: string
     net: int
@@ -2276,7 +2276,7 @@ Warnings (non-fatal):
 ## A complete example
 
 ```ddd
-context Sales {
+context Sales has handlers {
 
     enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 

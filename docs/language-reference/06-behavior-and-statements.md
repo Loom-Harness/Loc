@@ -11,7 +11,7 @@ Every aggregate body lowers through one shared `lowerStatement`, so an `operatio
 `[private] operation name(params) [: ReturnType] [extern] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out.
 
 ```ddd
-context Orders {
+context Orders has handlers {
   enum Status { Draft, Placed, Done }
   event OrderConfirmed { order: Order id, at: datetime }
 
@@ -859,7 +859,7 @@ The full runnable example is [`examples/event-sourcing.ddd`](../../examples/even
 `operation foo(): X or Error { … return … }` declares an `or`-union return; instead of throwing, the body answers a designed-in outcome that the route translates: `return` a success, answered 200 (on a hand-written route, at the success status its api declares), and [`fail`](#fail--the-declared-error) a declared error, answered at its RFC-7807 status. Each answer is tagged at lowering with the variant whose structural shape matches the returned value. An `error` with no stdlib status and no `httpStatus <Error> -> <code>` line on the serving `api` defaults to **500** and warns (`loom.unmapped-error-status`).
 
 ```ddd
-context Orders {
+context Orders has handlers {
   error NotAllowed { reason: string }
   aggregate Order is optimisticallyConcurrent {
     status: Status

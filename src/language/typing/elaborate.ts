@@ -113,7 +113,6 @@ import {
   isApi,
   isApply,
   isAssignOrCallStmt,
-  isAsTenantStmt,
   isAwaitExpr,
   isBinaryChain,
   isBoolLit,
@@ -509,11 +508,6 @@ export class Elaborator {
       } else {
         this.synth(node.value, inner);
       }
-      this.visitBlock(node.body, inner.child());
-      return;
-    }
-    if (isAsTenantStmt(node)) {
-      this.synth(node.row, inner);
       this.visitBlock(node.body, inner.child());
       return;
     }
@@ -3285,7 +3279,7 @@ export type { Model, Statement };
  *  cannot import.  Every shape pages except an event log, a document or
  *  embedded aggregate, and a TPC (`ownTable`) subtype, whose whole read the
  *  polymorphic base reader merges before paging. */
-function implicitAllPaged(agg: Aggregate): boolean {
+export function implicitAllPaged(agg: Aggregate): boolean {
   return (
     agg.persistedAs !== "eventLog" &&
     (declaredShapeOf(agg) ?? "relational") === "relational" &&

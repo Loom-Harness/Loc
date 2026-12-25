@@ -19,7 +19,7 @@ import {
 
 const MODEL = `system Shop {
   subdomain Core {
-    context Projects {
+    context Projects has handlers {
       aggregate Project has crud {
         name: string
         budget: int

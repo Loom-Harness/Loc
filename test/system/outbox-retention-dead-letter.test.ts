@@ -16,7 +16,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const standalone = (deployable: string) => `
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order has crud {
         customerId: string
         status: string
@@ -42,7 +42,7 @@ system Acme {
 const broker = (platform: string) => `
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order has crud {
         customerId: string
         status: string

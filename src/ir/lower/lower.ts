@@ -1067,8 +1067,6 @@ function lowerSystem(
         cadence: ts.cron
           ? { kind: "cron", cron: ts.cron }
           : { kind: "every", everyMs: parseDurationMs(ts.every ?? "") },
-        ...(ts.timezone ? { timezone: ts.timezone } : {}),
-        ...(ts.overlap ? { overlap: true } : {}),
       }),
     );
   const adapters = members.filter(isAdapter).map((a) => lowerAdapter(a, { locals: new Map() }));
@@ -1512,7 +1510,7 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
     // api serves.
     const routes = (api.routes ?? []).map(lowerRoute);
     const served = enrichedContexts.flatMap((c) => routedApiOperations(routes, c));
-    const written = pageRouteOperationsOf((api.routes ?? []).map(lowerRoute), enrichedContexts);
+    const written = pageRouteOperationsOf(routes, enrichedContexts);
     const derived = new Map(served.map((o) => [operationCallName(o), o]));
     const explicit = written.filter((o) => {
       const d = derived.get(o.id);

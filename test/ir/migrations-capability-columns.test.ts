@@ -27,7 +27,7 @@ system Bank {
   ${opts.tenancy ? tenancyHead : opts.auth ? "user { id: guid }" : ""}
   subdomain Banking {
     ${opts.tenancy ? "tenancy using Org" : ""}
-    context Accounts {
+    context Accounts has handlers {
       ${opts.tenancy ? "aggregate Org has crud { name: string }\n     " : ""}
       aggregate Account ${accountWith} { number: string }
     }

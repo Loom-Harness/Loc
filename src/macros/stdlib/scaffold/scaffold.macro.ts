@@ -1,11 +1,11 @@
 import { AstUtils } from "langium";
 import type { Api, UiMember } from "../../../language/generated/ast.js";
-import { type Area, isArea, isPage, isRouteProp } from "../../../language/generated/ast.js";
 import { apiSuggestion } from "../../../language/scaffold-api.js";
 import type { Aggregate, BoundedContext, Subdomain, Ui, Workflow } from "../../api/index.js";
-import { aggregatesIn, defineMacro, originOf, workflowsIn } from "../../api/index.js";
+import { aggregatesIn, defineMacro, workflowsIn } from "../../api/index.js";
 import { defaultFrame } from "./_frame.js";
 import {
+  declaresRootPage,
   homePage,
   scaffoldApiOf,
   workflowIsEventTriggeredOnly,
@@ -170,18 +170,3 @@ export default defineMacro({
     return out as never[];
   },
 });
-
-/** True when a user-declared page (top level or inside any `area`) routes at
- *  `/`.  Routes are absolute, so an area does not re-prefix them.  A
- *  macro-synthesised page (it carries an origin token — e.g. this macro's own
- *  `Home`, already spliced in by an earlier expansion pass) is not a user
- *  declaration and never suppresses the landing page. */
-export function declaresRootPage(
-  members: readonly (Ui["members"][number] | Area["members"][number])[],
-): boolean {
-  return members.some((m) => {
-    if (isArea(m)) return declaresRootPage(m.members);
-    if (!isPage(m) || originOf(m)) return false;
-    return m.props.some((p) => isRouteProp(p) && (p.value === "/" || p.value === ""));
-  });
-}

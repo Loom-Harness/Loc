@@ -77,9 +77,8 @@ const filterUi = (name: string): string => `  ui ${name} {
   }
 `;
 
-/** A hand-written page with `Table { filter: q }` over a plain-array read —
- *  the shape `auto-paged-table.ts` leaves alone (it upgrades a table over a
- *  PAGED read, not over an array), so the filter reaches the walker. */
+/** A hand-written page with `Table { filter: q }` over a plain-array read:
+ *  a client-side table, so the filter reaches the walker. */
 const FILTER_SRC = bindUiApis(`
 system Shop {
   subdomain M {
