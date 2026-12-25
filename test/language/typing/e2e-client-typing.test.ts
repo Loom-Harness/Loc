@@ -188,7 +188,8 @@ describe("the rest of the e2e api client's surface", () => {
   });
 
   it("history answers a page of audit entries; a change names its field", async () => {
-    const src = audited(`let h = A.getCustomerHistory(id: "x")  let a = h.items.first().at  let t = h.total
+    const src =
+      audited(`let h = A.getCustomerHistory(id: "x")  let a = h.items.first().at  let t = h.total
       let n = h.items.first().changes.where(c => c.field == "name").count()`);
     expect(await typeOfText(src, `A.getCustomerHistory(id: "x")`)).toBe("paged<rec:AuditEntry>");
     expect(await typeOfText(src, "h.items.first().at")).toBe("p:string");

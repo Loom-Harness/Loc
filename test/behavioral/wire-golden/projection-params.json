@@ -131,23 +131,35 @@
       "method": "GET",
       "path": "/api/projections/qualifying?minScore=7.5&q=true&since=2026-07-15",
       "status": 200,
-      "body": [
-        {
-          "provider": "acme",
-          "score": 9.5
-        },
-        {
-          "provider": "umbrella",
-          "score": 8
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "provider": "acme",
+            "score": 9.5
+          },
+          {
+            "provider": "umbrella",
+            "score": 8
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 12,
       "method": "GET",
       "path": "/api/projections/qualifying?minScore=1&q=false&since=2026-09-01",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 13,

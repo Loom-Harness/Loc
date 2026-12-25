@@ -43,18 +43,24 @@
       "method": "GET",
       "path": "/api/projections/all_units",
       "status": 200,
-      "body": [
-        {
-          "code": "F-1",
-          "rent": 900,
-          "unit": "<uuid>"
-        },
-        {
-          "code": "S-1",
-          "rent": 1500,
-          "unit": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "F-1",
+            "rent": 900,
+            "unit": "<uuid>"
+          },
+          {
+            "code": "S-1",
+            "rent": 1500,
+            "unit": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 5,
@@ -103,24 +109,36 @@
       "method": "GET",
       "path": "/api/projections/dear_units?min=1000",
       "status": 200,
-      "body": [
-        {
-          "owner": "Ann",
-          "unit": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "owner": "Ann",
+            "unit": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 9,
       "method": "GET",
       "path": "/api/projections/dear_units?min=1000",
       "status": 200,
-      "body": [
-        {
-          "owner": "Ann",
-          "unit": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "owner": "Ann",
+            "unit": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 10,
@@ -155,12 +173,18 @@
       "method": "GET",
       "path": "/api/projections/lease_units",
       "status": 200,
-      "body": [
-        {
-          "code": "F-1",
-          "lease": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "F-1",
+            "lease": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 12,
@@ -174,40 +198,58 @@
       "method": "GET",
       "path": "/api/projections/all_units",
       "status": 200,
-      "body": [
-        {
-          "code": "S-1",
-          "rent": 1500,
-          "unit": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "S-1",
+            "rent": 1500,
+            "unit": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 14,
       "method": "GET",
       "path": "/api/projections/all_units",
       "status": 200,
-      "body": [
-        {
-          "code": "S-1",
-          "rent": 1500,
-          "unit": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "S-1",
+            "rent": 1500,
+            "unit": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 15,
       "method": "GET",
       "path": "/api/projections/units_ever",
       "status": 200,
-      "body": [
-        {
-          "code": "F-1"
-        },
-        {
-          "code": "S-1"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "F-1"
+          },
+          {
+            "code": "S-1"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 16,
@@ -252,12 +294,18 @@
       "method": "GET",
       "path": "/api/projections/dear_units?min=0",
       "status": 200,
-      "body": [
-        {
-          "owner": "Ann",
-          "unit": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "owner": "Ann",
+            "unit": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 20,
@@ -285,24 +333,36 @@
       "method": "GET",
       "path": "/api/projections/lease_units",
       "status": 200,
-      "body": [
-        {
-          "code": null,
-          "lease": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": null,
+            "lease": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 22,
       "method": "GET",
       "path": "/api/projections/lease_units",
       "status": 200,
-      "body": [
-        {
-          "code": null,
-          "lease": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": null,
+            "lease": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 23,
@@ -327,14 +387,20 @@
       "method": "GET",
       "path": "/api/projections/all_crew",
       "status": 200,
-      "body": [
-        {
-          "member": "Ada"
-        },
-        {
-          "member": "Bob"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "member": "Ada"
+          },
+          {
+            "member": "Bob"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 26,
@@ -348,22 +414,34 @@
       "method": "GET",
       "path": "/api/projections/all_crew",
       "status": 200,
-      "body": [
-        {
-          "member": "Bob"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "member": "Bob"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 28,
       "method": "GET",
       "path": "/api/projections/all_crew",
       "status": 200,
-      "body": [
-        {
-          "member": "Bob"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "member": "Bob"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 29,
@@ -491,53 +569,71 @@
       "method": "GET",
       "path": "/api/projections/all_units",
       "status": 200,
-      "body": [
-        {
-          "code": "S-1",
-          "rent": 1500,
-          "unit": "<uuid>"
-        },
-        {
-          "code": "LADDER-0",
-          "rent": 10,
-          "unit": "<uuid>"
-        },
-        {
-          "code": "LADDER-li",
-          "rent": 10,
-          "unit": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "S-1",
+            "rent": 1500,
+            "unit": "<uuid>"
+          },
+          {
+            "code": "LADDER-0",
+            "rent": 10,
+            "unit": "<uuid>"
+          },
+          {
+            "code": "LADDER-li",
+            "rent": 10,
+            "unit": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
     },
     {
       "seq": 39,
       "method": "GET",
       "path": "/api/projections/all_units",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 40,
       "method": "GET",
       "path": "/api/projections/all_units",
       "status": 200,
-      "body": [
-        {
-          "code": "S-1",
-          "rent": 1500,
-          "unit": "<uuid>"
-        },
-        {
-          "code": "LADDER-0",
-          "rent": 10,
-          "unit": "<uuid>"
-        },
-        {
-          "code": "LADDER-li",
-          "rent": 10,
-          "unit": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "S-1",
+            "rent": 1500,
+            "unit": "<uuid>"
+          },
+          {
+            "code": "LADDER-0",
+            "rent": 10,
+            "unit": "<uuid>"
+          },
+          {
+            "code": "LADDER-li",
+            "rent": 10,
+            "unit": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
     },
     {
       "seq": 41,
@@ -553,55 +649,73 @@
       "method": "GET",
       "path": "/api/projections/dear_units?min=0",
       "status": 200,
-      "body": [
-        {
-          "owner": "Ann",
-          "unit": "<uuid>"
-        },
-        {
-          "owner": null,
-          "unit": "<uuid>"
-        },
-        {
-          "owner": null,
-          "unit": "<uuid>"
-        },
-        {
-          "owner": null,
-          "unit": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "owner": "Ann",
+            "unit": "<uuid>"
+          },
+          {
+            "owner": null,
+            "unit": "<uuid>"
+          },
+          {
+            "owner": null,
+            "unit": "<uuid>"
+          },
+          {
+            "owner": null,
+            "unit": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
     },
     {
       "seq": 43,
       "method": "GET",
       "path": "/api/projections/dear_units?min=0",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 44,
       "method": "GET",
       "path": "/api/projections/dear_units?min=0",
       "status": 200,
-      "body": [
-        {
-          "owner": "Ann",
-          "unit": "<uuid>"
-        },
-        {
-          "owner": null,
-          "unit": "<uuid>"
-        },
-        {
-          "owner": null,
-          "unit": "<uuid>"
-        },
-        {
-          "owner": null,
-          "unit": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "owner": "Ann",
+            "unit": "<uuid>"
+          },
+          {
+            "owner": null,
+            "unit": "<uuid>"
+          },
+          {
+            "owner": null,
+            "unit": "<uuid>"
+          },
+          {
+            "owner": null,
+            "unit": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
     },
     {
       "seq": 45,
@@ -882,35 +996,53 @@
       "method": "GET",
       "path": "/api/projections/all_crew",
       "status": 200,
-      "body": [
-        {
-          "member": "Bob"
-        },
-        {
-          "member": "LADDER-X"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "member": "Bob"
+          },
+          {
+            "member": "LADDER-X"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 59,
       "method": "GET",
       "path": "/api/projections/all_crew",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 60,
       "method": "GET",
       "path": "/api/projections/all_crew",
       "status": 200,
-      "body": [
-        {
-          "member": "Bob"
-        },
-        {
-          "member": "LADDER-X"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "member": "Bob"
+          },
+          {
+            "member": "LADDER-X"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     }
   ]
 }
