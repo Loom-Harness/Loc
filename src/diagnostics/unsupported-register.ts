@@ -172,6 +172,17 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "  Elixir is frozen, so the limit stands with no owning work while it is.",
   },
   {
+    code: "loom.assign-into-part-unsupported",
+    kind: "scope",
+    site: "src/language/validators/value-sites.ts#checkAssignInto",
+    what:
+      "an assignment whose path goes into a contained part — `bill.city := t`, `bill.tags += t`, " +
+      "or deeper — in an operation or an `apply`.  A part's class has no write to one of its " +
+      "fields that runs the part's invariants.  Replacing the part (`bill := Bill { … }`) works, " +
+      "and gives it a new id.",
+    mission: "#8653",
+  },
+  {
     code: "loom.assign-through-local-unsupported",
     kind: "scope",
     site: "src/language/validators/statements.ts#checkAssignThroughLocal",

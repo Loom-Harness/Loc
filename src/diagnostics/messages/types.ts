@@ -47,6 +47,14 @@ export const segments = [
   "join",
 ] as const;
 
+/** A write into the value object or part `holder`; `whole` is the assignment that replaces it. */
+export interface Into {
+  readonly path: unknown;
+  readonly holder: unknown;
+  readonly type: unknown;
+  readonly whole: unknown;
+}
+
 export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/_shared.ts
@@ -210,6 +218,12 @@ export const messages = {
     `Cannot assign '${p.path}': '${p.name}' is a ${p.what} holding a '${p.type}', not a member. ` +
     "An assignment writes a stored member of `this`; changing a part or record selected into " +
     "a local is not supported yet.",
+  "loom.assign-into-value-object": (p: Into) =>
+    `Cannot assign '${p.path}': '${p.holder}' is a value object ('${p.type}'), which never changes. ` +
+    `Replace it, and its invariants run on the new value: \`${p.whole}\` (every other field written out where the … stands).`,
+  "loom.assign-into-part-unsupported": (p: Into) =>
+    `Cannot assign '${p.path}': '${p.holder}' is a contained part ('${p.type}'), and writing a part's own field is not supported yet. ` +
+    `\`${p.whole}\` (every other field written out where the … stands) replaces the part, and the new part has a new id.`,
   "loom.assign-type-mismatch": (p: Record<"actual" | "expected", unknown> & Branched) =>
     `Cannot assign '${p.actual}' to '${p.expected}'.${misfitBranch(p.branch)}`,
   "loom.collection-mutation-non-collection": (p: { op: unknown; actual: unknown }) =>

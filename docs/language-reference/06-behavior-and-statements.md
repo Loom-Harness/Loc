@@ -506,7 +506,18 @@ loom.unused-let: 'let maybe' in commandHandler Touch is never read.  Read it, or
 
 ## Assignment — `:=`, `+=`, `-=`
 
-`target := Expr` is scalar assignment; `target += Expr` / `target -= Expr` are collection append / remove (`add` / `remove` in the IR). The target is an `LValue` — a bare field name or a dotted path (`draft.zip`), optionally rooted with an explicit `this.` (`this.name`, `this.draft.zip`). Assigning to a `derived` member is an error (`Cannot assign to derived property …`). A numeric/decimal literal flowing into a `money` target is elaborated to the precise money constructor at lowering (`subtotal := 0.50` → `money("0.50")`).
+`target := Expr` is scalar assignment; `target += Expr` / `target -= Expr` are collection append / remove (`add` / `remove` in the IR). The target is an `LValue` — a field name, optionally rooted with an explicit `this.` (`this.name`). Assigning to a `derived` member is an error (`Cannot assign to derived property …`). A numeric/decimal literal flowing into a `money` target is elaborated to the precise money constructor at lowering (`subtotal := 0.50` → `money("0.50")`).
+
+**A path does not go into a value object or a part.** A value object is immutable, so writing one of its fields or lists is refused (`loom.assign-into-value-object`). Replace the value, and its invariants run:
+
+```ddd
+operation move(street: string, t: string) {
+  addr.street := street                                          // error: loom.assign-into-value-object
+  addr := Addr { street: street, tags: addr.tags + t }           // the new value
+}
+```
+
+Writing a field of a contained part is refused too (`loom.assign-into-part-unsupported`), in an operation and in an `apply`. `bill := Bill { … }` replaces the part, and the new part has a new id. In a ui, `addr.zip := v` on a page's `state` stays legal: it renders as a replacement.
 
 **An assignment always writes the member.** Every backend emits `name := …` as a write to the aggregate's own field (`this._name = …`), so a bare head that names a member is type-checked against that member — even when a parameter or `let` of the same name shadows it on the right-hand side:
 

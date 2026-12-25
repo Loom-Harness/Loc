@@ -56,6 +56,7 @@ import {
   isNameRef,
   isObjectLit,
   isOperation,
+  isParameter,
   isPayloadDecl,
   isPostfixChain,
   isProjection,
@@ -98,10 +99,10 @@ import {
   typeOf,
   typeToString,
 } from "../type-system.js";
-import { arithmetic } from "../typing/elaborate.js";
+import { arithmetic, declaresDataMember } from "../typing/elaborate.js";
 import { isAggregateSelect } from "../typing/projection-shape.js";
 import { typingFor } from "../typing/shared.js";
-import { canPromoteLiteralTo } from "./_shared.js";
+import { canPromoteLiteralTo, pathString } from "./_shared.js";
 import { type Misfit, misfit } from "./branch-values.js";
 import { recordFieldTypes, resolveRecordDecl } from "./builder-call.js";
 import { modelContents } from "./model-contents.js";
@@ -456,6 +457,76 @@ function checkSendFields(send: SendRhs, env: Env, accept: ValidationAcceptor): v
   }
 }
 
+/** An assignment whose path goes into a value object or a contained part.  A value
+ *  object is immutable: the model replaces it, which runs its invariants.  A part has no
+ *  write to one of its fields yet.  The first holder on the path decides, because it is the
+ *  one the aggregate can replace.  A page's state is no stored value: a write into it
+ *  renders as a replacement.  Returns true when it refused. */
+function checkAssignInto(stmt: AssignOrCallStmt, env: Env, accept: ValidationAcceptor): boolean {
+  if (AstUtils.getContainerOfType(stmt, isUi) || AstUtils.getContainerOfType(stmt, isComponent))
+    return false;
+  const lv = stmt.target;
+  // A head that names a local is `loom.assign-through-local-unsupported`'s.
+  const owner = AstUtils.getContainerOfType(stmt, isAggregate);
+  if (!lv.thisRef && !(owner && declaresDataMember(owner, lv.head))) {
+    const bound = env.resolve(lv.head)?.origin;
+    if (isLetStmt(bound) || isParameter(bound)) return false;
+  }
+  const steps = typingFor(lv).lvalueStepsAt(lv) ?? [];
+  const path = [lv.head, ...lv.tail];
+  const holder = (i: number): Ty | undefined => {
+    const t = steps[i + 1];
+    return t?.kind === "optional" ? t.inner : t;
+  };
+  const isPart = (t: Ty | undefined): boolean => t?.kind === "record" && t.shape.of === "part";
+  const first = path.slice(0, -1).findIndex((_, i) => {
+    const t = holder(i);
+    return t?.kind === "valueobject" || isPart(t);
+  });
+  if (first < 0) return false;
+
+  const value = stmt.value?.$cstNode?.text ?? "…";
+  const target = path.join(".");
+  const written =
+    stmt.op === "+="
+      ? `${target} + ${value}`
+      : stmt.op === "-="
+        ? `${target}.where(x => x != ${value})`
+        : value;
+  // `addr := Addr { …, geo: Geo { …, lat: 1 } }`, from the innermost holder out.
+  let whole = `${path.at(-1)}: ${written}`;
+  for (let i = path.length - 2; i >= first; i--) {
+    const type = typeToString(holder(i)!);
+    whole = `${path[i]}${i === first ? " :=" : ":"} ${type} { …, ${whole} }`;
+  }
+  const info = { node: stmt, property: "target" as const };
+  const type = typeToString(holder(first)!);
+  const p = { path: pathString(lv), holder: path.slice(0, first + 1).join("."), type, whole };
+  if (isPart(holder(first)))
+    accept(
+      "error",
+      diagMessage("loom.assign-into-part-unsupported", {
+        path: p.path,
+        holder: p.holder,
+        type: p.type,
+        whole: p.whole,
+      }),
+      { ...info, code: "loom.assign-into-part-unsupported" },
+    );
+  else
+    accept(
+      "error",
+      diagMessage("loom.assign-into-value-object", {
+        path: p.path,
+        holder: p.holder,
+        type: p.type,
+        whole: p.whole,
+      }),
+      { ...info, code: "loom.assign-into-value-object" },
+    );
+  return true;
+}
+
 /** `field := value` / `items += value` — the value fits the target the typing
  *  pass resolved, in every body that writes state: an operation, an `apply`, a
  *  workflow, a projection's fold. */
@@ -467,6 +538,7 @@ function checkAssignment(
 ): void {
   const target = typingFor(stmt).lvalueStepsAt(stmt.target)?.at(-1);
   if (!target || !stmt.value) return;
+  if (checkAssignInto(stmt, env, accept)) return;
   if (stmt.op === ":=") {
     // `createdBy := currentUser` in a `stamp` writes the principal's id.
     const t = typeOf(stmt.value, env);
