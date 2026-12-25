@@ -5,7 +5,7 @@ import { tsRepoHandle } from "../../../../generator/_symbols/plan.js";
 import { aggregateModule } from "../../../../generator/typescript/layout.js";
 import { recordMembers } from "../../../../generator/typescript/record-wire.js";
 import { renderTsType } from "../../../../generator/typescript/render-expr.js";
-import { T, T as TS } from "../../../../generator/typescript/ts-symbols.js";
+import { T as TS } from "../../../../generator/typescript/ts-symbols.js";
 import { isWorkflowSelfType } from "../../../../ir/plan/index.js";
 import { isScalarVariant, variantTag } from "../../../../ir/stdlib/unions.js";
 import type {
@@ -45,7 +45,7 @@ export function taggedRecord(tag: string, rendered: string): string {
  *  re-branded: a bound union arm of an operation's result carries the aggregate's
  *  wire projection, whose id is a plain string. */
 export function savedRow(aggregate: string, rendered: string, repo: string): string {
-  return `await ${repo}.getById(${T.Ids}.${aggregate}Id(String(${rendered}.id)))`;
+  return `await ${repo}.getById(${TS.Ids}.${aggregate}Id(String(${rendered}.id)))`;
 }
 
 /** One answered value, tagged with the declared variant it produces: a payload /
