@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { didYouMean, type MessageEntry } from "./_shared.js";
+import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = ["projection", "query", "read", "paged", "instance"] as const;
@@ -158,9 +158,7 @@ export const messages = {
     `row would be empty. Add a 'select <field> = <expr>, …', or drop the fields for the ` +
     `shorthand form (the row then mirrors the '${p.source}' source's wire shape).`,
   "loom.projection-mask-invalid#query": (p: { name: unknown; field: unknown }) =>
-    `projection '${p.name}' field '${p.field}' declares \`mask unless\` on a query-time ` +
-    `projection, whose read does not apply a field mask. Mask the source aggregate's field, ` +
-    `or gate the projection with \`requires\`.`,
+    `projection '${p.name}' field '${p.field}' declares \`mask unless\` on a query-time projection, whose read does not apply a field mask. Gate the projection with \`requires\`, or mask the source aggregate's field and leave it out of this projection.`,
   "loom.projection-mask-invalid#key": (p: { name: unknown; field: unknown }) =>
     `projection '${p.name}' declares \`mask unless\` on its key '${p.field}' — the key is ` +
     `how a row is addressed, so it cannot be hidden from a caller who reads the row. Mask ` +
@@ -170,15 +168,8 @@ export const messages = {
     aggregating: unknown;
     perRow: unknown;
     perRow2: unknown;
-    perRow3: unknown;
   }) =>
-    `projection '${p.name}' mixes aggregation ` +
-    `(${p.aggregating}) with per-row select(s) ` +
-    `(${p.perRow}). That is a GROUP BY — one row per distinct ` +
-    `${p.perRow2} — so declare the grouping: add ` +
-    `'group by ${p.perRow3}' before the ` +
-    `'select'. Or aggregate ALL fields (a single-row total), or select all ` +
-    `of them per-row.`,
+    `projection '${p.name}' mixes aggregation (${p.aggregating}) with per-row select(s) (${p.perRow}). That is a GROUP BY — one row per distinct ${p.perRow2} — so declare the grouping: add a 'group by' naming the source column each of them selects ('group by t.name' for 'nm = t.name') before the 'select'. Or aggregate ALL fields (a single-row total), or select all of them per-row.`,
   "loom.projection-aggregate-arg-not-columnar": (p: {
     name: unknown;
     field: unknown;
@@ -205,6 +196,18 @@ export const messages = {
     `projection '${p.name}' select '${p.field}' is a 'duration' (a 'datetime - datetime' ` +
     `span), and a duration is expression-only: it has no column and no wire form on any ` +
     `backend.  Select the two datetimes instead and compute the span where it is read.`,
+  "loom.projection-select-optional": (p: { name: unknown; field: unknown; type: unknown }) =>
+    `projection '${p.name}': 'select ${p.field} = …' can be absent, but the row declares ` +
+    `'${p.field}: ${p.type}' required, so a source row without a value has no answer. Give it a ` +
+    `fallback ('select ${p.field} = … ?? <value>'), or declare '${p.field}: ${p.type}?'.`,
+  "loom.projection-select-optional#group-key": (p: {
+    name: unknown;
+    field: unknown;
+    type: unknown;
+  }) =>
+    `projection '${p.name}': 'select ${p.field} = …' is a grouping key that can be absent, but the ` +
+    `row declares '${p.field}: ${p.type}' required, so the group of rows without a value has no ` +
+    `answer. Declare '${p.field}: ${p.type}?'.`,
   "loom.projection-aggregate-arity#count": (p: { name: unknown; field: unknown }) =>
     `projection '${p.name}': 'select ${p.field} = count(…)' passes a column to 'count', which ` +
     `takes none — 'count()' counts the rows (per group under 'group by'), never the values of ` +
@@ -225,10 +228,6 @@ export const messages = {
   }) =>
     `projection '${p.name}': 'select ${p.field} = …' fills no declared field, so the value is ` +
     `never read and the declared row is left unfilled. Declared fields: ${p.declared}.`,
-  "loom.projection-select-optional": (p: { name: unknown; field: unknown; type: unknown }) =>
-    `projection '${p.name}': 'select ${p.field} = …' may be absent, but '${p.field}: ${p.type}' is ` +
-    `required, so a row without the value would answer null against its own schema. Declare ` +
-    `'${p.field}: ${p.type}?', or give the select a fallback (\`… ?? <value>\`).`,
   "loom.projection-select-unresolved": (p: {
     name: unknown;
     field: unknown;
@@ -292,9 +291,7 @@ export const messages = {
   // — produced code that did not compile on EVERY backend, silently.  Not an
   // adapter boundary: the way out is the shape of the read, not the deployable.
   "loom.projection-money-sum-mixed-currency": (p: { name: unknown; field: unknown; op: unknown }) =>
-    `Query-time projection '${p.name}': '${p.field}' takes ${p.op} over a Money amount without grouping by ` +
-    `that column's currency, so rows in different currencies are added together.  Add ` +
-    `'group by <column>.currency' (and select it) to get one row per currency.`,
+    `Query-time projection '${p.name}': '${p.field}' takes ${p.op} over a Money amount without grouping by that column's currency, so rows in different currencies are added together.  Store the currency as a field of its own next to a plain 'money' amount, then 'group by' that field and select it, to get one row per currency.`,
   "loom.projection-columnless-source": (p: { name: unknown; ctxName: unknown; reason: unknown }) =>
     `Query-time projection '${p.ctxName}.${p.name}' ${p.reason}. The aggregating read is ` +
     `computed IN SQL — that is the point of the shape — so it can only name real columns. ` +
@@ -336,6 +333,14 @@ export const messages = {
     `projection '${p.name}' is keyed by '${p.correlationField}', ` +
     `which is not id-shaped.  A projection's routing key must be an 'id' field ` +
     `(the row's primary key), e.g. '${p.correlationField}: <Aggregate> id'.`,
+  "loom.projection-select-type": (p: {
+    projection: unknown;
+    field: unknown;
+    declared: unknown;
+    actual: unknown;
+    branch?: unknown;
+  }) =>
+    `projection '${p.projection}' declares '${p.field}: ${p.declared}', but its select answers '${p.actual}'.${misfitBranch(p.branch)}`,
   "loom.projection-duplicate-on": (p: { name: unknown; param: unknown; event: unknown }) =>
     `projection '${p.name}' declares more than one 'on(${p.param}: ${p.event})' handler. ` +
     `Fold each event type in a single handler.`,
@@ -395,10 +400,7 @@ export const messages = {
     event: unknown;
     impurity: unknown;
   }) =>
-    `projection '${p.name}' fold 'on(${p.param}: ${p.event})' ${p.impurity}. ` +
-    `A projection fold must be a pure, replayable function of the event — ` +
-    `assignments and 'let' only.  To read a repository or emit, use a reactor ` +
-    `('on(e: Event)' in a workflow) instead.`,
+    `projection '${p.name}' fold 'on(${p.param}: ${p.event})' ${p.impurity}. A projection fold must be a pure, replayable function of the event — assignments and 'let' only.  To read a repository or emit, use a workflow that starts on or reacts to the event ('create(e: Event) by …' / 'on(e: Event)') instead.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/projection-read-gate-checks.ts
@@ -436,10 +438,26 @@ export const messages = {
   // express the statement.  Before this they were bare `TODO(flutter
   // full-parity)` comments with no code and no sentinel.
   // ----------------------------------------------------------------------
+  "loom.instance-read-unpaged": (p: { handler: unknown; workflow: unknown; row: unknown }) =>
+    `queryHandler '${p.handler}' answers every instance of workflow '${p.workflow}' at once, a list that grows with every start. Declare it \`: ${p.row} paged\`: the body stays as it is, and its route answers \`{ items, page, pageSize, total, totalPages }\`.`,
+  "loom.projection-read-unpaged": (p: { handler: unknown; projection: unknown; row: unknown }) =>
+    `queryHandler '${p.handler}' answers every row of projection '${p.projection}' at once, a list that grows with its source. Declare it \`: ${p.row} paged\`: the body stays as it is, and its route answers \`{ items, page, pageSize, total, totalPages }\`.`,
+  "loom.instance-read-unpaged#computed": (p: { handler: unknown; workflow: unknown }) =>
+    `queryHandler '${p.handler}' loads every instance of workflow '${p.workflow}' to compute its answer, and their number grows with every start. For one instance read \`${p.workflow}.instance(key)\`; for a count or a sum declare a projection that computes it in the database (\`from ${p.workflow} as w select total = count()\`) and read that with \`get()\`.`,
+  "loom.projection-read-unpaged#computed": (p: {
+    handler: unknown;
+    projection: unknown;
+    folded: boolean;
+  }) =>
+    `queryHandler '${p.handler}' loads every row of projection '${p.projection}' to compute its answer, and their number grows with its source. ${
+      p.folded
+        ? `For one row read \`${p.projection}.get(key)\``
+        : "For one row load the aggregate it comes from"
+    }; for a count or a sum declare a projection that computes it in the database (\`select total = count()\`) and read that with \`get()\`.`,
   "loom.paged-query-handler-shape": (p: { name: unknown; hint: unknown }) =>
-    `queryHandler '${p.name}' returns a \`paged\` envelope, but its body is not a supported paged shape (\`let r = Repo.all(<Criterion | Retrieval>(args)); return r\`, or \`let r = Repo.all(); return r\` for every row), so no backend can generate it. ${p.hint}`,
+    `queryHandler '${p.name}' returns a \`paged\` envelope, but its body is not a supported paged shape (\`let r = <Aggregate>.all(<Criterion | Retrieval>(args)); return r\`, \`let r = <Aggregate>.all(); return r\` for every row, or a \`<Projection>.all()\` or \`<Workflow>.instances()\` returned the same way), so no backend can generate it. ${p.hint}`,
   "loom.paged-list-unsupported": (p: { name: unknown; aggName: unknown }) =>
-    `queryHandler '${p.name}' pages every '${p.aggName}' with \`Repo.all()\`, but '${p.aggName}' is not a single-table relational aggregate, so its list read is not paged in SQL. Page a criterion or a named retrieval instead.`,
+    `queryHandler '${p.name}' pages every '${p.aggName}' with \`<Aggregate>.all()\`, but '${p.aggName}' is not a single-table relational aggregate, so its list read is not paged in SQL. Page a criterion or a named retrieval instead.`,
   "loom.paged-query-handler-shape#sorted-retrieval-shape": (p: {
     name: unknown;
     retrieval: unknown;
@@ -473,7 +491,7 @@ export const messages = {
   }) =>
     `Projection '${p.projection}' reads '${p.producer}.${p.source}', but deployable '${p.deployable}' does not host '${p.producer}'. ` +
     "A read across deployables goes through the producer's API, which is not generated. " +
-    `Host '${p.producer}' in '${p.deployable}' as well, or host the projection's context where '${p.producer}' is.`,
+    `Host the projection's context where '${p.producer}' is.`,
   "loom.projection-abstract-source-unsupported": (p: {
     name: unknown;
     ctxName: unknown;

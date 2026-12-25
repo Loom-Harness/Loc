@@ -204,20 +204,18 @@ system Ten {
     );
     const h = fileEndingWith(files, "handlers/get_order_by_code.ex");
     expect(h).toContain("def run(params, current_user \\\\ nil) when is_map(params) do");
-    expect(h).toContain(
-      "Context.run_find_all_by_by_code_order(c, limit: 1, current_user: current_user)",
-    );
+    expect(h).toContain("Orders.find_orders_by_code(c, limit: 1, current_user: current_user)");
     // The route sends the query record to the dispatch entry with the actor,
     // which hands both to the handler.
     expect(fileEndingWith(files, "/orders_api_routes_controller.ex")).toContain(
-      "Dispatch.get_order_by_code_query(params, Map.get(conn.assigns, :current_user))",
+      "Dispatch.get_order_by_code(params, Map.get(conn.assigns, :current_user))",
     );
     expect(fileEndingWith(files, "orders/dispatch.ex")).toContain(
       "do: D.Orders.Handlers.GetOrderByCode.run(record, current_user)",
     );
     // The same read as a plain `let` (no `if let`).
     expect(fileEndingWith(files, "handlers/code_taken.ex")).toContain(
-      "Context.run_find_all_by_by_code_order(c, limit: 1, current_user: current_user)",
+      "Orders.find_orders_by_code(c, limit: 1, current_user: current_user)",
     );
   });
 });

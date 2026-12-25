@@ -38,6 +38,12 @@ system ProjectionVoRow {
         note: string?
       }
 
+      // An optional value object inside one that is optional on the row itself.
+      valueObject Leg {
+        place: string
+        by: Stamp?
+      }
+
       aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         operation place() {
@@ -47,13 +53,19 @@ system ProjectionVoRow {
             audit: Audit { made: Stamp { atTime: now(), who: "system" }, note: "placed" }
           }
         }
+        operation ship() {
+          emit LegChanged { orderRef: id, leg: Leg { place: "Oslo", by: Stamp { atTime: now(), who: "bo" } } }
+        }
+        operation handOff() { emit LegChanged { orderRef: id, leg: Leg { place: "Bergen", by: null } } }
+        operation arrive() { emit LegChanged { orderRef: id, leg: null } }
       }
 
 
       event OrderPlaced { orderRef: Order id, stamp: Stamp, audit: Audit }
+      event LegChanged { orderRef: Order id, leg: Leg? }
 
       channel Lifecycle {
-        carries: OrderPlaced
+        carries: [OrderPlaced, LegChanged]
         delivery: broadcast
         retention: ephemeral
       }
@@ -68,6 +80,8 @@ system ProjectionVoRow {
         // The default omits the optional `note` — a positional constructor
         // still takes it, as an explicit null.
         audit: Audit = Audit { made: Stamp { atTime: now(), who: "" } }
+        leg: Leg?
+        on(e: LegChanged) { leg := e.leg }
         on(e: OrderPlaced) {
           stamp := e.stamp
           audit := e.audit
@@ -119,6 +133,24 @@ system ProjectionVoRow {
     expect(again.seen).toBe(null)
     api.orders.destroy(o)
     expect(api.orders.all().total).toBe(0)
+  }
+
+  // An event that sets an optional value object to null clears every one of its
+  // columns: a column left as it was would answer part of the old value.
+  test e2e "an event clears an optional value object on the row" against d {
+    let o = api.orders.create({ customer: "Ada" })
+    api.orders.ship(o)
+    let shipped = api.orderBoard.byKey(o.id)
+    expect(shipped.leg.place).toBe("Oslo")
+    expect(shipped.leg.by.who).toBe("bo")
+
+    api.orders.handOff(o)
+    let handedOff = api.orderBoard.byKey(o.id)
+    expect(handedOff.leg.place).toBe("Bergen")
+    expect(handedOff.leg.by).toBe(null)
+
+    api.orders.arrive(o)
+    expect(api.orderBoard.byKey(o.id).leg).toBe(null)
   }
 }
 

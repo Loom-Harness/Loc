@@ -35,7 +35,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
       "export function realtimeTee(inner: DomainEventDispatcher): DomainEventDispatcher {",
     );
     expect(rt).toContain('import { streamSSE } from "hono/streaming";');
-    expect(rt).toContain("stream.writeSSE({ data: realtimeWire(event), event: event.type })");
+    expect(rt).toContain("sseEvent(stream, event.type, frameWire(event));");
     expect(rt).toContain('await stream.writeSSE({ data: "", event: "ping" });');
   });
 
@@ -204,14 +204,13 @@ system RealtimeShop {
         emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
       }
       on(s: ShipmentRequested) by s.order {
-        send MarkTrackedShipmentCommand { id: s.shipment }
+        send MarkTrackedShipment { id: s.shipment }
       }
     }
   }
   }
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp {
-    api Fulfillment: FulfillmentApi
     page Home { route: "/" body: Heading { "hi" } }
   }
   storage primary { type: postgres }
@@ -227,7 +226,7 @@ system RealtimeShop {
     platform: web
     design: mantine
     targets: backend
-    ui: WebApp { Fulfillment: backend }
+    ui: WebApp
     port: 3001
   }
 }
@@ -273,7 +272,6 @@ describe("realtime SSE client — React", () => {
 
 const HANDLERS_UI = `
   ui WebApp {
-    api Fulfillment: FulfillmentApi
     on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }`;
@@ -343,12 +341,12 @@ system Clin {
   user { id: string  role: string }
   subdomain Care {
   sensitivity { phi }
-  context Clinic {
+  context Clinic has handlers {
   aggregate Visit is optimisticallyConcurrent {
     notes: string
     operation note(text: string) { notes := text  emit VisitNoted { visit: id, notes: text, ref: text } }
   }
-  event VisitNoted is tenantOwned { visit: Visit id  notes: string internal sensitive(phi)  ref: string mask unless currentUser.role == doctor }
+  event VisitNoted is tenantOwned { visit: Visit id  notes: string internal sensitive(phi) of visit  ref: string mask unless currentUser.role == doctor }
   channel Live { carries: VisitNoted  delivery: broadcast  retention: ephemeral }
   }
   }
@@ -363,8 +361,9 @@ language Domain { term Visit { plural: Visits } }
   it("drops `internal` and masked fields from every frame", async () => {
     const files = await generateBackendFromSource(source, "node");
     const rt = files.get("host/realtime.ts") ?? "";
-    expect(rt).toContain('VisitNoted: ["notes","ref"],');
-    expect(rt).toContain("data: realtimeWire(event)");
-    expect(rt).not.toContain("data: JSON.stringify(event)");
+    expect(files.get("host/realtime.wire.ts") ?? "").toContain('VisitNoted: ["notes","ref"],');
+    expect(rt).toContain("sseEvent(stream, event.type, frameWire(event));");
+    // Only the pings write to the stream past the serializer.
+    expect(rt.match(/writeSSE\(/g)).toHaveLength(1);
   });
 });

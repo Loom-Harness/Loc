@@ -14,13 +14,13 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { isGrammarKeyword } from "../../../language/soft-keywords.js";
+import { frozenUiTarget } from "../../../platform/frozen-ui.js";
 import { backendPlatformNames, factsFor } from "../../../platform/metadata.js";
 import {
   frameworkFacts,
   PACK_FAMILY_FACTS,
   uiFrameworkNames,
 } from "../../../platform/target-facts.js";
-import { parseBuiltinDesignRef } from "../../../util/builtin-formats.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { upperFirst } from "../../../util/naming.js";
 import {
@@ -78,6 +78,7 @@ import { movingTests } from "../../plan/test-clock.js";
 import { deliveryTests } from "../../plan/test-delivery.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
+import { pagedReturn } from "../../stdlib/generics.js";
 import type {
   BoundedContextIR,
   DeclaredSystemIR,
@@ -87,7 +88,7 @@ import type {
   UiIR,
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
-import { eachContextBody, entryName } from "../../util/bodies.js";
+import { allUiBodies, eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";
 import { registryContextName } from "../../util/current-tenant.js";
@@ -95,7 +96,9 @@ import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { chainsJoins } from "../../util/join-read.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
+import { pagedRowRead, returnedListRead } from "../../util/paged-run.js";
 import { hasParamTerm } from "../../util/param-term.js";
+import { tenancySlot } from "../../util/row-scope.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
@@ -275,6 +278,21 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "arm:forbidden@QueryView": {
+    label: "a `forbidden:` arm on `QueryView`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (
+          expr.kind === "call" &&
+          expr.name === "QueryView" &&
+          expr.argNames?.includes("forbidden")
+        )
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
   "audit:nestedCall@commandHandler": {
     label: "an audited call inside a loop or a branch of a command handler",
     backend: (ctx) => {
@@ -339,6 +357,27 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         source: ui.name,
         origin: undefined,
       })),
+  },
+  "call:bareRemoteApi@workflow": {
+    label:
+      "a call on an in-system api written as a statement (bind it with `let <name> = …` instead)",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (body) => {
+        if (body.form !== "workflow") return;
+        for (const top of body.stmts) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            // The statement's own call: a remote call among a resource verb's
+            // arguments is an expression, which every backend renders.
+            if (st.kind !== "resource-call") return;
+            const op = "remoteApiOp" in st.call ? st.call.remoteApiOp : undefined;
+            if (op)
+              uses.push({ what: `'${op.resourceName}.${op.operationId}(…)'`, source: body.source });
+          });
+        }
+      });
+      return uses;
+    },
   },
   "call:createAction@eventLog": {
     label: "`X.create(…)` on an event-sourced aggregate whose create action takes parameters",
@@ -675,6 +714,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           origin: p.origin,
         })),
   },
+  "match:okArm@ui": {
+    label: "an `Ok => …` arm on an operation that returns nothing",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      allUiBodies(ui, (b) => {
+        if (b.form !== "stmts") return;
+        for (const top of b.stmts) {
+          walkStmtsDeep(top, (s) => {
+            if (s.kind === "variant-match" && s.arms.some((a) => a.ok)) {
+              uses.push({ what: `\`${entryName(b)}\``, source: ui.name, origin: undefined });
+            }
+          });
+        }
+      });
+      return uses;
+    },
+  },
   "member:hiddenField@row": {
     label: "an `internal` or `secret` field of an event, a projection or a workflow's state",
     backend: (ctx, sys) => hiddenRowFields(ctx, sys),
@@ -750,6 +806,21 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
             })),
         );
     },
+  },
+  "policy:levelWithoutTenant@context": {
+    label: "a level rule (`allow own`, `allow local … when` / `where`) on data with no tenant",
+    backend: (ctx) =>
+      [...(ctx.policyReadLevels ?? []), ...(ctx.policyWriteLevels ?? [])]
+        .filter((l) => {
+          const agg = ctx.aggregates.find((a) => a.name === l.aggregate);
+          return (
+            agg !== undefined &&
+            tenancySlot(agg) === undefined &&
+            (l.level === "own" ||
+              (l.level === "local" && (l.when !== undefined || l.where !== undefined)))
+          );
+        })
+        .map((l) => ({ what: `\`${l.source}\``, source: `${ctx.name}/policy` })),
   },
   "policy:registryRung@context": {
     label: "the registry rung (`allow on <Registry> when …`)",
@@ -842,6 +913,27 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return uses;
     },
+  },
+  "read:pagedHistory@queryHandler": {
+    label: "a paged history read (a queryHandler returning `AuditEntry paged`)",
+    backend: (ctx) =>
+      (ctx.queryHandlers ?? [])
+        .filter((h) => pagedReturn(h.returnType) && pagedRowRead(h)?.kind === "history-let")
+        .map((h) => ({
+          what: `queryHandler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+  },
+  "read:pagedList@queryHandler": {
+    label:
+      "a paged instance or projection read (a `paged` queryHandler over `W.instances()` or `P.all()`)",
+    backend: (ctx) =>
+      (ctx.queryHandlers ?? [])
+        .filter((h) => pagedReturn(h.returnType) && returnedListRead(h))
+        .map((h) => ({
+          what: `queryHandler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
   },
   "read:producerPolicy@projection": {
     label: "another context's read gate or a joined aggregate's masks",
@@ -1396,15 +1488,6 @@ function liveBackends(): string {
   return backendPlatformNames()
     .filter((p) => factsFor(p)?.frozen === false)
     .join(", ");
-}
-
-/** The frozen target a ui renders through, or `undefined` when it is live:
- *  its framework, else its built-in design pack. */
-function frozenUiTarget(fw: string, d: DeployableIR): string | undefined {
-  if (frameworkFacts(fw)?.frozen) return `ui framework ${fw}`;
-  const family = d.design ? parseBuiltinDesignRef(d.design)?.family : undefined;
-  if (family && PACK_FAMILY_FACTS[family]?.frozen) return `design pack ${family}`;
-  return undefined;
 }
 
 function refuse(

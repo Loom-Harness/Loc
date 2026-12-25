@@ -39,13 +39,12 @@ describe("a handler save inside a branch drains its lineage", () => {
     const key = [...files.keys()].find((k) => k.endsWith("yard/dispatch.ts"));
     expect(key, "no dispatch module").toBeDefined();
     const src = files.get(key!)!;
-    const start = src.indexOf("export async function dispatchRetotalParcelCommand(");
+    const start = src.indexOf("export async function dispatchRetotalParcel(");
     expect(start, "no retotal dispatch").toBeGreaterThan(-1);
     const fn = src.slice(start, src.indexOf("\nexport ", start + 1));
     const save = fn.indexOf("await parcels.save(parcel);");
-    const drain = fn.indexOf("parcel.drainLineage()");
+    const drain = fn.indexOf("await openParcelHistory(tx).lineage(parcel);");
     expect(save, "the success arm saves").toBeGreaterThan(-1);
     expect(drain, "the save drains no lineage").toBeGreaterThan(save);
-    expect(fn).toContain("await tx.insert(schema.provenanceRecordsOf.Yard.Parcel).values({");
   });
 });

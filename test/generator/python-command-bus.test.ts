@@ -13,6 +13,7 @@ import { pyFile } from "../_helpers/python-layout.js";
 const system = (handlers: string): string => `system Shop {
   subdomain Sales {
     context Ordering {
+      response OrderResponse { code: string  carrier: string }
       aggregate Order has crud {
         code: string
         carrier: string = ""
@@ -65,7 +66,7 @@ describe("python command bus", () => {
       "async def send(session: AsyncSession, request: GetOrderCarrier) -> str: ...",
     );
     expect(src).toContain("case ShipOrder():");
-    expect(src).toContain("return await dispatch_get_order_carrier(session, request)");
+    expect(src).toContain("return await handle_get_order_carrier(session, request)");
     expect(src).toContain("assert_never(request)");
   });
 

@@ -61,6 +61,13 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
       /(?:query-projections|host\/services|a\/routes)\.ts:\d+ TS(?:2300|2308|2323|2352|2393|2451) /,
     cells: ["contexts/projection.*"],
   },
+  {
+    issue: "#7927",
+    what: "the same: one `sameWire` and one `readQuerySame` serve both contexts' rows",
+    error:
+      /host\/query-projections\.ts:\d+ TS2345 .*(?:type 'Left' is not assignable to parameter of type 'Right'|Handler<Env, "\/same")/s,
+    cells: ["contexts/projection.{same,different}"],
+  },
 
   // ── Node: `currentUser` ─────────────────────────────────────────────────
   {
@@ -77,31 +84,22 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error:
       /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2322|2339|2345|2349|2448|2451|2454|2698|2721|7006|7022|18047) /,
     cells: [
-      "name/{workflowLet,workflowParam}.{body,deferredDispatcher,dispatchRen,requestLog,requireJsonContentType}",
+      "name/{workflowLet,workflowParam}.{body,deferredDispatcher,requestLog,requireJsonContentType}",
       "name/{workflowLet,workflowParam}.tx",
-      "name/reactorLet.{dispatchRen,state}",
-      "name/commandHandlerLet.{parseIfMatch,recordDomainOperation,requestLog,tx}",
-      "name/handlerParam.{deferredDispatcher,params,parseIfMatch,recordDomainOperation}",
-      "name/handlerParam.{requestLog,requireJsonContentType,tx}",
+      "name/reactorLet.state",
+      "name/commandHandlerLet.tx",
+      "name/handlerParam.{deferredDispatcher,params,requireJsonContentType,tx}",
       "name/queryHandlerLet.params",
       "name/pagedHandlerParam.{hRepository,result}",
     ],
   },
 
   {
-    issue: "#8169",
-    what: "the table constant of an aggregate named after a JavaScript reserved word",
+    issue: "#7733",
+    what: "a repository's variable, its aggregate's plural, meets the emitter's local",
     error:
-      /\/(?:schema\.ts:\d+ TS(?:1389|1109|2364|17013) |new\.repository\.ts:\d+ TS2339 Property 'new' )/,
-    cells: ["name/aggregateType.New", "landing/aggregate.New"],
-  },
-
-  // ── Node on MikroORM: the behavioural corpus ───────────────────────────
-  {
-    issue: "#7934",
-    what: "a workflow answers its saga row through a cast the row class does not allow",
-    error: /host\/workflows\.ts:\d+ TS2352 .*'HoldRow'/,
-    cells: ["corpus/workflow-tx-continuation"],
+      /(?:routes|dispatch|services)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2554|7006|7022) /,
+    cells: ["lowered/plural.{Db,Events,Query,R,Result,Tx,V}"],
   },
 
   // ── Node: a type name the modules it lands in already hold ──────────────
@@ -111,7 +109,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /^(?:host\/app|host\/boot|host\/workflows)\.ts:\d+ TS\d+ /,
     cells: [
       "landing/event.NoopDomainEventDispatcher",
-      "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,DeliveryTarget,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,OutboxClaim,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError,WState}",
+      "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,DeliveryTarget,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,OutboxClaim,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError}",
     ],
   },
   {
@@ -122,23 +120,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
 
   // ── React on shadcn ─────────────────────────────────────────────────────
-  {
-    issue: "#7864",
-    what: "a page renders a `json` value as a node",
-    error: /TS2322 Type 'unknown' is not assignable to type 'ReactNode'/,
-    cells: [
-      "react/{aggregateField,unionPayloadField,operationParam,operationReturn}.json.*",
-      "react/{workflowParam,queryProjection,workflowState}.json.*",
-      "react/foldedProjection.json.{opt,list}",
-      "react/{partField,valueObjectField}.json.{plain,opt}",
-    ],
-  },
-  {
-    issue: "#7864",
-    what: "an optional enum's form holds an empty string its schema does not",
-    error: /src\/pages\/.* TS2(?:322 .*(?:Resolver|"")|345 .*'TFieldValues')/,
-    cells: ["react/*.enum.opt"],
-  },
   {
     issue: "#7864",
     what: "a form over a required `File` starts it at null",

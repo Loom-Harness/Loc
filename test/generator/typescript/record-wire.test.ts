@@ -13,6 +13,7 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import type { BoundedContextIR, TypeIR } from "../../../src/ir/types/loom-ir.js";
 import { allContexts } from "../../../src/ir/types/loom-ir.js";
+import { renderFileAddress } from "../../../src/platform/hono/shared/file-address.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
 import { type TsProject, tsProject } from "../../_helpers/ts-project.js";
@@ -82,6 +83,7 @@ beforeAll(async () => {
       project.write(rel.slice(2), text);
   }
   const rendered = renderRecordWires([...returns.values()], ctx)!;
+  project.write("platform/file-address.ts", renderFileAddress(undefined));
   project.write("staff/serializers.ts", finalize(rendered, "staff/serializers.ts"));
   // One function per declared result, as a route would answer it.
   const probe = [...returns].map(

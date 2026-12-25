@@ -11,7 +11,7 @@ system Storefront {
         create(name: string) { name := name }
       }
       workflow addCategory transactional {
-        create(label: string) { send CreateCategoryCommand { name: label } }
+        create(label: string) { send CreateCategory { name: label } }
       }
       error OutOfStock { detail: string }
       // `has crud` gives Product the create NewProduct's
@@ -101,7 +101,6 @@ system Storefront {
   resource catFiles { for: Cat, kind: objectStore, use: files }
   ui MobileApp {
     framework: flutter
-    api Shop: ShopApi
     component Tagline(text: string) { body: Card { Text { text } } }
     component MiniCounter(start: int) {
       state { count: int = start }
@@ -140,7 +139,7 @@ system Storefront {
       body: Stack {
         Heading { "Products", level: 1 },
         QueryView {
-          of: Shop.Product.all,
+          of: ShopApi.Product.all,
           loading: Text { "Loading…" }, error: Text { "Failed" }, empty: Text { "No products yet." },
           data: rows => Stack { For { each: rows, p => Card { p.name, Text { p.price } } } }
         },
@@ -178,7 +177,7 @@ system Storefront {
       route: "/products/:id/restock"
       state { note: string = "" }
       action restock() {
-        match await Shop.Product.restock() {
+        match await ShopApi.Product.restock() {
           Product p    => { note := p.name }
           OutOfStock e => { note := e.detail }
         }
@@ -192,12 +191,12 @@ system Storefront {
       body: Stack {
         Heading { "Insights", level: 1 },
         QueryView {
-          of: Shop.CatalogSize,
+          of: ShopApi.CatalogSize,
           loading: Text { "Loading…" }, error: Text { "Failed" }, empty: Text { "No data." },
           data: t => Card { "Catalog", Text { t.products }, Text { t.stockValue } }
         },
         QueryView {
-          of: Shop.ProductsByStatus,
+          of: ShopApi.ProductsByStatus,
           loading: Text { "Loading…" }, error: Text { "Failed" }, empty: Text { "No groups." },
           data: rows => Stack { For { each: rows, g => Text { g.n } } }
         },
@@ -206,15 +205,15 @@ system Storefront {
         // Both kinds are here because the CALL SITES differ (`isBar`,
         // and the series coercion over an int vs a money column), and
         // `flutter analyze` is what proves the emitted Dart is real.
-        Chart { kind: "bar",  of: Shop.ProductsByStatus, x: r => r.status, y: r => r.n },
-        Chart { kind: "line", of: Shop.ProductsByStatus, x: r => r.status, y: r => r.n },
+        Chart { kind: "bar",  of: ShopApi.ProductsByStatus, x: r => r.status, y: r => r.n },
+        Chart { kind: "line", of: ShopApi.ProductsByStatus, x: r => r.status, y: r => r.n },
         QueryView {
-          of: Shop.RevenueByStatus,
+          of: ShopApi.RevenueByStatus,
           loading: Text { "Loading…" }, error: Text { "Failed" }, empty: Text { "No revenue." },
           data: rows => Stack { For { each: rows, g => Money { g.revenue } } }
         },
         // A MONEY series — the coercion the `as num` cast broke.
-        Chart { kind: "bar", of: Shop.RevenueByStatus, x: r => r.status, y: r => r.revenue }
+        Chart { kind: "bar", of: ShopApi.RevenueByStatus, x: r => r.status, y: r => r.revenue }
       }
     }
     page NewCategory { route: "/categories/new"  body: Stack { Heading { "New category", level: 1 }, WorkflowForm { runs: addCategory } } }
@@ -227,7 +226,7 @@ system Storefront {
     } }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState, catFiles] serves: ShopApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: MobileApp { Shop: api } port: 3006 }
+  deployable app { platform: flutter targets: api ui: MobileApp { ShopApi: api } port: 3006 }
 }
 
 language Domain {

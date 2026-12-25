@@ -24,6 +24,7 @@
 
 export { type AccessRecordPlan, accessRecord, switchLeavesHomeOrg } from "./access-record.js";
 export { type AnnouncementPlan, type AnnouncingSave, announcementPlan } from "./after-save.js";
+export { awaitsNothing, writeAnswersNothing } from "./awaited-result.js";
 export {
   assignsOwnState,
   carriedInto,
@@ -93,6 +94,7 @@ export {
   inboxPurgeSql,
   workflowClaims,
   workflowConsumerKey,
+  workflowStartKey,
   workflowsDedupe,
 } from "./consumer-inbox.js";
 export { hasDurableEvents, raisesDurableEvents } from "./context-events.js";
@@ -207,6 +209,12 @@ export {
   observesAt,
 } from "./observers.js";
 export { lookupOp } from "./operation-lookup.js";
+export {
+  hostedMembershipRole,
+  type OrgAdmission,
+  type OrgAdmissionRule,
+  orgAdmission,
+} from "./org-admission.js";
 export { type CallParameter, callParameters, type PageApiCall, pageCallsOf } from "./page-calls.js";
 export {
   type AdapterSetting,
@@ -284,6 +292,7 @@ export {
   polymorphicReadGates,
   polymorphicReadMasked,
   polymorphicReadOperations,
+  routedContextOperations,
   routedPolymorphicRead,
 } from "./repo-polymorphic.js";
 export { clientSortTieBreak, singleReadOrder } from "./repo-read.js";
@@ -328,6 +337,7 @@ export {
 } from "./snapshot.js";
 export {
   codePointSortFields,
+  orderingCollatesByCodePoint,
   type SortKey,
   type SortKeyClass,
   sortCollatesByCodePoint,
@@ -343,21 +353,19 @@ export {
   systemTablesOfHost,
 } from "./system-tables.js";
 export { valueObjectBorne, valueObjectParams } from "./value-object-params.js";
-export { answersWireValue } from "./wire-answer.js";
 export {
   type RemoteApiOpRef,
   type ResourceCalls,
   type ResourceOpRef,
   resourceCalls,
 } from "./workflow-calls.js";
-export { namesBound, namesUsed, refsRead } from "./workflow-names.js";
+export { namesBound, namesUsed, paramsRead, refsRead } from "./workflow-names.js";
 export {
   auditedOpCallAggregates,
   callsAuditedOp,
   handlerNeedsCurrentUser,
   workflowNeedsCurrentUser,
 } from "./workflow-needs.js";
-export { ownCopyAggregates } from "./workflow-own-reads.js";
 export {
   type DeferredCreate,
   deferredCreates,
@@ -430,8 +438,6 @@ export {
   workflowTransactionBodies,
 } from "./workflow-transaction.js";
 export {
-  bodyWritesBeforeEnd,
   type WritePoint,
-  type WritePointStep,
   workflowWritePoint,
 } from "./workflow-write-point.js";

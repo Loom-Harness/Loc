@@ -68,9 +68,9 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
 
   it("serializes as any other shape does (wire contract independent of saving shape)", () => {
     const wire = [...files].find(([p]) => p.endsWith("/cart.wire.ts"))![1];
-    expect(wire).toContain("export function cartWire(cart: Cart)");
+    expect(wire).toContain("export function cartWire(cart: ReadOnlyCart)");
     expect(wire).toContain(
-      "total: { amount: cart.total.amount.toFixed(4, Decimal.ROUND_HALF_EVEN), currency: cart.total.currency as string }",
+      "total: { amount: cart.total.amount.toFixed(4, Decimal.ROUND_HALF_EVEN), currency: cart.total.currency }",
     );
   });
 

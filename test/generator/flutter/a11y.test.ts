@@ -12,10 +12,12 @@
 // `generated-flutter-build.yml` owns "is the Dart real".
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 /** A single-page Flutter system whose body is the given primitive source. */
-const system = (body: string): string => `
+const system = (body: string): string =>
+  bindUiApis(`
 system A11y {
   subdomain S {
     context Shop has handlers {
@@ -24,7 +26,6 @@ system A11y {
   }
   ui MobileApp {
     framework: flutter
-    api Shop: A
     page Screen {
       route: "/"
       body: Container {
@@ -36,9 +37,9 @@ system A11y {
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: A port: 8081 }
-  deployable app { platform: flutter targets: api1 ui: MobileApp { Shop: api1 } port: 3006 }
+  deployable app { platform: flutter targets: api1 ui: MobileApp port: 3006 }
 }
-`;
+`);
 
 /** The emitted Dart of the single generated page. */
 async function pageDart(body: string): Promise<string> {
@@ -141,7 +142,7 @@ describe("flutter a11y — the runtime guideline gate (Phase C)", () => {
     // — see `a11y-per-page.test.ts`, and the seeded-violation proof in its
     // header.)
     expect(dart).toContain("tester.ensureSemantics()");
-    expect(dart).toContain("await tester.pumpWidget(_probe(const ScreenPage()))");
+    expect(dart).toContain("await tester.pumpWidget(_wrapPage(const ScreenPage()))");
     // The four built-in WCAG guidelines — the axe analogue Flutter can carry.
     expect(dart).toContain("meetsGuideline(androidTapTargetGuideline)");
     expect(dart).toContain("meetsGuideline(iOSTapTargetGuideline)");

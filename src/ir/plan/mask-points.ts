@@ -21,9 +21,9 @@
 //   - `projectionRows` — a folded projection's own rows;
 //   - `workflowInstance` — a workflow's instance rows;
 //   - `eventStream` — an event-sourced row's stored events, read as a page;
-//   - `eventFrame` — an event relayed on the live-events stream;
-//   - a dead letter's `payload` — an event's stored wire, redacted per event
-//     by `eventPayloadMasks`.
+//   - `deadLetter` — a parked delivery's `payload`, the event's stored wire,
+//     redacted per event by `eventPayloadMasks`;
+//   - `eventFrame` — an event relayed on the live-events stream.
 //
 // A value that leaves with no principal (a log line, an exception's text) is
 // the inspect sink, decided per field by `fieldRedactedInInspect`.
@@ -65,7 +65,11 @@ type MaskPlace =
   | { readonly kind: "projectionRows"; readonly context: string; readonly projection: string }
   | { readonly kind: "workflowInstance"; readonly context: string; readonly workflow: string }
   | { readonly kind: "eventStream"; readonly context: string; readonly aggregate: string }
-  | { readonly kind: "eventFrame"; readonly context: string; readonly event: string };
+  | {
+      readonly kind: "eventFrame" | "deadLetter";
+      readonly context: string;
+      readonly event: string;
+    };
 
 export type MaskPointKind = MaskPoint["kind"];
 
@@ -84,11 +88,11 @@ export function aggregateWireMasked(agg: {
   return carriesFieldMask(agg);
 }
 
-/** A member of an aggregate a read of its ROW redacts, with the predicate the
- *  caller must satisfy to see it. */
+/** A member of an aggregate a read of its ROW redacts. */
 export interface ReadMask {
   name: string;
-  maskUnless: ExprIR;
+  /** The predicate the caller must satisfy to see the member. */
+  seenWhen: ExprIR;
   /** The member is a `function`, read by calling it. */
   call?: true;
 }
@@ -99,13 +103,13 @@ export interface ReadMask {
  *  record or not.  Empty for a mask-free aggregate. */
 export function readMasks(agg: AggregateIR): ReadMask[] {
   if (!aggregateWireMasked(agg)) return [];
-  const members = [...maskedReadPredicates(agg)].map(([name, maskUnless]) => ({
+  const members = [...maskedReadPredicates(agg)].map(([name, seenWhen]) => ({
     name,
-    maskUnless,
+    seenWhen,
   }));
   const functions = agg.functions.flatMap((f) => {
-    const maskUnless = functionMask(agg, f);
-    return maskUnless ? [{ name: f.name, maskUnless, call: true as const }] : [];
+    const seenWhen = functionMask(agg, f);
+    return seenWhen ? [{ name: f.name, seenWhen, call: true as const }] : [];
   });
   return [...members, ...functions];
 }

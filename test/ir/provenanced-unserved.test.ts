@@ -13,7 +13,7 @@ system S {
   subdomain M {
     sensitivity { pii }
     context C {
-      valueObject Contact { city: string  rank: int sensitive(pii) }
+      valueObject Contact { city: string  rank: int sensitive(pii) of this }
       aggregate P has crud {
         name: string
         ${fields}

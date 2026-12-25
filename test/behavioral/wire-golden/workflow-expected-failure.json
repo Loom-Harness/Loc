@@ -100,11 +100,17 @@
       "method": "GET",
       "path": "/api/workflows/audit/instances",
       "status": 200,
-      "body": [
-        {
-          "attemptOf": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "attemptOf": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 8,
@@ -141,12 +147,18 @@
       "method": "GET",
       "path": "/api/workflows/hold/instances",
       "status": 200,
-      "body": [
-        {
-          "amount": 20,
-          "holdOf": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "amount": 20,
+            "holdOf": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 12,
@@ -566,38 +578,44 @@
       "method": "GET",
       "path": "/api/wallets/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 1,
-              "before": null,
-              "field": "funds"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "Topup",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 5,
-              "before": 1,
-              "field": "funds"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 1,
+                "before": null,
+                "field": "funds"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "Topup",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 5,
+                "before": 1,
+                "field": "funds"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 47,

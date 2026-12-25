@@ -11,33 +11,18 @@
 // emitter SOURCE (TypeScript AST, so comments never count): it guards an import
 // discipline no booted tier can observe.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../../_helpers/census-reach.js";
+import { liveSourceFiles } from "../../_helpers/live-sources.js";
 
 const ROOT = join(__dirname, "..", "..", "..");
 const SHARED = "src/generator/_persistence/save-precondition-sql.ts";
 
 /** The targets rendering a guarded write: each must ride the shared module. */
-const TARGETS = [
-  "src/generator/typescript/save-precondition-sql.ts",
-  "src/generator/dotnet/save-precondition-sql.ts",
-  "src/generator/java/emit/jpa-save-precondition.ts",
-  "src/generator/python/save-precondition.ts",
-  "src/generator/elixir/vanilla/save-precondition-ex.ts",
-] as const;
-
-function tsFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) out.push(...tsFiles(p));
-    else if (p.endsWith(".ts")) out.push(p);
-  }
-  return out;
-}
+const TARGETS = ["src/generator/typescript/save-precondition-sql.ts"] as const;
 
 /** What re-derives a shared decision, found in `text`: a read of the plan's
  *  per-event filter (the guard set and the failure ordering), the default error
@@ -63,8 +48,10 @@ function rederivations(path: string, text: string): string[] {
 
 describe("save-precondition SQL seam census", () => {
   it("no generator re-derives a decision the shared module owns", () => {
-    const files = tsFiles(join(ROOT, "src/generator")).filter((p) => relative(ROOT, p) !== SHARED);
-    expectReach("generator source files", files.length, 500);
+    const files = liveSourceFiles(join(ROOT, "src/generator")).filter(
+      (p) => relative(ROOT, p) !== SHARED,
+    );
+    expectReach("generator source files", files.length, 320);
     const offences = files.flatMap((p) =>
       rederivations(relative(ROOT, p), readFileSync(p, "utf8")),
     );

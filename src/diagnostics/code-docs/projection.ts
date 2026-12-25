@@ -7,12 +7,14 @@
 export const anchors: Readonly<Record<string, string>> = {
   "loom.query-send-cycle": "13-workflows.md#send",
   "loom.instance-read-placement": "13-workflows.md#body-vocabulary",
+  "loom.instance-read-unpaged": "13-workflows.md#body-vocabulary",
   "loom.instance-read-unobservable": "13-workflows.md#body-vocabulary",
   "loom.projection-skips-read-gate": "../auth.md#read-gates-live-in-the-policy-block",
   "loom.projection-row-ruled-source": "../auth.md#row-rules-leaving-the-aggregate",
   "loom.projection-fill-invalid":
     "../migrations.md#a-new-folded-projection-states-its-initial-fill--loommigration-projection-fill",
   "loom.projection-read-placement": "13-workflows.md#body-vocabulary",
+  "loom.projection-read-unpaged": "13-workflows.md#body-vocabulary",
   "loom.projection-read-shape": "13-workflows.md#body-vocabulary",
   // --- src/language/validators/_shared.ts (M-T9.56 drain) -----------------
   "loom.paged-envelope-unknown-member": "04-type-system.md#paged",
@@ -22,6 +24,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.paged-list-unsupported": "10-repositories-and-queries.md#orderall--the-paged-queryhandler",
   "loom.paged-query-handler-shape":
     "10-repositories-and-queries.md#orderall--the-paged-queryhandler",
+  "loom.projection-select-type": "10-repositories-and-queries.md#query-time--from--select-",
   "loom.projection-key-assign": "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.projection-accumulate-optional":
     "10-repositories-and-queries.md#folded--keyed-by--one-event",

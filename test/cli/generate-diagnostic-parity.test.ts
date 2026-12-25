@@ -45,7 +45,7 @@ function run(args: string[]): { stderr: string; status: number } {
 const WARNED = `
 system Shop {
   subdomain D {
-    context Orders {
+    context Orders has handlers {
       enum OrderStatus { Open Closed }
       aggregate Order is optimisticallyConcurrent, has crud {
         code: string

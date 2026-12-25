@@ -39,6 +39,7 @@
 //     crash the Elmish view rather than fail to build.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -65,10 +66,11 @@ async function page(expr: string, framework: Framework): Promise<string> {
   // bind a separate one against the api.
   const web =
     platform === "elixir"
-      ? `deployable web { platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  ui: Web { C: web }  serves: A  port: 4000 }`
+      ? `deployable web { platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  ui: Web { A: web }  serves: A  port: 4000 }`
       : `deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-         deployable web { platform: ${platform}${designClauseFor(framework)}  targets: api  ui: Web { C: api }  port: 3001 }`;
-  const files = await generateSystemFiles(`
+         deployable web { platform: ${platform}${designClauseFor(framework)}  targets: api  ui: Web { A: api }  port: 3001 }`;
+  const files = await generateSystemFiles(
+    bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -78,7 +80,6 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: ${framework}
-    api C: A
     page X {
       route: "/x"
       state { names: string[] = ["b", "a"]  nums: int[] = [3, 1, 2] }
@@ -88,7 +89,8 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   ${web}
-}`);
+}`),
+  );
   const hit = [...files.entries()].find(([p]) => p.includes(file));
   if (!hit) throw new Error(`no emitted page at ${file} for ${framework}`);
   return hit[1];
@@ -177,19 +179,19 @@ const EXPECTED: ReadonlyArray<readonly [string, Record<Framework, string>]> = [
   [
     "names.sortBy(s => s).count",
     {
-      react: "[...(names)].sort((a, b) => { const ka = ((s) => s)(a)",
-      vue: "[...(names)].sort((__a, __b) => { const ka = ((s) => s)(__a)",
-      svelte: "[...(names)].sort((__a, __b) => { const ka = ((s) => s)(__a)",
+      react: "[...(names)].sort((a, b) => { const keyA = ((s) => s)(a)",
+      vue: "[...(names)].sort((a, b) => { const keyA = ((s) => s)(a)",
+      svelte: "[...(names)].sort((a, b) => { const keyA = ((s) => s)(a)",
       // SINGLE-EXPRESSION comparator — Angular's template parser rejects the
       // block-bodied one above.  See the header.
       angular:
-        '[...(names())].sort((__a, __b) => ([...(((s) => s)(__a))].map((c) => (c.codePointAt(0) ?? 0).toString(16).padStart(6, "0")).join("") <',
+        '[...(names())].sort((a, b) => ([...(((s) => s)(a))].map((c) => (c.codePointAt(0) ?? 0).toString(16).padStart(6, "0")).join("") <',
       feliz:
-        "(model.Names |> List.sortWith (fun __a __b -> let ka = (fun s -> s) __a in let kb = (fun s -> s) __b in (compare [ for __c in ka",
+        "(model.Names |> List.sortWith (fun left right -> let leftKey = (fun s -> s) left in let rightKey = (fun s -> s) right in (compare [ for char in leftKey",
       // `..sort` (cascade) so the expression evaluates to the list; `List.sort`
       // itself mutates in place and returns `void`.
       flutter:
-        "__ix.sort((i, j) { final ka = ((s) => s)(__l[i]); final kb = ((s) => s)(__l[j]); final int c = ((String x, String y) { final p = x.runes.toList();",
+        "order.sort((left, right) { final leftKey = ((s) => s)(items[left]); final rightKey = ((s) => s)(items[right]); final int compared = ((String x, String y) { final p = x.runes.toList();",
       phoenixLiveView: "Enum.sort_by(@names, fn s -> s end)",
     },
   ],
@@ -199,9 +201,9 @@ const EXPECTED: ReadonlyArray<readonly [string, Record<Framework, string>]> = [
       react: "if (p !== q) return p - q; } return x.length - y.length; })(); return -c;",
       vue: "if (p !== q) return p - q; } return x.length - y.length; })(); return -c;",
       svelte: "if (p !== q) return p - q; } return x.length - y.length; })(); return -c;",
-      angular: "[...(names())].sort((__a, __b) => -([...(((s) => s)(__a))]",
-      feliz: "let kb = (fun s -> s) __b in -(compare [ for __c in ka",
-      flutter: "final d = -c; return d != 0 ? d : i - j;",
+      angular: "[...(names())].sort((a, b) => -([...(((s) => s)(a))]",
+      feliz: "let rightKey = (fun s -> s) right in -(compare [ for char in leftKey",
+      flutter: "return compared != 0 ? -compared : left - right;",
       phoenixLiveView: "Enum.sort_by(@names, fn s -> s end, :desc)",
     },
   ],
@@ -297,7 +299,8 @@ describe("collection ops render on every frontend", () => {
 // ---------------------------------------------------------------------------
 describe("collection ops on the Feliz MVU update path", () => {
   async function appFs(storeBody: string): Promise<string> {
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(
+      bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -307,7 +310,6 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: feliz
-    api C: A
     store Cart {
       state { tags: string[]  n: int = 0 }
 ${storeBody}
@@ -317,8 +319,9 @@ ${storeBody}
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: feliz design: corporate  targets: api  ui: Web { C: api }  port: 3001 }
-}`);
+  deployable web { platform: feliz design: corporate  targets: api  ui: Web  port: 3001 }
+}`),
+    );
     return [...files.entries()].find(([p]) => p.endsWith("src/App.fs"))![1];
   }
 
@@ -335,7 +338,7 @@ ${storeBody}
   it("translates a chain of two call-form ops in an action body", async () => {
     const fs = await appFs(`      action topTwo() { tags := tags.sortBy(t => t).take(2) }`);
     expect(fs).toContain(
-      "CartTags = ((model.CartTags |> List.sortWith (fun __a __b -> let ka = (fun t -> t) __a",
+      "CartTags = ((model.CartTags |> List.sortWith (fun left right -> let leftKey = (fun t -> t) left",
     );
     expect(fs).toMatch(/\)\)\) \|> List\.truncate 2\)/);
   });
@@ -361,14 +364,13 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: react
-    api C: A
     component Tally(rows: Customer[]) { body: Text { string(rows.where(o => o.tier > 1).count) } }
     page X { route: "/x"  body: Tally(rows: [ ]) }
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: web design: mantine  targets: api  ui: Web { C: api }  port: 3001 }
+  deployable web { platform: web design: mantine  targets: api  ui: Web  port: 3001 }
 }`);
     const comp = [...files.entries()].find(([p]) => p.includes("Tally"))?.[1] ?? "";
     expect(comp).toContain("((rows).filter((o) => (o.tier > 1))).length");

@@ -6,16 +6,16 @@
 // `Sub.permissions.x` from another (row 373): the name that follows the head
 // decides it, so a context may not be named `permissions`.
 
-import { type AstNode, AstUtils } from "langium";
+import type { AstNode } from "langium";
 import {
   catalogueEntry,
   grantedPermission,
   permissionRuntimeString,
 } from "../../language/catalogue.js";
+import { projectSystemMembers } from "../../language/composed-roots.js";
 import {
   isPermissionsBlock,
   isSubdomain,
-  isSystem,
   type RolesBlock,
   type Subdomain,
 } from "../../language/generated/ast.js";
@@ -47,17 +47,15 @@ export function subdomainPermissions(m: Subdomain): PermissionDeclIR[] {
   return permissions;
 }
 
-/** The subdomain named `name` in the system enclosing `node`. */
+/** The subdomain named `name` in the project's system. */
 export function subdomainNamed(node: AstNode, name: string): Subdomain | undefined {
-  const sys = AstUtils.getContainerOfType(node, isSystem);
-  return sys?.members.find((m): m is Subdomain => isSubdomain(m) && m.name === name);
+  return projectSystemMembers(node).find((m): m is Subdomain => isSubdomain(m) && m.name === name);
 }
 
 /** The permission whose runtime string is `runtime`, in any subdomain of the
- *  system enclosing `node`. */
+ *  project's system. */
 export function permissionByRuntime(node: AstNode, runtime: string): PermissionDeclIR | undefined {
-  const sys = AstUtils.getContainerOfType(node, isSystem);
-  for (const m of sys?.members ?? []) {
+  for (const m of projectSystemMembers(node)) {
     if (!isSubdomain(m)) continue;
     const hit = subdomainPermissions(m).find((p) => p.runtimeString === runtime);
     if (hit) return hit;
@@ -69,11 +67,10 @@ export function permissionByRuntime(node: AstNode, runtime: string): PermissionD
  *  the permission it names (a name the catalogues do not carry is left as the
  *  `__unknown_permission__:` sentinel `loom.role-grant-unknown` reports). */
 export function lowerRoles(block: RolesBlock, _members?: unknown): RoleDeclIR[] {
-  const sys = AstUtils.getContainerOfType(block, isSystem);
   return block.decls.map((d) => ({
     name: d.name,
     grants: d.grants.map((g) => {
-      const hit = grantedPermission(sys, g);
+      const hit = grantedPermission(block, g);
       return hit ? permissionRuntimeString(hit.sub, hit.decl.name) : `__unknown_permission__:${g}`;
     }),
   }));

@@ -9,7 +9,7 @@
 //               the same bill and Billing holds ONE bill                  → the claim + the stored result
 //   revived     the body computes on the money amount a send answered,
 //               first run and replay alike                                → `resultRevival`
-//   effect-key  the stored key is `<request key>:Billing.OpenBill:0`      → `effectKeyOf` + `sendEffectStep`
+//   effect-key  the stored key is `<base>:Billing.OpenBill:0`            → `effectKeyOf` + `sendEffectStep`
 //   unkeyed     a request without the header opens a bill every time      → a fresh base per execution
 //   apart       the bill is written in Billing's database only            → `databaseHandle(<target database>)`
 //
@@ -87,8 +87,8 @@ export async function run() {
 
     // effect-key
     const keys = (await ledgerPg.query("select key from shop.__send_result")).rows.map((r) => r.key);
-    check("effect-key: the stored key is <request key>:Billing.OpenBill:0",
-      keys.includes("retry-1:Billing.OpenBill:0"), { keys });
+    check("effect-key: the stored key is <base>:Billing.OpenBill:0",
+      keys.length > 0 && keys.some((k) => /^request-key:[0-9a-f]{64}:Billing\\.OpenBill:0$/.test(k)), { keys });
 
     // unkeyed
     await open({ ref: "U1", amt: 1 });

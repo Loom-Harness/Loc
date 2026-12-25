@@ -1,3 +1,4 @@
+// Holds D-MASK-FLOW (docs/decisions/D-MASK-FLOW.md).
 // What a body may leave of a `mask unless` field where somebody else reads it
 // (`src/ir/plan/mask-stores.ts`): a stored field, an event, something outside
 // the model.  A refused model emits nothing, so no booted tier can carry the

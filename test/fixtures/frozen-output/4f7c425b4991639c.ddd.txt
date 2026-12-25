@@ -18,8 +18,8 @@
       storage pg { type: postgres }
       resource st { for: Review, kind: state, use: pg }
       deployable api { platform: node, contexts: [Review], dataSources: [st], serves: ReviewApi, port: 4000 }
-      ui Web { framework: angular api Claims: ReviewApi page P { route: "/" body: Text { "x" } } }
-      deployable web { platform: web design: angularMaterial, targets: api, ui: Web { Claims: api }, port: 3001 }
+      ui Web { framework: angular page P { route: "/" body: Text { "x" } } }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3001 }
     }
 
 language Domain {

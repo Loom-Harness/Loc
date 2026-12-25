@@ -136,6 +136,19 @@ export function resolveMarkers(
   return { text: out, used: [...seen.values()] };
 }
 
+/** `text` with each marker replaced by what `change` makes of its symbol and
+ *  the offset it stands at. */
+export function mapMarkers(
+  text: string,
+  change: (sym: ImportSymbol, at: number) => string,
+): string {
+  return text.replace(
+    MARKER_RE,
+    (_m, lang: string, mod: string, name: string, alias: string, at: number) =>
+      change(decode(lang, mod, name, alias), at),
+  );
+}
+
 /** `text` with everything outside its markers passed through `change`. */
 export function mapUnmarked(text: string, change: (plain: string) => string): string {
   return text

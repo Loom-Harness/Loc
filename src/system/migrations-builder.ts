@@ -21,6 +21,7 @@ import {
   SEND_RESULT_COLUMNS,
   SEND_RESULT_PRIMARY_KEY,
 } from "../ir/plan/effect-key.js";
+import { type FileIndex, fileIndexes } from "../ir/plan/file-columns.js";
 import { keepsHistory } from "../ir/plan/history-tables.js";
 import {
   contextHasOutbox,
@@ -57,6 +58,7 @@ import {
 } from "../ir/plan/system-tables.js";
 import { tableReadsByTenant } from "../ir/plan/tenant-index.js";
 import { uniqueKeyFields } from "../ir/plan/unique-key.js";
+import { recordsUploads, UPLOAD_COLUMNS, UPLOAD_PRIMARY_KEY } from "../ir/plan/upload-records.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -100,6 +102,7 @@ import type {
 } from "../ir/types/migrations-ir.js";
 import { directParentOf } from "../ir/util/containment-parent.js";
 import { contextDatabase, databasesOf } from "../ir/util/databases.js";
+import { onStoringEntities } from "../ir/util/index-column.js";
 import {
   isDiscriminatedTphBase,
   isTpcBase,
@@ -145,6 +148,7 @@ import {
 import { builtinIndexesOf, keepsRowsInRuntimeTable } from "../util/builtin-aggregates.js";
 import { OUTBOX_PENDING_PREDICATE } from "../util/channels.js";
 import {
+  inLanguageOf,
   legacyWorkflowStateTableName,
   snake,
   undeclaredEraTableName,
@@ -266,6 +270,12 @@ export function schemaFromModule(
   /** Whether the chain's deployable counts `rateLimited` calls
    *  (`keepsRateLimits`): its chain then keeps `_rate_limit`. */
   keepsRateLimitTable = false,
+  /** Whether the deployable records its uploads (`recordsUploads`). */
+  keepsUploadTable = false,
+  /** The indexes behind the lookup of a file's holders in a context's tables
+   *  (`fileIndexes`), answered over the system by `buildMigrations`;
+   *  schema-only callers have none. */
+  fileIndexesOf: (ctx: EnrichedBoundedContextIR) => readonly FileIndex[] = () => [],
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
   const withContext = include !== "runtime";
@@ -416,7 +426,10 @@ export function schemaFromModule(
     // on its EXPLICITLY-named entity's table (an aggregate root or a contained
     // part).  A spec whose entity isn't one of this aggregate's tables belongs
     // to a sibling aggregate — skipped here, applied on its own iteration.
-    applyManualIndexes(produced, [...manualIndexesOf(agg, ctxFor(agg)), ...builtinIndexesOf(agg)]);
+    applyManualIndexes(produced, [
+      ...onStoringEntities(manualIndexesOf(agg, ctxFor(agg)), ctxFor(agg).aggregates),
+      ...builtinIndexesOf(agg),
+    ]);
     tables.push(...produced);
   }
   // Persisted workflow-correlation state tables (workflow-and-applier.md A2-S2):
@@ -528,6 +541,9 @@ export function schemaFromModule(
     tables.push(sendResultTableShape(module.name, systemTables));
   if (withRuntime && keepsRateLimitTable)
     tables.push(rateLimitTableShape(module.name, systemTables));
+  // The uploads of a deployable with file routes
+  // (`src/ir/plan/upload-records.ts`).  Machinery: no context schema.
+  if (withRuntime && keepsUploadTable) tables.push(uploadTableShape(module.name, systemTables));
   // `every:` timer single-fire (decision D-TIMER-SINGLE-FIRE): one claim row
   // per timer, advanced once per period by whichever replica claims it first.
   // Machinery, not domain — no context schema.
@@ -549,6 +565,23 @@ export function schemaFromModule(
       const refSchema = cross?.get(fk.refTable);
       return refSchema === undefined ? [] : [{ ...fk, refSchema }];
     });
+  }
+  for (const ctx of withContext ? module.contexts : []) {
+    for (const f of fileIndexesOf(ctx)) {
+      const t = tables.find((x) => x.name === f.table && x.schema === f.schema);
+      if (!t)
+        throw new Error(`internal: no table '${f.table}' holds the file column '${f.column}'`);
+      t.indexes.push({
+        name: `${t.name}_${f.column}_file_idx`,
+        table: t.name,
+        columns: [f.column],
+        unique: false,
+        ...(f.events
+          ? { predicate: `"type" IN (${f.events.map((e) => `'${e}'`).join(", ")})` }
+          : {}),
+        using: "gin",
+      });
+    }
   }
   for (const t of tables) t.indexes = withoutIndexesImpliedByUnique(t.indexes);
   if (withContext) stampDeclarations(module, tables);
@@ -654,7 +687,7 @@ function withEnumMembers(t: TableShape, enumLookup: EnumLookup): TableShape {
 }
 
 function withoutIndexesImpliedByUnique(indexes: IndexShape[]): IndexShape[] {
-  const key = (i: IndexShape): string => JSON.stringify(i.columns);
+  const key = (i: IndexShape): string => JSON.stringify([i.columns, i.using ?? null]);
   const uniqueKeys = new Set(indexes.filter((i) => i.unique && !i.predicate).map(key));
   if (uniqueKeys.size === 0) return indexes;
   return indexes.filter((i) => i.unique || !!i.predicate || !uniqueKeys.has(key(i)));
@@ -749,6 +782,24 @@ function rateLimitTableShape(ownerModule: string, t: SystemTables): TableShape {
       nullable: c.nullable,
     })),
     primaryKey: [...RATE_LIMIT_PRIMARY_KEY],
+    foreignKeys: [],
+    indexes: [],
+  };
+}
+
+/** The recorded uploads: one row per stored file (`UPLOAD_COLUMNS`). */
+function uploadTableShape(ownerModule: string, t: SystemTables): TableShape {
+  return {
+    name: t.name.upload,
+    ...(t.schema === undefined ? {} : { schema: t.schema }),
+    ownerModule,
+    columns: UPLOAD_COLUMNS.map((c) => ({
+      name: c.name,
+      type: { kind: c.type } as ColumnType,
+      nullable: c.nullable,
+      ...(c.default === undefined ? {} : { default: c.default }),
+    })),
+    primaryKey: [...UPLOAD_PRIMARY_KEY],
     foreignKeys: [],
     indexes: [],
   };
@@ -1744,7 +1795,8 @@ function diffTable(
 /** True when a dropped and an added index are the SAME index whose DERIVED name
  *  shifted because a table/column rename this generation changed its stem: same
  *  columns (after mapping the dropped index's columns through the table's
- *  column renames), same uniqueness, same partial-index predicate.  Both indexes belong to one already-paired table, so
+ *  column renames), same uniqueness, same access method, same partial-index
+ *  predicate.  Both indexes belong to one already-paired table, so
  *  the relation is guaranteed identical — only the name needs reconciling, and
  *  the names necessarily differ (or they'd have matched by name and never
  *  entered the drop/add lists).  A genuine drop + unrelated add never collides
@@ -1757,6 +1809,7 @@ function indexRenamed(
 ): boolean {
   if (di.unique !== ai.unique) return false;
   if ((di.predicate ?? "") !== (ai.predicate ?? "")) return false;
+  if (di.using !== ai.using) return false;
   const mapCol = (c: string): string => colRename.get(c) ?? c;
   const dCols = di.columns.map(mapCol);
   if (dCols.length !== ai.columns.length) return false;
@@ -3531,6 +3584,14 @@ export function buildMigrations(
   snapshots: SnapshotStore,
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {
+  return inLanguageOf(authored, () => buildMigrationsIn(authored, snapshots, options));
+}
+
+function buildMigrationsIn(
+  authored: EnrichedDeclaredSystemIR,
+  snapshots: SnapshotStore,
+  options: BuildMigrationsOptions = {},
+): MigrationDelta[] {
   const sys = systemForSchema(authored);
   const allowDestructive = options.allowDestructive ?? false;
   const out: MigrationDelta[] = [];
@@ -3628,6 +3689,10 @@ export function buildMigrations(
     const d = sys.deployables.find((x) => x.name === host);
     return d !== undefined && keepsSendResults(d, deployableView(sys, d));
   };
+  const keepsUploadHost = (host: string | undefined): boolean => {
+    const d = sys.deployables.find((x) => x.name === host);
+    return d !== undefined && recordsUploads(d, deployableView(sys, d));
+  };
   // The tables a context's references hold a foreign key to in another
   // context (`crossContextForeignKeys`), as the writing deployable sees them.
   const crossContextRefs = (ctx: EnrichedBoundedContextIR): ReadonlyMap<string, string> => {
@@ -3649,6 +3714,12 @@ export function buildMigrations(
       }
     }
     return schemaOfTable;
+  };
+  const fileIndexesOf = (ctx: EnrichedBoundedContextIR): readonly FileIndex[] => {
+    const host = sys.deployables.find((d) => d.name === contextHosts(sys).get(ctx.name));
+    if (!host) return [];
+    const frozen = factsFor(host.platform)?.frozen !== false;
+    return fileIndexes(ctx, { sys: deployableView(sys, host), host, frozen });
   };
   const baselineOf = new Map<string, SchemaSnapshot | null>();
   const nextOf = new Map<string, SchemaSnapshot>();
@@ -3679,6 +3750,8 @@ export function buildMigrations(
         crossContextRefs,
         u.kind === "deployable" && keepsSendResultHost(u.host),
         u.kind === "deployable" && keepsRateLimitHost(u.host),
+        u.kind === "deployable" && keepsUploadHost(u.host),
+        fileIndexesOf,
       ),
     );
   }

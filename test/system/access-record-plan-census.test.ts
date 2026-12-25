@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 
@@ -24,16 +25,8 @@ const SANCTIONED = new Set([
 
 const SPELLING = /ACCESS_RECORD_CAPABILITY|["'`]accessRecord["'`]/;
 
-function sources(dir: string): string[] {
-  return fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
-    const rel = path.posix.join(dir, e.name);
-    if (e.isDirectory()) return e.name === "generated" ? [] : sources(rel);
-    return e.name.endsWith(".ts") ? [rel] : [];
-  });
-}
-
 describe("access-record plan census", () => {
-  const files = sources("src");
+  const files = liveSourceFiles("src");
 
   it("reaches the source tree", () => {
     expectReach("source files", files.length, 500);
@@ -51,12 +44,14 @@ describe("access-record plan census", () => {
   });
 
   it("the node emitters read the plan", () => {
-    for (const f of [
-      "src/platform/hono/shared/auth-emit.ts",
-      "src/platform/hono/shared/adapters/api-client.ts",
-      "src/generator/_persistence/access-record-sql.ts",
-    ]) {
-      expect(fs.readFileSync(path.join(ROOT, f), "utf8")).toMatch(/\baccessRecord\(/);
+    for (const [file, asks] of [
+      // The tenant gate's plan says whether an entry is recorded.
+      ["src/platform/hono/shared/auth-emit.ts", /\borgAdmission\(/],
+      ["src/ir/plan/org-admission.ts", /\baccessRecord\(/],
+      ["src/platform/hono/shared/adapters/api-client.ts", /\baccessRecord\(/],
+      ["src/generator/_persistence/access-record-sql.ts", /\baccessRecord\(/],
+    ] as const) {
+      expect(fs.readFileSync(path.join(ROOT, file), "utf8"), file).toMatch(asks);
     }
   });
 });

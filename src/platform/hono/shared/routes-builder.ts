@@ -1,6 +1,5 @@
 import { ref } from "../../../generator/_imports/symbol.js";
-import { refType, tsImportSlot, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js";
-import { numericEncode } from "../../../generator/_numeric/target.js";
+import { refType, tsDeclSlot, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
 import {
   PROVENANCED_REQUEST_ERROR,
@@ -10,41 +9,30 @@ import {
   discriminatedUnionZod,
   opUnionResponses,
   type UnionMemberField,
-  type UnionMoneyKey,
   unionMemberObjects,
   unionMembers,
-  wireSurfaceTypes,
 } from "../../../generator/_payload/union-wire.js";
 import { camelId, opFind, SCHEMA_NAMES } from "../../../generator/_symbols/plan.js";
 import {
   FILE_REF_ZOD,
   isNullishZod,
   nullishZod,
-  tsInstantWire,
   tsIntegerRange,
 } from "../../../generator/typescript/codec-spelling.js";
+import { historyReaderRef } from "../../../generator/typescript/emit/history-query.js";
 import {
-  historyMapperName,
-  historyNeedsPrincipal,
-  historyReaderArgs,
-  historyReaderName,
-  historySelectStatement,
-  renderHistoryEntryMapper,
-} from "../../../generator/typescript/emit/audit-history.js";
-import { domainServiceNamesInExprs } from "../../../generator/typescript/emit/domain-service.js";
-import { HISTORY_ROWS_OF } from "../../../generator/typescript/emit/history-tables.js";
-import {
-  aggregateModule,
   authModule,
   barrel,
   NODE_MODULES,
   obsModule,
   repositoryModule,
 } from "../../../generator/typescript/layout.js";
-import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
-import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
-import { refsTsSymbol, T, TT } from "../../../generator/typescript/ts-symbols.js";
+import {
+  domainTypeRef,
+  renderModuleExpr,
+} from "../../../generator/typescript/render-module-expr.js";
+import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import {
   chainSingleFieldNative,
@@ -54,17 +42,10 @@ import {
   refineClauseFor,
   takeSingleFieldChain,
 } from "../../../generator/zod-refine.js";
-import { aggregateCanConflict } from "../../../ir/enrich/version-check.js";
 import { createInputFields, wireCreateDefault } from "../../../ir/enrich/wire-projection.js";
 import { isChangeAudited } from "../../../ir/plan/change-audit.js";
 import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import {
-  type HistoryActorHosts,
-  historyActorTenant,
-  resolvesHistoryActors,
-} from "../../../ir/plan/history-actor.js";
-import {
-  hasSavePreconditions,
   QUERY_PARAM_MISMATCH_MESSAGES,
   type QueryParamMismatchKind,
   servesDerivedRoute,
@@ -88,15 +69,12 @@ import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   EnrichedEntityPartIR,
-  EnumIR,
   ExprIR,
   FindIR,
   InvariantIR,
   OperationIR,
-  PayloadIR,
   RepositoryIR,
   TypeIR,
-  ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
 import { findGateUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import {
@@ -112,25 +90,27 @@ import { partsChildrenFirst } from "../../../ir/util/containment-parent.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
 import type { ClassifyContext, SingleFieldPattern } from "../../../ir/util/invariant-classify.js";
 import { isMergePatchUpdate, ruleMembers } from "../../../ir/util/merge-patch.js";
-import { callerGates } from "../../../ir/util/op-gates.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
-  collectReachableTypes,
   enumPool,
   findValueObjectInScope,
-  orderValueObjectsByDependency,
   valueObjectPool,
 } from "../../../ir/util/reachable-types.js";
 import { responseWireFor } from "../../../ir/util/response-wire.js";
 import { sortableFields } from "../../../ir/util/sortable-fields.js";
 import { fieldFixedMessage, reasonPhrase } from "../../../ir/util/wire-policy.js";
-import { walkExpr } from "../../../ir/validate/checks/shared.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
-import { voSchemaFields, wireSchemaRef } from "./wire-schema-decls.js";
+import {
+  enumSchemaDecls,
+  PROVENANCE_LINEAGE_DECL,
+  provenanceLineageRef,
+  valueObjectSchemaDecls,
+  wireSchemaRef,
+} from "./wire-schema-decls.js";
 
 // ---------------------------------------------------------------------------
 // Hono routes file with OpenAPI annotations.
@@ -146,32 +126,8 @@ import { voSchemaFields, wireSchemaRef } from "./wire-schema-decls.js";
 // catch drift.
 // ---------------------------------------------------------------------------
 
-/** Marker line standing in for the `./problem-details` import until the router
- *  body is assembled — the named list depends on what the body references (see
- *  the patch at the bottom of `renderAggregateRoutes`). */
-
-const PROBLEM_IMPORT_PLACEHOLDER = "/* __LOOM_PROBLEM_IMPORT__ */";
-
-/** Marker line standing in for the `decimal.js` default import until the router
- *  body is assembled.
- *
- *  The header used to assert an invariant instead of checking one — "the route
- *  file itself never names `Decimal` directly, so a `moneySchema` import is
- *  sufficient" — and a `money` field with a LITERAL DEFAULT breaks it.  The
- *  default is rendered into the create-request zod schema through
- *  `wireDefaultLiteral` → `renderTsExpr`, which spells a money literal as a
- *  decimal.js construction:
- *
- *      weight: moneySchema.default(new Decimal("0.00")),   // TS2304
- *
- *  `money` is the flagship primitive and `= <literal>` the most ordinary
- *  modifier there is, so every such field in a model is one compile error (14
- *  in the 39-aggregate model this was found in).  Like the two placeholders
- *  either side of it, the line is decided from the ASSEMBLED BODY rather than
- *  from a predicate about what the body ought to contain — the only form of the
- *  claim that a new render site cannot falsify. */
-const DECIMAL_IMPORT_PLACEHOLDER = "/* __LOOM_DECIMAL_IMPORT__ */";
-const MONEY_SCHEMA_IMPORT_PLACEHOLDER = "/* __LOOM_MONEY_SCHEMA_IMPORT__ */";
+const repositorySymbol = (agg: Pick<AggregateIR, "name">) =>
+  tsNamed(repositoryModule(agg.name), `${agg.name}Repository`);
 
 /** Transaction wrapper for the audit / provenance history flush.  drizzle:
  *  `db.transaction`; mikroorm: the EntityManager's `db.transactional` (which
@@ -193,77 +149,10 @@ export function txWrapperCall(usingMikro: boolean): string {
 
 // ── Entity history — `GET /<agg>/{id}/history` (docs/audit.md) ──────────────
 
-/** The per-entity history read.  Three things make it safe, in order:
- *
- *  1. **The gate.** `historyFind.requires` is the aggregate's own list-read
- *     gate, copied at enrichment — so history is never easier to reach than
- *     the entity read it replays.  Fails → 403, before any query runs.
- *
- *  2. **Entity reachability.** `audit_records` is a cross-context machinery
- *     table: it carries `target_type`/`target_id` and NO tenant column, so
- *     there is nothing on it for a capability query-filter to scope.  Scoping
- *     is therefore done on the ENTITY: the handler resolves the row through
- *     `repo.findById`, which already carries every capability predicate
- *     (`tenantOwned`'s tenant floor included) and honours the find's
- *     `ignoring` stance.  A row the caller cannot read yields 404 here — the
- *     same answer the entity read gives, so history discloses nothing about
- *     rows in another tenant, not even their existence.
- *
- *  3. **The mask.** The row → entry mapper drops each `mask unless` field's
- *     change entry for a caller who fails the predicate.
- *
- *  All three are needed: the gate alone leaks across tenants, reachability
- *  alone leaks masked fields to legitimate readers, and the mask alone leaves
- *  the endpoint open. */
-/** The module-scope reader every history read calls — the derived route and a
- *  `queryHandler`'s `let h = Repo.history(id)` alike, so the trail has one
- *  implementation per aggregate.  It answers `null` when the row is absent or
- *  outside the caller's scope: the entity read resolves it, carrying every
- *  capability predicate (`tenantOwned`'s floor included) and the read's
- *  `ignoring` stance.  The read gate is the caller's, ahead of this call. */
-function emitHistoryReader(
-  ctx: Pick<BoundedContextIR, "name" | "payloads">,
-  agg: EnrichedAggregateIR,
-  usingMikro: boolean,
-  dbType: string,
-  resolvesActors = false,
-  /** The context's database, on a deployable with several: the reader takes
-   *  its handle through `onDatabase` at entry. */
-  database?: string,
-): string[] {
-  const masked = historyNeedsPrincipal(ctx.payloads, agg);
-  const principal = masked
-    ? `, currentUser: import("${authModule("user-types")}").User | null`
-    : "";
-  const mapped = `__rows.map((r) => ${historyMapperName(agg)}(${masked ? "r, currentUser" : "r"}))`;
-  const tenant = historyActorTenant(agg);
-  return [
-    `export async function ${historyReaderName(agg)}(${database === undefined ? "db" : "__given"}: ${dbType}, repo: ${agg.name}Repository, id: string${principal}): Promise<AuditEntry[] | null> {`,
-    ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`]),
-    `  const __target = await repo.findById(${T.Ids}.${agg.name}Id(id));`,
-    `  if (!__target) return null;`,
-    ...historySelectStatement(ctx.name, agg, usingMikro, {
-      schema: ref(tsNamespace(barrel("schema"), "schema")),
-      and: ref(tsNamed("drizzle-orm", "and")),
-      eq: ref(tsNamed("drizzle-orm", "eq")),
-    }).map((l) => `  ${l}`),
-    // The actors are resolved when the trail is read, against the tenant that
-    // owns the viewed row: the name is never in the audit row.
-    ...(resolvesActors && tenant
-      ? [
-          `  return ${T.resolveHistoryActors}(db, ${mapped}, ${
-            tenant.kind === "self"
-              ? "String(__target.id)"
-              : `String(__target.${tenant.field} ?? "")`
-          });`,
-        ]
-      : [`  return ${mapped};`]),
-    `}`,
-  ];
-}
-
+/** The derived history route.  Its gate, `historyFind.requires`, runs ahead of
+ *  the read; the row's own scope and the serializer are the reader's
+ *  (`emit/history-query.ts`). */
 function emitHistoryRoute(
-  payloads: readonly PayloadIR[],
   agg: EnrichedAggregateIR,
   find: FindIR,
   /** The context's `httpStatus` overrides.  This route's declared set is
@@ -285,7 +174,7 @@ function emitHistoryRoute(
   out.push(`    request: { params: z.object({ id: ${T.UuidString} }) },`);
   out.push(`    responses: {`);
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: z.array(AuditEntryResponse) } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: z.array(${T.AuditEntryResponse}) } } },`,
   );
   for (const status of historyRouteStatuses(find, { structuralErrorStatuses: statuses })) {
     out.push(
@@ -306,28 +195,16 @@ function emitHistoryRoute(
     // the declared-find spelling `Forbidden: find <name>` — the same sentence
     // every backend answers for this refusal.
     out.push(
-      `    if (!(${renderTsExpr(findGate)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${find.name}`)});`,
+      `    if (!(${renderModuleExpr(findGate)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${find.name}`)});`,
     );
   }
-  // Fail-closed principal for the mask pass: unauthenticated → null → every
-  // masked field's change entry is dropped.  Bound only when there is a mask;
-  // otherwise the mapper takes no principal (and the project need not carry an
-  // `auth/user-types` module at all).
-  if (historyNeedsPrincipal(payloads, agg)) {
-    out.push(
-      `    const __histUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
-    );
-  }
-  // (2) and (3) above — the shared reader resolves the row through the entity
-  // read (the audit table has no tenant column to filter on) and maps the
-  // trail through the mask.
-  out.push(
-    `    const __entries = await ${historyReaderName(agg)}(${historyReaderArgs(payloads, agg, "db", "repo", "id", "__histUser")});`,
-  );
+  // The reader resolves the row through the entity
+  // read and serializes the trail.
+  out.push(`    const __entries = await ${historyReaderRef(agg)}(db, id);`);
   // RS-27, same site class as the getById route above: history is a by-id read,
   // so its 404 carries the same sentence.
   out.push(`    if (!__entries) ${tsNotFoundThrow(agg.name, "id")}`);
-  out.push(`    return c.json(__entries, 200);`);
+  out.push(`    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, __entries, 200);`);
   out.push(`  },`);
   out.push(`);`);
   return out;
@@ -350,9 +227,6 @@ export function buildRoutesFile(
   // instead of drizzle's `db.transaction` + `tx.insert(schema.<table>)`.  The
   // drizzle default keeps `usingMikro = false`, so its output is byte-identical.
   usingMikro = false,
-  // What this deployable resolves a history actor against
-  // (`src/ir/plan/history-actor.ts`); absent when it resolves none.
-  historyActors?: HistoryActorHosts,
   /** The context's database, on a deployable keeping state in several
    *  (`ownHandle`): the router's handle is taken through `onDatabase`. */
   database?: string,
@@ -365,16 +239,8 @@ export function buildRoutesFile(
   const provOps = emitProvenance
     ? agg.operations.filter((o) => o.visibility === "public" && opHasProvSite(o))
     : [];
-  const fileHasProv = provOps.length > 0;
-  // The co-located lineage surface (response DTO field + the shared
-  // `ProvenanceLineage` schema) follows the field's existence, not whether
-  // it is ever written — so a never-written provenanced field still emits
-  // a (perpetually null) column and DTO key.
-  // Only a root field can be provenanced (`loom.provenanced-part-field`).
-  const fileHasProvField = emitProvenance && agg.fields.some((f) => f.provenanced);
-  // A provenanced write pulls in the transactional handler + its db/events/
-  // schema/randomUUID imports.
-  const needsTx = fileHasProv;
+  // A router that may write history takes the database and the dispatcher.
+  const needsTx = provOps.length > 0;
   const existsReads = existsReadAggregates(agg);
   // Entity history (docs/audit.md): a change-audited aggregate's trail is the
   // built-in store's, written by its observers.  Driven by the
@@ -386,164 +252,39 @@ export function buildRoutesFile(
   // reading the principal from the ambient request context.
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
-  // Deferred: `decimal.js` joins the header only when the assembled body
-  // actually names `Decimal` — which a money field's literal DEFAULT makes it
-  // do (`.default(new Decimal("0.00"))`).  Patched from the body at the bottom
-  // of this function, like the `./problem-details` and value-object imports.
-  // Emitted first so the header keeps Biome's import order (a package
-  // specifier sorts ahead of the relative `../lib/schemas` below it).
-  lines.push(DECIMAL_IMPORT_PLACEHOLDER);
-  // `moneySchema` is read off the assembled body too: a money value reaches a
-  // route's schemas through any type the surface names (a payload or union
-  // arm's value object), not only through the aggregate's own fields.
-  lines.push(MONEY_SCHEMA_IMPORT_PLACEHOLDER);
-  lines.push(`import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";`);
-  // Deferred: `requireJsonContentType` joins the named imports only when this
-  // router actually emits a body-carrying route (an aggregate with neither a
-  // canonical create nor a public operation emits none, and an unused import
-  // trips Biome's `noUnusedImports` on the emitted project).  Patched from the
-  // assembled body at the bottom of this function, like the VO import.
-  lines.push(PROBLEM_IMPORT_PLACEHOLDER);
-  lines.push(`import { HTTPException } from "hono/http-exception";`);
-  // Domain metrics (M-T7.1): per-operation + per-fault counters, recorded at
-  // the same seams as the operation_invoked / fault log lines below.
-  lines.push(`import { recordDomainFault, recordDomainOperation } from "${obsModule("metrics")}";`);
-  lines.push(`import { ${agg.name} } from "${aggregateModule(agg.name)}";`);
+  // Every name below that another module declares is written as a reference; the
+  // finalizer writes each slot's import from the references that survive.
   lines.push(
-    // Provenanced routes instantiate the repo inside a
-    // transaction (`new ${agg.name}Repository(tx, events)`), so the class
-    // must be a value import there; otherwise it's only a parameter type.
-    needsTx || existsReads.includes(agg.name)
-      ? `import { ${agg.name}Repository } from "${repositoryModule(agg.name)}";`
-      : `import type { ${agg.name}Repository } from "${repositoryModule(agg.name)}";`,
+    tsImportSlot("decimal.js"),
+    tsImportSlot(NODE_MODULES.libSchemas),
+    `import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";`,
+    tsImportSlot(NODE_MODULES.problemDetails),
+    tsImportSlot("hono/http-exception"),
+    tsImportSlot(obsModule("metrics")),
+    tsImportSlot(repositoryModule(agg.name)),
+    tsImportSlot(barrel("ids")),
+    tsImportSlot(NODE_MODULES.errors),
+    tsImportSlot(barrel("services")),
+    tsImportSlot(barrel("schema")),
+    tsImportSlot(barrel("entities")),
+    tsImportSlot(barrel("events")),
+    tsImportSlot("drizzle-orm/node-postgres"),
+    tsImportSlot("drizzle-orm"),
+    tsImportSlot(NODE_MODULES.entityHistory),
+    tsImportSlot(barrel("value-objects")),
+    "",
   );
-  lines.push(tsImportSlot(barrel("ids")));
-  // `ConcurrencyError` only when this aggregate is `versioned` OR event-sourced — a
-  // non-versioned aggregate's route file stays byte-identical.  `NotImplementedError`
-  // rides the same rule on `extern` operations: only their scaffold-once stub
-  // raises it, and only this file's 501 arm catches it.
-  const hasExternOp = raisesNotImplemented([agg]);
-  const errorNames = [
-    "DomainError",
-    "AggregateNotFoundError",
-    "DisallowedError",
-    "ForbiddenError",
-    "ExternHandlerError",
-    ...(aggregateCanConflict(agg) ? ["ConcurrencyError"] : []),
-    // The ladder answers a save precondition of an appended row too.
-    ...([
-      agg,
-      ...observerAppendTargets(agg).flatMap((t) => ctx.aggregates.filter((a) => a.name === t)),
-    ].some(hasSavePreconditions)
-      ? ["SavePreconditionError"]
-      : []),
-    ...(hasExternOp ? ["NotImplementedError"] : []),
-  ];
-  lines.push(`import { ${errorNames.join(", ")} } from "${NODE_MODULES.errors}";`);
-  // Domain-service namespaces the module's GATE expressions call.  A
-  // `requires` gate is HOISTED out of the operation body to the caller
-  // (`src/ir/util/op-gates.ts`), so it renders `Rules.fee(...)` INTO this file
-  // while every other collector here only ever looked at operation bodies —
-  // ledger row `F2-CB-C7`, a TS2304 in a project that generated clean.  The
-  // gate set comes from `callerGates` rather than a local re-enumeration, so a
-  // sixth gate site cannot reintroduce the hole; the `when` state gates and the
-  // find read-gates render into the same file and join it.
-  const gateExprs = [
-    ...callerGates(agg).map((g) => g.expr),
-    ...agg.operations.map((o) => o.when),
-    ...(repo?.finds ?? []).map((f) => f.requires),
-  ];
-  const gateServices = domainServiceNamesInExprs(gateExprs);
-  if (gateServices.length > 0) {
-    lines.push(`import { ${gateServices.join(", ")} } from "${barrel("services")}";`);
-  }
-  // Every gate that renders into this file (`when` state gates, their
-  // can-query companions, hoisted `requires` gates, find read-gates) may spell
-  // an enum value like `OrderStatus.Shipped`; import those enums from
-  // value-objects so the predicate type-checks (else TS2304).
-  const whenEnums = new Set<string>();
-  for (const gate of gateExprs) {
-    walkExpr(gate, (e) => {
-      if (e.kind === "ref" && e.refKind === "enum-value" && e.enumName) {
-        whenEnums.add(e.enumName);
-      }
-    });
-  }
-  if (whenEnums.size > 0) {
-    lines.push(`import { ${[...whenEnums].sort().join(", ")} } from "${barrel("value-objects")}";`);
-  }
-  // Extern operations (extern (b)) are now aggregate-owned hooks: the
-  // route calls `aggregate.<op>(...)` like any other operation, so there is no
-  // handler-registry import.
-  if (needsTx) {
-    // Provenanced operations write extra rows per successful
-    // invocation, inside the same transaction as the aggregate save.
-    // Needs the schema tables (runtime value), a UUID, and the db/events
-    // types for the transactional repo (mirrors the workflow routes' imports).
-    lines.push(`import { randomUUID } from "node:crypto";`);
-    if (usingMikro) {
-      // MikroORM edition: `db` is the EntityManager and the history rows are
-      // its Row entities (`em.insert(<Row>, …)`), so pull the entity classes +
-      // the EntityManager type in place of the drizzle schema module.
-      const histRows = [...(fileHasProv || fileHasProvField ? [HISTORY_ROWS_OF.provenance] : [])];
-      lines.push(`import { ${histRows.join(", ")} } from "${barrel("entities")}";`);
-      lines.push(`import { requestContext } from "${obsModule("als")}";`);
-      lines.push(
-        `import { deferredDispatcher, type DomainEventDispatcher } from "${barrel("events")}";`,
-      );
-    } else {
-      lines.push(`import * as schema from "${barrel("schema")}";`);
-      lines.push(`import { requestContext } from "${obsModule("als")}";`);
-      lines.push(
-        `import { deferredDispatcher, type DomainEventDispatcher } from "${barrel("events")}";`,
-      );
-      lines.push(`import type { NodePgDatabase } from "drizzle-orm/node-postgres";`);
-      // The history read filters `audit_records` by (target_type, target_id) —
-      // the pair the write side indexes.  Only the read needs these operators;
-      // the inserts above take a plain values object.
-      if (historyFind) lines.push(`import { and, eq } from "drizzle-orm";`);
-    }
-  }
-  if (historyFind) {
-    lines.push(
-      `import { type AuditEntry, type AuditFieldChange, type AuditHistoryRow, AuditEntryResponse, auditSnapshotValue, auditValueChanged } from "${NODE_MODULES.entityHistory}";`,
-    );
-  }
 
   // Schemas — value objects, enums, then per-DTO request / response
   // shapes.  Named via `.openapi("Foo")` so they appear in the spec's
   // `components.schemas` section (referenced rather than inlined).
-  const usedVOs = collectUsedValueObjects(agg, repo, ctx);
-  const usedEnums = collectUsedEnums(agg, repo, ctx);
-  // Value objects are constructed inside route handlers
-  // (`new Money(...)` from the validated body), so the runtime classes
-  // must be in scope.  Enums travel as strings on the wire — no
-  // import needed.
-  // Defer the value-objects import line: emit a placeholder so the actual
-  // names + per-symbol `type` qualifiers can be derived from the assembled
-  // body below (a VO needs a runtime value only when the body constructs
-  // it with `new <Vo>(`; otherwise inline `type` keeps the import green).
-  const VO_IMPORT_PLACEHOLDER = "/* __LOOM_VO_IMPORT__ */";
-  if (usedVOs.length > 0) lines.push(VO_IMPORT_PLACEHOLDER);
-  lines.push("");
-
-  for (const e of usedEnums) {
-    const values = e.values.map((v) => `"${v}"`).join(", ");
-    lines.push(`const ${e.name}Schema = z.enum([${values}]).openapi("${e.name}");`);
-  }
-  for (const vo of usedVOs) {
-    lines.push(
-      ...emitWireSchema(
-        `const ${vo.name}Schema`,
-        `${vo.name}`,
-        voSchemaFields(vo),
-        vo.invariants,
-        new Set(voSchemaFields(vo).map((f) => f.name)),
-        "exact",
-      ),
-    );
-  }
-  lines.push("");
+  // An enum or value-object schema is declared here because a schema below
+  // names it (`wireSchemaRef`).
+  lines.push(
+    tsDeclSlot(enumSchemaDecls(enumPool(ctx))),
+    tsDeclSlot(valueObjectSchemaDecls(valueObjectPool(ctx), { decimal: "exact" })),
+    "",
+  );
 
   // Request schemas — Create, per-public-operation, per-find query.
   // The create schema + route are gated on `hasCreate`: an aggregate
@@ -635,7 +376,7 @@ export function buildRoutesFile(
               plainBool && d !== undefined && !serverSourced
                 ? "z.boolean()"
                 : zodFor(f.type, "create-body"),
-            default: d && !serverSourced ? wireDefaultLiteral(f.type, d) : undefined,
+            default: d && !serverSourced ? wireDefaultLiteral(d) : undefined,
             optional: serverSourced || undefined,
           };
         }),
@@ -741,14 +482,8 @@ export function buildRoutesFile(
     }
   }
 
-  // Co-located provenance lineage schema, referenced (nullable) by every
-  // provenanced field's `<field>_provenance` key.  A concrete object
-  // schema rather than `z.unknown()` — the latter collapses zod-openapi's
-  // response `_data` type to `never`.
-  if (fileHasProvField) {
-    lines.push(PROVENANCE_LINEAGE_DECL);
-    lines.push("");
-  }
+  // The lineage schema a provenanced field's response schema names.
+  lines.push(tsDeclSlot([PROVENANCE_LINEAGE_DECL], [""]));
 
   // Response DTOs — parts first (inner), value-object response variants
   // (already declared above as <Vo>Schema; re-used), then the aggregate
@@ -849,45 +584,13 @@ export function buildRoutesFile(
   // The router.  Audited / provenanced aggregates also receive `db` +
   // `events` so the operation can run its save + audit insert + provenance
   // flush in one transaction.
-  // The per-aggregate history mapper — module scope, beside the schemas, so the
-  // route handler stays a few lines.  It is where `mask unless` composes into
-  // the trail (see `renderHistoryEntryMapper`).
-  if (historyFind) {
-    lines.push(renderHistoryEntryMapper(ctx.payloads, agg));
-    lines.push("");
-  }
-
-  // An in-app `exists` gate (no transaction of its own) reads the router's
-  // `db` + `events` too; its types are imported from the references here.
-  const dbType = needsTx
-    ? usingMikro
-      ? TT.EntityManager
-      : `${TT.NodePgDatabase}<typeof schema>`
-    : usingMikro
-      ? TT.EntityManager
-      : `${refType(tsNamed("drizzle-orm/node-postgres", "NodePgDatabase"))}<typeof ${refType(tsNamespace(barrel("schema"), "schema"))}>`;
-  const eventsType = needsTx
-    ? `${TT.DomainEventDispatcher}`
-    : refType(tsNamed(barrel("events"), "DomainEventDispatcher"));
-  if (historyFind) {
-    lines.push(
-      ...emitHistoryReader(
-        ctx,
-        agg,
-        usingMikro,
-        dbType,
-        resolvesHistoryActors(historyActors, ctx, agg),
-        database,
-      ),
-      "",
-    );
-  }
+  const dbType = usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
   // A change-audited aggregate's history read queries the built-in store, so
   // its router takes `db` as well (`routes.ts` mounts it with the same rule).
   const routerParams =
     needsTx || existsReads.length > 0 || isChangeAudited(agg)
-      ? `repo: ${agg.name}Repository, db: ${dbType}, events: ${eventsType}`
-      : `repo: ${agg.name}Repository`;
+      ? `repo: ${refType(repositorySymbol(agg))}, db: ${dbType}, events: ${TT.DomainEventDispatcher}`
+      : `repo: ${refType(repositorySymbol(agg))}`;
   const takesDb = routerParams.includes(", db: ");
   lines.push(
     `export function ${lowerFirst(agg.name)}Routes(${database !== undefined && takesDb ? routerParams.replace(", db: ", ", __given: ") : routerParams}): ${T.OpenAPIHono} {`,
@@ -897,22 +600,18 @@ export function buildRoutesFile(
   // `newApp()` from `./problem-details` constructs OpenAPIHono with the
   // shared validation `defaultHook` pre-wired — Zod parse failures emit
   // 422 ProblemDetails with `errors[]` for the frontend ACL.
-  lines.push(`  const app = newApp();`);
+  lines.push(`  const app = ${T.newApp}();`);
   lines.push("");
 
   // Entity history — `GET /{id}/history` (docs/audit.md).  Two segments, so it
   // cannot be shadowed by the `/{id}` param route below the way a static
   // one-segment find can; registered here anyway to keep the reads together.
-  // The reader above stays: a handler's `Repo.history(id)` calls it whether or
-  // not the derived route is served.
   if (
     historyFind &&
     servesDerivedRoute(ctx, "get", `${API_BASE_PATH}/${routeSegmentFor(agg.name)}/{id}/history`)
   ) {
     lines.push(
-      ...emitHistoryRoute(ctx.payloads, agg, historyFind, ctx.structuralErrorStatuses).map(
-        (l) => `  ${l}`,
-      ),
+      ...emitHistoryRoute(agg, historyFind, ctx.structuralErrorStatuses).map((l) => `  ${l}`),
     );
     lines.push("");
   }
@@ -929,82 +628,13 @@ export function buildRoutesFile(
         ...observerAppendTargets(agg).flatMap((t) => ctx.aggregates.filter((a) => a.name === t)),
       ],
       contexts: [ctx],
-      externBody: hasExternOp,
+      externBody: raisesNotImplemented([agg]),
     }),
   );
   lines.push("");
   lines.push(`  return app;`);
   lines.push(`}`);
-  // Patch the deferred `./problem-details` import (see the placeholder push
-  // above) — `requireJsonContentType` only when a body-carrying handler calls
-  // it.  Names stay in the pre-existing ASCII order Biome's import sorter
-  // expects (`ProblemDetails` < `frameworkProblemBody` < `newApp` <
-  // `requireJsonContentType`).
-  const assembledSoFar = lines.join("\n");
-  // Keyed on the symbol reference, never the spelled word: a router that
-  // answers no problem body imports nothing a model type of that name would clash with.
-  const problemNamed = [
-    ...(refsTsSymbol(assembledSoFar, "ProblemDetails") ? ["ProblemDetails"] : []),
-    "frameworkProblemBody",
-    "newApp",
-    "problemParams",
-  ];
-  // The shared guid wire schema, only when a route actually declares one:
-  // keyed on its import symbol, never the spelled word, so a model type named
-  // `UuidString` does not mint the library import beside its own.  ASCII
-  // order puts it between the two `P`/`f` names above.
-  if (refsTsSymbol(assembledSoFar, "UuidString")) problemNamed.splice(1, 0, "UuidString");
-  if (/\bparseIfMatch\(/.test(assembledSoFar)) problemNamed.push("parseIfMatch");
-  if (/\brequireJsonContentType\(/.test(assembledSoFar))
-    problemNamed.push("requireJsonContentType");
-  if (/\bversionETag\(/.test(assembledSoFar)) problemNamed.push("versionETag");
-  if (/\bdomainFloorProblem\(/.test(assembledSoFar)) problemNamed.push("domainFloorProblem");
-  // Patch the deferred `decimal.js` import.  Read off the assembled text with
-  // string literals blanked, and keyed on the class's import symbol (any
-  // position) rather than the spelled word, so neither a message naming the
-  // word nor a model type `Decimal` mints the library import.
-  const assembledScan = blankTsLiterals(assembledSoFar).replace(DECIMAL_IMPORT_PLACEHOLDER, "");
-  // Replaced WITH its trailing newline so the unused case removes the line
-  // outright rather than leaving a blank one in the header.
-  const decimalImport = refsTsSymbol(assembledScan, "Decimal")
-    ? `import Decimal from "decimal.js";\n`
-    : "";
-  const moneySchemaImport = /(?<![\w$.])moneySchema\b/.test(assembledScan)
-    ? `import { moneySchema } from "${NODE_MODULES.libSchemas}";\n`
-    : "";
-  const assembled = lines
-    .join("\n")
-    .replace(`${MONEY_SCHEMA_IMPORT_PLACEHOLDER}\n`, moneySchemaImport)
-    .replace(
-      PROBLEM_IMPORT_PLACEHOLDER,
-      `import { ${problemNamed.join(", ")} } from "${NODE_MODULES.problemDetails}";`,
-    )
-    .replace(`${DECIMAL_IMPORT_PLACEHOLDER}\n`, decimalImport);
-  // Patch the deferred VO import: keep only names the body actually
-  // references; tag each as `type` unless the body constructs it via
-  // `new <Vo>(`.
-  if (usedVOs.length > 0) {
-    const usedNames = usedVOs.map((v) => v.name);
-    // Strip string-literal contents before scanning so `.openapi("Quantity")`
-    // doesn't count as a reference to the `Quantity` symbol.
-    const rawAfterImport = assembled.slice(assembled.indexOf(VO_IMPORT_PLACEHOLDER));
-    const bodyAfterImport = blankTsLiterals(rawAfterImport);
-    const referenced = usedNames.filter((n) => new RegExp(`\\b${n}\\b`).test(bodyAfterImport));
-    const isValue = (n: string): boolean => new RegExp(`new\\s+${n}\\(`).test(bodyAfterImport);
-    const anyValue = referenced.some(isValue);
-    // When every referenced VO is type-only, emit the whole-import form
-    // `import type { … }` (Biome's useImportType prefers it over inline
-    // `type` qualifiers when all named imports are type-only).
-    let replacement = "";
-    if (referenced.length > 0 && !anyValue) {
-      replacement = `import type { ${referenced.join(", ")} } from "${barrel("value-objects")}";`;
-    } else if (referenced.length > 0) {
-      const symbols = referenced.map((n) => (isValue(n) ? n : `type ${n}`));
-      replacement = `import { ${symbols.join(", ")} } from "${barrel("value-objects")}";`;
-    }
-    return pruneUnusedRouterDecls(assembled.replace(VO_IMPORT_PLACEHOLDER, replacement) + "\n");
-  }
-  return pruneUnusedRouterDecls(assembled + "\n");
+  return pruneUnusedRouterDecls(`${lines.join("\n")}\n`);
 }
 
 /** A router whose routes the api's scaffolded handlers serve keeps only what it
@@ -1017,18 +647,6 @@ function pruneUnusedRouterDecls(src: string): string {
   const rest = blankTsLiterals(pruned.replace("(repo: ", "(_: "));
   return /(?<![\w$.])repo\b/.test(rest) ? pruned : pruned.replace(/(Routes\()repo: /, "$1_repo: ");
 }
-
-/** The PROVENANCED write path of an operation route, emitted once and
- *  shared by the void-204 handler and the returning (`X or NotFound`) one.
- *
- *  Load, mutate, save, then flush the provenance history in ONE transaction (built on `db`, mirroring the workflow routes) so
- *  the state change and its derived records commit or roll back atomically —
- *  D-WRITE-TX's "state + provenance in one tx; dispatch after commit".
- *
- *  `capture: true` makes the transaction RETURN the operation's tagged result
- *  (`db.transaction` / `em.transactional` both resolve to their callback's
- *  value), binding it to `result` outside the transaction so the caller can
- *  translate an error variant to ProblemDetails AFTER the commit.  That is the
 
 /** A find whose return type is a discriminated union — inline `A or B` or a
  *  reference to a named `payload Foo = …`.  Returns the DTO name + variants. */
@@ -1466,101 +1084,30 @@ export function zodForResponseInner(t: TypeIR): string {
         zodForResponseInner(info.carried!),
         // Lazy: `.nullable()` on the registered schema itself would make the
         // shared component nullable (`nullishZod`).
-        "z.lazy(() => ProvenanceLineage).nullable()",
+        `z.lazy(() => ${provenanceLineageRef()}).nullable()`,
       )
         .map(([k, v]) => `${k}: ${v}`)
         .join(", ")} })`;
   }
 }
 
-/** Render a create-input field's default in WIRE form for its zod schema.
- *  An enum field's request schema is `z.enum([<wire strings>])`, so its
- *  `.default(...)` must be the wire STRING — not the runtime enum const
- *  `Enum.Value` that `renderTsExpr` emits for an enum-value expression.
- *  The route file imports the value-object runtime classes but NOT the
- *  enum consts (enums travel as strings on the wire), so a const
- *  reference is undefined at bundle time ("SalesOrderStatus is not
- *  defined").  Emitting the value name as a string literal is both
- *  in-scope and wire-correct.  Every non-enum default renders as its
- *  ordinary TS expression. */
-export function wireDefaultLiteral(type: TypeIR, d: ExprIR): string {
-  const inner = peelNullable(peelCollection(type));
-  if (inner.kind === "enum" && d.kind === "ref" && d.refKind === "enum-value") {
-    return JSON.stringify(d.name);
-  }
-  // A VALUE-OBJECT default: `.default(...)` feeds a zod schema whose output is
-  // the WIRE object, so the literal must be that object — not the domain class
-  // `renderTsExpr` would produce.  This one COMPILES either way, because TS is
-  // structural and the emitted class happens to carry matching public fields,
-  // which is exactly why it went unnoticed while python (`mypy --strict`) and
-  // .NET (CS0246) could not build the same source at all.  A value object whose
-  // class shape diverges from its wire shape — a private field, a getter, a
-  // renamed property — would break here silently.
+/** A create-input field's default in WIRE form, for its zod schema: the schema
+ *  parses the wire, so an enum value is its name (`z.enum([...])` lists the
+ *  names) and a value object is the plain object of its fields, at any depth —
+ *  never the runtime enum or class.  Every other default is its ordinary TS
+ *  expression. */
+export function wireDefaultLiteral(d: ExprIR): string {
+  if (d.kind === "ref" && d.refKind === "enum-value") return JSON.stringify(d.name);
   if (d.kind === "call" && d.callKind === "value-object-ctor") {
     const entries = d.args
       .map((a, i) => {
         const slot = d.argNames?.[i];
-        return slot ? `${slot}: ${renderTsExpr(a)}` : renderTsExpr(a);
+        return slot ? `${slot}: ${wireDefaultLiteral(a)}` : wireDefaultLiteral(a);
       })
       .join(", ");
     return `{ ${entries} }`;
   }
-  return renderTsExpr(d);
-}
-
-export function collectUsedValueObjects(
-  agg: AggregateIR,
-  repo: RepositoryIR | undefined,
-  ctx: BoundedContextIR,
-): ValueObjectIR[] {
-  const pool = valueObjectPool(ctx);
-  const { valueObjects } = collectReachableTypes(aggSchemaSeeds(agg, repo, ctx), pool);
-  // Dependency order, not pool order: each VO becomes a `const <Vo>Schema` in
-  // one module, and the pool lists context-local VOs before the root-level
-  // (shared-kernel) ones folded in at enrichment.  A local VO that wraps a
-  // root VO must come after it, or its initialiser reads the root schema in
-  // its temporal dead zone (TS2448/TS2454) and the module throws on load.
-  return orderValueObjectsByDependency(pool.filter((v) => valueObjects.has(v.name)));
-}
-
-export function collectUsedEnums(
-  agg: AggregateIR,
-  repo: RepositoryIR | undefined,
-  ctx: BoundedContextIR,
-): EnumIR[] {
-  const { enums } = collectReachableTypes(aggSchemaSeeds(agg, repo, ctx), valueObjectPool(ctx));
-  // `enumPool`, not `ctx.enums`: an enum declared in a SIBLING context is a
-  // legal field type, and this list is what MINTS the route file's
-  // `const <E>Schema = z.enum([...])`.  Filtering `ctx.enums` dropped the
-  // declaration while the request/response schemas below still referenced the
-  // name — `ReferenceError: <E>Schema is not defined` at module load, so the
-  // api process exited on boot.
-  return enumPool(ctx).filter((e) => enums.has(e.name));
-}
-
-/** Every type named on the aggregate's HTTP surface — its own fields,
- *  derived, public-operation + find params, and contained parts.  The
- *  schema collectors take the transitive closure of these through value
- *  objects' own fields (see `collectReachableTypes`). */
-function* aggSchemaSeeds(
-  agg: AggregateIR,
-  repo: RepositoryIR | undefined,
-  ctx: BoundedContextIR,
-): Generator<TypeIR> {
-  for (const f of agg.fields) yield f.type;
-  for (const d of agg.derived) yield d.type;
-  // An event-sourced create's body is its own parameters, not the state fields.
-  for (const c of agg.creates ?? []) for (const p of c.params) yield p.type;
-  for (const op of agg.operations) {
-    for (const p of op.params) yield p.type;
-    // A value object named only inside an `or`-union return's variant.
-    yield* wireSurfaceTypes(op.returnType, ctx);
-  }
-  for (const f of repo?.finds ?? []) for (const p of f.params) yield p.type;
-  for (const part of agg.parts) {
-    for (const f of part.fields) yield f.type;
-    for (const d of part.derived) yield d.type;
-  }
+  return renderModuleExpr(d);
 }
 
 // ---------------------------------------------------------------------------
@@ -1695,10 +1242,10 @@ export function preconditionsAsInvariants(op: OperationIR): InvariantIR[] {
 
 /** A request field filled from its server-sourced default when the body omits
  *  it: the body's value when sent, else the default evaluated for this request.
- *  `renderTsExpr` yields the DOMAIN-typed value (`new Date()`, not the wire ISO
+ *  `renderModuleExpr` yields the DOMAIN-typed value (`new Date()`, not the wire ISO
  *  string), matching the factory's and the command record's expected type. */
 export function serverDefaultCoalesce(wireSrc: string, wire: string, dflt: ExprIR): string {
-  return `${wireSrc} !== undefined ? ${wire} : ${renderTsExpr(dflt)}`;
+  return `${wireSrc} !== undefined ? ${wire} : ${renderModuleExpr(dflt)}`;
 }
 
 export function wireToDomainExpr(
@@ -1744,11 +1291,11 @@ export function wireToDomainExpr(
       // ctx.valueObjects to find the field list; bare-name fallback
       // covers the (rare) case where ctx isn't threaded.
       const vo = ctx ? findValueObjectInScope(ctx, info.base) : undefined;
-      if (!vo) return `new ${info.base}(${expr})`;
+      if (!vo) return `new ${domainTypeRef(info.base)}(${expr})`;
       const args = vo.fields
         .map((f) => wireToDomainExpr(`${expr}.${f.name}`, f.type, ctx))
         .join(", ");
-      return `new ${info.base}(${args})`;
+      return `new ${domainTypeRef(info.base)}(${args})`;
     }
     case "entity": {
       // A declared record PAYLOAD — the workflow explicit-command param
@@ -1796,30 +1343,4 @@ function unionWireToDomain(expr: string, variants: TypeIR[], ctx: BoundedContext
   const last = arms.pop()!;
   const chain = arms.map((a) => `u.type === ${a.tag} ? ${a.object} : `).join("");
   return `((u: any) => ${chain}${last.object})(${expr})`;
-}
-
-/** The shared lineage schema a provenanced field's `<field>_provenance` key
- *  references, declared in every routes module whose schemas name it. */
-export const PROVENANCE_LINEAGE_DECL = `const ProvenanceLineage = z.object({ snapshotId: z.string(), target: z.object({ type: z.string(), field: z.string() }), inputs: z.array(z.object({ path: z.string(), value: z.unknown() })), computedValue: z.unknown() }).openapi("ProvenanceLineage");`;
-
-/** One `key: <encoded>` entry of a union variant's wire re-encode: a money
- *  leaf through the money codec, an instant leaf through the canonical instant
- *  spelling, a value object rebuilt as its own fields with those positions
- *  encoded in turn. */
-export function tsMoneyEntry(k: UnionMoneyKey, recv: string): string {
-  const access = `${recv}.${k.key}`;
-  const wire =
-    k.kind === "vo"
-      ? `{ ...${k.redacts ? `(${access} as unknown as { toJSON(): object }).toJSON()` : access}, ${k.fields.flatMap((f) => (f.money && tsNeedsEncode(f.money) ? [tsMoneyEntry(f.money, access)] : [])).join(", ")} }`
-      : k.kind === "instant"
-        ? tsInstantWire(access)
-        : numericEncode(TS_NUMERIC, "money", "dto-map", access);
-  return `${k.key}: ${k.optional ? `${access} == null ? null : ${wire}` : wire}`;
-}
-
-/** True when `k` is, or holds, a money or instant position — a value whose
- *  JS serialization is not its wire spelling. */
-export function tsNeedsEncode(k: UnionMoneyKey): boolean {
-  if (k.kind === "money" || k.kind === "instant") return true;
-  return k.fields.some((f) => f.money !== undefined && tsNeedsEncode(f.money));
 }

@@ -17,7 +17,7 @@ capability tenantScoped {
 
 subdomain People {
 
-  // The data categories a People field may be tagged with (`sensitive(pii)`).
+  // The data categories a People field may be tagged with (`sensitive(pii) of this`).
   sensitivity { pii }
 
   // Typed permission catalogue.  `permissions.employeesManage` lowers to
@@ -31,7 +31,7 @@ subdomain People {
   // `timestamped` / `attributed` co-locate the audit columns + stamps; `softDeletable` the
   // soft-delete columns + read filter; the `softDelete` macro adds the
   // softDelete()/restore() operations.
-  context People {
+  context People has handlers {
 
     enum EmployeeStatus { Active, OnLeave, Terminated }
 
@@ -46,14 +46,14 @@ subdomain People {
     aggregate Employee is timestamped, attributed, softDeletable, tenantScoped, optimisticallyConcurrent has softDelete {
       tenantId: string
       name: PersonName
-      email: string sensitive(pii) check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") mask unless currentUser.role == hr
-      phone: string? sensitive(pii) mask unless currentUser.role == hr
+      email: string sensitive(pii) of this check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") mask unless currentUser.role == hr
+      phone: string? sensitive(pii) of this mask unless currentUser.role == hr
       departmentRef: Department id
       status: EmployeeStatus = Active
-      salary: money sensitive(pii) check salaryCannotBeNegative: salary >= 0 mask unless currentUser.role == hr
+      salary: money sensitive(pii) of this check salaryCannotBeNegative: salary >= 0 mask unless currentUser.role == hr
 
       invariant tenantIsRequired: tenantId.length > 0
-      derived display: string = name.display
+      derived display: string = name.label
 
       // `requires` (403, gates the caller) vs `precondition` (400, gates
       // the state).  currentUser + permissions.<name> resolve here.

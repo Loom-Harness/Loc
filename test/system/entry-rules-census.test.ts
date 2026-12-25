@@ -17,23 +17,14 @@
 // that spell the grammar in their own language; they ratchet: a stale one
 // fails.
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { IF_MATCH_PATTERN } from "../../src/ir/plan/version-rung.js";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = join(__dirname, "..", "..");
-
-function tsFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) out.push(...tsFiles(p));
-    else if (p.endsWith(".ts")) out.push(p);
-  }
-  return out;
-}
 
 const rel = (p: string) => relative(ROOT, p).replaceAll("\\", "/");
 
@@ -41,10 +32,7 @@ const rel = (p: string) => relative(ROOT, p).replaceAll("\\", "/");
 const GRAMMAR = /\(\?:"\(\\{1,2}d\+\)"\|\(\\{1,2}d\+\)\)/;
 
 /** Frozen backends that spell the grammar in their own regex dialect. */
-const GRAMMAR_WAIVERS: Record<string, string> = {
-  "src/generator/elixir/vanilla/version-check-ex.ts": "frozen: an Elixir ~r sigil",
-  "src/generator/python/index.ts": "frozen: a Python raw-string regex",
-};
+const GRAMMAR_WAIVERS: Record<string, string> = {};
 
 /** The readers that describe an entry's rules to an implementer. */
 const RULE_READERS = ["src/system/openapi-rules.ts", "src/system/briefs.ts"];
@@ -63,9 +51,9 @@ describe("entry-rules census", () => {
   it("states the If-Match grammar once, in the plan", () => {
     expect(GRAMMAR.test(IF_MATCH_PATTERN)).toBe(true);
     const scanned = ["src/generator", "src/platform", "src/system"].flatMap((d) =>
-      tsFiles(join(ROOT, d)),
+      liveSourceFiles(join(ROOT, d)),
     );
-    expectReach("emitter source files", scanned.length, 500);
+    expectReach("emitter source files", scanned.length, 410);
     const spelled = scanned
       .filter((f) => GRAMMAR.test(readFileSync(f, "utf8")))
       .map(rel)

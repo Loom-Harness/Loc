@@ -8,6 +8,8 @@
 //
 //   openOrderHistory(tx).lineage(order)        // the drained lineage of a save
 //   openOrderHistory(db).trail(order)          // the rows, oldest first
+//   openOrderHistory(db).trailPage(order, 1, 20)  // one page of them, and the
+//                                              // total; where a handler pages it
 //
 // Every member takes the row itself, never an id.  The history of a row is as
 // visible as the row: only a caller whose repository read answered it holds one
@@ -29,6 +31,7 @@ import type {
   BoundedContextIR,
   EnrichedAggregateIR,
 } from "../../../ir/types/loom-ir.js";
+import { pagesHistoryOf } from "../../../ir/util/paged-run.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import { lines } from "../../../util/code-builder.js";
 import { ref } from "../../_imports/symbol.js";
@@ -37,7 +40,7 @@ import { renderHonoStoreLogCall } from "../../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { aggregateModule, NODE_MODULES } from "../layout.js";
 import { T, TT } from "../ts-symbols.js";
-import { historyRowsExpr } from "./audit-history.js";
+import { type HistoryPageSpelling, historyCountExpr, historyRowsExpr } from "./audit-history.js";
 import { historyTableOf } from "./history-tables.js";
 import { lineageRowMembers } from "./lineage-row.js";
 
@@ -55,7 +58,7 @@ function holds(ctx: BoundedContextIR, agg: AggregateIR): Holds {
 }
 
 /** The function that opens `agg`'s history. */
-function historyStoreName(agg: { name: string }): string {
+export function historyStoreName(agg: { name: string }): string {
   return `open${DOMAIN_NAMES.ts.type(agg.name)}History`;
 }
 
@@ -100,7 +103,7 @@ function openerLines(
   const insert = (pad: string, members: readonly string[]) => [
     usingMikro
       ? `${pad}await conn.insert(${T.provenanceRecordRowOf}.${ctx.name}.${agg.name}, {`
-      : `${pad}await conn.insert(${historyTableOf("provenance", ctx.name, agg.name, T.schema)}).values({`,
+      : `${pad}await conn.insert(${historyTableOf(ctx.name, agg.name, T.schema)}).values({`,
     ...members.map((m) => `${pad}  ${m}`),
     `${pad}});`,
   ];
@@ -124,7 +127,7 @@ function openerLines(
           "    },",
         ]
       : []),
-    ...(does.trail ? trailLines(ctx, agg, row, usingMikro, actors) : []),
+    ...(does.trail ? trailLines(ctx, agg, row, actors) : []),
     "  };",
     "}",
   ];
@@ -134,31 +137,49 @@ function trailLines(
   ctx: BoundedContextIR,
   agg: EnrichedAggregateIR,
   row: string,
-  usingMikro: boolean,
   actors: HistoryActorHosts | undefined,
 ): string[] {
   const tenant = resolvesHistoryActors(actors, ctx, agg) ? historyActorTenant(agg) : undefined;
-  const select = historyRowsExpr(ctx.name, agg, usingMikro, {
+  const spelling = {
     and: T.and,
     db: "conn",
     eq: T.eq,
     id: "String(row.id)",
-    rows: "",
     schema: T.schema,
-  });
-  const [first, ...rest] = select;
+  };
+  const rowType = `${history("AuditHistoryRow")}[]`;
+  const select = (page?: HistoryPageSpelling): string[] => {
+    const [first, ...rest] = historyRowsExpr(agg, spelling, page);
+    return [`      const rows: ${rowType} = ${first}`, ...rest.map((l) => `      ${l}`)];
+  };
+  const resolved = tenant
+    ? `${T.resolveHistoryActors}(db, rows, ${
+        tenant.kind === "self" ? "String(row.id)" : `String(row.${tenant.field} ?? "")`
+      })`
+    : undefined;
+  const notes = [
+    ...(tenant ? ["     *  Each actor is shown as the row's tenant may see them."] : []),
+  ];
   return [
     "    /** The row's history, oldest first.",
-    ...(tenant ? ["     *  Each actor is shown as the row's tenant may see them."] : []),
+    ...notes,
     "     */",
-    `    async trail(row: ${row}): Promise<${history("AuditHistoryRow")}[]> {`,
-    `      const rows: ${history("AuditHistoryRow")}[] = ${first}`,
-    ...rest.map((l) => `      ${l}`),
-    tenant
-      ? `      return ${T.resolveHistoryActors}(db, rows, ${
-          tenant.kind === "self" ? "String(row.id)" : `String(row.${tenant.field} ?? "")`
-        });`
-      : "      return rows;",
+    `    async trail(row: ${row}): Promise<${rowType}> {`,
+    ...select(),
+    `      return ${resolved ?? "rows"};`,
     "    },",
+    ...(pagesHistoryOf(ctx, agg.name)
+      ? [
+          "    /** One page of the row's history, oldest first, and how many entries the",
+          "     *  whole of it has.",
+          ...notes,
+          "     */",
+          `    async trailPage(row: ${row}, page: number, pageSize: number): Promise<{ rows: ${rowType}; total: number }> {`,
+          `      const total = ${historyCountExpr(agg, spelling)};`,
+          ...select({ limit: "pageSize", offset: "(page - 1) * pageSize" }),
+          `      return { rows: ${resolved ? `await ${resolved}` : "rows"}, total };`,
+          "    },",
+        ]
+      : []),
   ];
 }

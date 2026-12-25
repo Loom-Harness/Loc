@@ -159,13 +159,13 @@ system Acme {
   api CatalogApi has routes(of: Catalog)
   deployable api { platform: node, contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000, serves: [SalesApi, CatalogApi] }
 
-  ui WebApp has pages(of: [SalesApi, CatalogApi]) { }
+  ui WebApp has pages(of: [SalesApi, CatalogApi]), home { }
 
   // React frontend targets any backend; design pack swappable.
   deployable webApp {
     platform: web
     targets:  api
-    ui:       WebApp
+    ui: WebApp { SalesApi: api, CatalogApi: api }
     design:   shadcn       // or mantine, mui, chakra
     port:     3001
   }
@@ -369,7 +369,7 @@ The headline references:
 
 | Doc | Contents |
 | --- | --- |
-| [`language.md`](docs/language.md) | Formal language reference &mdash; declarations, types, expressions, statements, validation rules, e2e test syntax. |
+| [`language-reference/`](docs/language-reference/README.md) | The language reference &mdash; every construct, with the code it generates. |
 | [`page-metamodel.md`](docs/page-metamodel.md) | The `ui` / `page` / `component` / `scaffold` surface and the closed walker-stdlib primitive set. |
 | [`architecture.md`](docs/architecture.md) | System-level composition &mdash; `module`, `deployable`, `api`, `storage`, `ui` and how they wire together. |
 | [`generators.md`](docs/generators.md) | Per-platform feature matrix &mdash; what each backend emits, file-by-file. |

@@ -4,8 +4,8 @@ flowchart TD
   subgraph wf_0["Orders · placeOrder(customerId, productId, quantity)"]
     direction TB
     w0s0{{"precondition: quantity > 0"}}
-    w0s1["send CreateOrderCommand"]
-    w0s2["send AddLineOrderCommand"]
+    w0s1["send CreateOrder"]
+    w0s2["send AddLineOrder"]
     w0s0 --> w0s1
     w0s1 --> w0s2
   end

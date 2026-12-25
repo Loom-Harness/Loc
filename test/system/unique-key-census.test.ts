@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { isLiveSource } from "../_helpers/live-sources.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const RENDERERS = ["src/generator/", "src/platform/", "src/system/"];
@@ -43,7 +44,7 @@ function scan(): Scan {
   for (const sf of program.getSourceFiles()) {
     if (sf.isDeclarationFile) continue;
     const rel = path.relative(repoRoot, sf.fileName).replaceAll(path.sep, "/");
-    if (!rel.startsWith("src/")) continue;
+    if (!rel.startsWith("src/") || !isLiveSource(rel)) continue;
     const renderer = RENDERERS.some((r) => rel.startsWith(r));
     const visit = (node: ts.Node): void => {
       if (renderer && ts.isPropertyAccessExpression(node) && node.name.text === "columns") {
@@ -75,7 +76,7 @@ function scan(): Scan {
 
 describe("unique-key census — a unique index's fields come from src/ir/plan/unique-key.ts", () => {
   it("scans the renderers' `.columns` reads", () => {
-    expectReach("`.columns` reads", scan().reads, 50);
+    expectReach("`.columns` reads", scan().reads, 46);
   });
 
   it("the migration chain, the ORM schemas and the TPH index name read the fact", () => {

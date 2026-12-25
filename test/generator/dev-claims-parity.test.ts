@@ -158,7 +158,7 @@ const REFUSAL: Record<string, string[]> = {
   node: [
     "throw new MalformedDevClaimsError();",
     "if (err instanceof MalformedDevClaimsError) return malformedDevClaims(c, err.message);",
-    "status: 400,",
+    "return answerProblem(\n    c,\n    400,",
   ],
   dotnet: [
     "DecodeDevClaims(injected)",

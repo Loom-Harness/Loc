@@ -1,5 +1,7 @@
 # D-PHOENIX-FOUNDATION-STRATEGY — vanilla is the home for everything that fights Ash; Ash stays for the CRUD sweet spot, feature-frozen at the boundary, not deprecated
 
+**Reference:** none — superseded by the removal of the Ash foundation (D-REALIZATION-AXES)
+
 > **Superseded (2026): the Ash foundation was removed.** `platform: elixir` is plain Ecto/Phoenix only; `foundation: ash` is now a validation error and `vanilla` is the default and only valid value. The Ash-vs-vanilla reasoning below is historical.
 
 **Status:** PINNED. (Go-forward stance over **D-VANILLA-PHOENIX-FOUNDATION** /

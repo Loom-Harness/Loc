@@ -14,6 +14,7 @@ import {
 } from "../../_persistence/chain-folders.js";
 import { NO_TRANSACTION_MARKER, renderPgStep, splitPgStatements } from "../../sql-pg.js";
 import { NODE_FILES, NODE_MODULES } from "../layout.js";
+import { T } from "../ts-symbols.js";
 
 // ---------------------------------------------------------------------------
 // Hono / Drizzle migration emitter.
@@ -472,10 +473,7 @@ export async function migrate(
  *  required of every insert.  An applied migration is never re-run, so a model
  *  change that was not recorded (\`ddd migrate add\`) shows up here and nowhere
  *  else.  Each table is looked for in every database in \`dbs\`. */
-export async function schemaGaps(
-  dbs: NodePgDatabase<any>[],
-  tables: Record<string, unknown>,
-): Promise<string[]> {
+export async function schemaGaps(dbs: NodePgDatabase<any>[]): Promise<string[]> {
   const found = new Map<string, Map<string, boolean>>();
   for (const db of dbs) {
     const res = await db.execute<{ t: string; c: string; required: boolean }>(
@@ -494,7 +492,7 @@ export async function schemaGaps(
     }
   }
   const expected = new Map<string, Set<string>>();
-  for (const table of Object.values(tables)) {
+  for (const table of Object.values(${T.schema})) {
     if (!is(table, PgTable)) continue;
     const { schema, name, columns } = getTableConfig(table);
     const key = \`\${schema ?? "public"}.\${name}\`;

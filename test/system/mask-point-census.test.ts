@@ -1,3 +1,4 @@
+// Holds D-MASK-FLOW (docs/decisions/D-MASK-FLOW.md).
 // Mask-point census: where `mask unless` applies is decided once, in the plan.
 //
 // `entrySurface` gives each entry the places a value it answers with leaves
@@ -12,7 +13,7 @@
 //             sees only the shapes its author thought of.  A new reader fails
 //             here until it says why it needs the predicate itself.
 //   rendered  every mask-point kind has, in `RENDERERS`, the emitter files that
-//             redact it on the five backends, or on the live backends with
+//             redact it on the live backends, with
 //             the post-freeze construct every frozen one refuses it under
 //             (`src/util/post-freeze-constructs.ts`), or a dated deferral
 //             naming the issue that owns the gap.  A deferral expires.
@@ -30,6 +31,7 @@ import {
 } from "../../src/util/post-freeze-constructs.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { REPO_ROOT } from "../_helpers/ddd-corpus.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const SCANNED = ["src/conformance", "src/generator", "src/ir", "src/platform", "src/system"];
 
@@ -62,30 +64,18 @@ type ReaderRole =
 /** How many files render a predicate they read off a field.  A renderer should
  *  be handed the predicate by the plan's mask point, so this may only shrink:
  *  lower it with each file that stops. */
-const MAX_RENDERERS = 18;
+const MAX_RENDERERS = 4;
 
 const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/conformance/probes.ts": "probes",
   "src/conformance/sweep-facts.ts": "probes",
   "src/generator/_payload/union-wire.ts": "renders",
-  "src/generator/dotnet/cqrs/queries.ts": "renders",
-  "src/generator/dotnet/dto-mapping.ts": "renders",
-  "src/generator/dotnet/emit/audit-history.ts": "renders",
-  "src/generator/elixir/vanilla/audit-history-emit.ts": "renders",
-  "src/generator/elixir/vanilla/openapi-emit.ts": "renders",
-  "src/generator/java/emit/audit-history.ts": "renders",
-  "src/generator/java/emit/dto.ts": "renders",
-  "src/generator/java/emit/openapi-docs.ts": "renders",
-  "src/generator/python/emit/audit-history.ts": "renders",
-  "src/generator/python/routes-builder.ts": "renders",
-  "src/generator/typescript/emit/history-actors.ts": "renders",
-  "src/generator/typescript/emit/read-port.ts": "renders",
-  "src/generator/typescript/event-stream-read.ts": "renders",
   "src/ir/enrich/enrichments.ts": "carries",
   "src/ir/enrich/mask-gates.ts": "flow",
   "src/ir/enrich/mask-members.ts": "flow",
   "src/ir/lower/lower-members.ts": "carries",
   "src/ir/plan/cache.ts": "declaration",
+  "src/ir/plan/history-actor.ts": "flow",
   "src/ir/plan/mask-filters.ts": "flow",
   "src/ir/plan/mask-points.ts": "flow",
   "src/ir/plan/mask-scope.ts": "flow",
@@ -107,7 +97,6 @@ const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/ir/validate/checks/storage-inheritance-checks.ts": "declaration",
   "src/ir/validate/checks/target-capability-checks.ts": "declaration",
   "src/ir/validate/checks/tenant-scope-checks.ts": "declaration",
-  "src/platform/hono/shared/projection-query-routes-builder.ts": "renders",
   "src/platform/hono/shared/routes-builder.ts": "renders",
   "src/platform/mock/shape.ts": "renders",
   "src/system/openapi.ts": "renders",
@@ -124,22 +113,11 @@ interface Readers {
  *  runtime mask: phase ⑦ refuses the masked cases (`loom.mask-flow`). */
 const RENDERERS: Readonly<Record<MaskPointKind, Readers | LiveRenderers | Waiver>> = {
   response: {
-    readers: [
-      "src/generator/typescript/aggregate-wire.ts",
-      "src/generator/dotnet/dto-mapping.ts",
-      "src/generator/elixir/vanilla/wire-serialize.ts",
-      "src/generator/python/repository-builder.ts",
-      "src/generator/java/emit/dto.ts",
-    ],
+    readers: ["src/generator/typescript/aggregate-wire.ts"],
   },
   history: {
     unmasked: { node: "a history is shown as recorded, under the gate of `read AuditEntry`" },
-    readers: [
-      "src/generator/dotnet/emit/audit-history.ts",
-      "src/generator/elixir/vanilla/audit-history-emit.ts",
-      "src/generator/python/emit/audit-history.ts",
-      "src/generator/java/emit/audit-history.ts",
-    ],
+    readers: [],
   },
   projectionSource: {
     deferred:
@@ -166,6 +144,10 @@ const RENDERERS: Readonly<Record<MaskPointKind, Readers | LiveRenderers | Waiver
     live: ["src/generator/typescript/event-stream-read.ts"],
     refusedOnFrozen: "read:eventStream@queryHandler",
   },
+  deadLetter: {
+    live: ["src/generator/typescript/emit/stored-event.ts"],
+    refusedOnFrozen: "aggregate:builtin@context",
+  },
   eventFrame: {
     deferred: "live-event frames relay the event with no mask; phase ⑦ refuses a masked one",
     reviewUntil: "2027-03-31",
@@ -173,23 +155,44 @@ const RENDERERS: Readonly<Record<MaskPointKind, Readers | LiveRenderers | Waiver
   },
 };
 
-/** What a `response` / `history` renderer must read: the redaction plan of
- *  the record it serializes. */
+/** What a renderer must read: the redaction plan of the record it serializes,
+ *  or the predicate of a plan's `ReadMask` (`seenWhen`). */
 const REDACTS =
-  /\bresponseMaskPlan\b|\bmaskUnless\b|\bmaskedHistoryFields\b|\bprojectionRowMasks\b|\beventPayloadMasks\b/;
+  /\bresponseMaskPlan\b|\bmaskUnless\b|\bmaskedHistoryFields\b|\bprojectionRowMasks\b|\bseenWhen\b|\beventPayloadMasks\b/;
+
+/** The points that answer a stored event, whose renderers also leave out the
+ *  fields no read discloses. */
+const STORED_EVENT_POINTS: readonly MaskPointKind[] = ["eventStream", "deadLetter"];
+const LEAVES_OUT = /\beventHiddenFields\b|\bforApiRead\b/;
+
+/** What a live emitter reads a stored event for. */
+type StoredEventReader =
+  /** Rebuilds the row or the state its events describe. */
+  | "folds"
+  /** Hands the event to its listener. */
+  | "delivers"
+  /** Answers a caller: a mask point's renderer. */
+  | "answers";
+
+/** Emitted code that reads a stored event: an event log's row (`rowToEvent`,
+ *  `r.data`), an outbox row's `payload`, or a column of one. */
+const READS_STORED_EVENT = /\browToEvent\(|\brow\.payload\b|\beventPayloadMasks\(\{ events \}\)/;
+
+/** Every live emitter that reads a stored event.  The list may only shrink,
+ *  towards one shared reader that answers a caller, beside the folds and the
+ *  delivery. */
+const STORED_EVENT_READERS: Readonly<Record<string, StoredEventReader>> = {
+  "src/generator/typescript/emit/mikroorm-event-sourced.ts": "folds",
+  "src/generator/typescript/emit/stored-event.ts": "answers",
+  "src/generator/typescript/event-stream-read.ts": "answers",
+  "src/generator/typescript/repository-eventsourced-builder.ts": "folds",
+  "src/platform/hono/shared/outbox-store-builder.ts": "delivers",
+  "src/platform/hono/shared/workflow/outbox.ts": "delivers",
+  "src/platform/hono/shared/workflow-eventsourced-builder.ts": "folds",
+};
 
 /** The backends that take new rendering. */
 const LIVE_BACKENDS = backendPlatformNames().filter((p) => factsFor(p)?.frozen === false);
-
-function sourceFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(path.join(REPO_ROOT, dir), { withFileTypes: true })) {
-    const rel = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) out.push(...sourceFiles(rel));
-    else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts")) out.push(rel);
-  }
-  return out;
-}
 
 /** The file's text with comments blanked, so prose is not code. */
 function code(rel: string): string {
@@ -213,8 +216,8 @@ function waiverProblem(w: Waiver, today: Date): string {
 
 describe("mask-point census: the plan decides where masks apply", () => {
   it("readers: every file reading a field's mask says what for", () => {
-    const files = SCANNED.flatMap(sourceFiles);
-    expectReach("source files", files.length, 1200);
+    const files = SCANNED.flatMap(liveSourceFiles);
+    expectReach("source files", files.length, 910);
     const readers = files.filter((f) => READS_MASK.test(code(f)));
     expect(
       readers.filter((f) => !(f in READERS)),
@@ -231,7 +234,7 @@ describe("mask-point census: the plan decides where masks apply", () => {
     ).toEqual([]);
   });
 
-  it("rendered: every mask-point kind has a renderer on five backends or a live deferral", () => {
+  it("rendered: every mask-point kind has a renderer on every live backend or a live deferral", () => {
     const today = new Date();
     const problems: string[] = [];
     for (const [kind, r] of Object.entries(RENDERERS) as [
@@ -250,14 +253,34 @@ describe("mask-point census: the plan decides where masks apply", () => {
         if (!POST_FREEZE_CONSTRUCTS.includes(r.refusedOnFrozen)) {
           problems.push(`${kind}: ${r.refusedOnFrozen} is not a post-freeze construct`);
         }
-      } else if (r.readers.length + Object.keys(r.unmasked ?? {}).length !== 5) {
+      } else if (r.readers.length + Object.keys(r.unmasked ?? {}).length !== LIVE_BACKENDS.length) {
         problems.push(`${kind}: ${r.readers.length} readers, not one per backend that masks`);
       }
       for (const f of "live" in r ? r.live : r.readers) {
         if (!fs.existsSync(path.join(REPO_ROOT, f))) problems.push(`${kind}: ${f} does not exist`);
         else if (!REDACTS.test(code(f))) problems.push(`${kind}: ${f} renders no redaction`);
+        else if (STORED_EVENT_POINTS.includes(kind) && !LEAVES_OUT.test(code(f))) {
+          problems.push(`${kind}: ${f} answers the fields no read discloses`);
+        }
       }
     }
     expect(problems, problems.join("\n")).toEqual([]);
+  });
+
+  it("stored events: every live emitter that reads one says what for", () => {
+    const files = ["src/generator/typescript", "src/platform/hono"].flatMap(liveSourceFiles);
+    expectReach("live emitters", files.length, 100);
+    const readers = files.filter((f) => READS_STORED_EVENT.test(code(f)));
+    expect(
+      readers,
+      "a reader that answers a caller is a mask point's renderer; list it with its role",
+    ).toEqual(Object.keys(STORED_EVENT_READERS).sort());
+    const answering = STORED_EVENT_POINTS.flatMap((kind) => {
+      const r = RENDERERS[kind];
+      return "live" in r ? r.live : [];
+    });
+    expect(
+      Object.keys(STORED_EVENT_READERS).filter((f) => STORED_EVENT_READERS[f] === "answers"),
+    ).toEqual(answering.sort());
   });
 });

@@ -45,21 +45,57 @@ system HiddenRowFields {
         }
       }
 
-      queryHandler AllCodes(): Codes[] {
+      // A money or value-object state is converted between its columns and the
+      // body, so these answers are built field by field: the row a start
+      // returns, the stored row and the folded stream.
+      valueObject Lock { brand: string  bolts: int }
+      workflow Fit {
+        doorId: Door id
+        cost: money
+        lock: Lock
+        floor: money internal
+        margin: money secret
+        create(doorId: Door id, cost: money, lock: Lock): Fit {
+          cost := cost
+          lock := lock
+          floor := cost * 2
+          margin := cost * 3
+          return this
+        }
+      }
+      event Fitted { door: Door id, cost: money, lock: Lock, pin: string secret }
+      workflow FitLog persistedAs: eventLog {
+        doorId: Door id
+        cost: money
+        lock: Lock
+        floor: money internal
+        pin: string secret
+        create(doorId: Door id, cost: money, lock: Lock) {
+          emit Fitted { door: doorId, cost: cost, lock: lock, pin: "k-pin" }
+        }
+        apply(e: Fitted) { cost := e.cost  lock := e.lock  floor := e.cost * 2  pin := e.pin }
+      }
+
+      queryHandler AllCodes(): Codes paged {
         let rows = Codes.all()
         return rows
       }
-      queryHandler AnyCode(): Codes? {
-        let rows = Codes.all()
-        return rows.firstOrNull
+      queryHandler CodeOf(door: Door id): Codes {
+        let row = Codes.get(door)
+        return row
       }
-      queryHandler SomeCodes(all: bool): Codes[] {
-        let rows = Codes.all()
-        return all ? rows : rows.take(1)
+      queryHandler LoadOf(door: Door id): int {
+        let w = Watch.instance(door)
+        return w.weight * 2 + w.entries
       }
-      queryHandler MaybeCodes(): Codes[]? {
-        let rows = Codes.all()
-        return rows.count > 0 ? rows : null
+      queryHandler Watches(): WatchInstance paged {
+        let all = Watch.instances()
+        return all
+      }
+      queryHandler OneWatch(door: Door id): WatchInstance {
+        let w = Watch.instance(door)
+        let same = w
+        return same
       }
       queryHandler WeightOf(door: Door id): int {
         let row = Codes.get(door)
@@ -69,9 +105,10 @@ system HiddenRowFields {
   }
   api DoorsApi has routes(of: Ops) {
     route GET "/all-codes" -> Doors.AllCodes
-    route GET "/any-code" -> Doors.AnyCode
-    route GET "/some-codes" -> Doors.SomeCodes
-    route GET "/maybe-codes" -> Doors.MaybeCodes
+    route GET "/code-of/{door}" -> Doors.CodeOf
+    route GET "/load-of/{door}" -> Doors.LoadOf
+    route GET "/one-watch/{door}" -> Doors.OneWatch
+    route GET "/watches" -> Doors.Watches
     route GET "/weight-of/{door}" -> Doors.WeightOf
   }
   storage pg { type: postgres }
@@ -83,11 +120,6 @@ system HiddenRowFields {
     serves: DoorsApi
     port: 4000
     auth: required
-  }
-
-  test e2e "an absent row answers null" against d {
-    expect(api.doors.anyCode()).toBeNull()
-    expect(api.doors.maybeCodes()).toBeNull()
   }
 
   test e2e "the server uses a hidden field and no read answers it" against d {
@@ -103,22 +135,40 @@ system HiddenRowFields {
     // Computed from the `internal` column, which stays out itself.
     expect(api.codes.byKey(door).double).toBe(14)
     expect(api.codes.list().first().name).toBe("north")
-    expect(api.doors.allCodes().first().double).toBe(14)
-    expect(api.doors.anyCode().double).toBe(14)
-    expect(api.doors.someCodes(true).first().double).toBe(14)
-    expect(api.doors.someCodes(false).first().double).toBe(14)
-    expect(api.doors.maybeCodes().first().double).toBe(14)
+    expect(api.doors.allCodes().items.first().double).toBe(14)
+    expect(api.doors.codeOf(door).double).toBe(14)
     expect(api.doors.weightOf(door)).toBe(21)
 
     // The workflow compared the stored secret and added the internal weight.
     expect(api.watch.instance(door).entries).toBe(7)
     expect(api.watch.instances().count()).toBe(1)
+
+    // A handler's body reads the hidden weight; an instance it answers has none.
+    expect(api.doors.loadOf(door)).toBe(21)
+    expect(api.doors.watches().total).toBe(1)
+    expect(api.doors.watches().items.first().entries).toBe(7)
+    expect(api.doors.oneWatch(door).entries).toBe(7)
     expect(api.doors.getById(door).name).toBe("north")
     expect(api.doors.all().count()).toBe(1)
+  }
+
+  test e2e "a converted workflow state answers no hidden field either" against d {
+    let door = api.doors.create({ name: "south", code: "k-hidden" })
+    let started = api.fit.run({ doorId: door.id, cost: "5", lock: { brand: "abus", bolts: 3 } })
+    expect(started.cost).toBe("5.0000")
+    expect(started.lock.brand).toBe("abus")
+    expect(api.fit.instance(door).cost).toBe("5.0000")
+    expect(api.fit.instances().first().lock.brand).toBe("abus")
+
+    api.fitLog.run({ doorId: door.id, cost: "5", lock: { brand: "abus", bolts: 3 } })
+    expect(api.fitLog.instance(door).cost).toBe("5.0000")
+    expect(api.fitLog.instances().first().lock.brand).toBe("abus")
   }
 }
 
 language Domain {
   term Door { plural: Doors }
   term Codes { plural: Codeses }
+  term Fit { plural: Fits }
+  term FitLog { plural: FitLogs }
 }

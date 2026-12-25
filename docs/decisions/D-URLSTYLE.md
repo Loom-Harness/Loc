@@ -1,5 +1,7 @@
 # D-URLSTYLE — lifecycle URL style on the api body + per-action routeSlug
 
+**Reference:** [ch 14 § `api`](../language-reference/14-apis-storage-resources-channels.md#api)
+
 **Status:** PINNED. Full design in
 [`proposals/lifecycle-url-style.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/lifecycle-url-style.md);
 amends `lifecycle-operations.md` Phase 2, whose grammar sketch assumed a

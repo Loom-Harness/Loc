@@ -1006,77 +1006,83 @@
       "method": "GET",
       "path": "/api/members/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": "Admin",
-            "operatingTenant": "acme",
-            "permissions": [
-              "core.membersManage"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "kind": "member",
+              "name": "Admin",
+              "operatingTenant": "acme",
+              "permissions": [
+                "core.membersManage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "admin",
+                "before": null,
+                "field": "role"
+              },
+              {
+                "after": "",
+                "before": null,
+                "field": "name"
+              },
+              {
+                "after": "tia@x.test",
+                "before": null,
+                "field": "email"
+              },
+              {
+                "after": "acme",
+                "before": null,
+                "field": "tenant"
+              }
             ],
-            "role": null
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "admin",
-              "before": null,
-              "field": "role"
+          {
+            "action": "rename",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "kind": "member",
+              "name": "Tessa",
+              "operatingTenant": "acme",
+              "permissions": [
+                "core.membersManage"
+              ],
+              "role": null
             },
-            {
-              "after": "",
-              "before": null,
-              "field": "name"
-            },
-            {
-              "after": "tia@x.test",
-              "before": null,
-              "field": "email"
-            },
-            {
-              "after": "acme",
-              "before": null,
-              "field": "tenant"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "rename",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": "Tessa",
-            "operatingTenant": "acme",
-            "permissions": [
-              "core.membersManage"
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "Tessa",
+                "before": "",
+                "field": "name"
+              }
             ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "Tessa",
-              "before": "",
-              "field": "name"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 82,
@@ -1106,107 +1112,113 @@
       "method": "GET",
       "path": "/api/members/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": "Admin",
-            "operatingTenant": "acme",
-            "permissions": [
-              "core.membersManage"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "kind": "member",
+              "name": "Admin",
+              "operatingTenant": "acme",
+              "permissions": [
+                "core.membersManage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "admin",
+                "before": null,
+                "field": "role"
+              },
+              {
+                "after": "",
+                "before": null,
+                "field": "name"
+              },
+              {
+                "after": "tia@x.test",
+                "before": null,
+                "field": "email"
+              },
+              {
+                "after": "acme",
+                "before": null,
+                "field": "tenant"
+              }
             ],
-            "role": null
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "admin",
-              "before": null,
-              "field": "role"
+          {
+            "action": "rename",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "kind": "unknown",
+              "name": null,
+              "operatingTenant": "acme",
+              "permissions": [
+                "core.membersManage"
+              ],
+              "role": null
             },
-            {
-              "after": "",
-              "before": null,
-              "field": "name"
-            },
-            {
-              "after": "tia@x.test",
-              "before": null,
-              "field": "email"
-            },
-            {
-              "after": "acme",
-              "before": null,
-              "field": "tenant"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "rename",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "unknown",
-            "name": null,
-            "operatingTenant": "acme",
-            "permissions": [
-              "core.membersManage"
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "Tessa",
+                "before": "",
+                "field": "name"
+              }
             ],
-            "role": null
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "Tessa",
-              "before": "",
-              "field": "name"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "MemberEraseEverywhere",
-          "actor": {
-            "causedBy": "tia",
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": true,
-            "kind": "unknown",
-            "name": null,
-            "operatingTenant": "acme",
-            "permissions": null,
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "",
-              "before": "Tessa",
-              "field": "name"
+          {
+            "action": "MemberEraseEverywhere",
+            "actor": {
+              "causedBy": "tia",
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": true,
+              "kind": "unknown",
+              "name": null,
+              "operatingTenant": "acme",
+              "permissions": null,
+              "role": null
             },
-            {
-              "after": null,
-              "before": "tia@x.test",
-              "field": "email"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "",
+                "before": "Tessa",
+                "field": "name"
+              },
+              {
+                "after": null,
+                "before": "tia@x.test",
+                "field": "email"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
     },
     {
       "seq": 85,
@@ -1475,6 +1487,8 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": "acme",
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Member"
           }

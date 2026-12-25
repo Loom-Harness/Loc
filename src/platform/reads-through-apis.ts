@@ -25,3 +25,17 @@ export function hostReadsThroughApis(host: UiHost): boolean {
   const family = host.design ? parseBuiltinDesignRef(host.design)?.family : undefined;
   return family !== undefined && PACK_FAMILY_FACTS[family]?.frozen === false;
 }
+
+/** Whether a context's reads answer the live shapes: no frozen backend hosts it
+ *  and no frozen ui reads it.  A frozen one keeps the response it was frozen
+ *  with, and the reads of a context have one shape for everybody.  A context
+ *  nothing hosts yet has no frozen reader. */
+export function servedByLiveTargets(hosts: {
+  readonly backends: readonly string[];
+  readonly uis: readonly UiHost[];
+}): boolean {
+  const frozen = (platform: string): boolean =>
+    (TARGET_FACTS as Readonly<Record<string, { readonly frozen: boolean }>>)[platform]?.frozen !==
+    false;
+  return !hosts.backends.some(frozen) && hosts.uis.every(hostReadsThroughApis);
+}

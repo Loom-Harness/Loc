@@ -26,6 +26,7 @@ import {
   GATEWAY_HEALTH_PATH,
   ROOT_FILES_PATH,
 } from "../../util/api-base.js";
+import { storedEventField } from "../../util/builtin-aggregates.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import { snake } from "../../util/naming.js";
@@ -57,18 +58,18 @@ import { isMaterializedProjection, isQueryTimeProjection } from "../types/projec
 import { type ApiOperationIR, aggregateSegment, servedOperations } from "../util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../util/channels.js";
-import { aggregateHasFileField } from "../util/file-field.js";
 import { commandedOperation, type HandlerAction, handlerAction } from "../util/handler-action.js";
 import { lifecycleGates, operationGates, type RequiresStmtIR } from "../util/op-gates.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
-import { walkWorkflowStmtsDeep } from "../util/walk.js";
+import { walkExprDeep, walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { commandStarts, workflowRunPath } from "../util/workflow-command-route.js";
 import { withoutBaseReadRoutes } from "./base-reads.js";
 import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
 import { mountedSurfaceView } from "./derived-surface.js";
+import { servesFiles } from "./file-columns.js";
 import {
   addressedReadGate,
   bodyLadder,
@@ -103,6 +104,7 @@ import {
 } from "./route-scope.js";
 import { usesTestClock } from "./test-clock.js";
 import { usesSendFaults, usesSettle } from "./test-delivery.js";
+import { recordsUploads } from "./upload-records.js";
 import { sentHandlers } from "./workflow-route-status.js";
 
 /** Which surface an entry belongs to.
@@ -509,6 +511,15 @@ export const ENTRY_KINDS = {
     writes: "none",
     reads: "none",
   },
+  uploadCleanup: {
+    role: "internal",
+    via: "boot",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+    reads: "none",
+  },
 } as const satisfies Record<
   string,
   {
@@ -712,6 +723,8 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   // open, so only a live one opens the one and gates the other.
   const tenancyOn = !!sys.tenancy;
   const callerTenant: EntryTenancy = tenancyOn ? "callerTenant" : "none";
+  const plan = channelPlan(contexts, { deployable: d, sys });
+  const parked = plan.outboxEvents;
   const entries: Entry[] = [];
   const http = (
     kind: EntryKind,
@@ -819,7 +832,8 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         rowScopes: aggregateRouteTargets(context, op.aggregate, routeShape(op.kind)),
         checks: agg ? operationEntryLadder(op, agg, ctx) : [],
         // A create answers `201 { id }`, whatever type it declares.
-        maskPoints: op.kind === "create" ? [] : responsePoints(op.responseType, ctx, contexts),
+        maskPoints:
+          op.kind === "create" ? [] : responsePoints(op.responseType, ctx, contexts, parked),
       });
     }
     for (const agg of ctx.aggregates) {
@@ -853,7 +867,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
               routedGates(s.routed, s.context).map((g) => g.expr),
             ),
           ]),
-          maskPoints: responsePoints(start.returnType, ctx, contexts),
+          maskPoints: responsePoints(start.returnType, ctx, contexts, parked),
           rowScopes: bodyTargets(
             ctx,
             contexts,
@@ -938,9 +952,17 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (action) {
         const agg = action.aggregate;
         const ref = actionRef(action, ctx);
+        // A permission probe's body evaluates the read gate enrichment put in
+        // front of it, so a `requires true` operation alone does not open it.
+        const probeReadGates =
+          action.kind === "gateProbe"
+            ? handler.statements.flatMap((s) =>
+                s.kind === "requires" && s.readGateOf ? [s.expr] : [],
+              )
+            : [];
         http(action.kind, method, path, {
           tenancy: tenancyOn ? classifyTenantStance(agg, sys) : "none",
-          gates: operationEntryGates(ref, agg, ctx),
+          gates: [...probeReadGates, ...operationEntryGates(ref, agg, ctx)],
           owner: {
             context: ctx.name,
             aggregate: agg.name,
@@ -951,7 +973,9 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
           rowScopes: aggregateRouteTargets(ctx.name, agg.name, routeShape(action.kind)),
           checks: operationEntryLadder(ref, agg, ctx),
           maskPoints:
-            action.kind === "create" ? [] : responsePoints(actionAnswer(action), ctx, contexts),
+            action.kind === "create"
+              ? []
+              : responsePoints(actionAnswer(action), ctx, contexts, parked),
         });
         continue;
       }
@@ -972,15 +996,14 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         rowScopes: bodyTargets(ctx, contexts, [handler.statements]),
         checks: bodyLadder(gates),
         maskPoints: [
-          ...responsePoints(handler.returnType, ctx, contexts),
-          ...readPoints(handler, ctx, contexts),
+          ...responsePoints(handler.returnType, ctx, contexts, parked),
+          ...readPoints(handler, ctx, contexts, parked),
         ],
       });
     }
   }
 
   // Non-HTTP entries: the system principal, in the triggering event's tenant.
-  const plan = channelPlan(contexts, { deployable: d, sys });
   const eventTenant: EntryTenancy = tenancyOn ? "eventTenant" : "none";
   const internal = (
     kind: EntryKind,
@@ -1060,6 +1083,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   }
   if (plan.hasOutbox) internal("outboxRelay", { via: "boot" }, {}, "none");
   if (deployableNeedsInbox(contexts, plan)) internal("inboxPurge", { via: "boot" }, {}, "none");
+  if (recordsUploads(d, sys)) internal("uploadCleanup", { via: "boot" }, {}, "none");
 
   return { deployable: d.name, entries };
 }
@@ -1095,23 +1119,6 @@ export function httpEntries(
     (e): e is Entry & { readonly trigger: Extract<EntryTrigger, { via: "http" }> } =>
       e.trigger.via === "http",
   );
-}
-
-/** The deployable mounts the file routes: it hosts an aggregate with a `File`
- *  field and binds an objectStore for its bytes. */
-function servesFiles(
-  d: DeployableIR,
-  contexts: readonly BoundedContextIR[],
-  sys: SystemIR,
-): boolean {
-  // The entry surface is the node deployable's, which looks inside value objects.
-  const holdsFile = contexts.some((c) =>
-    c.aggregates.some((a) => aggregateHasFileField(a, c.valueObjects)),
-  );
-  if (!holdsFile) return false;
-  const wired = new Set(d.dataSourceNames);
-  const store = sys.dataSources.find((r) => wired.has(r.name) && r.kind === "objectStore");
-  return !!store && sys.storages.some((s) => s.name === store.storageName);
 }
 
 /** The apis a backend deployable serves, in declaration order. */
@@ -1244,12 +1251,22 @@ function operationEntryLadder(
   }
 }
 
+/** The events whose stored wire a dead letter of `ctx` can hold: those `ctx`
+ *  declares that the deployable's outbox delivers. */
+function deadLetterPoints(ctx: BoundedContextIR, parked: ReadonlySet<string>): MaskPoint[] {
+  return ctx.events
+    .filter((e) => parked.has(e.name))
+    .map((e) => ({ kind: "deadLetter", context: ctx.name, event: e.name }));
+}
+
 /** The `response` points of a route answering `t`: every hosted aggregate the
- *  type names, through arrays, optionals, carriers and union arms. */
+ *  type names, through arrays, optionals, carriers and union arms, and what a
+ *  stored event one of them holds adds. */
 function responsePoints(
   t: TypeIR | undefined,
   host: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
+  parked: ReadonlySet<string>,
 ): MaskPoint[] {
   const out: MaskPoint[] = [];
   const seen = new Set<string>();
@@ -1261,6 +1278,8 @@ function responsePoints(
         if (home && !seen.has(u.name)) {
           seen.add(u.name);
           out.push({ kind: "response", context: home.name, aggregate: u.name });
+          const agg = home.aggregates.find((a) => a.name === u.name);
+          if (agg && storedEventField(agg)) out.push(...deadLetterPoints(home, parked));
         }
         return;
       }
@@ -1289,9 +1308,10 @@ function responsePoints(
  *  Each is a read of its own in the body, answered when the result type names
  *  the rows it binds, so a body that only counts a history answers none. */
 function readPoints(
-  handler: Pick<CommandHandlerIR | QueryHandlerIR, "statements" | "returnType">,
+  handler: Pick<CommandHandlerIR | QueryHandlerIR, "statements" | "returnType" | "returnValue">,
   host: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
+  parked: ReadonlySet<string>,
 ): MaskPoint[] {
   const answered = new Set<string>();
   const name = (t: TypeIR | undefined): void => {
@@ -1359,6 +1379,18 @@ function readPoints(
     }
   };
   for (const s of handler.statements) walkWorkflowStmtsDeep(s, visit);
+  // A stored event taken off its row is answered under any type: `json`, or a
+  // field of a record.
+  const takesStoredEvent = (e: ExprIR): void => {
+    if (e.kind !== "member" || e.receiverType.kind !== "entity") return;
+    const owner = e.receiverType.name;
+    const agg = host.aggregates.find((a) => a.name === owner);
+    if (agg && storedEventField(agg) === e.member) deadLetterPoints(host, parked).forEach(add);
+  };
+  if (handler.returnType) {
+    for (const s of handler.statements) walkWorkflowStmtExprsDeep(s, takesStoredEvent);
+    walkExprDeep(handler.returnValue, takesStoredEvent);
+  }
   return [...out.values()];
 }
 

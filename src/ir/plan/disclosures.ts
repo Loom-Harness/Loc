@@ -40,14 +40,20 @@ import { gatheredRead } from "./gathered-read.js";
 import { labelledAnswers } from "./mask-answers.js";
 import type { MaskPoint } from "./mask-points.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
-import type { ServedShape } from "./read-observers.js";
+import { readObserversAt, type ServedShape } from "./read-observers.js";
 import { sensitivePaths } from "./sensitive-paths.js";
 
 /** Whose data a tagged field is: the row that holds it, or the row its `X id`
  *  field names. */
 export type DataSubject =
   | { readonly kind: "row" }
-  | { readonly kind: "field"; readonly field: string; readonly type: string };
+  | {
+      readonly kind: "field";
+      readonly field: string;
+      readonly type: string;
+      /** The field of the row whose value object holds `field`. */
+      readonly through?: string;
+    };
 
 /** One tagged field an answer can serve in clear. */
 export interface DisclosedField {
@@ -57,8 +63,8 @@ export interface DisclosedField {
   readonly tags: readonly string[];
   /** The served members that carry it, dotted into contained parts. */
   readonly members: readonly string[];
-  /** Undefined when nothing says whose data it is
-   *  (`loom.disclosure-subject-unresolved`). */
+  /** Undefined when its clause names no reference
+   *  (`loom.disclosure-subject-field`). */
   readonly subject: DataSubject | undefined;
   /** It stands in a row that sums up many (`group by`), so no row can be named
    *  for it (`loom.disclosure-unnamed`). */
@@ -85,8 +91,6 @@ export interface SubjectHolder {
   readonly fields: readonly FieldIR[];
   /** The aggregate a contained part belongs to. */
   readonly root?: { readonly fields: readonly FieldIR[] };
-  /** The aggregate an event is raised by: a field naming it is the row. */
-  readonly self?: string;
 }
 
 /** The aggregate an `X id` field points at. */
@@ -95,36 +99,31 @@ function idTarget(t: TypeIR): string | undefined {
   return t.kind === "id" ? t.targetName : undefined;
 }
 
-/** Roles the runtime writes (`tenantId`, `createdBy`): no answer to whose data
- *  the author's own fields are. */
-const RUNTIME_ROLES: ReadonlySet<string> = new Set(["managed", "token", "internal"]);
-
-/** The `X id` fields the author wrote on `holder`. */
-const references = (h: { fields: readonly FieldIR[] }, self?: string): FieldIR[] =>
-  h.fields.filter((f) => {
-    const target = idTarget(f.type);
-    return target !== undefined && target !== self && !RUNTIME_ROLES.has(f.access ?? "");
-  });
-
-/** Whose data `field` is.
- *
- *  Written `of <field>`, it is the row that `X id` field names.  Unwritten, it
- *  is the row itself, but only where the row references no other: a `Visit`
- *  that names a patient and a doctor could be about either, and guessing would
- *  put the wrong person in the trail.  Undefined when neither holds. */
+/** Whose data `field` is, as its author wrote it: `of <field>` is the row that
+ *  `X id` field names, `of this` the row that holds the field.  Undefined when
+ *  the name is no reference (`loom.disclosure-subject-field`). */
 export function dataSubject(field: FieldIR, holder: SubjectHolder): DataSubject | undefined {
-  if (field.subjectField !== undefined) {
-    const named = [...holder.fields, ...(holder.root?.fields ?? [])].find(
-      (f) => f.name === field.subjectField,
-    );
-    const type = named && idTarget(named.type);
-    return type === undefined ? undefined : { kind: "field", field: named!.name, type };
-  }
-  const refs = [
-    ...references(holder, holder.self),
-    ...(holder.root ? references(holder.root) : []),
-  ];
-  return refs.length === 0 ? { kind: "row" } : undefined;
+  if (field.subjectField === undefined) return { kind: "row" };
+  const named = [...holder.fields, ...(holder.root?.fields ?? [])].find(
+    (f) => f.name === field.subjectField,
+  );
+  const type = named && idTarget(named.type);
+  return type === undefined ? undefined : { kind: "field", field: named!.name, type };
+}
+
+/** Whose data `inner` is, a tagged field of the value object `vo` that the
+ *  field `via` holds.  `via` is nearer the row, so a clause on it wins; without
+ *  one, `inner`'s own clause reads the value object, and its `this` is the row
+ *  that holds the value. */
+function subjectInValue(
+  inner: FieldIR,
+  vo: SubjectHolder,
+  via: FieldIR,
+  holder: SubjectHolder,
+): DataSubject | undefined {
+  if (isTagged(via)) return dataSubject(via, holder);
+  const own = dataSubject(inner, vo);
+  return own?.kind === "field" ? { ...own, through: via.name } : own;
 }
 
 // ── What a served member carries ─────────────────────────────────────────────
@@ -314,8 +313,7 @@ function declared(
         ...ctx.projections.map((p) => ({ fields: p.stateFields })),
         ...ctx.workflows.map((w) => ({ fields: w.stateFields ?? [] })),
       ].find((h) => h.fields.includes(via));
-      // The row says whose the value is, on the field that holds it.
-      return { field: inner, subject: holder && dataSubject(via, holder) };
+      return { field: inner, subject: holder && subjectInValue(inner, vo, via, holder) };
     }
   }
   return undefined;
@@ -394,7 +392,7 @@ function servedAt(point: MaskPoint, contexts: readonly BoundedContextIR[]): Serv
           field: f.name,
           tags: f.sensitivity ?? [],
           members: [f.name],
-          subject: dataSubject(f, { fields: event!.fields, self: point.aggregate }),
+          subject: dataSubject(f, { fields: event!.fields }),
         }));
       });
       return [{ context: ctx.name, shape: { kind: "aggregate", name: point.aggregate }, fields }];
@@ -426,6 +424,9 @@ function servedAt(point: MaskPoint, contexts: readonly BoundedContextIR[]): Serv
     // A push fires no read join point (`ENTRY_KINDS.realtimeEvents`).
     case "eventFrame":
       return [];
+    // The runtime's own rows run no read observer (`readObserversAt`).
+    case "deadLetter":
+      return [];
     // Reached only through a projection, answered above.
     case "projectionSource":
     case "projectionJoin":
@@ -435,6 +436,22 @@ function servedAt(point: MaskPoint, contexts: readonly BoundedContextIR[]): Serv
       return unknown;
     }
   }
+}
+
+/** What a row of `agg` can disclose wherever it is served, and to whom it
+ *  matters: undefined when no observer of its context records it. */
+export function recordedRow(
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+): { readonly fields: readonly DisclosedField[] } | undefined {
+  const shape = { kind: "aggregate", name: agg.name } as const;
+  const onDisclose = readObserversAt(ctx, shape, "disclose");
+  const fields = disclosed(carriedByRow(agg, ctx), [ctx]).filter((f) =>
+    onDisclose.some((o) => !o.tags || o.tags.some((t) => f.tags.includes(t))),
+  );
+  return fields.length > 0 || readObserversAt(ctx, shape, "read").length > 0
+    ? { fields }
+    : undefined;
 }
 
 /** Whether `entry` runs the read observers of the rows it answers. */

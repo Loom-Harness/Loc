@@ -11,18 +11,25 @@ import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Api,
+  type Deployable,
+  isAggregate,
+  isArea,
   isDeployable,
+  isPage,
   isProjection,
   isProperty,
+  isRouteProp,
   isSubdomain,
   type Projection,
 } from "../../../language/generated/ast.js";
 import { apiContexts } from "../../../language/scaffold-api.js";
+import { apisOfUi } from "../../../language/ui-apis.js";
 import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
 import { isMoneyTypeRef } from "../../../util/money-algebra.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
+import type { MacroFacts } from "../../api/define.js";
 import type {
   Aggregate,
   Area,
@@ -32,8 +39,22 @@ import type {
   Ui,
   Workflow,
 } from "../../api/index.js";
-import { area, boolLit, callExpr, modelTextExpr, page, stringLit } from "../../api/index.js";
 import {
+  area,
+  assignStmt,
+  binaryExpr,
+  boolLit,
+  callExpr,
+  intLit,
+  modelTextExpr,
+  nameRefExpr,
+  originOf,
+  page,
+  stringLit,
+} from "../../api/index.js";
+import {
+  HISTORY_PAGE,
+  historyPages,
   listReadGateForAggregate,
   listShapeForAggregate,
   scaffoldDetailsParts,
@@ -54,27 +75,28 @@ import {
 } from "./_handlers-shared.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
 
-/** The ui's first api handle (`api <name>: <Api>`), or `undefined` when the ui
- *  serves no api — the receiver root the scaffolded aggregate queries reach
- *  through (`<handle>.<Agg>.all`).  Macro-time twin of the expander's
- *  `findApiHandleFor` (first-api-param-wins). */
+/** The first api the ui calls or is bound to, or `undefined` when it names
+ *  none — the receiver root the aggregate-shaped scaffold reads go through
+ *  (`SalesApi.Order.all`) on a frozen target. */
 function firstApiHandle(ui: Ui): string | undefined {
-  for (const m of ui.members) {
-    if (m.$type === "UiApiParam") return m.name;
-  }
-  return undefined;
+  return apisOfUi(ui)[0]?.name;
 }
 
-/** Whether the ui is rendered by the reference pair (React on the shadcn pack) in every deployable
- *  that hosts it: page calls on an api render there only, so a scaffold on any other target keeps
- *  its aggregate-shaped reads. */
-function uiReadsThroughApis(ui: Ui): boolean {
-  const hosts = AstUtils.streamAllContents(AstUtils.findRootNode(ui))
+/** Every deployable that hosts the ui, found by name: macros run before linking. */
+export function uiHosts(ui: Ui): Deployable[] {
+  return AstUtils.streamAllContents(AstUtils.findRootNode(ui))
     .filter(isDeployable)
     .filter((d) =>
       [d.uiCompose?.ref, d.uiSugar?.ref, ...d.hosts].some((r) => r?.$refText === ui.name),
     )
     .toArray();
+}
+
+/** Whether the ui is rendered by the reference pair (React on the shadcn pack) in every deployable
+ *  that hosts it: page calls on an api render there only, so a scaffold on any other target keeps
+ *  its aggregate-shaped reads. */
+export function uiReadsThroughApis(ui: Ui): boolean {
+  const hosts = uiHosts(ui);
   return (
     hosts.length > 0 &&
     hosts.every((d) =>
@@ -128,8 +150,13 @@ export function scaffoldApiOf(
  *  (`src/pages/orders/list.tsx`).  The emitted component / module identifiers
  *  are the aggregate-qualified `OrderList` form via `pageEmitName`.  See
  *  https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/unfoldable-page-scaffolding.md. */
-export function areaForAggregate(agg: Aggregate, ui: Ui, api?: string): Area {
-  return area(plural(agg.name), pagesForAggregate(agg, ui, api));
+export function areaForAggregate(
+  agg: Aggregate,
+  ui: Ui,
+  api: string | undefined,
+  facts: MacroFacts | undefined,
+): Area {
+  return area(plural(agg.name), pagesForAggregate(agg, ui, api, facts));
 }
 
 /** Whether the aggregate's `all` read is the paged `Paged<T>` findAll (M-T2.6)
@@ -155,7 +182,7 @@ export function areaForAggregate(agg: Aggregate, ui: Ui, api?: string): Area {
  *     (`extends`) aggregates keep the unbounded `T[]` (their read path can't be
  *     a plain SQL `LIMIT/OFFSET` page), so their scaffold list stays
  *     CLIENT-paged. */
-export function aggregateHasPagedFindAll(agg: Aggregate): boolean {
+function aggregateHasPagedFindAll(agg: Aggregate): boolean {
   return (
     agg.persistedAs !== "eventLog" &&
     (declaredShapeOf(agg) ?? "relational") === "relational" &&
@@ -172,8 +199,20 @@ function isTenantRegistry(agg: Aggregate): boolean {
 
 /** `api`, when set, is the api the pages read through (`pages(of: [SalesApi])`):
  *  the list and the record are read as that api's operations. */
-export function pagesForAggregate(agg: Aggregate, ui: Ui, routed?: string): Page[] {
+export function pagesForAggregate(
+  agg: Aggregate,
+  ui: Ui,
+  routed?: string,
+  facts?: MacroFacts,
+): Page[] {
   const api = routed;
+  const pagedHistory = historyPages(agg, api, facts?.servedLive);
+  const stepHistory = (name: string, op: "+" | "-") => ({
+    name,
+    stmts: [
+      assignStmt(HISTORY_PAGE.state, binaryExpr(nameRefExpr(HISTORY_PAGE.state), op, intLit(1))),
+    ],
+  });
   const pluralSnake = routeSegmentFor(agg.name);
   const aggName = agg.name;
   const apiHandle = api ? undefined : firstApiHandle(ui);
@@ -209,7 +248,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, routed?: string): Page
       // output churn across six frontends for no behavioural gain.
       state: ["sortKey", "sortDir", { name: "pageNum", type: "int", init: 1 } as const],
       menu: {
-        section: stringLit("Aggregates"),
+        section: menuSection(agg),
         // The sidebar entry is the aggregate's plural NAME — a model fact, so
         // it shares the identity key every heading and breadcrumb uses.
         label: modelTextExpr("plural", [aggName]),
@@ -240,9 +279,16 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, routed?: string): Page
           api,
           withOperations: true,
           withDelete: uiReadsThroughApis(ui),
+          pagedHistory,
         }),
         { name: "testid", value: stringLit(`${pluralSnake}-detail`) },
       ]),
+      ...(pagedHistory
+        ? {
+            state: [{ name: HISTORY_PAGE.state, type: "int", init: 1 } as const],
+            actions: [stepHistory(HISTORY_PAGE.back, "-"), stepHistory(HISTORY_PAGE.next, "+")],
+          }
+        : {}),
       menu: { hidden: boolLit(true) },
     }),
   ];
@@ -293,7 +339,11 @@ export function workflowIsObservable(wf: Workflow): boolean {
  *  are born from triggers, not a form).  Mirrors `pagesForAggregate`'s
  *  List/Detail; the bodies are built by `scaffoldInstanceList` /
  *  `scaffoldInstanceDetails` in `_body-builders.ts`. */
-export function pagesForWorkflowInstances(wf: Workflow, routed?: string): Page[] {
+export function pagesForWorkflowInstances(
+  wf: Workflow,
+  routed?: string,
+  facts?: MacroFacts,
+): Page[] {
   // `has handlers` writes `List<W>Instances` / `Get<W>Instance`; the pages read them as the api's
   // routes when a routing api exists.
   const ctx = wf.$container as BoundedContext | undefined;
@@ -302,6 +352,8 @@ export function pagesForWorkflowInstances(wf: Workflow, routed?: string): Page[]
     headerCalls(ctx.header).some((c) => c.name === "handlers") &&
     instanceReadTargets(ctx).some((t) => t.workflow === wf);
   const api = handled ? routed : undefined;
+  // `List<W>Instances` answers a page wherever live targets alone read it.
+  const paged = api !== undefined && (facts?.servedLive?.(ctx?.name ?? "") ?? true);
   const slug = snake(wf.name);
   const wfName = wf.name;
   // The workflow's HEADER gate guards `GET /workflows/<wf>/instances[/{id}]`
@@ -323,9 +375,10 @@ export function pagesForWorkflowInstances(wf: Workflow, routed?: string): Page[]
       name: `${upperFirst(wfName)}InstancesList`,
       route: `/workflows/${slug}/instances`,
       requires: gate(),
-      body: scaffoldInstanceList(wf, api),
+      body: scaffoldInstanceList(wf, api, paged),
+      ...(paged ? { state: [{ name: "pageNum", type: "int", init: 1 } as const] } : {}),
       menu: {
-        section: stringLit("Workflows"),
+        section: menuSection(wf),
         label: stringLit(`${humanize(wfName)} Instances`),
       },
     }),
@@ -350,7 +403,7 @@ export function pageForWorkflow(wf: Workflow, routed?: string): Page {
     route: `/workflows/${snake(wf.name)}`,
     body: scaffoldWorkflowForm(wf.name, start),
     menu: {
-      section: stringLit("Workflows"),
+      section: menuSection(wf),
       label: modelTextExpr("label", [wf.name]),
     },
   });
@@ -442,10 +495,32 @@ export function workflowsIndexPage(workflows: readonly Workflow[]): Page {
     route: "/workflows",
     body: scaffoldWorkflowsIndex(workflows),
     menu: {
-      section: stringLit("Workflows"),
-      label: stringLit("Index"),
+      // The index is one context's page only when every workflow is that
+      // context's; across several it heads its own section.
+      section:
+        new Set(workflows.map((w) => contextHeading(w))).size === 1
+          ? menuSection(workflows[0]!)
+          : stringLit("Workflows"),
+      label: stringLit("All workflows"),
     },
   });
+}
+
+/** The sidebar heading a scaffolded page stands under: the name of the context
+ *  its construct is declared in. */
+export function contextHeading(node: Aggregate | Workflow): string {
+  return humanize((node.$container as BoundedContext).name);
+}
+
+/** {@link contextHeading} as an expression.  A context named like one of its
+ *  aggregates' plurals (`Projects` holding `Project`) shows that model fact, so
+ *  the word has one catalog key; any other heading is its own text. */
+export function menuSection(node: Aggregate | Workflow): Expression {
+  const heading = contextHeading(node);
+  const namesake = (node.$container as BoundedContext).members.find(
+    (m): m is Aggregate => isAggregate(m) && humanize(plural(m.name)) === heading,
+  );
+  return namesake ? modelTextExpr("plural", [namesake.name]) : stringLit(heading);
 }
 
 // Naming utilities — `plural`/`snake`/`upperFirst` come from `util/naming` (the
@@ -460,4 +535,19 @@ function humanize(s: string): string {
     .split(/\s+/)
     .filter(Boolean);
   return parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(" ");
+}
+
+/** True when a user-declared page (top level or inside any `area`) routes at
+ *  `/`.  Routes are absolute, so an area does not re-prefix them.  A
+ *  macro-synthesised page (it carries an origin token — e.g. this macro's own
+ *  `Home`, already spliced in by an earlier expansion pass) is not a user
+ *  declaration and never suppresses the landing page. */
+export function declaresRootPage(
+  members: readonly (Ui["members"][number] | Area["members"][number])[],
+): boolean {
+  return members.some((m) => {
+    if (isArea(m)) return declaresRootPage(m.members);
+    if (!isPage(m) || originOf(m)) return false;
+    return m.props.some((p) => isRouteProp(p) && (p.value === "/" || p.value === ""));
+  });
 }

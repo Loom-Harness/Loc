@@ -22,9 +22,11 @@ import { macroNameOf } from "../../types/origin.js";
 import {
   eventStreamReadStmt,
   pagedListIsSingleTable,
+  pagedRowReadIsPure,
   pagedRunBodyIsPure,
   pagedRunReadsList,
   pagedRunStmt,
+  returnedListReadIsPure,
 } from "../../util/paged-run.js";
 import { projectionSourceContext } from "../../util/projection-source.js";
 import {
@@ -106,7 +108,7 @@ export function validateColumnlessProjectionSources(sys: SystemIR, diags: LoomDi
 //   node/mikroorm   `qb.where({ tenantId: … })`            not a property of OrderRow
 //   python          `OrderRow.tenant_id == …`              AttributeError / mypy
 //   elixir          `record.tenant_id`                     `mix compile` error
-//   dotnet/dapper   `WHERE tenant_id = @__cu_org`          Postgres 42703 at runtime
+//   dotnet/dapper   `WHERE tenant_id = @currentUserOrg`          Postgres 42703 at runtime
 //   dotnet/EF       — NOTHING —                            counts every tenant's rows
 //
 // The last row is why this is refused universally instead of being left to the
@@ -301,6 +303,10 @@ export function validatePagedQueryHandlerShape(
         // The event-stream read pages one row's stored events; its body is
         // checked with the read (`event-stream-checks.ts`).
         if (eventStreamReadStmt(h)) continue;
+        // A history read pages one row's trail (`let h = X.history(id)`).
+        if (pagedRowReadIsPure(h)) continue;
+        // A workflow's instances or a projection's rows (`let r = P.all()`).
+        if (returnedListReadIsPure(h)) continue;
         const run = pagedRunStmt(h);
         const runsNamedRead =
           !!run &&

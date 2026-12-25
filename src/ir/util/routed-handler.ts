@@ -14,7 +14,7 @@
 // the three call sites only decide what to do with the answer.
 //
 // The binding mirrors what every backend's explicit-route emitter actually
-// reads (`src/platform/hono/shared/explicit-handlers-builder.ts` `emitRouteHandler`,
+// reads (`src/platform/hono/shared/explicit-handlers/route.ts` `emitRouteHandler`,
 // `src/generator/dotnet/explicit-handlers-emit.ts` `emitExplicitRouteController`,
 // and their python / java / elixir twins): a handler param whose NAME is a
 // `{token}` in the route path binds from the URL; every other param rides the
@@ -23,6 +23,7 @@
 // instead (`routedParamSource`).
 // ---------------------------------------------------------------------------
 
+import { API_BASE_PATH } from "../../util/api-base.js";
 import { resolveErrorStatus } from "../../util/error-defaults.js";
 import { lowerFirst, snake } from "../../util/naming.js";
 import { routedGates } from "../plan/gate-ladder.js";
@@ -49,8 +50,9 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { workflowCanAnswerNotFound } from "../types/queries.js";
-import { deriveContextOperations, explicitRouteSlot, routeSlot } from "./api-surface.js";
+import { aggregateSegment, explicitRouteSlot, routeSlot } from "./api-surface.js";
 import { bytesType } from "./bytes-type.js";
+import { emitsRestCreate } from "./canonical-lifecycle.js";
 import { requestRecordFor, routedAbsenceAnswers404 } from "./handler-contracts.js";
 import { routePathTokens } from "./route-path.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
@@ -309,8 +311,11 @@ export function routedPagedRun(h: CommandHandlerIR | QueryHandlerIR): boolean {
 export function claimsDerivedCreate(route: RouteIR, ctx: BoundedContextIR): boolean {
   if (route.method.toUpperCase() !== "POST") return false;
   const slot = explicitRouteSlot(route);
-  return deriveContextOperations(ctx).some(
-    (op) => op.kind === "create" && routeSlot(op.method, op.path) === slot,
+  return ctx.aggregates.some(
+    (agg) =>
+      !agg.isAbstract &&
+      emitsRestCreate(agg) &&
+      routeSlot("post", `${API_BASE_PATH}/${aggregateSegment(agg.name)}`) === slot,
   );
 }
 

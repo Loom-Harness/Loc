@@ -36,6 +36,17 @@ export function validateCacheReads(sys: SystemIR, diags: LoomDiagnostic[]): void
             source,
             ...(origin ? { origin } : {}),
           });
+        } else if (u.reason === "reads-recorded") {
+          diags.push({
+            severity: "warning",
+            code: "loom.cache-read-uncached",
+            message: diagMessage("loom.cache-read-uncached#reads-recorded", {
+              aggregate: u.aggregate,
+              resource: u.resource,
+            }),
+            source,
+            ...(origin ? { origin } : {}),
+          });
         } else {
           diags.push({
             severity: "warning",

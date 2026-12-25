@@ -6,20 +6,29 @@
 // declaration that was written and the position it was written in, with the
 // table's code, instead of "Unknown type".
 
-import type { ValidationAcceptor } from "langium";
+import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
+import { isInferredContainment } from "../containment.js";
 import { eventStreamUnionAggregate } from "../event-stream-ast.js";
 import {
+  type EventDecl,
+  isAggregate,
+  isBoundedContext,
+  isContainment,
   isCriterion,
+  isEntityPart,
   isEventDecl,
   isNamedType,
   isPayloadDecl,
   isPrimitiveType,
+  isProperty,
   isRetrieval,
   isTypeAtom,
   isTypeRef,
   type Model,
+  type NamedType,
+  type PayloadDecl,
 } from "../generated/ast.js";
 import {
   admittedPositionsText,
@@ -41,6 +50,7 @@ export function checkTransportTypePositions(model: Model, accept: ValidationAcce
     const position = namedTypePosition(node);
     const rule = positionRule(form, position);
     if (rule.verdict !== "refused") continue;
+    if (nestsPartResponse(node, target)) continue;
     if (named) {
       accept(
         "error",
@@ -68,13 +78,37 @@ export function checkTransportTypePositions(model: Model, accept: ValidationAcce
   }
 }
 
+/** `lines: LineResponse[]` in `response OrderResponse`: the record of an
+ *  aggregate or part nests the record of a part it contains, under the
+ *  containment's name (`loom.payload-response-field` holds the field to it). */
+function nestsPartResponse(node: NamedType, target: EventDecl | PayloadDecl): boolean {
+  if (!isPayloadDecl(target) || target.kind !== "response") return false;
+  const field = AstUtils.getContainerOfType(node, isProperty);
+  const record = field?.$container;
+  if (!isPayloadDecl(record) || record.kind !== "response") return false;
+  const ctx = AstUtils.getContainerOfType(record, isBoundedContext);
+  const owners = (ctx?.members ?? [])
+    .filter(isAggregate)
+    .flatMap((a) => [a, ...a.members.filter(isEntityPart)]);
+  const owner = owners.find((o) => `${o.name}Response` === record.name);
+  return (owner?.members ?? []).some((m) =>
+    isContainment(m)
+      ? m.name === field?.name && `${m.partType.$refText}Response` === target.name
+      : isProperty(m) &&
+        m.name === field?.name &&
+        isInferredContainment(m) &&
+        isNamedType(m.type.base) &&
+        `${m.type.base.target.$refText}Response` === target.name,
+  );
+}
+
 function article(word: string): string {
   return /^[aeiou]/.test(word) ? "an" : "a";
 }
 
 /** `AuditEntry` — the built-in record a history read answers — stands only as a
- *  queryHandler's `AuditEntry[]` return: the one place the read's list reaches
- *  a caller.  No backend stores, accepts or nests one. */
+ *  queryHandler's `AuditEntry paged` or `AuditEntry[]` return: the one place
+ *  the read reaches a caller.  No backend stores, accepts or nests one. */
 export function checkAuditEntryPositions(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!(isTypeRef(node) || isTypeAtom(node))) continue;
@@ -97,12 +131,10 @@ export function checkAuditEntryPositions(model: Model, accept: ValidationAccepto
       );
       continue;
     }
-    const list =
-      node.array &&
-      !node.optional &&
-      node.ctors.length === 0 &&
-      !(isTypeRef(node) && node.alternatives.length > 0);
-    if (!list)
+    const bare = !node.optional && !(isTypeRef(node) && node.alternatives.length > 0);
+    const list = bare && node.array && node.ctors.length === 0;
+    const page = bare && !node.array && node.ctors.length === 1 && node.ctors[0] === "paged";
+    if (!list && !page)
       accept("error", diagMessage("loom.audit-entry-position#list", {}), {
         node,
         code: "loom.audit-entry-position",

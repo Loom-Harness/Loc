@@ -37,7 +37,7 @@ const hits = (ds: Awaited<ReturnType<typeof diags>>) => ds.filter((d) => d.code 
 describe("loom.sensitive-served-unmasked", () => {
   it("refuses a sensitive field a read serves unprotected", async () => {
     const ds = await diags(`        name: string
-        ssn: string sensitive(pii)`);
+        ssn: string sensitive(pii) of this`);
     const found = hits(ds);
     expect(found.length, JSON.stringify(ds, null, 1)).toBe(1);
     expect(found[0]!.severity).toBe("error");
@@ -45,7 +45,7 @@ describe("loom.sensitive-served-unmasked", () => {
   });
 
   it("names the three ways to satisfy it", async () => {
-    const [d] = hits(await diags(`        ssn: string sensitive(pii)`));
+    const [d] = hits(await diags(`        ssn: string sensitive(pii) of this`));
     expect(d!.message).toMatch(/mask unless/);
     expect(d!.message).toMatch(/internal/);
     expect(d!.message).toMatch(/secret/);
@@ -57,25 +57,25 @@ describe("loom.sensitive-served-unmasked", () => {
 
   it("is satisfied by `mask unless`, which redacts the field on a read", async () => {
     const ds = await diags(
-      `        salary: money sensitive(pii) mask unless currentUser.role == hr`,
+      `        salary: money sensitive(pii) of this mask unless currentUser.role == hr`,
     );
     expect(hits(ds), JSON.stringify(ds, null, 1)).toEqual([]);
   });
 
   it("is satisfied by `secret` — write-only, never disclosed in any read", async () => {
-    const ds = await diags(`        apiKey: string secret sensitive(credential)`);
+    const ds = await diags(`        apiKey: string secret sensitive(credential) of this`);
     expect(hits(ds), JSON.stringify(ds, null, 1)).toEqual([]);
   });
 
   it("is satisfied by `internal` — never exposed via the API", async () => {
-    const ds = await diags(`        riskScore: int internal sensitive(pii)`);
+    const ds = await diags(`        riskScore: int internal sensitive(pii) of this`);
     expect(hits(ds), JSON.stringify(ds, null, 1)).toEqual([]);
   });
 
   it("reports each exposed sensitive field once, in declaration order", async () => {
-    const ds = await diags(`        ssn: string sensitive(pii)
-        email: string sensitive(pii, contact)
-        salary: money sensitive(pii) mask unless currentUser.role == hr`);
+    const ds = await diags(`        ssn: string sensitive(pii) of this
+        email: string sensitive(pii, contact) of this
+        salary: money sensitive(pii) of this mask unless currentUser.role == hr`);
     expect(hits(ds).map((d) => d.source)).toEqual([
       "Payroll/People/Person.ssn",
       "Payroll/People/Person.email",
@@ -83,7 +83,7 @@ describe("loom.sensitive-served-unmasked", () => {
   });
 
   it("names every declared tag, so a multi-tag field is not reported as one", async () => {
-    const [d] = hits(await diags(`        email: string sensitive(pii, contact)`));
+    const [d] = hits(await diags(`        email: string sensitive(pii, contact) of this`));
     expect(d!.message).toMatch(/sensitive\(contact, pii\)|sensitive\(pii, contact\)/);
   });
 });
@@ -96,8 +96,8 @@ describe("loom.sensitive-served-unmasked below the top of the aggregate", () => 
     return hits(validateLoomModel(enrichLoomModel(lowerModel(model))));
   };
   const VO = `
-      valueObject Home { zip: string  street: string sensitive(pii) }
-      valueObject Contact { city: string  phone: string sensitive(pii)  home: Home }`;
+      valueObject Home { zip: string  street: string sensitive(pii) of this }
+      valueObject Contact { city: string  phone: string sensitive(pii) of this  home: Home }`;
 
   it("refuses each tagged member a served value object holds, by its path", async () => {
     const found = await nested(`        contact: Contact\n        others: Contact[]`, VO);
@@ -124,13 +124,13 @@ describe("loom.sensitive-served-unmasked below the top of the aggregate", () => 
     "internal",
     "secret",
   ])("is satisfied by `%s` on the value object's own field", async (mod) => {
-    const decl = `\n      valueObject Contact { phone: string ${mod} sensitive(pii) }`;
+    const decl = `\n      valueObject Contact { phone: string ${mod} sensitive(pii) of this }`;
     expect(await nested(`        contact: Contact`, decl)).toEqual([]);
   });
 
   it("refuses a part's field, and takes any of the three on the part's field", async () => {
     const part = (mod: string, mask: string) =>
-      `        entity Note { body: string ${mod} sensitive(pii) ${mask} }\n        contains notes: Note[]`;
+      `        entity Note { body: string ${mod} sensitive(pii) of this ${mask} }\n        contains notes: Note[]`;
     const [d] = await nested(part("", ""));
     expect(d!.source).toBe("Payroll/People/Person.notes.body");
     expect(await nested(part("internal", ""))).toEqual([]);
@@ -144,8 +144,8 @@ describe("the shapes a field may have, and a tagged value behind each", () => {
     const src = sys(`        x: ${type}`)
       .replace(
         "      aggregate Person",
-        `      valueObject Home { zip: string  street: string sensitive(pii) }
-      payload Card { street: string sensitive(pii) }
+        `      valueObject Home { zip: string  street: string sensitive(pii) of this }
+      payload Card { street: string sensitive(pii) of this }
       payload Shop { zip: string }
       payload Place = Card or Shop
       event Moved { person: Person id  x: ${type} }
@@ -153,7 +153,7 @@ describe("the shapes a field may have, and a tagged value behind each", () => {
       )
       .replace(
         "    context People",
-        `    context Maps { published valueObject Door { nr: int  code: string sensitive(pii) } }
+        `    context Maps { published valueObject Door { nr: int  code: string sensitive(pii) of this } }
     context People`,
       );
     const { model, errors } = await parseString(src);
@@ -195,7 +195,7 @@ describe("loom.sensitive-served-unmasked on a projection row and a workflow's st
   const rows = async (projection: string, workflow: string) => {
     const src = sys("        name: string").replace(
       "      aggregate Person",
-      `      valueObject Home { zip: string  street: string sensitive(pii) }
+      `      valueObject Home { zip: string  street: string sensitive(pii) of this }
       event Moved { person: Person id, to: Home }
       projection Homes keyed by person { person: Person id  ${projection} on(e: Moved) by e.person { home := e.to } }
       workflow Move { person: Person id  ${workflow} create(e: Moved) by e.person { home := e.to } }
@@ -208,8 +208,8 @@ describe("loom.sensitive-served-unmasked on a projection row and a workflow's st
 
   it("refuses a tagged field and one that holds a tagged value", async () => {
     const found = await rows(
-      "home: Home?  code: string? sensitive(pii)",
-      "home: Home?  code: string? sensitive(pii)",
+      "home: Home?  code: string? sensitive(pii) of this",
+      "home: Home?  code: string? sensitive(pii) of this",
     );
     expect(found.map((d) => d.source)).toEqual([
       "Payroll/People/Homes.home.street",
@@ -234,9 +234,10 @@ describe("loom.sensitive-served-unmasked on a projection row and a workflow's st
   });
 });
 
-/** The refused paths of a context's members (a tag is `sensitive(pii)`). */
+/** The refused paths of a context's members (a tag is `sensitive(pii) of this`). */
 const servedIn = async (members: string, system = "") => {
   const src = sys("        name: string")
+    .replace("context People {", "context People { response PersonResponse { name: string }")
     .replace("      aggregate Person", `${members}\n      aggregate Person`)
     .replace("  subdomain HR", `${system}  subdomain HR`);
   const { model, errors } = await parseString(src);
@@ -248,7 +249,7 @@ const sourcesIn = async (members: string, system?: string) =>
 
 describe("loom.sensitive-served-unmasked on an event", () => {
   const EVENT = (mod = "") =>
-    `event Moved { person: Person id  street: string ${mod.startsWith("mask") ? `sensitive(pii) ${mod}` : `${mod} sensitive(pii)`} }`;
+    `event Moved { person: Person id  street: string ${mod.startsWith("mask") ? `sensitive(pii) of this ${mod}` : `${mod} sensitive(pii) of this`} }`;
   const PUSHED = "channel C { carries: Moved  delivery: broadcast  retention: ephemeral }";
   const DURABLE = "channel C { carries: Moved  delivery: queue  retention: work }";
   // Dead letters exist where a live backend hosts the context.
@@ -260,11 +261,11 @@ describe("loom.sensitive-served-unmasked on an event", () => {
   const LETTERS = "policy { read DeadLetter requires currentUser.role == hr }";
   const STREAM = `
       aggregate Tour persistedAs: eventLog {
-        street: string internal sensitive(pii)
+        street: string internal sensitive(pii) of this
         create start(street: string) { emit Started { tour: id, street: street } }
         apply(e: Started) { street := e.street }
       }
-      event Started { tour: Tour id  street: string sensitive(pii) }`;
+      event Started { tour: Tour id  street: string sensitive(pii) of this }`;
   const READ = `
       queryHandler steps(id: Tour id): TourEvent paged { let e = Tour.events(id)  return e }`;
   const MOVED = ["Payroll/People/Moved.street"];
@@ -315,7 +316,7 @@ describe("loom.sensitive-served-unmasked on an event", () => {
 });
 
 describe("loom.sensitive-served-unmasked on what a body answers", () => {
-  const TAGGED = "nick: string sensitive(pii)";
+  const TAGGED = "nick: string sensitive(pii) of this";
   const answers = (returns: string, decls: string) => `
       ${decls}
       query Ask { person: Person id }
@@ -370,14 +371,14 @@ describe("loom.sensitive-served-unmasked on what a body answers", () => {
 
   it("refuses a tag an aggregate's own record adds, unless the aggregate masks the field", async () => {
     const own = (mask: string) =>
-      `aggregate Pay { salary: int ${mask} }\n response PayResponse { salary: int sensitive(pii) }`;
+      `aggregate Pay { salary: int ${mask} }\n response PayResponse { salary: int sensitive(pii) of this }`;
     expect(await sourcesIn(own(""))).toEqual(["Payroll/People/PayResponse.salary"]);
     expect(await sourcesIn(own("mask unless currentUser.role == hr"))).toEqual([]);
   });
 
   const column = (salary: string) => `
       aggregate Pay { person: Person id  salary: int ${salary} }
-      projection Rows { name: string  salary: int? sensitive(pii)
+      projection Rows { name: string  salary: int? sensitive(pii) of this
         from Payslip as s join Pay as p on s.pay select name = s.name, salary = p.salary }
       aggregate Payslip { pay: Pay id  name: string }`;
 
@@ -393,7 +394,7 @@ system S {
   subdomain D {
     sensitivity { pii }
     context C has handlers {
-      aggregate P has crud { name: string  ssn: string sensitive(pii) mask unless currentUser.role == admin }
+      aggregate P has crud { name: string  ssn: string sensitive(pii) of this mask unless currentUser.role == admin }
       command Look { p: P id }
       commandHandler look(cmd: Look): ${returns}
     }

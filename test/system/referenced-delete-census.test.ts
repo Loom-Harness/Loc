@@ -61,15 +61,28 @@ describe("referenced-delete census", () => {
   });
 
   it("every handler body the node emitter renders answers a still-referenced delete", () => {
-    const src = code("src/platform/hono/shared/explicit-handlers-builder.ts");
+    const src = ["dispatch.ts", "route.ts", "route-body.ts"]
+      .map((f) => code(`src/platform/hono/shared/explicit-handlers/${f}`))
+      .join("\n");
     // Each `renderWorkflowStmtChunks(h.statements, <target>, …)` call: the
-    // target is the text up to the indent argument.
+    // target is written in place, or read off the local declared nearest above.
     const calls = [
-      ...src.matchAll(/renderWorkflowStmtChunks\(\s*h\.statements,([\s\S]*?),\s*"\s*"\s*,?\s*\)/g),
+      ...src.matchAll(/renderWorkflowStmtChunks\(\s*h\.statements,([\s\S]*?),\s*"\s*"\s*[,)]/g),
     ];
     expectReach("handler body renders", calls.length, 2);
-    const bare = calls.filter((m) => !/\banswersReferencedDelete\(/.test(m[1]));
-    expect(bare.map((m) => m[1].trim())).toEqual([]);
+    const bare = calls.filter((m) => {
+      const target = m[1]!.trim();
+      const local = /^(\w+)(?:\.\w+)?$/.exec(target)?.[1];
+      const declared = local
+        ? src
+            .slice(0, m.index)
+            .split(/(?=\n {2}const )/)
+            .filter((d) => new RegExp(`^\\n {2}const (?:\\{[^}]*)?\\b${local}\\b[^=]*=`).test(d))
+            .at(-1)
+        : target;
+      return !/\banswersReferencedDelete\(/.test(declared ?? "");
+    });
+    expect(bare.map((m) => m[1]!.trim())).toEqual([]);
   });
 
   it("the routed and workflow routes declare the refusal from the plan", () => {

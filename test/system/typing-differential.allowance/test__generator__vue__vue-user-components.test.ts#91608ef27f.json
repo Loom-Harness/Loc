@@ -1,3 +1,0 @@
-{
-  "test/generator/vue/vue-user-components.test.ts#91608ef27f :: ir-differs": {"n": 4, "why": "re-keyed after the window-1A merge"}
-}

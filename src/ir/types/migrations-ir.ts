@@ -139,6 +139,10 @@ export interface IndexShape {
    *  The SQL renderer (`sql-pg.ts`) appends `WHERE <predicate>`; the Ecto
    *  emitter passes it as the `where:` index option. */
   predicate?: string;
+  /** The access method; absent is the default b-tree.  `gin` indexes one JSON
+   *  column for the containment operator `@>` alone (`jsonb_path_ops`), the
+   *  question the lookup of a file's holders asks (`fileIndexes`). */
+  using?: "gin";
 }
 
 /** What a {@link CheckShape} enforces.  The kind decides which backends carry

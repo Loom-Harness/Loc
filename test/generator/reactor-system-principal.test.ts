@@ -16,6 +16,8 @@ system S {
   subdomain D {
     permissions { close }
     context Ord {
+      response OrderResponse { code: string  done: bool }
+      response BoxResponse { label: string }
       aggregate Order has crud {
         code: string
         done: bool
@@ -77,7 +79,7 @@ describe("reactor binds the system principal (ruling D1)", () => {
   });
 
   it("java: binds `User.systemPrincipal(...)` in the @EventListener", async () => {
-    const d = await file("java", "OrdDispatcher.java");
+    const d = await file("java", "OrdEventListener.java");
     expect(d).toContain(
       "var currentUser = User.systemPrincipal(CurrentUserAccessor.currentOrNull());",
     );
@@ -93,7 +95,7 @@ describe("reactor binds the system principal (ruling D1)", () => {
 system S {
   user { id: string  permissions: string[]  customerId: Customer id }
   subdomain D {
-    context Shop {
+    context Shop has handlers {
       aggregate Customer is optimisticallyConcurrent, has crud { name: string }
     }
   }

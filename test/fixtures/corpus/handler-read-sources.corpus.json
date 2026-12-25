@@ -1,0 +1,49 @@
+{
+  "title": "a query handler answering a sent query, a projection row or a workflow instance, whole and field by field",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "The frozen backends refuse a handler `send` with `loom.target-frozen-unsupported` (`send:query@handler`).",
+  "authzGate": {
+    "//": "The masked `cost` redacts inside a 200 and refuses nothing.",
+    "find GET /api/products": "maskIsNotAStatus",
+    "getById GET /api/products/{id}": "maskIsNotAStatus"
+  },
+  "authzLadder": {
+    "//": "Neither harness principal is a manager, so a new value for the masked field is refused for both.",
+    "seed": {
+      "path": "/api/products",
+      "body": {
+        "name": "Ladder",
+        "price": {
+          "amount": "1",
+          "since": "2026-01-02T03:04:05Z"
+        },
+        "cost": "1"
+      }
+    },
+    "gated": [
+      {
+        "label": "mask write gate — a new value for the masked field is refused",
+        "method": "POST",
+        "path": "/api/products/{id}/update",
+        "body": {
+          "cost": "2"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      }
+    ],
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

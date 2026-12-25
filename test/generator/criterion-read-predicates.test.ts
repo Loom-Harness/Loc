@@ -26,7 +26,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `
 system X {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     aggregate Pokemon has crud { name: string }
     aggregate Trainer has crud { name: string  party: Pokemon id[] }
     aggregate Product has crud { price: money  name: string }
@@ -55,7 +55,7 @@ describe(".NET EF — reference-collection membership in a criterion read", () =
 
   it("a membership composed with a column test keeps both, in the repository", async () => {
     expect(await repo()).toContain(
-      ".Where(x => _db.TrainerParty.Any(__j => __j.TrainerId == x.Id && __j.PokemonId == p) && x.Name == n).WithSpecification(new FindAllByNamedWithSpec())",
+      ".Where(x => _db.TrainerParty.Any(link => link.TrainerId == x.Id && link.PokemonId == p) && x.Name == n).WithSpecification(new TrainersNamedWithSpec())",
     );
   });
 });
@@ -63,7 +63,7 @@ describe(".NET EF — reference-collection membership in a criterion read", () =
 describe("a whole value object as a criterion operand is refused", () => {
   const model = (body: string) => `
 system X {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     valueObject RefId { code: string }
     aggregate Order is optimisticallyConcurrent, has crud { ref: RefId  alt: RefId? }
     criterion Q(r: RefId, c: string) of Order = ${body}
@@ -102,7 +102,7 @@ system X {
 describe("a whole value object nested in a value object as a criterion operand is refused", () => {
   const model = (body: string) => `
 system X {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     valueObject Inner { code: string }
     valueObject Meta { inner: Inner  alt: Inner?  label: string }
     aggregate Req is optimisticallyConcurrent, has crud { meta: Meta }

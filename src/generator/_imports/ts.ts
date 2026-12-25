@@ -22,7 +22,8 @@
 //              nothing provides is a thrown error.
 //   clashes    a symbol whose local name the module binds another way (a hand
 //              import of the name from a different module, a top-level
-//              declaration of that name, or another referenced symbol) is
+//              declaration of that name, another referenced symbol, or a
+//              function's own local around the reference) is
 //              imported under an alias (`tsClashAlias`,
 //              src/generator/_symbols/plan.ts) and every reference to it
 //              spells the alias — a model type that shares a library's or the
@@ -35,10 +36,12 @@
 import { blankTsLiterals } from "../../util/ts-scan.js";
 import { UndeclaredNameError } from "../../util/undeclared-name.js";
 import { tsClashAlias } from "../_symbols/plan.js";
+import { shadowedNames } from "../_symbols/ts-locals.js";
 import {
   CLOSE,
   hasMarkers,
   type ImportSymbol,
+  mapMarkers,
   OPEN,
   ref,
   resolveMarkers,
@@ -71,6 +74,8 @@ const JS_CONTAINER_GLOBALS = [
   "WeakMap",
   "WeakSet",
 ] as const;
+/** The JavaScript class a model type named `Error` shadows. */
+const ERROR_CLASS = "Error";
 export type JsContainerGlobal = (typeof JS_CONTAINER_GLOBALS)[number];
 
 /** The pseudo-module a JavaScript global is referenced "from": it is never
@@ -83,11 +88,11 @@ const GLOBAL_MODULE = "globalThis";
  *  module that binds a model type of that name.  A generic position
  *  (`Map<…>`, `new Set<string>()`) needs no marker: model types are never
  *  generic, so the finalizer qualifies it from the text. */
-export function jsGlobal(name: JsContainerGlobal): string {
+export function jsGlobal(name: JsContainerGlobal | typeof ERROR_CLASS): string {
   return ref({ lang: "ts", module: GLOBAL_MODULE, name });
 }
 
-/** The container globals `text` shadows: each name a project module's import or
+/** The container globals and `Error` that `text` shadows: each name a project module's import or
  *  a top-level declaration binds. */
 function shadowedGlobals(text: string, markers: readonly ImportSymbol[]): ReadonlySet<string> {
   const bound = topLevelDeclarations(text);
@@ -95,7 +100,7 @@ function shadowedGlobals(text: string, markers: readonly ImportSymbol[]): Readon
     if ([...specs].some((spec) => spec.startsWith(".") || spec.startsWith("~"))) bound.add(local);
   }
   for (const s of markers) if (s.module.startsWith("~/")) bound.add(spelling(s));
-  return new Set(JS_CONTAINER_GLOBALS.filter((g) => bound.has(g)));
+  return new Set([...JS_CONTAINER_GLOBALS, ERROR_CLASS].filter((g) => bound.has(g)));
 }
 
 /** String literals and comments (left as they are), or a shadowed global in a
@@ -106,13 +111,28 @@ const qualifyRe = (names: ReadonlySet<string>): RegExp =>
     "g",
   );
 
-/** `text` with every generic use of a shadowed global spelled `globalThis.X`. */
+/** `text` with every generic use of a shadowed global, and every use of a
+ *  shadowed `Error` as the JavaScript class, spelled `globalThis.X`. */
 function qualifyShadowedGlobals(text: string, names: ReadonlySet<string>): string {
   if (names.size === 0) return text;
-  return text.replace(qualifyRe(names), (whole, literal: string | undefined, name: string) =>
-    literal !== undefined ? whole : `${GLOBAL_MODULE}.${name}`,
+  const qualified = text.replace(
+    qualifyRe(names),
+    (whole, literal: string | undefined, name: string) =>
+      literal !== undefined ? whole : `${GLOBAL_MODULE}.${name}`,
   );
+  return names.has(ERROR_CLASS)
+    ? qualified.replace(ERROR_CLASS_USE, (whole, literal: string | undefined, before: string) =>
+        literal !== undefined ? whole : `${before}${GLOBAL_MODULE}.${ERROR_CLASS}`,
+      )
+    : qualified;
 }
+
+/** String literals and comments (left as they are), or `Error` where only the
+ *  JavaScript class can stand: nothing tests, extends, throws or tags a
+ *  model type.
+ *  Any other construction may be a value object's, so it is `jsGlobal`'s. */
+const ERROR_CLASS_USE =
+  /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(\b(?:instanceof|extends|(?:throw\s+|__rollback\s*=\s*|Object\.assign\()new)\s+)Error\b/g;
 
 /** A reference to `sym` in a type position (an annotation, `implements`, a
  *  type argument): it needs the binding only at compile time. */
@@ -407,9 +427,23 @@ export function declareLocals(input: string, path: string | undefined): string {
 function topLevelDeclarations(text: string): Set<string> {
   const out = new Set<string>();
   const re =
-    /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:class|interface|type|enum|const|let|var|function\*?)\s+([A-Za-z_$][\w$]*)/gm;
+    /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+|async\s+)?(?:class|interface|type|enum|const|let|var|function\*?)\s+([A-Za-z_$][\w$]*)/gm;
   for (let m = re.exec(text); m !== null; m = re.exec(text)) out.add(m[1]!);
   return out;
+}
+
+/** The names of referenced values a local of the same name hides at a
+ *  reference: a handler's record called `requestLog` around a call of the
+ *  imported `requestLog()`.  Type positions are left out, since a value hides
+ *  no type. */
+function hiddenByLocals(text: string): Set<string> {
+  const sites: { readonly name: string; readonly at: number }[] = [];
+  const plain = new Set(mapMarkers(text, () => " ").match(/[A-Za-z_$][\w$]*/g));
+  mapMarkers(text, (sym, at) => {
+    if (!sym.typeOnly && plain.has(spelling(sym))) sites.push({ name: spelling(sym), at });
+    return "";
+  });
+  return shadowedNames(text, sites);
 }
 
 /** One hand-written import binding that moves to an alias. */
@@ -425,7 +459,8 @@ interface HandRewrite {
  *  it.
  *
  *  Who keeps a bare name several claim:
- *    1. a declaration of the module's own;
+ *    1. a declaration of the module's own, or a local that stands around a
+ *       reference;
  *    2. a hand-written import no reference stands for, since its uses are
  *       plain text that cannot be respelled;
  *    3. one referenced symbol: the model's own type (`isModelType`), else the
@@ -442,6 +477,9 @@ function clashAliases(
    *  parameter or a local `_X`; an alias that is no word of the text collides
    *  with none of them and is shadowed by none, whatever the scope. */
   words: ReadonlySet<string>,
+  /** Names a function of the module binds where it also reads the symbol of
+   *  that name (`hiddenByLocals`). */
+  hidden: ReadonlySet<string>,
 ): { aliases: Map<string, string>; rewrites: HandRewrite[] } {
   const aliases = new Map<string, string>();
   const rewrites: HandRewrite[] = [];
@@ -467,7 +505,8 @@ function clashAliases(
     );
     const own = syms.map(specifier);
     const specs = hand.get(local) ?? new Set<string>();
-    const fixed = declared.has(local) || [...specs].some((spec) => !own.includes(spec));
+    const fixed =
+      declared.has(local) || hidden.has(local) || [...specs].some((spec) => !own.includes(spec));
     syms.forEach((sym, i) => {
       if (i === 0 && !fixed) return;
       const alias = tsClashAlias(local, taken);
@@ -632,6 +671,7 @@ function resolveTsModule(input: string, opts: FinalizeTsOptions): string {
     opts.path,
     (s) => modelTypes.has(bindingKey(s)),
     new Set(text.match(/(?<![\w$])_[\w$]*/g)),
+    hiddenByLocals(text),
   );
   const rebound = rewrites.reduce(rebindHandImport, text);
   const hand = handBindings(rebound);

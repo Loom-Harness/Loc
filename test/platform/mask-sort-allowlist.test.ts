@@ -69,9 +69,9 @@ const ALLOWLIST_PATTERN: Record<Backend, RegExp> = {
   // EF repository: `var sortColumn = sort switch { "name" => "Name", …, _ => "Id" };`
   dotnet: /sortColumn\s*=\s*sort switch\s*\{([^}]*)\}/,
   // Spring repository: `List.of("id", "name", …).contains(sort) ? sort : "id"`
-  java: /__sortField\s*=\s*[\w.]*List\.of\(([^)]*)\)\.contains\(sort\)/,
-  // SQLAlchemy repository: `_sort_columns = {"id": "id", "name": "name", …}`
-  python: /_sort_columns\s*=\s*\{([^}]*)\}/,
+  java: /\bsortField\s*=\s*[\w.]*List\.of\(([^)]*)\)\.contains\(sort\)/,
+  // SQLAlchemy repository: `sort_columns = {"id": "id", "name": "name", …}`
+  python: /\bsort_columns\s*=\s*\{([^}]*)\}/,
   // Ecto repository: `case sort do\n  "name" -> :name\n  …\n  _ -> :id\nend`
   elixir: /case sort do\n([\s\S]*?)\n\s*end/,
 };

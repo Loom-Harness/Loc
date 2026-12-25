@@ -202,7 +202,7 @@ export const SPECS = {
   // QueryView wraps a `of:` query expression and renders one of its
   // loading/error/empty/data branches — each a nested node (data: is often a
   // `rows => …` lambda).  Modal pairs a `trigger:` node with its body child.
-  QueryView: { kind: "container", named: [{ key: "of", kind: "expr" }], namedChildren: ["loading", "error", "empty", "data"] },
+  QueryView: { kind: "container", named: [{ key: "of", kind: "expr" }], namedChildren: ["loading", "error", "forbidden", "empty", "data"] },
   Modal: { kind: "container", namedChildren: ["trigger"] },
   // `Dropdown { trigger: <markup>, label: "…", <items…>, empty?: <markup> }` —
   // the items are its children; trigger and empty are markup slot children.

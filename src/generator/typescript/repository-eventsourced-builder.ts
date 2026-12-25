@@ -21,11 +21,7 @@ import { tsImportSlot } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { stampImportLine, stampInsertCall } from "./emit/audit-stamp.js";
-import {
-  drizzleEventStreamMethod,
-  eventStreamElementFn,
-  eventStreamMasked,
-} from "./event-stream-read.js";
+import { drizzleEventStreamMethod, eventStreamMasked } from "./event-stream-read.js";
 import { eventLogRunMethods } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { ownHandle } from "./own-handle.js";
@@ -49,6 +45,7 @@ import {
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportSlot, repoPortRef } from "./repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
+import { bindCaller, streamFindRows, streamRowFilter } from "./stream-row-filter.js";
 import { DB, T, TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -84,6 +81,8 @@ export function buildEventSourcedRepositoryFile(
   durableOverride?: boolean,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // The single per-context event log (event-log-architecture.md); this
@@ -128,6 +127,9 @@ export function buildEventSourcedRepositoryFile(
     ? `((origin?.tenant ?? null) === aggregate.tenantId ? ${recordCall} : ${T.runInRowTenant}(aggregate.tenantId, async () => ${recordCall}))`
     : recordCall;
   const scoped = aggregateHasStreamScope(agg, ctx);
+  // The restrictions that read the row's state, decided on the fold.
+  const rowFilter = streamRowFilter(agg, ctx, "inst");
+  const listFilter = streamRowFilter(agg, ctx, "x");
   const streamScope = drizzleStreamScopeCall(agg, ctx);
   const metaOf = (row: string): string =>
     `{ ${(tenancy?.metadata ?? []).map((m) => `${m.field}: ${row}.${m.field}`).join(", ")} }`;
@@ -162,6 +164,7 @@ export function buildEventSourcedRepositoryFile(
     `  }`,
     "",
     `  async findById(id: ${idVar}): Promise<${agg.name} | null> {`,
+    ...bindCaller(rowFilter),
     `    const rows = await this.db`,
     `      .select()`,
     `      .from(schema.${table})`,
@@ -176,13 +179,14 @@ export function buildEventSourcedRepositoryFile(
           `      rows.map((r) => rowToEvent({ type: r.type, data: r.data })),`,
           `    );`,
           `    inst._adoptStreamTenant(${metaOf("rows[0]")});`,
-          `    return inst;`,
+          `    return ${rowFilter ? `${rowFilter} ? inst : null` : "inst"};`,
         ]
       : [
-          `    return ${agg.name}._fromEvents(`,
+          `    ${rowFilter ? "const inst =" : "return"} ${agg.name}._fromEvents(`,
           `      id,`,
           `      rows.map((r) => rowToEvent({ type: r.type, data: r.data })),`,
           `    );`,
+          ...(rowFilter ? [`    return ${rowFilter} ? inst : null;`] : []),
         ]),
     `  }`,
     "",
@@ -214,10 +218,12 @@ export function buildEventSourcedRepositoryFile(
       : []),
     // The unbounded list read: every stream of this aggregate, folded.
     `  async findAll(): Promise<${agg.name}[]> {`,
-    `    return this._loadAll();`,
+    ...bindCaller(listFilter),
+    `    return ${listFilter ? `(await this._loadAll()).filter((x) => ${listFilter})` : "this._loadAll()"};`,
     `  }`,
     "",
     `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...attach,
     `    const pending = aggregate.pullEvents();`,
     ...(durable ? [`    let dispatchAfterCommit = pending;`] : []),
     ...(durable && tenancy ? [`    const origin = ${T.currentEventOrigin}();`] : []),
@@ -366,7 +372,6 @@ export function buildEventSourcedRepositoryFile(
     eventToDataFn(streamEvents, ctx),
     "",
     rowToEventFn(streamEvents, ctx),
-    ...(readsStream ? ["", ...eventStreamElementFn(streamEvents, ctx)] : []),
   );
 
   // Import narrowing — mirror buildRepositoryFile / the document builder so
@@ -459,16 +464,17 @@ function eventSourcedFindMethod(
   const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
   const pred = findPredicate(agg, find, ctx);
+  const { bind, all } = streamFindRows(agg, ctx, find);
   const isArray = find.returnType.kind === "array";
   const isOptional = find.returnType.kind === "optional";
   const ret = isArray ? `${agg.name}[]` : isOptional ? `${agg.name} | null` : agg.name;
   const selector = isArray
     ? pred
-      ? `all.filter(${pred})`
-      : `all`
+      ? `${all}.filter(${pred})`
+      : all
     : isOptional
-      ? `all.find(${pred ?? "() => true"}) ?? null`
-      : `all.find(${pred ?? "() => true"})!`;
+      ? `${all}.find(${pred ?? "() => true"}) ?? null`
+      : `${all}.find(${pred ?? "() => true"})!`;
   const rowsExpr = isArray ? "result.length" : "result == null ? 0 : 1";
   // `find … paged` — the route is built for the paged contract, so the
   // repository has to answer it (F2-CB-C1).  No queryable columns on a stream,
@@ -482,14 +488,16 @@ function eventSourcedFindMethod(
     const L = inMemoryPagedLocals(find.params);
     return lines(
       `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(agg.name)}> {`,
+      ...bind,
       `    const all = ${load};`,
-      `    const ${L.matched} = ${pred ? `all.filter(${pred})` : "all"};`,
+      `    const ${L.matched} = ${pred ? `${all}.filter(${pred})` : all};`,
       ...inMemoryPagedTailLines(agg, L, find),
       `  }`,
     );
   }
   return lines(
     `  async ${find.name}(${params}): Promise<${ret}> {`,
+    ...bind,
     `    const all = ${load};`,
     `    const result = ${selector};`,
     `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: ${rowsExpr}`)}`,

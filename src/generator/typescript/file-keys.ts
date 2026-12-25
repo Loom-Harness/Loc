@@ -1,0 +1,45 @@
+// How the emitted code names an aggregate's `File` paths
+// (`src/ir/plan/file-columns.ts`), and the first line of the save that asks the
+// file store whether the writer may take a new key (`host/files.store.ts`).
+
+import { type FilePath, filePaths, raisedFilePaths } from "../../ir/plan/file-columns.js";
+import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
+import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { T } from "./ts-symbols.js";
+
+/** The paths as the wire spells them. */
+export const memberNames = (paths: readonly FilePath[]): string[][] =>
+  paths.map((p) => p.map((s) => s.name));
+
+/** The paths as the domain class spells its members. */
+const rowPaths = (paths: readonly FilePath[]): string[][] =>
+  paths.map((p) => p.map((s) => DOMAIN_NAMES.ts.prop(s.name)));
+
+/** `digest`: how a key names its tenant and its uploader, in the file store that
+ *  mints keys and in the purge that finds a tenant's files by them. */
+export const FILE_KEY_DIGEST_TS: readonly string[] = [
+  "const digest = (uuid: string, id: string): string =>",
+  '  createHash("sha256").update(`${uuid}\\0${id}`).digest("hex").slice(0, 32);',
+];
+
+/** The first statement of the `save` of an aggregate that holds a `File` or sends
+ *  one on in an event: a key the stored row does not hold must be one the writer
+ *  may read, and the file's address, type and size are written into the row and the
+ *  event from the server's own record.  It runs before anything is written or any
+ *  event is pulled. */
+export function attachCheckLines(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+  handle: "this.db" | "this.em",
+): string[] {
+  const paths = filePaths(agg, ctx);
+  const raised = Object.entries(raisedFilePaths(agg, ctx));
+  if (paths.length === 0 && raised.length === 0) return [];
+  const sent =
+    raised.length === 0
+      ? ""
+      : `, ${JSON.stringify(Object.fromEntries(raised.map(([event, p]) => [event, memberNames(p)])))}`;
+  return [
+    `    await ${T.admitFiles}(${JSON.stringify(rowPaths(paths))}, aggregate, () => this.findById(aggregate.id), ${handle}, this.events${sent});`,
+  ];
+}

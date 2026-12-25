@@ -17,6 +17,7 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 | Calling a factory as a statement: `Tenant.create(…)` | `let t = Tenant.create(…)` |
 | Domain events published by hand | `emit OrderSubmitted { order: id, … }` inside the operation; `event OrderSubmitted { … }` in the context |
 | Hangfire / Quartz / `setInterval` | `timerSource name { for: TickEvent, cron: "*/5 * * * *" }` at system scope plus a workflow reacting to the tick (`examples/timers.ddd`). There is no `every:` |
+| `[PersonalData]`, a PII annotation | `notes: string sensitive(phi) of patient mask unless currentUser.role == medic`, with the tag in the subdomain's `sensitivity { phi }`. Say whose data it is: the reference that names the person, or `of this` when the row is the person. Ask the domain, don't default to `of this` |
 | Optimistic concurrency (`rowversion`, `@Version`) | `is optimisticallyConcurrent` on the aggregate: a write checks the version it read and a stale one answers 409. Without it the last write wins |
 
 ## Reading data
@@ -24,7 +25,7 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 | You bring | Loom |
 | --- | --- |
 | `IOrderRepository.FindByBuyer(…)`, Spring Data finders | `criterion ForBuyer(b: string) of Order = this.buyer == b` + `Order.all(ForBuyer(x))`. Reads: `get(id)`, `find(Criterion)` (optional), `all(Criterion)`. The `{ find … }` body in `docs/language.md` is stale |
-| "Only the caller's own rows" | `criterion Mine() of Order = this.buyer == currentUser.id` + `queryHandler MyOrders(): Order[] { return Order.all(Mine()) }`. Row rules (`allow own`) need tenancy today (#7422) |
+| "Only the caller's own rows" | `aggregate Order is attributed` + `policy { allow own on Order when currentUser.role == buyer  allow local on Order when currentUser.role == admin }`, with or without a tenancy (node). Another owner column: `allow local on Order as o where o.buyer == currentUser.id` |
 | LINQ `First(pred)`, JS `find(pred)` | `xs.where(x => …).first` (or `.firstOrNull`). `first(pred)` is accepted and drops the predicate (#7426) |
 | `Any(pred)` over child rows in a query | Not queryable over parts yet (#7424); fine in an in-memory body |
 | An optional filter parameter (`p == null \|\| col == p`) | Not queryable yet (#4160); write two criteria |

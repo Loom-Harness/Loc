@@ -1,0 +1,48 @@
+{
+  "title": "a query handler answering a contained part by itself, one row and a list, encoded and masked for the caller",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: every frozen backend breaks on it, java by showing the masked field.",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8474",
+        "expect": "error",
+        "match": "CS0266",
+        "reason": "frozen target: a part answered by itself does not compile"
+      },
+      "dapper": {
+        "issue": "#8474",
+        "expect": "error",
+        "match": "CS0266",
+        "reason": "frozen target: a part answered by itself does not compile"
+      },
+      "java": {
+        "issue": "#8474",
+        "expect": "fail",
+        "tests": {
+          "a part answered by itself is encoded, and masked for the caller": "expected \"3.0000\" to be null"
+        },
+        "reason": "frozen target: a part answered by itself shows its masked field"
+      },
+      "python": {
+        "issue": "#8474",
+        "expect": "fail",
+        "tests": {
+          "a part answered by itself is encoded, and masked for the caller": "first-line → 500"
+        },
+        "reason": "frozen target: a part answered by itself names a type its module does not import: the read fails on Python 3.14, and an older Python does not start the app"
+      },
+      "elixir": {
+        "issue": "#8474",
+        "expect": "fail",
+        "tests": {
+          "a part answered by itself is encoded, and masked for the caller": "first-line → 500"
+        },
+        "reason": "frozen target: a part answered by itself fails the read"
+      }
+    }
+  }
+}

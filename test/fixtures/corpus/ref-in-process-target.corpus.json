@@ -31,7 +31,17 @@
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
-    "explicitHandler GET /api/orgs": "sharedTenancyIdentity"
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "operation POST /api/accts/{id}/close": "sharedTenancyIdentity",
+    "explicitHandler POST /api/accts/{id}/close": "sharedTenancyIdentity",
+    "operation POST /api/locs/{id}/close": "sharedTenancyIdentity",
+    "explicitHandler POST /api/locs/{id}/close": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/around": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/around": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/annotate": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/annotate": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/move": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/move": "sharedTenancyIdentity"
   },
   "behavioural": {
     "xfail": {
@@ -51,25 +61,25 @@
         "issue": "#8140",
         "expect": "fail",
         "tests": {
-          "a reference is admitted through the repository": "POST \\S+/api/orders → 500"
+          "a reference is admitted through the repository": "POST \\S+/api/orders → 500",
+          "a reference the row already holds is not asked for again": "POST \\S+/api/orders → 500"
         },
         "reason": "frozen target: the reference probe reads only a relational target"
       },
       "elixir": {
-        "issue": "#8140",
-        "expect": "fail",
-        "tests": {
-          "a reference is admitted through the repository": "POST \\S+/api/orders → 500"
-        },
-        "reason": "frozen target: the reference probe reads only a relational target"
+        "issue": "#8536",
+        "expect": "error",
+        "reason": "frozen target: an operation that sets a reference list calls a helper the context does not define, so the project does not compile",
+        "match": "undefined function __resolve_refs"
       },
       "python": {
         "issue": "#8140",
         "expect": "fail",
         "tests": {
-          "a reference is admitted through the repository": "no route for GET /api/rates/"
+          "a reference is admitted through the repository": "no route for GET /api/rates/",
+          "a reference the row already holds is not asked for again": "expected the call to reject, but it resolved"
         },
-        "reason": "frozen target: an event stream's read route is mounted on node only"
+        "reason": "frozen target: an event stream's read route is mounted on node only, and the reference probe reads only a relational target"
       }
     }
   }

@@ -269,33 +269,31 @@ language Domain { term Cart { plural: Carts } }
       );
     });
 
-    it("--trace on: success responses bind the payload + emit wire_out before c.json", async () => {
+    it("--trace on: success responses bind the payload + emit wire_out before the answer", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node", {
         emitTrace: true,
       });
       const routes = apiRoutes(files);
-      // create: payload bound to `__wire` so c.json doesn't re-evaluate, +
+      // create: the answer bound to `wire`, so it is made once, +
       // wire_out fires immediately before the return.
       expect(routes).toMatch(
-        /const wire = \{ id: result as string \};\n\s+.*\.get\("log"\)\.trace\(\{ event: "wire_out", keys: Object\.keys\(wire as Record<string, unknown>\) \}\);\n\s+return c\.json\(wire, 201\);/,
+        /const wire = wireId\(result\);\n\s+.*\.get\("log"\)\.trace\(\{ event: "wire_out", keys: Object\.keys\(wire\) \}\);\n\s+return answer\(c, wire, 201\);/,
       );
-      // get-by-id success: same pattern, with the existing z.infer cast
-      // kept at the binding so the response shape still typechecks.
+      // get-by-id success: same pattern.
       expect(routes).toMatch(
-        /const wire = result as z\.infer<typeof OrderResponse>;\n\s+.*"wire_out"[^\n]+\n\s+return c\.json\(wire, 200\);/,
+        /const wire = result;\n\s+.*"wire_out"[^\n]+\n\s+return answer\(c, wire, 200\);/,
       );
       const wireOuts = routes.match(/event: "wire_out"/g) ?? [];
       expect(wireOuts.length).toBeGreaterThanOrEqual(2);
     });
 
-    it("--trace off: success responses keep the original one-line c.json (no binding, no wire_out)", async () => {
+    it("--trace off: success responses answer in one line (no binding, no wire_out)", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node"); // no emitTrace
       const routes = apiRoutes(files);
       expect(routes).not.toMatch(/event: "wire_out"/);
       expect(routes).not.toMatch(/const wire =/);
-      // Original one-line returns unchanged.
-      expect(routes).toMatch(/return c\.json\(\{ id: result as string \}, 201\);/);
-      expect(routes).toMatch(/return c\.json\(result as z\.infer<typeof OrderResponse>, 200\);/);
+      expect(routes).toMatch(/return answer\(c, wireId\(result\), 201\);/);
+      expect(routes).toMatch(/return answer\(c, result, 200\);/);
     });
 
     it("boot script wires pool.on('error') to a db_disconnected warn line", async () => {
@@ -879,7 +877,7 @@ language Domain { term Order { plural: Orders } }
           }
           workflow confirmOne {
       create(orderId: Order id) {
-            send ConfirmOrderCommand { id: orderId }
+            send ConfirmOrder { id: orderId }
           }
     }
         }
@@ -924,7 +922,7 @@ language Domain { term Order { plural: Orders } }
         workflow placeOrder {
       create(customerId: Customer id, amount: decimal, placedAt: datetime) {
           precondition amount > 0
-          send DeductCreditCustomerCommand { id: customerId, amount: amount }
+          send DeductCreditCustomer { id: customerId, amount: amount }
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }
           emit OrderPlaced { order: order, at: placedAt }
         }
@@ -970,7 +968,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
         workflow topUp transactional {
       create(customerId: Customer id, amount: decimal) {
           precondition amount > 0
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
       }
@@ -981,7 +979,7 @@ language Domain { term Customer { plural: Customers } }
     const wf = files.get("host/workflows.ts")!;
     expect(wf).toMatch(/await db\.transaction\(async \(tx\) => \{/);
     // The command runs on the transaction, and the flush follows the commit.
-    const send = wf.indexOf("dispatchAddCreditCustomerCommand(tx");
+    const send = wf.indexOf("dispatchAddCreditCustomer(tx");
     expect(send).toBeGreaterThan(wf.indexOf("db.transaction(async"));
     expect(wf.indexOf("await deferredEvents.flush();")).toBeGreaterThan(send);
   });
@@ -1026,8 +1024,8 @@ language Domain { term Customer { plural: Customers } }
           toAccount: Account id,
           amount: Cost
         ) {
-          send WithdrawAccountCommand { id: fromAccount, amount: amount }
-          send DepositAccountCommand { id: toAccount, amount: amount }
+          send WithdrawAccount { id: fromAccount, amount: amount }
+          send DepositAccount { id: toAccount, amount: amount }
         }
     }
       }
@@ -1068,27 +1066,27 @@ language Domain { term Account { plural: Accounts } }
         }
         workflow ser transactional(serializable) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow rr transactional(repeatableRead) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow ru transactional(readUncommitted) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow rc transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow plain transactional {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
       }
@@ -1543,7 +1541,7 @@ language Domain { term Order { plural: Orders } }
             }
             workflow Sweep {
               create run(orderId: Order id, reason: string) {
-                send AbandonOrderCommand { id: orderId, reason: reason }
+                send AbandonOrder { id: orderId, reason: reason }
               }
             }
           }

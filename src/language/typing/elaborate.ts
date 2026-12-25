@@ -39,7 +39,6 @@ import {
 } from "../../util/observe-ambient.js";
 import {
   camelId,
-  listCallName,
   opCreate,
   opDestroy,
   opGetById,
@@ -72,6 +71,7 @@ import { apiCoveredSubdomain } from "../api-subdomain.js";
 import { declaredInheritanceOf, declaredShapeOf } from "../binding-layout.js";
 import { auditEntryCandidate, isAuditEntryKeyword } from "../builtin-audit-entries.js";
 import { catalogueEntry, isPermissionPosition } from "../catalogue.js";
+import { projectSystemMembers } from "../composed-roots.js";
 import { eventStreamUnionAggregate } from "../event-stream-ast.js";
 import { declaredCreateParams, factoryArgs, namedEventLogCreate } from "../factory-call.js";
 import type {
@@ -113,7 +113,6 @@ import {
   isApi,
   isApply,
   isAssignOrCallStmt,
-  isAsTenantStmt,
   isAwaitExpr,
   isBinaryChain,
   isBoolLit,
@@ -448,7 +447,7 @@ export class Elaborator {
           lv.tail[1] === "create" &&
           lv.tail[2] === "mutate"
         ) {
-          const agg = this.apiParamNamed(lv.head, lv)
+          const agg = this.uiApiNamed(lv.head, lv)
             ? this.index.find("aggregate", String(lv.tail[0]), lv)
             : undefined;
           const create = agg && restCreate(agg);
@@ -509,11 +508,6 @@ export class Elaborator {
       } else {
         this.synth(node.value, inner);
       }
-      this.visitBlock(node.body, inner.child());
-      return;
-    }
-    if (isAsTenantStmt(node)) {
-      this.synth(node.row, inner);
       this.visitBlock(node.body, inner.child());
       return;
     }
@@ -615,13 +609,11 @@ export class Elaborator {
         // it by the validator (`loom.let-type-mismatch`).
         // A `let` bound to a `send` has no expression: its type is the sent
         // record's handler result (`sendAnswer`).
+        const answer = n.send && this.sendResultTy(n.send, block);
+        if (n.send && answer) this.types.set(n.send, answer);
         const t = n.type
           ? this.resolveType(n.type, block)
-          : n.expr
-            ? (this.types.get(n.expr) ?? Ty.unknown("no-rule"))
-            : n.send
-              ? this.sendResultTy(n.send, block)
-              : Ty.unknown("no-rule");
+          : ((n.expr ? this.types.get(n.expr) : answer) ?? Ty.unknown("no-rule"));
         block.bind(n.name, t, n, "let");
       }
     }
@@ -1066,16 +1058,16 @@ export class Elaborator {
       return this.thisType(scope) ?? Ty.unknown("unresolved-name");
     const local = scope.lookup(name);
     if (local) return local.ty;
-    // Ambient resource handles serving this context — after the lexical
-    // binders (ruling D7: a param or `let` named like a resource shadows it,
-    // as lowering resolves it), ahead of the enclosing record's fields.
-    const res = this.index.resourcesFor(f.ctx).find((r) => r.name === name);
-    if (res) return Ty.record({ of: "resource", ref: res });
     // A `test e2e` client root is typed with its `<handle>.<verb>(…)` call
     // (`e2eApiCall` / `e2eUiCall`); bare, it is no value.
     if (f.e2e && isE2eClient(name)) return Ty.unknown("no-rule");
     const member = f.owner ? this.ownerMember(f.owner, name, scope) : undefined;
     if (member) return member;
+    // An ambient resource handle serving this context: an outer name, so a
+    // lexical binding and a member of the enclosing record both shadow it, as
+    // lowering resolves it (`ambientResourceKind`).
+    const res = this.index.resourcesFor(f.ctx).find((r) => r.name === name);
+    if (res) return Ty.record({ of: "resource", ref: res });
     // A store named as a value (`Cart.lines` heads resolve here).
     if (f.ui) {
       const store = this.storeNamed(name, node);
@@ -1132,7 +1124,6 @@ export class Elaborator {
     ] as const;
     if (kinds.some((k) => this.index.find(k, name, node))) return true;
     return (
-      this.apiParamNamed(name, node) ||
       this.uiApiNamed(name, node) !== undefined ||
       this.componentDecl(name, node) !== undefined ||
       this.pageNamed(name, node) ||
@@ -1421,11 +1412,7 @@ export class Elaborator {
     const synthesised = this.synth(of, scope);
     // `<Api>.<operationId>(…)`: the operation's own response, a paged list
     // read as its rows with the page metadata kept.
-    if (
-      isPostfixChain(of) &&
-      isNameRef(of.head) &&
-      this.uiApiNamed(of.head.name, of) !== undefined
-    ) {
+    if (isPostfixChain(of) && this.uiOperation(of, scope) !== undefined) {
       if (synthesised.kind === "generic" && synthesised.ctor === "paged")
         return { kind: "array", element: synthesised.arg, pagedMeta: true };
       return synthesised.kind === "unknown" ? undefined : synthesised;
@@ -1441,14 +1428,27 @@ export class Elaborator {
     return this.index.apis.find((a) => a.name === name);
   }
 
-  private apiParamNamed(name: string, node: AstNode): boolean {
-    for (let c: AstNode | undefined = node; c; c = c.$container) {
-      if (isUi(c))
-        return c.members.some(
-          (m) => m.$type === "UiApiParam" && (m as { name?: string }).name === name,
-        );
-    }
-    return false;
+  /** The response of the operation `<Api>.<operation>` names, called or as a
+   *  form's operand, or undefined when `e` names none.  Asked ahead of
+   *  the read path through the same name (`SalesApi.Order.all`). */
+  private uiOperation(e: PostfixChain, scope: Scope): Ty | undefined {
+    const first = e.suffixes[0];
+    if (!isNameRef(e.head) || !first || !isMemberSuffix(first)) return undefined;
+    const api = this.uiApiNamed(e.head.name, e);
+    return api ? this.apiOperationType(api, String(first.member), scope) : undefined;
+  }
+
+  /** Whether the segment after an api's name is a declaration a page reads
+   *  through it (`SalesApi.Order`, `SalesApi.workflows`) and not an operation. */
+  private namesReadModel(ms: MemberSuffix, node: AstNode): boolean {
+    const member = String(ms.member);
+    if (ms.call) return false;
+    return (
+      member === "workflows" ||
+      (["aggregate", "projection", "workflow"] as const).some(
+        (k) => this.index.find(k, member, node) !== undefined,
+      )
+    );
   }
 
   /** The value a ui-side read `<handle>.<Agg>.<verb>(…)` (or
@@ -1543,7 +1543,17 @@ export class Elaborator {
         );
       }
       if (verb === "destroy") return Ty.never;
-      if (verb === AUDIT_HISTORY_FIND) return Ty.array(AUDIT_ENTRY);
+      if (verb === AUDIT_HISTORY_FIND) {
+        // Where a handler answers the history, the read is a page of entries.
+        // A context a frozen target serves keeps the list on the wire (a listed
+        // known difference); its test reads the page form and fails there.
+        const handled = AstUtils.getContainerOfType(target, isBoundedContext)?.members.some(
+          (m) => isQueryHandler(m) && m.name === `Get${target.name}History`,
+        );
+        return handled
+          ? { kind: "generic", ctor: "paged", arg: AUDIT_ENTRY }
+          : Ty.array(AUDIT_ENTRY);
+      }
       // A public operation: no declared result answers 204 with no body.
       const op = publicOperation(target, verb);
       if (op)
@@ -1745,7 +1755,7 @@ export class Elaborator {
         )
           return row;
         if (opId === camelId(opDestroy(agg.name))) return Ty.never;
-        if (opId === listCallName(agg.name)) {
+        if (opId === this.index.listCall(agg.name)) {
           return implicitAllPaged(agg)
             ? { kind: "generic", ctor: "paged", arg: row }
             : Ty.array(row);
@@ -1789,6 +1799,25 @@ export class Elaborator {
     }
     const name = `${pageName ?? "Page"}State`;
     this.synthAgainst(state, scope, Ty.record({ of: "fields", name, fields }));
+  }
+
+  /** Does the operation `opId` of an api act on one row, named by its first
+   *  argument (`getOrderById(id)`, `destroyOrder(id)`, `shipOrder(id, …)`)? */
+  apiRowOperation(api: Api, opId: string): boolean {
+    return this.apiContexts(api).some((ctx) =>
+      ctx.members.some(
+        (agg) =>
+          isAggregate(agg) &&
+          !agg.isAbstract &&
+          (opId === camelId(opGetById(agg.name)) ||
+            opId === camelId(opDestroy(agg.name)) ||
+            ownerChain(agg).some((o) =>
+              (o.members as AstNode[]).some(
+                (m) => isOperation(m) && opId === camelId(opOperation(agg.name, m.name)),
+              ),
+            )),
+      ),
+    );
   }
 
   /** The declaration whose params argument `index` of the api operation
@@ -1983,14 +2012,17 @@ export class Elaborator {
       }
     }
     const readHead =
-      this.apiParamNamed(name, node) ||
-      // A ui with no `api` param reads a context's aggregates directly
-      // (`Ctx.Order.all`).
+      // `SalesApi.Order.all`, the aggregate-shaped read a frozen target renders;
+      // `SalesApi.listOrders(…)` and the operand `SalesApi.createOrder` name an
+      // operation of the api, below.
+      (this.uiApiNamed(name, node) !== undefined && this.namesReadModel(ms, node)) ||
+      // It may read a context's aggregates directly too (`Ctx.Order.all`).
       (scope.frame.ui && this.index.contexts.some((c) => c.name === name)) ||
       this.index.find("aggregate", name, node) ||
       this.index.find("projection", name, node) ||
       this.index.find("workflow", name, node);
-    if (scope.frame.ui && readHead) {
+    const operation = scope.frame.ui ? this.uiOperation(e, scope) : undefined;
+    if (scope.frame.ui && readHead && !operation) {
       // The read consumes its path segments, which are not member accesses on
       // a value — up to a query-handle property stacked on it (`.data`,
       // `.isLoading`), which the walker renders on the handle itself.
@@ -2019,43 +2051,40 @@ export class Elaborator {
     // `SalesApi.shipOrder(…)` in a page: an operation of a bound api, answering
     // its response.  An operation the api does not expose stays untyped, and
     // the validator names it.
-    if (scope.frame.ui && ms.call) {
-      const api = this.uiApiNamed(name, node);
-      const op = api ? this.apiOperationType(api, String(ms.member), scope) : undefined;
-      if (op) {
-        this.types.set(node, Ty.unknown("not-a-value"));
-        this.synthArgs(ms.args, scope);
-        // A read's handle properties (`.data`, `.isLoading`, `.error`) stay on
-        // the read, as they do on an aggregate-shaped read.
-        const prop = e.suffixes[1];
-        if (isMemberSuffix(prop) && !prop.call && QUERY_HANDLE_PROPS.has(String(prop.member))) {
-          const rows =
-            op.kind === "generic" && op.ctor === "paged"
-              ? ({ kind: "array", element: op.arg, pagedMeta: true } as Ty)
-              : op;
-          const name = String(prop.member);
-          const t: Ty =
-            name === "data"
-              ? rows
-              : name.startsWith("is")
-                ? Ty.prim("bool")
-                : name === "error"
-                  ? Ty.opt(Ty.prim("string"))
-                  : Ty.unknown("no-rule");
-          return { t, consumed: 2 };
-        }
-        return { t: op, consumed: 1 };
+    if (operation && ms.call) {
+      this.types.set(node, Ty.unknown("not-a-value"));
+      this.synthArgs(ms.args, scope);
+      // A read's handle properties (`.data`, `.isLoading`, `.error`) stay on
+      // the read, as they do on an aggregate-shaped read.
+      const prop = e.suffixes[1];
+      if (isMemberSuffix(prop) && !prop.call && QUERY_HANDLE_PROPS.has(String(prop.member))) {
+        const rows =
+          operation.kind === "generic" && operation.ctor === "paged"
+            ? ({ kind: "array", element: operation.arg, pagedMeta: true } as Ty)
+            : operation;
+        const name = String(prop.member);
+        const t: Ty =
+          name === "data"
+            ? rows
+            : name.startsWith("is")
+              ? Ty.prim("bool")
+              : name === "error"
+                ? Ty.opt(Ty.prim("string"))
+                : Ty.unknown("no-rule");
+        return { t, consumed: 2 };
       }
+      return { t: operation, consumed: 1 };
     }
     // `Sales.permissions.x` — another subdomain's permission (row 373).
     if (!ms.call && ms.member === "permissions" && !scope.lookup(name)) {
       const next = e.suffixes[1];
-      const sys = AstUtils.getContainerOfType(node, isSystem);
       if (
         next &&
         isMemberSuffix(next) &&
         !next.call &&
-        sys?.members.some((m) => m.$type === "Subdomain" && (m as { name?: string }).name === name)
+        projectSystemMembers(node).some(
+          (m) => m.$type === "Subdomain" && (m as { name?: string }).name === name,
+        )
       ) {
         this.types.set(ms, Ty.unknown("not-a-value"));
         return { t: Ty.prim("string"), consumed: 2 };
@@ -2927,7 +2956,7 @@ function sameType(a: Ty, b: Ty): boolean {
 /** Binary arithmetic / concatenation — the language layer's closed rules
  *  (money and temporal algebras, numeric widening, `/` widens to decimal,
  *  implicit stringification). Anything else is `ill-typed-operands`. */
-function arithmetic(a: Ty, b: Ty, op: string): Ty {
+export function arithmetic(a: Ty, b: Ty, op: string): Ty {
   if (a.kind === "unknown") return a;
   if (b.kind === "unknown") return b;
   const mop = moneyOp(moneyOperand(a), op, moneyOperand(b));
@@ -3018,15 +3047,18 @@ function stringifiable(t: Ty): boolean {
 //     this.path != null ? this.bump() + this.path : ""
 //
 // with `private operation bump(): string { path := null }` nulls the field
-// between the test and the use.  (A `function` cannot: it is gated pure by
-// `loom.function-block-impure`.)  So `branchBlocksNarrowing` refuses to narrow
-// any branch carrying a call it cannot prove pure — and, in a chain, any
-// operand between the test and the use carrying one.
+// between the test and the use.  Every other bare call is pure: a `function`
+// is gated so by `loom.function-block-impure`, and a value-object constructor,
+// a duration (`minutes(n)`), a criterion and a policy function change nothing.
+// So `branchBlocksNarrowing` refuses to narrow any branch carrying a call it
+// cannot prove pure (`callMayChangeState`) — and, in a chain, any operand
+// between the test and the use carrying one.
 
 function simplePathKey(e: AstNode | undefined): string | undefined {
   if (!e) return undefined;
   if (isParenExpr(e)) return simplePathKey(e.inner);
   if (isThisRef(e)) return "this";
+  if (isIdRef(e)) return "id";
   if (isNameRef(e)) return e.name;
   if (isPostfixChain(e)) {
     const head = simplePathKey(e.head);
@@ -3084,21 +3116,38 @@ function narrowedInChain(chain: BinaryChain, child: AstNode, key: string): boole
   return false;
 }
 
-function branchBlocksNarrowing(branch: AstNode): boolean {
-  const opNames = new Set<string>();
-  for (let c: AstNode | undefined = branch; c; c = c.$container) {
-    if (isAggregate(c) || isEntityPart(c))
-      for (const m of c.members) if (isOperation(m)) opNames.add(m.name);
+/** The operations a bare or `this.` call in `at` can reach: those of the
+ *  enclosing aggregate and part, the aggregate's inherited ones included. */
+function reachableOperations(at: AstNode): Set<string> {
+  const names = new Set<string>();
+  for (let c: AstNode | undefined = at; c; c = c.$container) {
+    if (!isAggregate(c) && !isEntityPart(c)) continue;
+    for (const o of ownerChain(c))
+      for (const m of o.members as AstNode[]) if (isOperation(m)) names.add(m.name);
   }
+  return names;
+}
+
+/** Can the call `n` makes change aggregate state?  A bare call does only when
+ *  it names an operation; a member call is trusted only when it is a scalar
+ *  intrinsic or a collection op that no operation shares its name with. */
+function callMayChangeState(n: AstNode, opNames: ReadonlySet<string>): boolean {
+  if (isCallSuffix(n)) {
+    const chain = n.$container;
+    const head = isPostfixChain(chain) && chain.suffixes[0] === n ? chain.head : undefined;
+    return !isNameRef(head) || opNames.has(head.name);
+  }
+  if (!isMemberSuffix(n) || !n.call) return false;
+  if (opNames.has(n.member)) return true;
+  return !isIntrinsicName(n.member) && !isCollectionOp(n.member) && n.member !== "matches";
+}
+
+function branchBlocksNarrowing(branch: AstNode): boolean {
+  const opNames = reachableOperations(branch);
   const stack: AstNode[] = [branch];
   while (stack.length > 0) {
     const n = stack.pop()!;
-    if (isCallSuffix(n)) return true;
-    if (isMemberSuffix(n) && n.call) {
-      if (opNames.has(n.member)) return true;
-      if (!isIntrinsicName(n.member) && !isCollectionOp(n.member) && n.member !== "matches")
-        return true;
-    }
+    if (callMayChangeState(n, opNames)) return true;
     for (const [k, v] of Object.entries(n)) {
       if (k.startsWith("$")) continue;
       if (Array.isArray(v)) for (const x of v) if (isAstNode(x)) stack.push(x);
@@ -3201,6 +3250,7 @@ function isStatePath(key: string, at: AstNode): boolean {
 function regionKeeps(stmts: readonly Statement[], key: string, at: AstNode): boolean {
   const target = storageKey(key);
   const state = isStatePath(key, at);
+  const opNames = reachableOperations(at);
   const stack: AstNode[] = [...stmts];
   while (stack.length > 0) {
     const n = stack.pop()!;
@@ -3212,8 +3262,7 @@ function regionKeeps(stmts: readonly Statement[], key: string, at: AstNode): boo
         if (target === written || target.startsWith(`${written}.`)) return false;
       }
     }
-    if (state && (isCallSuffix(n) || (isMemberSuffix(n) && n.call && !isPureMemberCall(n))))
-      return false;
+    if (state && callMayChangeState(n, opNames)) return false;
     for (const [k, v] of Object.entries(n)) {
       if (k.startsWith("$")) continue;
       if (Array.isArray(v)) for (const x of v) if (isAstNode(x)) stack.push(x);
@@ -3223,10 +3272,6 @@ function regionKeeps(stmts: readonly Statement[], key: string, at: AstNode): boo
   return true;
 }
 
-function isPureMemberCall(n: MemberSuffix): boolean {
-  return isIntrinsicName(n.member) || isCollectionOp(n.member) || n.member === "matches";
-}
-
 export type { Model, Statement };
 
 /** Whether an aggregate's implicit `all` answers a page — the AST-side mirror
@@ -3234,7 +3279,7 @@ export type { Model, Statement };
  *  cannot import.  Every shape pages except an event log, a document or
  *  embedded aggregate, and a TPC (`ownTable`) subtype, whose whole read the
  *  polymorphic base reader merges before paging. */
-function implicitAllPaged(agg: Aggregate): boolean {
+export function implicitAllPaged(agg: Aggregate): boolean {
   return (
     agg.persistedAs !== "eventLog" &&
     (declaredShapeOf(agg) ?? "relational") === "relational" &&

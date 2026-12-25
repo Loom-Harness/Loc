@@ -1,0 +1,11 @@
+system S {
+  subdomain Sub { context C has handlers {
+    workflow Notify { create(to: string) { mail.send(to, "Hi", "Hello") } }
+  } }
+  api Api has routes(of: Sub)
+  storage pg { type: postgres }
+  storage out { type: smtp, config: { from: "a@b.test" } }
+  resource st { for: C, kind: state, use: pg }
+  resource mail { for: C, kind: mailer, use: out }
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: Api  port: 3000 }
+}

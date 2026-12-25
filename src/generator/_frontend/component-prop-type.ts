@@ -120,6 +120,8 @@ export function componentPropTsType(
    *  so a caller with no VO in reach (a route-param list) need not build one;
    *  an absent entry is an emit-time floor, not a silent `unknown`. */
   valueObjects: ReadonlyMap<string, PropValueObject> = new Map(),
+  /** See `ClientTypeContext.absent`. */
+  absent?: string,
 ): string {
   return clientTypeTs(t, {
     entity: (name) => {
@@ -139,6 +141,7 @@ export function componentPropTsType(
     fields: (name) => valueObjects.get(name)?.fields,
     floor: propTypeFloor,
     file: FILE_REF_TS,
+    ...(absent === undefined ? {} : { absent }),
   });
 }
 

@@ -4,20 +4,6 @@
   "entries": [
     {
       "seq": 0,
-      "method": "GET",
-      "path": "/api/any-code",
-      "status": 200,
-      "body": null
-    },
-    {
-      "seq": 1,
-      "method": "GET",
-      "path": "/api/maybe-codes",
-      "status": 200,
-      "body": null
-    },
-    {
-      "seq": 2,
       "method": "POST",
       "path": "/api/doors",
       "status": 201,
@@ -26,14 +12,14 @@
       }
     },
     {
-      "seq": 3,
+      "seq": 1,
       "method": "POST",
       "path": "/api/doors/{id}/enter",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 4,
+      "seq": 2,
       "method": "POST",
       "path": "/api/doors/{id}/enter",
       "status": 422,
@@ -47,7 +33,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 3,
       "method": "GET",
       "path": "/api/doors/{id}/events",
       "status": 200,
@@ -74,7 +60,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 4,
       "method": "GET",
       "path": "/api/projections/codes/{id}",
       "status": 200,
@@ -85,35 +71,47 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 5,
       "method": "GET",
       "path": "/api/projections/codes",
       "status": 200,
-      "body": [
-        {
-          "door": "<uuid>",
-          "double": 14,
-          "name": "north"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "door": "<uuid>",
+            "double": 14,
+            "name": "north"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
-      "seq": 8,
+      "seq": 6,
       "method": "GET",
       "path": "/api/all-codes",
       "status": 200,
-      "body": [
-        {
-          "door": "<uuid>",
-          "double": 14,
-          "name": "north"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "door": "<uuid>",
+            "double": 14,
+            "name": "north"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
-      "seq": 9,
+      "seq": 7,
       "method": "GET",
-      "path": "/api/any-code",
+      "path": "/api/code-of/{id}",
       "status": 200,
       "body": {
         "door": "<uuid>",
@@ -122,53 +120,14 @@
       }
     },
     {
-      "seq": 10,
-      "method": "GET",
-      "path": "/api/some-codes?all=true",
-      "status": 200,
-      "body": [
-        {
-          "door": "<uuid>",
-          "double": 14,
-          "name": "north"
-        }
-      ]
-    },
-    {
-      "seq": 11,
-      "method": "GET",
-      "path": "/api/some-codes?all=false",
-      "status": 200,
-      "body": [
-        {
-          "door": "<uuid>",
-          "double": 14,
-          "name": "north"
-        }
-      ]
-    },
-    {
-      "seq": 12,
-      "method": "GET",
-      "path": "/api/maybe-codes",
-      "status": 200,
-      "body": [
-        {
-          "door": "<uuid>",
-          "double": 14,
-          "name": "north"
-        }
-      ]
-    },
-    {
-      "seq": 13,
+      "seq": 8,
       "method": "GET",
       "path": "/api/weight-of/{id}",
       "status": 200,
       "body": 21
     },
     {
-      "seq": 14,
+      "seq": 9,
       "method": "GET",
       "path": "/api/workflows/watch/instances/{id}",
       "status": 200,
@@ -178,19 +137,78 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 10,
       "method": "GET",
       "path": "/api/workflows/watch/instances",
       "status": 200,
-      "body": [
-        {
-          "doorId": "<volatile:key>",
-          "entries": 7
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "doorId": "<volatile:key>",
+            "entries": 7
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
-      "seq": 16,
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/load-of/{id}",
+      "status": 200,
+      "body": 21
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/watches",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "doorId": "<volatile:key>",
+            "entries": 7
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/watches",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "doorId": "<volatile:key>",
+            "entries": 7
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/one-watch/{id}",
+      "status": 200,
+      "body": {
+        "doorId": "<volatile:key>",
+        "entries": 7
+      }
+    },
+    {
+      "seq": 15,
       "method": "GET",
       "path": "/api/doors/{id}",
       "status": 200,
@@ -200,7 +218,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 16,
       "method": "GET",
       "path": "/api/doors",
       "status": 200,
@@ -212,21 +230,123 @@
       ]
     },
     {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/doors",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
       "seq": 18,
+      "method": "POST",
+      "path": "/api/workflows/fit",
+      "status": 200,
+      "body": {
+        "cost": "5.0000",
+        "doorId": "<volatile:key>",
+        "lock": {
+          "bolts": 3,
+          "brand": "abus"
+        }
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/workflows/fit/instances/{id}",
+      "status": 200,
+      "body": {
+        "cost": "5.0000",
+        "doorId": "<volatile:key>",
+        "lock": {
+          "bolts": 3,
+          "brand": "abus"
+        }
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/workflows/fit/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "cost": "5.0000",
+            "doorId": "<volatile:key>",
+            "lock": {
+              "bolts": 3,
+              "brand": "abus"
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/workflows/fit_log",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/workflows/fit_log/instances/{id}",
+      "status": 200,
+      "body": {
+        "cost": "5.0000",
+        "doorId": "<volatile:key>",
+        "lock": {
+          "bolts": 3,
+          "brand": "abus"
+        }
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/workflows/fit_log/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "cost": "5.0000",
+            "doorId": "<volatile:key>",
+            "lock": {
+              "bolts": 3,
+              "brand": "abus"
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 24,
       "method": "PATCH",
-      "path": "/api/any-code",
+      "path": "/api/doors",
       "status": 405,
       "body": {
         "code": "problem.method-not-allowed",
-        "detail": "method PATCH is not supported for /api/any-code",
-        "instance": "/api/any-code",
+        "detail": "method PATCH is not supported for /api/doors",
+        "instance": "/api/doors",
         "status": 405,
         "title": "Method Not Allowed",
         "type": "about:blank"
       }
     },
     {
-      "seq": 19,
+      "seq": 25,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -240,7 +360,21 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/doors",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/doors",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
       "method": "GET",
       "path": "/api/projections/codes/{id}",
       "status": 404,
@@ -254,7 +388,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 28,
       "method": "GET",
       "path": "/api/workflows/watch/instances/{id}",
       "status": 404,
@@ -268,7 +402,35 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/workflows/fit/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Fit {id} not found",
+        "instance": "/api/workflows/fit/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/workflows/fit_log/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "FitLog {id} not found",
+        "instance": "/api/workflows/fit_log/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -278,7 +440,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 32,
       "method": "POST",
       "path": "/api/doors/{id}/enter",
       "status": 422,

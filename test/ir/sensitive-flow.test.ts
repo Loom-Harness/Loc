@@ -31,13 +31,13 @@ async function flow(eventField: string, stateField: string) {
 
 describe("loom.sensitive-flow", () => {
   it("refuses a routing key read off a tagged event field", async () => {
-    const ds = await flow("lead: Lead id sensitive(pii)", "lead: Lead id");
+    const ds = await flow("lead: Lead id sensitive(pii) of lead", "lead: Lead id");
     expect(ds.map((d) => [d.severity, d.source])).toEqual([["error", "C/follow"]]);
     expect(ds[0]!.message).toContain("'Nudged.lead'");
   });
 
   it("refuses a tagged correlation field", async () => {
-    const ds = await flow("lead: Lead id", "lead: Lead id sensitive(pii)");
+    const ds = await flow("lead: Lead id", "lead: Lead id sensitive(pii) of lead");
     expect(ds.map((d) => d.message.includes("'follow.lead'"))).toEqual([true]);
   });
 
@@ -47,7 +47,7 @@ describe("loom.sensitive-flow", () => {
       .replace("lead: id }", "about: Subject { lead: id } }")
       .replace(
         "event Nudged",
-        "valueObject Subject { lead: Lead id sensitive(pii) }\n      event Nudged",
+        "valueObject Subject { lead: Lead id sensitive(pii) of lead }\n      event Nudged",
       );
     const ds = validateLoomModel(await buildLoomModel(src));
     const hit = ds.filter((d) => d.code === "loom.sensitive-flow");

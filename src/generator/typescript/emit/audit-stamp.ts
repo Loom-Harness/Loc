@@ -43,9 +43,11 @@ import { missingClaimMessage, requiredClaimStamps } from "../../../ir/util/princ
 import { stampsReadAggregate } from "../../../ir/util/stamp-self-read.js";
 import { stampEventsFor } from "../../../ir/util/stamped-fields.js";
 import { lines } from "../../../util/code-builder.js";
-import { tsImportSlot } from "../../_imports/ts.js";
+import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { tsBackingSlot } from "../../_symbols/plan.js";
 import { aggregateModule, authModule, NODE_MODULES, obsModule } from "../layout.js";
-import { renderTsExpr, renderTsType, type TsRenderContext } from "../render-expr.js";
+import type { TsRenderContext } from "../render-expr.js";
+import { renderModuleExpr, renderModuleType } from "../render-module-expr.js";
 import { T, TT } from "../ts-symbols.js";
 
 /** The name every save site binds the domain instance to, and the helper's
@@ -95,9 +97,11 @@ function entriesFor(
       // request-scope guard (helper-level) keeps a system/seed save unstamped.
       // Bare `currentUser` → the actor id; `currentUser.<claim>` → the claim
       // read off the `currentUser` local the helper binds from the ambient
-      // context (renderTsExpr's `current-user` arm emits `currentUser`).
+      // context (the renderer's `current-user` arm emits `currentUser`).
       // Self reads render against the domain instance parameter.
-      valueExpr: isBareCurrentUserRef(a.value) ? "actorId" : renderTsExpr(a.value, INSTANCE_CTX),
+      valueExpr: isBareCurrentUserRef(a.value)
+        ? "actorId"
+        : renderModuleExpr(a.value, INSTANCE_CTX),
       usesPrincipalClaim: !isBareCurrentUserRef(a.value) && exprUsesCurrentUser(a.value),
     }));
 }
@@ -148,7 +152,7 @@ export function principalSeeds(agg: AggregateIR): PrincipalSeed[] {
       byField.set(a.field, {
         field: a.field,
         actorId,
-        expr: actorId ? "" : renderTsExpr(a.value),
+        expr: actorId ? "" : renderModuleExpr(a.value),
       });
     }
   }
@@ -210,7 +214,7 @@ export function stampInsertCall(agg: EnrichedAggregateIR, row: string): string {
 /** The instance slot naming the columns a `create … ignoring` supplied —
  *  clear of every `_<field>` backing slot. */
 export function suppliedStampsSlot(fields: readonly { name: string }[]): string {
-  const taken = new Set(fields.map((f) => `_${f.name}`));
+  const taken = new Set(fields.map((f) => tsBackingSlot(f.name)));
   let slot = "_supplied";
   while (taken.has(slot)) slot += "_";
   return slot;
@@ -241,14 +245,14 @@ export function stampReflectLines(
     if (entries.length === 0) return [];
     const sets = entries.map(({ field }) => {
       const f = agg.fields.find((x) => x.name === field);
-      const type = f ? renderTsType(f.type) : "unknown";
-      const stamped = `this._${field} = row.${field} as ${type};`;
+      const type = f ? renderModuleType(f.type) : "unknown";
+      const stamped = `this.${tsBackingSlot(field)} = row.${field} as ${type};`;
       if (branch !== "insert" || !importable.includes(field)) {
         return `    if ("${field}" in row) ${stamped}`;
       }
       return [
         `    if ("${field}" in row) {`,
-        `      if (this.${supplied}.includes("${field}")) (row as Record<string, unknown>).${field} = this._${field};`,
+        `      if (this.${supplied}.includes("${field}")) (row as Record<string, unknown>).${field} = this.${tsBackingSlot(field)};`,
         `      else ${stamped}`,
         "    }",
       ].join("\n");
@@ -299,13 +303,13 @@ export function stampDocumentUpdateData(agg: EnrichedAggregateIR, row: string): 
     : row;
 }
 
-/** True when a document aggregate's update path stamps (`onUpdate` assignments). */
-export function documentUpdateStamps(agg: EnrichedAggregateIR): boolean {
+/** True when `agg`'s update path stamps (`onUpdate` assignments). */
+export function stampsOnUpdate(agg: EnrichedAggregateIR): boolean {
   return updateStampEntries(agg).length > 0;
 }
 
-/** The repository's import of `agg`'s stamp helpers, relative to
- *  `db/repositories/`.  `update: false` for a save path that only inserts. */
+/** The repository's import of `agg`'s stamp helpers.  `update: false` for a
+ *  save path that only inserts. */
 export function stampImportLine(agg: EnrichedAggregateIR, opts: { update: boolean }): string {
   const names = opts.update ? [stampInsertFn(agg), stampUpdateFn(agg)] : [stampInsertFn(agg)];
   return `import { ${names.join(", ")} } from "${NODE_MODULES.auditStamp}";`;
@@ -317,25 +321,17 @@ export function stampImportLine(agg: EnrichedAggregateIR, opts: { update: boolea
  *  `stampUpdate<Agg>` overlays only its update fields (dropping the create-only
  *  ones so they stay immutable).  Both no-op outside a request scope. */
 export function renderAuditStampHelper(
-  audited: EnrichedAggregateIR[],
+  stamped: EnrichedAggregateIR[],
   /** The system id as a TS literal of the principal id type. */
   systemId: string,
 ): string {
-  const sections = audited.map((agg) => renderAggregateStamps(agg, systemId));
-  const anyPrincipal = sections.some((s) => s.needsPrincipal);
-  const anyGuard = sections.some((s) => s.needsForbidden);
-  // Either branch reading the aggregate needs its instance type: the insert
-  // branch runs the onCreate stamps and the update branch the onUpdate ones.
-  const instanceTypes = audited.filter(
-    (a) => stampReadsAggregate(a, "insert") || stampReadsAggregate(a, "update"),
-  );
   return lines(
     "// Auto-generated.  Do not edit by hand.",
     tsImportSlot(obsModule("als")),
-    anyPrincipal ? tsImportSlot(authModule("user-types")) : null,
-    anyGuard ? `import { ForbiddenError } from "${NODE_MODULES.errors}";` : null,
-    ...instanceTypes.map((a) => `import type { ${a.name} } from "${aggregateModule(a.name)}";`),
-    ...sections.flatMap((s) => ["", ...s.body]),
+    tsImportSlot(authModule("user-types")),
+    tsImportSlot(NODE_MODULES.errors),
+    ...stamped.map((a) => tsImportSlot(aggregateModule(a.name))),
+    ...stamped.flatMap((a) => ["", ...renderAggregateStamps(a, systemId)]),
     "",
   );
 }
@@ -344,14 +340,7 @@ export function renderAuditStampHelper(
 const TENANTLESS_WRITE_MESSAGE =
   "Forbidden: this write runs outside any request and tenant frame, so the row would carry no tenant. Run tenant work inside `with currentTenant = o.tenantId { … }`.";
 
-function renderAggregateStamps(
-  agg: EnrichedAggregateIR,
-  systemId: string,
-): {
-  body: string[];
-  needsPrincipal: boolean;
-  needsForbidden: boolean;
-} {
+function renderAggregateStamps(agg: EnrichedAggregateIR, systemId: string): string[] {
   const insert = insertStampEntries(agg);
   const update = updateStampEntries(agg);
   const updateFields = new Set(update.map((e) => e.field));
@@ -400,7 +389,9 @@ function renderAggregateStamps(
   // branch reads it — the save-site calls (`stampInsertCall` /
   // `stampUpdateCall`) pass it under the same condition.
   const instanceParam = (branch: StampBranch) =>
-    stampReadsAggregate(agg, branch) ? `, ${INSTANCE}: ${agg.name}` : "";
+    stampReadsAggregate(agg, branch)
+      ? `, ${INSTANCE}: ${refType(tsNamed(aggregateModule(agg.name), agg.name))}`
+      : "";
 
   // A tenant-owned row inserted with no principal in scope (a body that runs
   // outside every request and tenant frame) and no tenant of its own is
@@ -414,36 +405,30 @@ function renderAggregateStamps(
           "  }",
         ]
       : [];
-  return {
-    needsPrincipal: insertNeedsPrincipal || updateNeedsPrincipal,
-    needsForbidden: insertGuards.length > 0 || tenantlessGuard.length > 0,
-    body: [
-      `// Stamp a freshly-inserted ${agg.name} row from the ambient request principal;`,
-      "// a save with no user behind it is stamped by `causedBy`, else the system id.",
-      `export function ${stampInsertFn(agg)}<T extends Record<string, unknown>>(row: T${instanceParam("insert")}): T {`,
-      ...(tenantlessGuard.length > 0 || actorBinding(insert).length > 0 || insertNeedsPrincipal
-        ? [`  const ctx = ${T.requestContext}();`]
-        : []),
-      ...tenantlessGuard,
-      ...actorBinding(insert),
-      ...(insertNeedsPrincipal ? principalBinding(insert, "row", "") : []),
-      ...insertGuards,
-      `  return { ...row${insertAssigns} };`,
-      "}",
-      "",
-      `// Stamp an updated ${agg.name} row's mutable columns; the create-only columns`,
-      "// are dropped from the result so the upsert's `set` leaves them immutable.",
-      `export function ${stampUpdateFn(agg)}<T extends Record<string, unknown>>(row: T${instanceParam("update")}): Partial<T> {`,
-      ...(actorBinding(update).length > 0 || updateNeedsPrincipal
-        ? [`  const ctx = ${T.requestContext}();`]
-        : []),
-      ...actorBinding(update),
-      `  ${stripBinding}`,
-      ...(updateNeedsPrincipal
-        ? principalBinding(update, "rest", " as unknown as Partial<T>")
-        : []),
-      `  return { ...rest${updateAssigns} } as unknown as Partial<T>;`,
-      "}",
-    ],
-  };
+  return [
+    `// Stamp a freshly-inserted ${agg.name} row from the ambient request principal;`,
+    "// a save with no user behind it is stamped by `causedBy`, else the system id.",
+    `export function ${stampInsertFn(agg)}<T extends Record<string, unknown>>(row: T${instanceParam("insert")}): T {`,
+    ...(tenantlessGuard.length > 0 || actorBinding(insert).length > 0 || insertNeedsPrincipal
+      ? [`  const ctx = ${T.requestContext}();`]
+      : []),
+    ...tenantlessGuard,
+    ...actorBinding(insert),
+    ...(insertNeedsPrincipal ? principalBinding(insert, "row", "") : []),
+    ...insertGuards,
+    `  return { ...row${insertAssigns} };`,
+    "}",
+    "",
+    `// Stamp an updated ${agg.name} row's mutable columns; the create-only columns`,
+    "// are dropped from the result so the upsert's `set` leaves them immutable.",
+    `export function ${stampUpdateFn(agg)}<T extends Record<string, unknown>>(row: T${instanceParam("update")}): Partial<T> {`,
+    ...(actorBinding(update).length > 0 || updateNeedsPrincipal
+      ? [`  const ctx = ${T.requestContext}();`]
+      : []),
+    ...actorBinding(update),
+    `  ${stripBinding}`,
+    ...(updateNeedsPrincipal ? principalBinding(update, "rest", " as unknown as Partial<T>") : []),
+    `  return { ...rest${updateAssigns} } as unknown as Partial<T>;`,
+    "}",
+  ];
 }

@@ -12,11 +12,12 @@ import {
   type QueryHandlerIR,
 } from "../types/loom-ir.js";
 import {
-  eventStreamReadStmt,
+  pagedRowRead,
   pagedRunArgs,
   pagedRunFindName,
   pagedRunGates,
   pagedRunStmt,
+  returnedListRead,
 } from "../util/paged-run.js";
 
 /** True when the repository method a paged run calls takes the principal: the
@@ -34,18 +35,20 @@ export function pagedRunReadTakesCurrentUser(
 }
 
 /** True when a paged route must bind the principal: a `requires` gate reads
- *  it, a run argument (or the stream's row id) does, or the read takes it. */
+ *  it, a run argument (or the row read's id) does, or the read takes it. */
 export function pagedRunUsesCurrentUser(
   h: Pick<QueryHandlerIR, "statements" | "returnValue" | "rateLimit">,
   ctx: Pick<BoundedContextIR, "repositories">,
 ): boolean {
   const run = pagedRunStmt(h);
-  const stream = eventStreamReadStmt(h);
+  const row = pagedRowRead(h);
+  const list = returnedListRead(h);
   return (
     pagedRunGates(h).some((g) => exprUsesCurrentUser(g.expr)) ||
     (!!h.rateLimit && exprUsesCurrentUser(h.rateLimit.key)) ||
     (!!run && pagedRunArgs(run).some(exprUsesCurrentUser)) ||
-    (!!stream && exprUsesCurrentUser(stream.id)) ||
+    (!!row && exprUsesCurrentUser(row.id)) ||
+    (list?.kind === "projection-let" && (list.args ?? []).some(exprUsesCurrentUser)) ||
     pagedRunReadTakesCurrentUser(h, ctx)
   );
 }

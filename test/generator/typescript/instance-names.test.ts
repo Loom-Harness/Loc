@@ -1,4 +1,4 @@
-// The words a generated repository uses for the aggregate it loads and saves
+// The words a generated aggregate it loads and saves
 // (`src/generator/typescript/instance-names.ts`).  String tier on purpose: a
 // local's spelling has no wire effect, so no booted tier observes it.
 
@@ -44,6 +44,14 @@ describe("the words for an aggregate's instances", () => {
   it("leaves a name the file does not declare", () => {
     const src = "export const f = () => aggregate.id;";
     expect(named(src, { aggregate: "order" })).toBe(src);
+  });
+
+  it("keeps the instance apart from a local the emitter numbered itself", () => {
+    const src =
+      "function f(aggregate: A) {\n  const __order__0 = rows(aggregate.id);\n  return use(__order__0, aggregate);\n}\n";
+    expect(named(src, { aggregate: "order" })).toBe(
+      "function f(order: A) {\n  const order2 = rows(order.id);\n  return use(order2, order);\n}\n",
+    );
   });
 
   it("does not shadow an import or take a reserved word", () => {

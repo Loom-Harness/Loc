@@ -31,6 +31,7 @@ import type { AstNode, LangiumDocument } from "langium";
 import { AstUtils, DocumentState } from "langium";
 import type { LangiumSharedServices } from "langium/lsp";
 import { diagMessage } from "../diagnostics/messages.js";
+import { composedFor } from "../language/composed-roots.js";
 import { callWord, headerCalls, hostHeader, wordedCalls } from "../language/decl-header.js";
 import {
   type Aggregate,
@@ -38,15 +39,17 @@ import {
   type BoundedContext,
   type Capability,
   type Create as CreateDecl,
+  type Deployable,
   type EventDecl,
   isAggregate,
   isApi,
+  isAppliedCapability,
   isBoundedContext,
   isCapability,
   isCriterion,
   isDeployable,
   isEventDecl,
-  isImplementsDecl,
+  isFrameClause,
   isMemberSuffix,
   isNameRef,
   isObserveDecl,
@@ -68,7 +71,7 @@ import {
   type TypeRef,
   type Ui,
 } from "../language/generated/ast.js";
-import { lowerLanguage } from "../language/language-terms.js";
+import { projectLanguage } from "../language/language-terms.js";
 import { originOf } from "../language/macro-origin.js";
 import {
   boundAggregate,
@@ -78,8 +81,9 @@ import {
   tenancyAt,
   tenancyEntries,
 } from "../language/tenancy-scope.js";
+import { servedByLiveTargets } from "../platform/reads-through-apis.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
-import { setDeclaredPlurals, snake } from "../util/naming.js";
+import { inLanguageOf, snake } from "../util/naming.js";
 import { observesReads } from "../util/observe-ambient.js";
 import { PLANNED_MACRO_NAMES } from "../util/planned-builtin-names.js";
 import {
@@ -91,7 +95,14 @@ import {
 } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
-import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
+import type {
+  MacroDefinition,
+  MacroFacts,
+  OriginToken,
+  ParamSpec,
+  ParamType,
+  RefKinds,
+} from "./api/define.js";
 import {
   _withOrigin,
   emitStmt,
@@ -110,11 +121,9 @@ import { binaryExpr, stringLit } from "./api/ui-factories.js";
 import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate-repositories.js";
-import { autoPagePagedTables } from "./stdlib/auto-paged-table.js";
 import { eventStreamUnions } from "./stdlib/event-stream-union.js";
 import { queueStatsRecords } from "./stdlib/queue-stats-record.js";
 import { writeRegistrySearch } from "./stdlib/registry-search.js";
-import { contractRecords } from "./stdlib/scaffold/_contracts-shared.js";
 import { tenancyFacts } from "./tenancy-facts.js";
 
 // The deep-clone reference rebuilder `copyAstNode` expects — the
@@ -135,7 +144,7 @@ const buildCapabilityRef: BuildRef = (_node, _property, _refNode, refText) =>
   ({ $refText: refText }) as never;
 
 // Side-table mechanism removed: capabilities are now first-class
-// AST members (FilterDecl / StampDecl / ImplementsDecl) spliced into
+// AST members (FilterDecl / StampDecl / AppliedCapability) spliced into
 // the host's `members[]` array, indistinguishable from user-written
 // ones.  Lowering reads structurally — see `lowerAggregate` and
 // `lowerContext` in `src/ir/lower/lower.ts`.
@@ -207,10 +216,19 @@ function recordDiagnostic(doc: LangiumDocument, d: ExpansionDiagnostic): void {
 
 export function registerMacroExpander(shared: LangiumSharedServices): void {
   // Ensure stdlib is registered before the first document is built.
-  shared.workspace.DocumentBuilder.onDocumentPhase(DocumentState.IndexedContent, async (doc) => {
-    const root = doc.parseResult.value as Model | undefined;
-    if (!root) return;
-    expandModel(root, doc, shared);
+  shared.workspace.DocumentBuilder.onBuildPhase(DocumentState.IndexedContent, async (docs) => {
+    const late: (() => void)[] = [];
+    for (const doc of docs) {
+      const root = doc.parseResult.value as Model | undefined;
+      // Macros name handlers and routes through `plural()`, so each sweep runs
+      // in the dictionary of the document's own project.
+      if (!root) continue;
+      const finish = inLanguageOf(projectLanguage(root), () => expandModel(root, doc, shared));
+      late.push(() => inLanguageOf(projectLanguage(root), finish));
+    }
+    // A `late` macro (`routes(of: S)`, `scaffold(…)`) reads what the other
+    // clauses wrote, which may sit in a document listed after its own.
+    for (const run of late) run();
   });
 }
 
@@ -264,10 +282,9 @@ interface Inventory {
   userIdType?: TypeRef;
   /** The `user { … }` block's field names, when the workspace declares one. */
   userFields?: Set<string>;
-  /** The contexts a deployable's `contexts: [...]` serves directly — each
-   *  such context gets the scaffold's contract records spliced (see
-   *  `spliceImplicitApiContracts`). */
-  servedContexts: Set<string>;
+  /** Every deployable, and each ui's own `framework:`, by name. */
+  deployables: Map<string, Deployable>;
+  uiFrameworks: Map<string, string | undefined>;
   /** The hosts this pass has already expanded.  A sibling a macro emits is
    *  expanded when it is spliced, and the first sweep's live AST stream then
    *  reaches it again; expanding it twice would apply its capabilities twice. */
@@ -289,11 +306,12 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Role: new Map(),
     Api: new Map(),
     Capability: new Map(),
-    servedContexts: new Set(),
+    deployables: new Map(),
+    uiFrameworks: new Map(),
     expanded: new WeakSet(),
     tenancies: [],
   };
-  const scan = (root: Model): void => {
+  const scanNames = (root: Model): void => {
     for (const node of AstUtils.streamAllContents(root)) {
       const named = node as AstNode & { name?: string };
       if (typeof named.name !== "string") continue;
@@ -312,11 +330,13 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       else if (node.$type === "RoleDecl") inv.Role.set(named.name, node);
       else if (node.$type === "Api") inv.Api.set(named.name, node);
       else if (isCapability(node)) inv.Capability.set(named.name, node);
-      if (isDeployable(node)) {
-        for (const ref of node.contextRefs) inv.servedContexts.add(ref.$refText);
-      }
     }
+  };
+  // What a project states about itself (who it serves, its tenancy, its user).
+  const scanFacts = (root: Model): void => {
     for (const node of AstUtils.streamAllContents(root)) {
+      if (isUi(node)) inv.uiFrameworks.set(node.name, node.framework);
+      if (isDeployable(node)) inv.deployables.set(node.name, node);
       if (isUserBlock(node)) {
         const id = node.fields.find((f) => f.name === "id");
         if (id?.type) inv.userIdType = id.type;
@@ -324,17 +344,23 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       }
     }
   };
-  // Sibling documents first, then the local model — so a local
-  // declaration wins on a name collision.  Scanning the whole import
-  // graph lets a macro ref-list argument (e.g. `scaffold(subdomains:
-  // [Sales])`) resolve a `subdomain` declared in another file, which the
-  // implicit-system composition then folds into the one project system.
-  const siblings = [...(shared?.workspace.LangiumDocuments.all ?? [])]
-    .map((doc) => doc.parseResult?.value as Model | undefined)
-    .filter((root): root is Model => root !== undefined && root !== model);
-  for (const root of siblings) scan(root);
-  scan(model);
-  inv.tenancies = declaredTenancies(projectMembers(model, siblings));
+  // A later scan wins a name collision: the rest of the workspace first, then
+  // the import closure, then this document.  Scanning the closure lets a macro
+  // ref-list argument (e.g. `scaffold(subdomains: [Sales])`) resolve a
+  // `subdomain` declared in another file, which the implicit-system composition
+  // then folds into the one project system.  A file outside the closure is no
+  // part of the project, so it contributes no fact: a copy of the model would
+  // otherwise apply its tenancy entries a second time.
+  const project = composedFor(model);
+  for (const doc of shared?.workspace.LangiumDocuments.all ?? []) {
+    const root = doc.parseResult?.value as Model | undefined;
+    if (root && root !== model && !project.includes(root)) scanNames(root);
+  }
+  for (const root of [...project, model]) {
+    scanNames(root);
+    scanFacts(root);
+  }
+  inv.tenancies = declaredTenancies(projectMembers(model, project));
   return inv;
 }
 
@@ -342,24 +368,13 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
 // Walk + expand
 // ---------------------------------------------------------------------------
 
-function installDeclaredPlurals(model: Model, shared?: LangiumSharedServices): void {
-  const models = new Set<Model>([model]);
-  for (const d of shared?.workspace.LangiumDocuments.all ?? []) {
-    const root = d.parseResult.value as Model | undefined;
-    if (root?.$type === "Model") models.add(root);
-  }
-  const terms = [...models].flatMap((m) =>
-    m.members.flatMap((decl) => (decl.$type === "LanguageDecl" ? lowerLanguage(decl) : [])),
-  );
-  setDeclaredPlurals(
-    new Map(terms.flatMap((t) => (t.plural ? [[t.name, t.plural] as const] : []))),
-  );
-}
-
-function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedServices): void {
-  // Macros name handlers and routes through `plural()`, so the workspace's
-  // `language` dictionaries are installed before any of them runs.
-  installDeclaredPlurals(model, shared);
+/** The first sweep of one document: every clause but the `late` ones.  Returns
+ *  the second sweep, to run once every document of the build had its first. */
+function expandModel(
+  model: Model,
+  doc: LangiumDocument,
+  shared?: LangiumSharedServices,
+): () => void {
   // Inventory shared across all macro expansions in this pass —
   // O(N) AST walk once, instead of once per ref-list arg.  Workspace-aware
   // so a macro ref-list can name a declaration in a sibling file.
@@ -391,7 +406,6 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
       });
     }
   }
-  void shared;
   // Every aggregate is read through its own name: give each one its repository
   // node and respell the reads, before any macro looks for a repository.
   if (!hasSyntaxErrors(doc)) {
@@ -403,10 +417,19 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
   // traversal — safe from cycle-via-parent-pointer recursion.
   for (const node of AstUtils.streamAllContents(model)) {
     if (isAggregate(node)) expandHost(node, "aggregate", doc, inv, buildRef);
-    else if (isUi(node)) expandHost(node, "ui", doc, inv, buildRef);
     else if (isBoundedContext(node)) expandHost(node, "context", doc, inv, buildRef);
     else if (isApi(node)) expandHost(node, "api", doc, inv, buildRef);
     else if (isEventDecl(node)) checkEventHeader(node, doc, inv);
+  }
+  return () => expandLate(model, doc, inv);
+}
+
+function expandLate(model: Model, doc: LangiumDocument, inv: Inventory): void {
+  const buildRef = buildCapabilityRef;
+  // A ui comes after the contexts it shows, those of other files included: its
+  // scaffolded frame asks which handlers they carry (`stdlib/scaffold/_frame.ts`).
+  for (const node of [...AstUtils.streamAllContents(model)].filter(isUi)) {
+    expandHost(node, "ui", doc, inv, buildRef);
   }
   // An aggregate the first sweep spliced in (a `<X>Share` of `has sharing`) is
   // read through its own name like any other, and a `late` macro serves only
@@ -429,7 +452,6 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
     // A recovered AST (the document has a syntax error) can lack a member's
     // type, so no contract is derived from it; the syntax error is reported.
     if (kind === "context" && !hasSyntaxErrors(doc)) {
-      spliceImplicitApiContracts(node as BoundedContext, inv);
       const unions = eventStreamUnions(node as BoundedContext);
       if (unions.length > 0) spliceIntoTarget(node, unions);
       const stats = queueStatsRecords(node as BoundedContext);
@@ -442,12 +464,6 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
     rewriteAggregateReads(model);
   }
   void isSystem; // imported for symmetry with future system-level macros
-  // ALWAYS-ON, after `with` expansion so scaffold-generated pages are seen too
-  // (they already carry their paging controls, so they pass through untouched).
-  // Turns a hand-written `Table` over a paged read into the working shape the
-  // scaffold emits — otherwise it renders the backend's default first page with
-  // no pager and no way to reach the rest.  See `stdlib/auto-paged-table.ts`.
-  autoPagePagedTables(model);
 }
 
 /** Give every aggregate that has none its repository node. */
@@ -456,27 +472,6 @@ function spliceAggregateRepositories(model: Model): void {
     const repos = aggregateRepositories(ctx);
     if (repos.length > 0) spliceIntoTarget(ctx, repos);
   }
-}
-
-/** A deployable's `contexts: [...]` exposes every aggregate of every context it
- *  hosts directly, so each such context carries the same contract
- *  records `has handlers` splices: `<Agg>Response` (+ `<Part>Response`)
- *  and one `command`/`query` record per handler target.  The records are the
- *  declared API contract as real AST, printable as `.ddd` like any source
- *  record.  Its routes and handlers stay derived, so emission is identical with or
- *  without them.
- *
- *  Driven from the CONTEXT side so the splice stays host-local: the api may
- *  live in another file, but the context's own document does the splicing.  A
- *  context already `has handlers` has its records; a hand-declared
- *  record of the same name wins by name in the splice. */
-function spliceImplicitApiContracts(ctx: BoundedContext, inv: Inventory): void {
-  const exposed = inv.servedContexts.has(ctx.name);
-  if (!exposed) return;
-  if (headerCalls(ctx.header).some((c) => c.name === "handlers")) return;
-  const records = contractRecords(ctx);
-  if (records.length === 0) return;
-  spliceIntoTarget(ctx, records);
 }
 
 function hasSyntaxErrors(doc: LangiumDocument): boolean {
@@ -513,7 +508,6 @@ function isLateCall(call: MacroCall): boolean {
  *  records it on every event of the context (`expandCapability`). */
 function checkEventHeader(ev: EventDecl, doc: LangiumDocument, inv: Inventory): void {
   for (const { word, call } of wordedCalls(ev.header)) {
-    if (word === "with") continue;
     const name = call.name ?? "";
     const at = { severity: "error", node: call, property: "name" } as const;
     if (word === "has") {
@@ -589,20 +583,14 @@ function expandHost(
     }
   }
   // A capability application a macro emitted on its host (`applyCapability`, an
-  // `ImplementsDecl` member with no source text) — the same application as an
-  // `is <Cap>` item (typed-capabilities.md); `implements <Cap>` written in
-  // source parses to the same member and is refused by the removed-forms
-  // check.  Snapshot the member list because aggregate-scope expansion splices
+  // `AppliedCapability` member with no source text) — the same application as an
+  // `is <Cap>` item (typed-capabilities.md).  Snapshot the member list because aggregate-scope expansion splices
   // into it.  Only the aggregate / context hosts carry these members (an api /
   // ui does not).
   if (kind === "aggregate" || kind === "context") {
     const members = [...((host as { members?: AstNode[] }).members ?? [])];
     for (const m of members) {
-      if (!isImplementsDecl(m) || !m.cap) continue;
-      if (m.cap === REGISTRY_MARKER && m.$cstNode) {
-        refuseAuthoredRegistryMarker(host, m, "cap", doc);
-        continue;
-      }
+      if (!isAppliedCapability(m) || !m.cap) continue;
       const capDecl = inv.Capability.get(m.cap);
       if (capDecl) {
         expandCapability(capDecl, host, kind, m, doc, buildRef, inv);
@@ -630,7 +618,7 @@ const REGISTRY_MARKER = "tenantRegistry";
  *  application is refused and not applied, so the block's is the only one. */
 function writeRegistryMarker(agg: Aggregate): void {
   const marker = {
-    $type: "ImplementsDecl",
+    $type: "AppliedCapability",
     cap: REGISTRY_MARKER,
     $container: agg,
     $containerProperty: "members",
@@ -678,7 +666,7 @@ function writeFounding(agg: Aggregate): void {
     const decl = eventDecl(event, [
       field("tenant", idRef(agg.name)),
       field(FOUNDING_OWNER, primType("string", { optional: true }), {
-        ...(pii ? { sensitive: ["pii"] } : {}),
+        ...(pii ? { sensitive: { tags: ["pii"], of: "this" } } : {}),
       }),
     ]);
     (decl as { published: boolean }).published = true;
@@ -1081,12 +1069,7 @@ function expandOneCall(
         error: (code, message) =>
           recordDiagnostic(doc, { severity: "error", code, message, node: call, property: "name" }),
         sibling: markSibling,
-        // Assigned onto, never spread: a refusing fact is a getter.
-        facts: Object.assign(tenancyFacts(host, inv.tenancies), {
-          userIdType: inv.userIdType,
-          userFields: inv.userFields,
-          roles: [...inv.Role.keys()],
-        }),
+        facts: factsOf(host, inv),
       }),
     );
   } catch (err) {
@@ -1102,7 +1085,7 @@ function expandOneCall(
 
   // Every item returned from `expand()` is now a regular AST
   // member — including capability nodes (FilterDecl / StampDecl /
-  // ImplementsDecl), which the factories produce as real members
+  // AppliedCapability), which the factories produce as real members
   // rather than tagged pseudo-members.  Flatten one level so
   // helper factories that return arrays (e.g. `contextStamp` emits
   // one node per event, returned as a tuple) can be spread or
@@ -1194,7 +1177,7 @@ function expandCapability(
   host: Aggregate | Ui | import("../language/generated/ast.js").BoundedContext | Api,
   hostKind: "aggregate" | "ui" | "context" | "api",
   // The AST node the application was written at (a `with` MacroCall or an
-  // `implements` ImplementsDecl) — used only as the diagnostic anchor.
+  // `AppliedCapability`) — used only as the diagnostic anchor.
   at: AstNode,
   doc: LangiumDocument,
   buildRef: BuildRef,
@@ -1422,7 +1405,7 @@ function spliceMembers(
   host: Aggregate | Ui | import("../language/generated/ast.js").BoundedContext | Api,
   hostKind: "aggregate" | "ui" | "context" | "api",
   members: unknown[],
-  // Diagnostic anchor: a `with` MacroCall or an `implements` ImplementsDecl.
+  // Diagnostic anchor: a header `MacroCall` or an `AppliedCapability`.
   call: AstNode,
   doc: LangiumDocument,
 ): void {
@@ -1527,16 +1510,21 @@ function mergeScopedMembers(
   key: "members" | "routes" = "members",
 ): void {
   const list = (container as Record<string, unknown[]>)[key]!;
-  const append = (m: unknown): void => {
+  const put = (m: unknown, at: number): void => {
     (m as Record<string, unknown>).$container = container;
     (m as Record<string, unknown>).$containerProperty = key;
-    (m as Record<string, unknown>).$containerIndex = list.length;
-    list.push(m);
+    (m as Record<string, unknown>).$containerIndex = at;
+    list[at] = m;
   };
+  const append = (m: unknown): void => put(m, list.length);
   // A `test`'s name is its title, a string nothing refers to: it declares
   // nothing, so it overrides no synthesised member.
   const nameOf = (m: unknown): unknown =>
     (m as { $type?: unknown }).$type === "TestBlock" ? undefined : (m as { name?: unknown }).name;
+  // A handler is named like the record it takes (`command CancelOrder` +
+  // `commandHandler CancelOrder`), so the two never override each other.
+  const isHandlerNode = (m: unknown): boolean =>
+    /^(Command|Query)Handler$/.test((m as { $type?: string }).$type ?? "");
   const isAreaNode = (m: unknown): boolean => (m as { $type?: unknown }).$type === "Area";
   // The canonical (unnamed) `create` / `destroy` has no name to collide on,
   // yet there is one per aggregate: an AUTHORED one replaces a synthesised one.
@@ -1559,7 +1547,17 @@ function mergeScopedMembers(
         continue;
       }
       append(m);
-    } else if (typeof name === "string" && list.some((x) => nameOf(x) === name)) {
+    } else if (isFrameClause(m)) {
+      // One frame per scope.  The author's stands; one an earlier scaffold of
+      // the same ui wrote gives way to this one, which links that call's pages
+      // too.
+      const at = list.findIndex((x) => isFrameClause(x));
+      if (at < 0) append(m);
+      else if (originOf(list[at])) put(m, at);
+    } else if (
+      typeof name === "string" &&
+      list.some((x) => nameOf(x) === name && isHandlerNode(x) === isHandlerNode(m))
+    ) {
       // suppressed by an existing same-named member at this scope (an explicit
       // override-by-name, or a prior synthesised member) — drop it.
     } else if (
@@ -1679,7 +1677,9 @@ function coerceArg(
   record: DiagnosticRecorder,
   silentRefs = false,
 ): { ok: true; value: unknown } | { ok: false } {
-  const v = arg.value;
+  const v = arg.value as MacroArg["value"] | undefined;
+  // An argument the parser could not read is already a syntax error.
+  if (!v) return { ok: false };
   switch (spec.kind) {
     case "string":
       if (v.$type === "MacroArgString") return { ok: true, value: readArgString(v)! };
@@ -1897,6 +1897,46 @@ export function collectUnresolvedMacroRefs(
     });
   });
   _macroDepsByDoc.set(AstUtils.getDocument(model), { unresolved, providers });
+}
+
+/** `servedByLiveTargets` over the declared deployables: the ones that list
+ *  `context`, and every ui they mount or that targets one of them. */
+function servedLive(inv: Inventory, context: string): boolean {
+  const all = [...inv.deployables.values()];
+  const hosts = all.filter((d) => d.contextRefs.some((r) => r.$refText === context));
+  const uiNames = (d: Deployable): string[] =>
+    [d.uiCompose?.ref, d.uiSugar?.ref, ...d.hosts].flatMap((r) => (r ? [r.$refText] : []));
+  const readers = all.filter(
+    (d) => hosts.includes(d) || hosts.some((h) => h.name === d.targets?.$refText),
+  );
+  return servedByLiveTargets({
+    backends: hosts.map((d) => d.platform ?? ""),
+    uis: readers.flatMap((d) =>
+      uiNames(d).map((ui) => ({
+        platform: d.platform ?? "",
+        framework: inv.uiFrameworks.get(ui),
+        design: d.design,
+      })),
+    ),
+  });
+}
+
+/** The workspace facts a macro on `host` reads (`ExpandContext.facts`). */
+function factsOf(host: AstNode, inv: Inventory): MacroFacts {
+  // Assigned onto, never spread: a refusing fact is a getter.
+  return Object.assign(tenancyFacts(host, inv.tenancies), {
+    userIdType: inv.userIdType,
+    userFields: inv.userFields,
+    roles: [...inv.Role.keys()],
+    apis: [...inv.Api.values()].filter(isApi),
+    servedLive: (context: string) => servedLive(inv, context),
+  });
+}
+
+/** The facts an expansion over `model` hands a macro on `host`, for a caller
+ *  that re-runs one (`unfold`). */
+export function macroFacts(host: AstNode, model: Model): MacroFacts {
+  return factsOf(host, buildInventory(model));
 }
 
 function resolveRef(inv: Inventory, kinds: RefKinds, name: string): AstNode | undefined {

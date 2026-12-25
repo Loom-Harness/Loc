@@ -54,7 +54,7 @@ const REDACTION_SOURCE = `
         }
         aggregate Person is optimisticallyConcurrent {
           fullName: string
-          ssn: string sensitive(pii) internal
+          ssn: string sensitive(pii) of this internal
           contact: ContactInfo
           derived display: string = fullName
         }

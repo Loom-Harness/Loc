@@ -109,7 +109,7 @@ system LifecycleGuard {
       workflow Receiving {
         crateId: Crate id
         create(e: CrateReady) by e.crate {
-          send CreateCrateCommand { label: "auto" }
+          send CreateCrate { label: "auto" }
         }
       }
     }
@@ -196,7 +196,7 @@ system LifecycleGuard {
 
   test e2e "the audited crate's trail holds its create" against d {
     let crate = api.crates.create({ label: "C-1" })
-    expect(api.crates.history(crate).first().action).toBe("create")
+    expect(api.crates.history(crate).items.first().action).toBe("create")
   }
 
   api WarehouseApi has routes(of: Ops)

@@ -139,29 +139,44 @@
   "behavioural": {
     "xfail": {
       "dotnet": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingTenant, isSystem and causedBy are absent"
+        "issue": "#7740, #7067",
+        "expect": "fail",
+        "tests": {
+          "history keeps stamps out of the diff and shows the masked field to the principal the mask admits": "expected undefined to be 3"
+        },
+        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference); its entries also carry the declared claims as the actor, not the fixed principalCopy"
       },
       "dapper": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingTenant, isSystem and causedBy are absent"
+        "issue": "#7740, #7067",
+        "expect": "fail",
+        "tests": {
+          "history keeps stamps out of the diff and shows the masked field to the principal the mask admits": "expected undefined to be 3"
+        },
+        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference); its entries also carry the declared claims as the actor, not the fixed principalCopy"
       },
       "java": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingTenant, isSystem and causedBy are absent"
+        "issue": "#7740, #7067",
+        "expect": "fail",
+        "tests": {
+          "history keeps stamps out of the diff and shows the masked field to the principal the mask admits": "expected undefined to be 3"
+        },
+        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference); its entries also carry the declared claims as the actor, not the fixed principalCopy"
       },
       "python": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingTenant, isSystem and causedBy are absent"
+        "issue": "#7740, #7067",
+        "expect": "fail",
+        "tests": {
+          "history keeps stamps out of the diff and shows the masked field to the principal the mask admits": "expected undefined to be 3"
+        },
+        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference); its entries also carry the declared claims as the actor, not the fixed principalCopy"
       },
       "elixir": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingTenant, isSystem and causedBy are absent"
+        "issue": "#7740, #7067",
+        "expect": "fail",
+        "tests": {
+          "history keeps stamps out of the diff and shows the masked field to the principal the mask admits": "expected undefined to be 3"
+        },
+        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference); its entries also carry the declared claims as the actor, not the fixed principalCopy"
       },
       "mikroorm": {
         "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",

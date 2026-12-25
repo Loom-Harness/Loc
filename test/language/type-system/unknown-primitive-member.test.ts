@@ -36,14 +36,16 @@
 //   • a non-primitive receiver (record, `X id`, collection, enum) is untouched.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { parseString } from "../../_helpers/index.js";
 
-const wrap = (body: string, extra = "") => `system S {
+const wrap = (body: string, extra = "") =>
+  bindUiApis(`system S {
   subdomain M { context C has handlers {
     ${body}
     ${extra}
   } }
-}`;
+}`);
 
 const errs = async (body: string, extra = ""): Promise<string[]> =>
   (await parseString(wrap(body, extra), { validate: true })).errors;
@@ -149,7 +151,7 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
      `);
     expect(primErrs(e), e.join("\n")).toHaveLength(1);
     expect(e.join("\n")).toMatch(/'json' is an OPAQUE blob/);
-    expect(e.join("\n")).toMatch(/valueobject/);
+    expect(e.join("\n")).toMatch(/valueObject/);
   });
 
   it("flags a member on `File` — it has a wire shape, but not a readable one", async () => {
@@ -180,7 +182,8 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
   //
   // — so refusing it there rejected a model whose generated code was correct.
   // Measured on `main` before this split was drawn.
-  const uiSystem = (memberRead: string) => `
+  const uiSystem = (memberRead: string) =>
+    bindUiApis(`
 system S {
   subdomain M { context C has handlers {
     aggregate A is optimisticallyConcurrent, has crud { attachment: File }
@@ -197,7 +200,7 @@ system S {
     platform: node, contexts: [C], dataSources: [st, files], serves: Api, port: 3000
   }
   deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
-}`;
+}`);
 
   const uiErrs = async (memberRead: string): Promise<string[]> =>
     (await parseString(uiSystem(memberRead), { validate: true })).errors;

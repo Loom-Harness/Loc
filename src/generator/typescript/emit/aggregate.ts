@@ -58,12 +58,13 @@ import { floorRuleText } from "../../_i18n/rule-text.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { numericEncode } from "../../_numeric/target.js";
 import { provenancedEntries } from "../../_payload/provenanced-wire.js";
-import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { DOMAIN_NAMES, tsBackingSlot } from "../../_symbols/plan.js";
 import { constructionSeededFields } from "../../construction-default.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 import { TS_NUMERIC } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
+import { domainTypeRef } from "../render-module-expr.js";
 import {
   declarationSubRegion,
   renderTsStatementChunks,
@@ -234,7 +235,9 @@ export function renderAggregate(
   // uses `new <Vo>(` (value-object construction) or `<Name>.<member>` (enum
   // value access). Type-only positions (annotation, `as <Name>`) qualify
   // for `type <Name>` inline. Symbols never referenced are dropped.
-  const isValueUsed = (n: string): boolean => new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(body);
+  // An observer's body and a stamp's value write such a use as a reference.
+  const isValueUsed = (n: string): boolean =>
+    new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(body) || body.includes(domainTypeRef(n));
   const usedVoOrEnum = [...valueObjectAliases, ...enumAliases].filter((n) =>
     new RegExp(`\\b${n}\\b`).test(body),
   );
@@ -298,9 +301,9 @@ export function renderAggregate(
  *  every other entity keeps the unchanged name. */
 function invariantHelperName(e: EntityShape): string {
   const taken = new Set<string>([
-    ...e.fields.map((f) => `_${f.name}`),
-    ...e.fields.filter((f) => f.provenanced).map((f) => `_${tsProvSibling(f.name)}`),
-    ...e.contains.map((c) => `_${c.name}`),
+    ...e.fields.map((f) => tsBackingSlot(f.name)),
+    ...e.fields.filter((f) => f.provenanced).map((f) => tsBackingSlot(tsProvSibling(f.name))),
+    ...e.contains.map((c) => tsBackingSlot(c.name)),
   ]);
   let name = "_assertInvariants";
   while (taken.has(name)) name += "_";
@@ -320,7 +323,13 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
     createBody: createBodyStatements(a),
     createUsesUser: createBodyUsesCurrentUser(a),
     contains: a.contains,
-    derived: a.derived,
+    // A field, containment or callable called `inspect` takes the name: the synthesized
+    // debug string (a declared one beside it is refused) gives way.
+    derived: [...a.fields, ...a.contains, ...a.operations, ...a.functions].some(
+      (m) => m.name === "inspect",
+    )
+      ? a.derived.filter((d) => d.name !== "inspect")
+      : a.derived,
     invariants: a.invariants,
     functions: a.functions,
     operations: a.operations,
@@ -595,13 +604,13 @@ function renderEntity(
     fieldDecls.push(`  ${fieldVis} _events: Events.DomainEvent[] = [];`);
   }
   for (const f of e.fields) {
-    fieldDecls.push(`  ${fieldVis} _${f.name}: ${renderTsType(f.type)};`);
+    fieldDecls.push(`  ${fieldVis} ${tsBackingSlot(f.name)}: ${renderTsType(f.type)};`);
   }
   for (const f of provFields) {
-    fieldDecls.push(`  ${fieldVis} _${tsProvSibling(f.name)}: ProvLineage | null;`);
+    fieldDecls.push(`  ${fieldVis} ${tsBackingSlot(tsProvSibling(f.name))}: ProvLineage | null;`);
   }
   for (const c of e.contains) {
-    fieldDecls.push(`  ${fieldVis} _${c.name}: ${containsType(c)};`);
+    fieldDecls.push(`  ${fieldVis} ${tsBackingSlot(c.name)}: ${containsType(c)};`);
   }
   if (hasOwnProvWrite) {
     fieldDecls.push(`  ${fieldVis} _provTraces: ProvLineage[] = [];`);
@@ -620,13 +629,15 @@ function renderEntity(
     );
   }
   for (const f of e.fields) {
-    ctorAssignments.push(`    this._${f.name} = state.${f.name};`);
+    ctorAssignments.push(`    this.${tsBackingSlot(f.name)} = state.${f.name};`);
   }
   for (const f of provFields) {
-    ctorAssignments.push(`    this._${tsProvSibling(f.name)} = state.${tsProvSibling(f.name)};`);
+    ctorAssignments.push(
+      `    this.${tsBackingSlot(tsProvSibling(f.name))} = state.${tsProvSibling(f.name)};`,
+    );
   }
   for (const c of e.contains) {
-    ctorAssignments.push(`    this._${c.name} = state.${c.name};`);
+    ctorAssignments.push(`    this.${tsBackingSlot(c.name)} = state.${c.name};`);
   }
   // Constructor runs invariants on domain construction (`create`, in-op
   // part builds via `_create`); repository rehydration opts out through
@@ -652,23 +663,31 @@ function renderEntity(
   }
   for (const f of e.fields) {
     getters.push(
-      `  get ${DOMAIN_NAMES.ts.field(f.name)}(): ${renderTsType(f.type)} { return this._${f.name}; }`,
+      `  get ${DOMAIN_NAMES.ts.field(f.name)}(): ${renderTsType(f.type)} { return this.${tsBackingSlot(f.name)}; }`,
     );
   }
   for (const f of provFields) {
     getters.push(
-      `  get ${tsProvSibling(f.name)}(): ProvLineage | null { return this._${tsProvSibling(f.name)}; }`,
+      `  get ${tsProvSibling(f.name)}(): ProvLineage | null { return this.${tsBackingSlot(tsProvSibling(f.name))}; }`,
     );
   }
   for (const c of e.contains) {
     getters.push(
-      `  get ${DOMAIN_NAMES.ts.field(c.name)}(): ${containsGetterType(c)} { return this._${c.name}; }`,
+      `  get ${DOMAIN_NAMES.ts.field(c.name)}(): ${containsGetterType(c)} { return this.${tsBackingSlot(c.name)}; }`,
     );
   }
   for (const d of e.derived) {
     getters.push(
       `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${renderTsType(d.type)} { return ${renderTsExpr(d.expr)}; }`,
     );
+  }
+  // `JSON.stringify` would send every stored field, masked and `secret` ones
+  // included, so an exit that forgot the serializer fails instead.  A model's own
+  // member of that name keeps it.
+  const named = [...e.fields, ...e.contains, ...e.derived, ...e.operations, ...e.functions];
+  if (!named.some((m) => m.name === "toJSON")) {
+    const refusal = JSON.stringify(`${e.name} is answered through its serializer`);
+    getters.push(`  toJSON(): never { throw new Error(${refusal}); }`);
   }
   // Host-language debug-string hooks delegate to the `inspect` getter
   // emitted by the loop above.  Two slots: `toString()` for
@@ -1150,7 +1169,7 @@ function renderEntity(
   // of every `_<field>` backing slot, like the invariant helper.
   const createBodyName = (() => {
     if (e.createBody.length === 0) return undefined;
-    const taken = new Set(e.fields.map((f) => `_${f.name}`));
+    const taken = new Set(e.fields.map((f) => tsBackingSlot(f.name)));
     let name = "_createBody";
     while (taken.has(name)) name += "_";
     return name;
@@ -1315,7 +1334,7 @@ function renderEntity(
                 "  /** @internal Adopt the stream's tenant metadata (stored-event metadata, never an event payload). */",
                 `  _adoptStreamTenant(meta: { ${STREAM_TENANT_METADATA.map((m) => `${m.field}: string | null`).join("; ")} }): void {`,
                 ...STREAM_TENANT_METADATA.map(
-                  (m) => `    this._${m.field} = meta.${m.field} as string;`,
+                  (m) => `    this.${tsBackingSlot(m.field)} = meta.${m.field} as string;`,
                 ),
                 "  }",
                 "",
@@ -1333,7 +1352,7 @@ function renderEntity(
   const applyVersion = e.versionField
     ? [
         "  /** @internal Repository save only: reflect the persisted version counter onto this instance. */",
-        `  _applyVersion(next: number): void { this._${e.versionField} = next; }`,
+        `  _applyVersion(next: number): void { this.${tsBackingSlot(e.versionField)} = next; }`,
         "",
       ]
     : [];

@@ -57,7 +57,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Formatters | `FileLink` | 1 — value | `value` | `<a href download>` over a `File` value |
 | Formatters | `ProvenanceInfo` | 1 — record | `of`, `field` | "?" disclosure over a `provenanced` field |
 | Formatters | `Timeline` | 1 — entries | `of` | the `history(id)` audit trail |
-| Data | `QueryView` | 0 | `of`, `loading`, `error`, `empty`, `data`, `single`, `paged` | reads an api/projection query |
+| Data | `QueryView` | 0 | `of`, `loading`, `error`, `forbidden`, `empty`, `data`, `single`, `paged` | reads an api/projection query |
 | Data | `InstanceView` | 0 | `of` | the state fields of one workflow instance; React with `shadcn` only |
 | Data | `Table` | container (`Column` children) | `rows`, `keyExpr`, `onRowClick`, `rowTestid`, `pageSize`, `striped`, `highlight`, `sticky`, `serverPaged`, `totalPages`, `sortKey`, `sortDir`, `page`, `filter` | |
 | Data | `DataGrid` | container (`Column` children) | `rows`, `multiSort`, `columnVisibility`, `pageSize`, `selection` | TanStack Table; not on HEEx / Flutter |
@@ -286,11 +286,11 @@ body: Stack {
   <div>{{ t("page.Display.text.oz7oad", "Display") }}</div>
 </nav>
 <div>
-  <v-tabs v-model="__loomTab">
+  <v-tabs v-model="activeTab">
     <v-tab value="overview">{{ t("page.Display.tabLabel.thnxru", "Overview") }}</v-tab>
     <v-tab value="details">{{ t("page.Display.tabLabel.43f6md", "Details") }}</v-tab>
   </v-tabs>
-  <v-tabs-window v-model="__loomTab">
+  <v-tabs-window v-model="activeTab">
     <v-tabs-window-item value="overview"><div>{{ t("page.Display.text.iuvnky", "Overview body") }}</div></v-tabs-window-item>
     <v-tabs-window-item value="details"><div>{{ t("page.Display.text.sbdi7r", "Details body") }}</div></v-tabs-window-item>
   </v-tabs-window>
@@ -581,7 +581,7 @@ Html.span [ prop.className "tabular-nums"; prop.text ("EUR" + " " + string ("12.
 <span class="badge badge-enum">Public</span>
 ```
 
-Flutter follows the same verbatim contract (`LoomMoney.display` in the generated `lib/money.dart`, on the wire string — no float hop). `Money { x, currency: "EUR", format: "locale" }` (or the bare word `format: locale`) opts into the active locale's spelling of the same digits — `1 234,50 €` in fr — on React / Vue / Svelte / Angular (`Intl.NumberFormat` fed the decimal string), Feliz (the same call through `emitJsExpr`) and Flutter (the digits spliced into `intl`'s pattern). A Phoenix LiveView ui using it is refused: `loom.target-unsupported#money-locale-format`.
+Flutter follows the same verbatim contract (`Money.display` in the generated `lib/money.dart`, on the wire string — no float hop). `Money { x, currency: "EUR", format: "locale" }` (or the bare word `format: locale`) opts into the active locale's spelling of the same digits — `1 234,50 €` in fr — on React / Vue / Svelte / Angular (`Intl.NumberFormat` fed the decimal string), Feliz (the same call through `emitJsExpr`) and Flutter (the digits spliced into `intl`'s pattern). A Phoenix LiveView ui using it is refused: `loom.target-unsupported#money-locale-format`.
 
 `IdLink { o.id, of: Product }` renders the short id as a link to the aggregate's detail route (`<RouterLink to={`/products/${row.id}`}><IdValue id={row.id} /></RouterLink>` on React, `shortId(row.id)` in a `router-link` on Vue, `[routerLink]='"/products/" + row.id'` on Angular).
 
@@ -653,7 +653,7 @@ Group { Text { p.stock }, ProvenanceInfo { of: p, field: "stock" } }
       …
 ```
 
-`Timeline { of: entries }` renders a change-audited aggregate's history — the `AuditEntry[]` a backend serves at `GET /<agg>/{id}/history` — as an ordered list of action / time / actor / field changes. The read is the derived `history(id)` (spelled bare, `Product.history(id)`), which the scaffolded Detail page also emits as its History section. On React with the shadcn pack the page reads the route that serves it (`SalesApi.getProductHistory(id: id)`), and naming the aggregate is refused:
+`Timeline { of: entries }` renders a change-audited aggregate's history — the `AuditEntry` records a backend serves at `GET /<agg>/{id}/history` — as an ordered list of action / time / actor / field changes. The read is the derived `history(id)` (spelled bare, `Product.history(id)`), which the scaffolded Detail page also emits as its History section. On React with the shadcn pack the page reads the route that serves it (`SalesApi.getProductHistory(id: id)`), and naming the aggregate is refused:
 
 ```ddd
 page ProductHistory {
@@ -874,13 +874,13 @@ const salesByVisibility = useSalesByVisibility();
 ```
 
 ```heex
-<%!-- phoenix — rows are already a server assign; LoomChart draws inline SVG, no JS --%>
+<%!-- phoenix — rows are already a server assign; Chart draws inline SVG, no JS --%>
 defp load_sales_by_visibility(socket) do
   Lv.Shop.QueryProjections.SalesByVisibility.run(current_user)
   |> Enum.map(fn row -> %{visibility: row.visibility, product_count: row.productCount, revenue: row.revenue} end)
 end
 …
-<LvWeb.Components.LoomChart.chart kind="bar" rows={@sales_by_visibility} x={:visibility} y={:revenue} label="Bar chart of SalesByVisibility: revenue by visibility" />
+<LvWeb.Components.Chart.chart kind="bar" rows={@sales_by_visibility} x={:visibility} y={:revenue} label="Bar chart of SalesByVisibility: revenue by visibility" />
 ```
 
 ```fsharp
@@ -889,16 +889,16 @@ end
 ```
 
 ```dart
-// flutter — LoomChart is a CustomPainter in lib/chart.dart
-LoomChart(isBar: true, label: "Bar chart of SalesByVisibility: revenue by visibility",
-  points: (salesByVisibilityRead.asData?.value ?? const []).map((r) => LoomChartPoint(r.visibility.toString(), (r.revenue as num).toDouble())).toList()),
+// flutter — AppChart is a CustomPainter in lib/chart.dart
+AppChart(isBar: true, label: "Bar chart of SalesByVisibility: revenue by visibility",
+  points: (salesByVisibilityRead.asData?.value ?? const []).map((r) => AppChartPoint(r.visibility.toString(), (r.revenue as num).toDouble())).toList()),
 ```
 
 All targets carry the same a11y contract — `role="img"` (`Semantics(image: true)` on Flutter) with the derived accessible name. The eight React packs each ship a `primitive-chart` template binding their own library (`@mantine/charts`, `@mui/x-charts`, recharts for shadcn/chakra), pulled into `package.json` only when a page charts; Vue, Svelte and Angular render a generated dependency-free `LoomChart` component from one `primitive-chart.hbs` in the framework's shared template layer (`vue/`, `sveltekit/`, `angular/`). `loom.target-unsupported#chart` names no shipping frontend today — it is the seam a new frontend gates on.
 
 ## The form family — `CreateForm`, `OperationForm`, `WorkflowForm`, `DestroyForm`
 
-`CreateForm { of: <Aggregate> }` introspects the aggregate's create input and emits one input per field, dispatched by type: `string` → text, `enum` → select, `bool` → switch, `int` → integer input, `money` → a decimal text input holding a `Decimal`, `datetime` → `datetime-local`, `File` → file input, `X id` → a picker over the target's `derived display`. The shell wires the submit to the `create` mutation with zod validation, a success toast, a redirect to the new record, and RFC-7807 field-error mapping. Extra arguments are gated: `fields:` is not a knob (`loom.page-primitive-unknown-arg`), and a hand-written create request is checked field by field (`loom.create-unknown-field`, `loom.create-server-field`, `loom.create-field-type`). The aggregate must serve a create (a `create` member, or `has crud`); a `CreateForm` over one that does not is `loom.create-form-no-create`.
+`CreateForm { of: <Aggregate> }` introspects the aggregate's create input and emits one input per field, dispatched by type: `string` → text, `enum` → select, `bool` → switch, `int` → integer input, `money` → a decimal text input holding a `Decimal`, `datetime` → `datetime-local`, `File` → file input, `X id` → a picker over the target's `derived display`. The shell wires the submit to the `create` mutation with zod validation, a success toast, a redirect to the new record, and RFC-7807 field-error mapping. Extra arguments are gated: `fields:` is not a knob (`loom.page-primitive-unknown-arg`), and a hand-written create request is checked field by field (`loom.create-unknown-field`, `loom.create-server-field`, `loom.create-field-type`). The aggregate must serve a create (a `create` member, or `has crud`); a `CreateForm` over one that does not is `loom.create-form-no-create`. A field whose default the server would fill (`now()`, or an expression over `currentUser`) opens pre-filled with that value, stays editable, and is sent as shown: `placedAt: datetime = now()` is stored as the time the form showed. With no signed-in user a `currentUser` default is left blank and the server fills it.
 
 ```ddd
 page ProductNew {
@@ -954,8 +954,8 @@ const { register, handleSubmit, setError, control, formState: { errors } } = use
 ```
 == vue
 ```vue
-<!-- a useLoomForm composable drives the same field set -->
-const form = useLoomForm(CreateProductRequest, { name: "", visibility: "Private", active: false, price: new Decimal("0"), createdAt: "", stock: 0 });
+<!-- a useAppForm composable drives the same field set -->
+const form = useAppForm(CreateProductRequest, { name: "", visibility: "Private", active: false, price: new Decimal("0"), createdAt: "", stock: 0 });
 // …
 <v-form @submit.prevent='form.handleSubmit(async (vals) => { const out = await create.mutateAsync(vals); pushToast("Product created"); navigate(`/products/${out.id}`); })($event)' data-testid="products-new">
   <v-text-field label="Name" v-model="form.values.name" :error-messages='form.errors["name"]' />
@@ -1027,7 +1027,7 @@ The op-form spelling `OperationForm { of: Product, op: archive }` names no recor
 
 ```ddd
 workflow registerProduct {
-  create(name: string) { send CreateProductCommand { name: name, price: 0.0 } }
+  create(name: string) { send CreateProduct { name: name, price: 0.0 } }
 }
 // …
 page ProductNew { route: "/products/register" body: WorkflowForm { runs: registerProduct, testid: "register" } }
@@ -1074,23 +1074,26 @@ end
 
 ## `QueryView` — async data branching
 
-`QueryView { of:, loading:, error:, empty:, data: rows => … }` reads a query — `<api>.<Agg>.all`, `.byId(id)`, `.history(id)` on a change-audited aggregate, a declared `find` (including the paged find `pagedHandler` synthesizes — `findAllBy<Criterion>` / `page<Retrieval>` — which a JSX frontend can read only when an api its backend serves routes it, e.g. via `pagedRoute`; otherwise `loom.ui-read-unresolved#unrouted`), or a projection — and renders one of four arms by state. That list is CLOSED: an `of:` naming anything else is refused with `loom.ui-read-unresolved`, which names what the aggregate does expose. (It is an error on every target because the failure was not: the JSX clients imported a hook that was never emitted, while Phoenix LiveView substituted the unfiltered `list_<agg>s()` and rendered every row silently.) `single: true` marks a one-record read (derived anyway from `byId` / a `T?` find); `paged: true` binds the **envelope** instead of the rows (§9.2 of [page-metamodel.md](../page-metamodel.md)). Because `.all` is paged by default, the simplest table over it is rewritten at the macro layer into the scaffold's server-paged shape — `pageNum` / `sortKey` / `sortDir` state, the args threaded into the hook, sortable headers, a pager — so `unfold` ejects real source:
+`QueryView { of:, loading:, error:, forbidden:, empty:, data: rows => … }` reads a query — `<api>.<Agg>.all`, `.byId(id)`, `.history(id)` on a change-audited aggregate, a declared `find` (including the paged find `pagedHandler` synthesizes — `findAllBy<Criterion>` / `page<Retrieval>` — which a JSX frontend can read only when an api its backend serves routes it, e.g. via `pagedRoute`; otherwise `loom.ui-read-unresolved#unrouted`), or a projection — and renders one of four arms by state. That list is CLOSED: an `of:` naming anything else is refused with `loom.ui-read-unresolved`, which names what the aggregate does expose. (It is an error on every target because the failure was not: the JSX clients imported a hook that was never emitted, while Phoenix LiveView substituted the unfiltered `list_<agg>s()` and rendered every row silently.) `single: true` marks a one-record read (derived anyway from `byId` / a `T?` find); `paged: true` binds the **envelope** instead of the rows (§9.2 of [page-metamodel.md](../page-metamodel.md)). A list read answers one page, so a `Table` over it declares its pager: page state, the state passed to the read, and the page count the server returned. A `Table` that binds the rows and declares no pager is refused (`loom.table-paged-read`), because the rows after the first page could not be reached; the quick fix writes the form below, and `node scripts/codemod-paged-table.mjs <files…>` applies it to whole files:
 
 ```ddd
 page Products {
   route: "/products"
+  state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
   body: QueryView {
-    of: Shop.Product.all,
+    of: Shop.Product.all(pageNum, 20, sortKey, sortDir),
+    paged: true,
     loading: Skeleton { count: 5 },
     error: Alert { "Couldn't load products" },
     empty: Empty { "No products yet." },
     data: rows => Paper { Table {
-      rows: rows, striped: true,
-      Column { "ID", o => IdLink { o.id, of: Product } },
-      Column { "Name", o => Text { o.name } },
-      Column { "Visibility", o => EnumBadge { o.visibility } },
-      Column { "Price", o => Money { o.price, currency: "USD" } },
-      Column { "Created", o => DateDisplay { o.createdAt } }
+      rows: rows.items, striped: true,
+      page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+      Column { "ID", o => IdLink { o.id, of: Product }, sortable: true, field: "id" },
+      Column { "Name", o => Text { o.name }, sortable: true, field: "name" },
+      Column { "Visibility", o => EnumBadge { o.visibility }, sortable: true, field: "visibility" },
+      Column { "Price", o => Money { o.price, currency: "USD" }, sortable: true, field: "price" },
+      Column { "Created", o => DateDisplay { o.createdAt }, sortable: true, field: "createdAt" }
     } }
   }
 }
@@ -1218,9 +1221,33 @@ readonly productList = useProductList(() => ({ page: this.pageNum(), pageSize: 2
 
 React renders four short-circuit expressions; Vue sibling `<template v-if>`s; Svelte one `{#if}/{:else if}` chain; Angular `@if` blocks over signals. Phoenix loads the page in `handle_params/3` (`Lv.Shop.list_products(page_num, 20, sort_key, sort_dir)`) and re-queries on `"__sort"` / `"__page"` events; Flutter wraps a Riverpod `FutureProvider` in `AsyncValue.when(loading/error/data)`; Feliz decodes into a `Remote<'T list>` Model field. A `QueryView` over a projection is only admitted for an unkeyed query-time projection (`loom.ui-projection-read-unsupported`).
 
+### `forbidden:` — a read the server refuses
+
+The optional `forbidden:` arm shows in place of `error:` when the read answers 403. Without it a refused read shows `error:`, as any failure does. `forbidden: null` shows nothing, which leaves a section out for a caller who may not read it; the scaffolded History section over a paged history is written this way.
+
+```ddd
+QueryView {
+  of: SalesApi.getOrderHistory(id: id, page: 1, pageSize: 20), paged: true,
+  error: Alert { "Couldn't load history" },
+  forbidden: Text { "Ask an owner for access." },
+  data: entries => Timeline { of: entries.items }
+}
+```
+
+```tsx
+{ getOrderHistory.error instanceof ApiError && getOrderHistory.error.status === 403 && (
+  <p>{t("…", "Ask an owner for access.")}</p>
+) }
+{ getOrderHistory.isError && !(getOrderHistory.error instanceof ApiError && getOrderHistory.error.status === 403) && (
+  <Alert variant="destructive">…</Alert>
+) }
+```
+
+It renders on React with the `shadcn` pack; any other ui framework or design pack refuses it (`loom.target-frozen-unsupported`).
+
 ## `Table`, `Column` and `DataGrid`
 
-`Table { rows:, …Column }` is the portable grid: single-column sort (`Column { …, sortable: true, field: "name" }`), server or client paging (`page:` / `pageSize:` / `serverPaged:` / `totalPages:`), and one client-side substring `filter: <stateField>`. The filter renders on the six `walkBody` frontends only (`loom.table-filter-unsupported` on Phoenix) and only on a client-paged table — on a server-paged one it would narrow the current page rather than the result set (`loom.table-filter-server-paged`); note the auto-paged rewrite above makes a bare `Table { rows: rows, filter: q }` over `.all` server-paged.
+`Table { rows:, …Column }` is the portable grid: single-column sort (`Column { …, sortable: true, field: "name" }`), server or client paging (`page:` / `pageSize:` / `serverPaged:` / `totalPages:`), and one client-side substring `filter: <stateField>`. The filter renders on the six `walkBody` frontends only (`loom.table-filter-unsupported` on Phoenix) and only on a client-paged table — on a server-paged one it would narrow the current page rather than the result set (`loom.table-filter-server-paged`); a `Table { rows: rows, filter: q }` over a list read has no pager and is `loom.table-paged-read`.
 
 `DataGrid` swaps the hand-rolled controls for a TanStack Table row model — multi-column sort, per-column filters, column visibility, client pagination, optional row selection — and is emitted as a hoisted child component (`<CustomersGrid rows={…} />`):
 
@@ -1492,6 +1519,7 @@ Where a target cannot render a primitive the compiler says so — a `loom.*` err
 |---|---|
 | `loom.target-unsupported#datagrid` | `DataGrid` on `phoenixLiveView` or `flutter` |
 | `loom.table-filter-unsupported` | `Table { filter: }` on `phoenixLiveView` |
+| `loom.table-paged-read` | a `Table` over a read that answers one page, with no pager (any target) |
 | `loom.table-filter-server-paged` | `filter:` on a `serverPaged: true` table (any target) |
 | `loom.modal-controlled-op-form-unsupported` | `Modal { open: …, OperationForm { … } }` on react / vue / svelte / flutter |
 | `loom.target-unsupported#chart` | `Chart` on a frontend with no chart renderer — none of the seven today |

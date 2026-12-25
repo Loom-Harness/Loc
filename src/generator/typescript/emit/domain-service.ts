@@ -34,18 +34,21 @@ import type {
   DomainServiceIR,
   DomainServiceOperationIR,
   EnumIR,
-  ExprIR,
   TypeIR,
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
-import { walkExprDeep } from "../../../ir/util/walk.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { spellMarkers } from "../../_imports/symbol.js";
 import { tsImportSlot } from "../../_imports/ts.js";
-import { DOMAIN_NAMES, tsServiceOpFn, tsServiceSiblingScope } from "../../_symbols/plan.js";
+import {
+  DOMAIN_NAMES,
+  tsRepoHandle,
+  tsServiceOpFn,
+  tsServiceSiblingScope,
+} from "../../_symbols/plan.js";
 import { aggregateModule, barrel, NODE_MODULES } from "../layout.js";
 import { renderTsType, type TsRenderContext } from "../render-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
@@ -121,37 +124,11 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
   );
 }
 
-/** The domain-service NAMESPACE names an expression set calls — the import
- *  surface a module needs from `domain/services` for those expressions.
- *
- *  For the emission sites whose IR is a bare `ExprIR` rather than a statement
- *  body: a hoisted `requires` authorization gate (`src/ir/util/op-gates.ts`), a
- *  `when` state gate, a find's read gate.  Those render INTO the routes module
- *  while the module's import block was derived only from the operation BODIES
- *  the gates had just been hoisted out of — ledger row `F2-CB-C7`:
- *  `if (!(Rules.fee(__loaded.quantity) === 0))` against a file that never
- *  imported `Rules`, a TS2304 in a project that generated and validated clean.
- *
- *  Rides `walkExprDeep` rather than a local child enumeration, so a gate whose
- *  service call hides inside a `match` arm or a list literal is still seen. */
-export function domainServiceNamesInExprs(exprs: readonly (ExprIR | undefined)[]): string[] {
-  const names = new Set<string>();
-  for (const e of exprs) {
-    if (!e) continue;
-    walkExprDeep(e, (node) => {
-      if (node.kind === "call" && node.callKind === "domain-service" && node.serviceRef) {
-        names.add(node.serviceRef.service);
-      }
-    });
-  }
-  return [...names].sort();
-}
-
 function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
+  const handles = (service: string, op: string): string[] =>
+    serviceOpReadRepos(ctx, service, op).map((p) => tsRepoHandle(p.repo));
   const fnName = (op: DomainServiceOperationIR): string =>
     tsServiceOpFn(ctx.domainServices, svc.name, op.name);
-  const handles = (service: string, op: string): string[] =>
-    serviceOpReadRepos(ctx, service, op).map((p) => lowerFirst(p.repo));
   const scope: TsRenderContext = {
     thisName: "this",
     freeCall: tsServiceSiblingScope(ctx.domainServices, svc),
@@ -184,7 +161,7 @@ function renderOperation(
   // `async` (the repo methods are awaited), and its return type is wrapped in a
   // Promise.
   const ports = serviceOpReadRepos(ctx, svc.name, op.name);
-  const portParams = ports.map((p) => `${lowerFirst(p.repo)}: ${repoPortRef(p.aggregate)}`);
+  const portParams = ports.map((p) => `${tsRepoHandle(p.repo)}: ${repoPortRef(p.aggregate)}`);
   const userParams = op.params.map(
     (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`,
   );

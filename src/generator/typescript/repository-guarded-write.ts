@@ -3,7 +3,7 @@
 // document row reads them out of its `data` column).
 
 import { destroyVersionCheck } from "../../ir/enrich/version-check.js";
-import { savePreconditionTokenField } from "../../ir/plan/index.js";
+import { refusesAlways, savePreconditionTokenField } from "../../ir/plan/index.js";
 import type { AggregateIR } from "../../ir/types/loom-ir.js";
 import {
   deleteReadsWriter,
@@ -18,6 +18,7 @@ import {
   storedColumn,
   storedDocumentField,
 } from "./save-precondition-sql.js";
+import { rowGone } from "./saved-version.js";
 import { T } from "./ts-symbols.js";
 
 /** Where the root's scalars live: their own columns, or the `data` document. */
@@ -54,8 +55,14 @@ export function savePreconditionGuardedWrite(
   ];
   return [
     ...expectedLocalLine(agg, "aggregate", i),
-    `${i}const existingRow = await ${db}.select({ id: ${t}.id }).from(${t}).where(eq(${t}.id, aggregate.id));`,
+    // Locked, so a row that is there stays until the guarded update: finding
+    // nothing then means the precondition failed, not that the row went.  Where
+    // every update is refused there is nothing to tell apart, and the lock would
+    // need the UPDATE right the runtime role loses on such a table
+    // (`renderRuntimeGrants`).
+    `${i}const existingRow = await ${db}.select({ id: ${t}.id }).from(${t}).where(eq(${t}.id, aggregate.id))${refusesAlways(agg, "update") ? "" : `.for("update")`};`,
     `${i}if (existingRow.length === 0) {`,
+    rowGone(`${i}  `, `${T.isStored}(aggregate)`, agg.name),
     `${i}  await ${db}.insert(${t}).values(${opts.insertValues});`,
     `${i}} else {`,
     `${i}  const updated = await ${db}.update(${t}).set(${opts.updateSet}).where(and(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,

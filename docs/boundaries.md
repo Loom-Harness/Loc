@@ -23,7 +23,9 @@ job the rest is, and what is on the way.
 
 How long data is kept is the operator's decision. The generated app deletes
 nothing for age except its own delivery bookkeeping (dispatched outbox rows, after
-`OUTBOX_RETENTION_DAYS`, default 7, and request keys, after a day). The rest is
+`OUTBOX_RETENTION_DAYS`, default 7, request keys, after a day, and the
+stored results of sends to another database, with the request or message they
+answer). The rest is
 two jobs that ship in a `platform: node` image as entry points, run by hand or by a
 scheduler:
 

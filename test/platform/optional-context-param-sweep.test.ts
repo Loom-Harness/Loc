@@ -194,7 +194,7 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
   // The public api-surface entry.  Route builders pass `apiStatusContext(ctx)`;
   // a caller that records types, not remapped statuses, legitimately omits it.  The #2511 bug was the INTERNAL thread (a find arm
   // dropping the resolver) — pinned separately by the call-site anchor below.
-  "src/ir/util/api-surface.ts::deriveAggregateOperations::statuses":
+  "src/ir/util/derived-operations.ts::deriveAggregateOperations::statuses":
     "benign-boundary: route builders pass apiStatusContext(ctx); callers that need no remapped statuses omit by design",
 
   // --- BENIGN at the boundary: the production caller passes the resolver ----
@@ -217,6 +217,8 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
     "benign-boundary: buildMigrations passes contextHasOutbox(ctx, sys); the system-less default serves schema-only unit tests",
   "src/system/migrations-builder.ts::schemaFromModule::crossContextRefs":
     "benign-boundary: buildMigrations answers it from crossContextForeignKeys; the no-system default serves schema-only unit tests, which have no other context to reference",
+  "src/system/migrations-builder.ts::schemaFromModule::fileIndexesOf":
+    "benign-boundary: buildMigrations answers it from fileIndexes; the no-system default serves schema-only unit tests, which have no host to read a file's holders",
 
   // --- BENIGN: an opt-in traversal channel, not output context -------------
   // `nestedStmt` lets a visitor descend into `variant-match` arm bodies.
@@ -265,14 +267,14 @@ describe("optional-context-parameter sweep", () => {
   // -------------------------------------------------------------------------
   // The #2511 call-site anchor.  The census ratchets the SIGNATURE surface, but
   // #2511 was a CALL SITE dropping an argument, not a new signature.  Every
-  // error-status derivation in `api-surface.ts` is override-aware, so EVERY
+  // error-status derivation in `operation-shape.ts` is override-aware, so EVERY
   // `resolveErrorStatus(...)` call there must pass the overrides map as its
   // second argument — a single-argument call is the #2511 shape (the resolved
   // value collapses to the stdlib literal).  Reverting the fix (dropping the
   // second arg from any find arm) turns this red.
   // -------------------------------------------------------------------------
-  it("every resolveErrorStatus call in api-surface.ts threads the overrides argument", () => {
-    const file = join(root, "src/ir/util/api-surface.ts");
+  it("every resolveErrorStatus call in operation-shape.ts threads the overrides argument", () => {
+    const file = join(root, "src/ir/util/operation-shape.ts");
     const sf = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
     const offenders: string[] = [];
     const visit = (node: ts.Node): void => {

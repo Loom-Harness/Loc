@@ -1,0 +1,38 @@
+{
+  "title": "`allow local … when` / `where` on an event stream with no tenant",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "a level rule on data with no tenant is a post-freeze construct (`policy:levelWithoutTenant@context`)",
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/entries/{id}/events": "eventStream",
+      "route:GET /api/secrets/{id}/events": "eventStream"
+    }
+  },
+  "authzGate": {
+    "//": "Each role's rows are asserted by the fixture's own `test e2e`, with callers it names.",
+    "create POST /api/entries": "levelRuleByFixture",
+    "create POST /api/secrets": "streamDenyByFixture",
+    "explicitHandler GET /api/entries": "levelRuleByFixture",
+    "explicitHandler GET /api/entries/unfiltered": "levelRuleByFixture",
+    "explicitHandler GET /api/entries/{id}": "levelRuleByFixture",
+    "explicitHandler GET /api/entries/{id}/events": "levelRuleByFixture",
+    "explicitHandler GET /api/secrets": "streamDenyByFixture",
+    "explicitHandler GET /api/secrets/{id}": "streamDenyByFixture",
+    "explicitHandler GET /api/secrets/{id}/events": "streamDenyByFixture",
+    "explicitHandler POST /api/entries/{id}/amend": "levelRuleByFixture",
+    "find GET /api/entries": "levelRuleByFixture",
+    "find GET /api/secrets": "streamDenyByFixture",
+    "getById GET /api/entries/{id}": "levelRuleByFixture",
+    "getById GET /api/secrets/{id}": "streamDenyByFixture",
+    "operation POST /api/entries/{id}/amend": "levelRuleByFixture"
+  }
+}

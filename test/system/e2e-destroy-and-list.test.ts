@@ -23,7 +23,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { BoundedContextIR } from "../../src/ir/types/loom-ir.js";
-import { deriveContextOperations } from "../../src/ir/util/api-surface.js";
+import { deriveContextOperations } from "../../src/ir/util/derived-operations.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";

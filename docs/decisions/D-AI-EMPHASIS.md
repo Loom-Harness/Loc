@@ -1,5 +1,7 @@
 # D-AI-EMPHASIS — Loom leads as a platform (mass-market land + regulated expand), IR-embedding deferred
 
+**Reference:** none — product strategy; changes nothing in the language
+
 **Status:** PINNED.
 
 **Problem.** [`ai-generation-platform.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/ai-generation-platform.md)

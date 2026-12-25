@@ -1,6 +1,6 @@
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
-import { rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
+import { type ReadRestriction, rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   AggregateIR,
@@ -18,24 +18,23 @@ import { directParentName } from "../../ir/util/containment-parent.js";
 import { findValueObjectInScope, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.js";
 import { lines } from "../../util/code-builder.js";
-import { plural } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { blankTsLiterals } from "../../util/ts-scan.js";
 import { desugarAuthzFilterInApp } from "../_expr/authz-filter-inapp.js";
-import { JS_CODE_POINT_COMPARE } from "../_expr/js-collection-ops.js";
+import { codePointCompare } from "../_expr/js-collection-ops.js";
 import { tsImportSlot, tsPrivate } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { runBypassesByRetrieval } from "../_persistence/run-bypass.js";
-import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
 import { drizzleImportLine } from "./drizzle-imports.js";
 import {
   aggregateIsAudited,
-  documentUpdateStamps,
   stampDocumentUpdateData,
   stampImportLine,
   stampInsertCall,
+  stampsOnUpdate,
 } from "./emit/audit-stamp.js";
 import { storedValueObject } from "./emit/value-objects.js";
 import { inMemoryRunMethod, type RunLocals } from "./in-memory-run.js";
@@ -59,6 +58,8 @@ import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
 import {
   applySavedVersion,
+  rowGone,
+  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -93,8 +94,10 @@ export function buildDocumentRepositoryFile(
   _emitTrace = false,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
-  const tableName = N.stem(plural(agg.name));
+  const tableName = tsTableConst(agg.name);
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // `toWireMasked(root, currentUser: User | null)` NAMES `User`, so the mask
   // is a second reason this file needs the import — exactly as on the
@@ -118,9 +121,7 @@ export function buildDocumentRepositoryFile(
   // Lifecycle stamps land on the doc payload at INSERT — see the save()
   // comment below for why only the insert branch stamps.
   const audited = aggregateIsAudited(agg);
-  const updateData = documentUpdateStamps(agg)
-    ? `data: ${stampDocumentUpdateData(agg, "data")}`
-    : "data";
+  const updateData = stampsOnUpdate(agg) ? `data: ${stampDocumentUpdateData(agg, "data")}` : "data";
   const emitsDelete = !!canonicalDestroy(agg);
   // Root rehydrate call — a versioned root takes the authoritative `version`
   // COLUMN (`<rowVar>.version`), not the stale blob copy (see entityFromDocFn).
@@ -207,6 +208,7 @@ export function buildDocumentRepositoryFile(
     versioned
       ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
       : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...attach,
     `    const data = ${N.stem(agg.name)}ToDoc(aggregate);`,
     ...(versioned
       ? [
@@ -216,7 +218,7 @@ export function buildDocumentRepositoryFile(
       : []),
     ...saveTransaction(agg, [
       `      const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-      `      if (existing.length === 0) {`,
+      `      if (existing.length === 0 && !${T.isStored}(aggregate)) {`,
       // The `onCreate` stamps (`timestamped` / `attributed`, `tenantOwned`'s tenantId, a
       // hand-written `stamp onCreate`) land HERE, on the doc payload, exactly as
       // the relational path lands them on the row (`.values(stampInsert(row))`,
@@ -243,11 +245,13 @@ export function buildDocumentRepositoryFile(
             savedVersionOnUpdate("        "),
           ]
         : [
-            `        await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: existing[0]!.${ROW_VERSION_FIELD} + 1 }).where(eq(schema.${tableName}.id, aggregate.id));`,
+            `        const updated = await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(eq(schema.${tableName}.id, aggregate.id)).returning({ id: schema.${tableName}.id });`,
+            rowGone("        ", "updated.length === 0", agg.name),
           ]),
       `      }`,
     ]),
     versioned && applySavedVersion("    "),
+    rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `    for (const event of dispatchAfterCommit) {`,
     `      ${renderHonoStoreLogCall("eventDispatched", `event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string`)}`,
@@ -339,7 +343,7 @@ export function buildDocumentRepositoryFile(
     // `getById` command load, so key off the emitted body too (F2-ADP-5).
     (usesPrincipalFilter || /\brequireCurrentUser\(/.test(bodyScan)) &&
       `import { requireCurrentUser } from "${authModule("middleware")}";`,
-    audited && stampImportLine(agg, { update: documentUpdateStamps(agg) }),
+    audited && stampImportLine(agg, { update: stampsOnUpdate(agg) }),
     `import { requestLog } from "${obsModule("als")}";`,
     "",
     `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
@@ -410,8 +414,10 @@ export function documentCapabilityBody(
   ctx: EnrichedBoundedContextIR,
   varName: string,
   bypass?: FilterBypass,
+  /** The restrictions to render; absent, every one. */
+  applies?: (r: ReadRestriction) => boolean,
 ): string | null {
-  const preds = allContextFilterEntries(agg, ctx, bypass).map(
+  const preds = allContextFilterEntries(agg, ctx, bypass, applies).map(
     (e) =>
       `(${renderTsExpr(desugarAuthzFilterInApp(e.predicate, agg.name), { thisName: varName })})`,
   );
@@ -571,9 +577,9 @@ export function inMemoryFieldCompare(agg: EnrichedAggregateIR, f: string): strin
   // caller negates the whole comparison for `desc`, which puts it first), text
   // and enums by code point.
   const present = numeric
-    ? "Number(ka) - Number(kb)"
-    : `((ka, kb) => ${JS_CODE_POINT_COMPARE})(String(ka), String(kb))`;
-  return `((ka, kb) => ka == null ? (kb == null ? 0 : 1) : kb == null ? -1 : ${present})(a.${f}, b.${f})`;
+    ? "Number(keyA) - Number(keyB)"
+    : `((textA, textB) => ${codePointCompare("textA", "textB")})(String(keyA), String(keyB))`;
+  return `((keyA, keyB) => keyA == null ? (keyB == null ? 0 : 1) : keyB == null ? -1 : ${present})(a.${f}, b.${f})`;
 }
 
 /** The locals an in-memory paged find declares (the caller's `matched` list
@@ -592,7 +598,7 @@ function documentFindMethod(
   find: FindIR,
   ctx: EnrichedBoundedContextIR,
 ): string {
-  const tableName = N.stem(plural(agg.name));
+  const tableName = tsTableConst(agg.name);
   const usesUser = findUsesCurrentUser(find);
   const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
@@ -744,7 +750,9 @@ export function entityFromDocFn(
     versionedRoot
       ? `function ${fnName}(d: ${docType(entity.name)}, rowVersion: number): ${entity.name} {`
       : `function ${fnName}(d: ${docType(entity.name)}): ${entity.name} {`,
-    `  return ${entity.name}._rehydrate({ ${entries.join(", ")} });`,
+    isRoot
+      ? `  return ${T.storedRow}(${entity.name}._rehydrate({ ${entries.join(", ")} }));`
+      : `  return ${entity.name}._rehydrate({ ${entries.join(", ")} });`,
     `}`,
   );
 }

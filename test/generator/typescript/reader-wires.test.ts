@@ -1,8 +1,8 @@
 // The serializers of what a reader hands out besides an aggregate: a workflow's
 // instance row, an audit trail's entry, a stored event.  Run: each rendered
 // module is compiled under strict `tsc` beside the files the generator emits,
-// then imported and called.  Nothing emits the modules, so no corpus fixture
-// reaches them.
+// then imported and called.  Only the stored event's module is emitted
+// (`event-stream` in the corpus); no fixture reaches the other two.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { finalizeTsModule } from "../../../src/generator/_imports/ts.js";
 import { renderHistoryWire } from "../../../src/generator/typescript/emit/audit-history.js";
@@ -142,7 +142,7 @@ export const history = (c: Context, r: Args<typeof orderHistoryWire>[0]) => answ
 export const events = (c: Context, items: Args<typeof accountEventWire>[0][], at: Date, u: Args<typeof accountEventWire>[3]) =>
   answer(c, wirePage({ items, page: 1, total: items.length }, (e) => accountEventWire(e, at, 1, u)), 200);
 export const rejected = (c: Context, r: Args<typeof trackInstanceWire>[0], h: Args<typeof orderHistoryWire>[0]) => [
-  // @ts-expect-error a stored row
+  // @ts-expect-error an instance as the store answers it
   answer(c, r, 200),
   // @ts-expect-error a trail's row
   answer(c, h, 200),
@@ -176,59 +176,12 @@ const WIRE = {
   note: null,
   peers: ["o2"],
 };
-/** As the drivers read it: numerics as text, a value object as its columns. */
-const ROW = {
-  orderRef: "o1",
-  total: "12.5000",
-  paid: null,
-  rate: "1.25",
-  tip: null,
-  phase: "Open",
-  at,
-  seenAt: null,
-  toStreet: "Main",
-  toSince: at,
-  toGeoLat: "2.5",
-  toGeoLabel: null,
-  toFee: "1.0000",
-  viaStreet: null,
-  viaSince: null,
-  viaGeoLat: null,
-  viaGeoLabel: null,
-  viaFee: null,
-  count: 2,
-  open: true,
-  note: null,
-  peers: ["o2"],
-};
-
 describe("reader serializers", () => {
   it("compile under strict tsc, and only their results pass the door", () => {
     expect(project.tsc("probe.ts")).toBe("");
   });
 
-  it("a stored instance answers its declared shape and no column beside it", async () => {
-    expect(await sent("track", { ...ROW, rowVersion: 7 })).toEqual(WIRE);
-    const via = {
-      viaStreet: "Side",
-      viaSince: at,
-      viaGeoLat: null,
-      viaGeoLabel: null,
-      viaFee: "0.0000",
-    };
-    expect(
-      await sent("track", { ...ROW, ...via, paid: "0.0000", tip: "0", seenAt: at, note: "" }),
-    ).toEqual({
-      ...WIRE,
-      paid: "0.0000",
-      tip: 0,
-      seenAt: AT,
-      note: "",
-      via: { street: "Side", since: AT, geo: null, fee: "0.0000" },
-    });
-  });
-
-  it("a folded instance answers the same shape from its domain values", async () => {
+  it("an instance answers its declared shape and no state beside it", async () => {
     const { Address, Geo, Phase } = await project.load("sales/value-objects.ts");
     const { Decimal } = await import("decimal.js");
     const state = {
@@ -242,7 +195,18 @@ describe("reader serializers", () => {
       open: true,
       peers: ["o2"],
     };
+    expect(await sent("track", { ...state, rowVersion: 7 })).toEqual(WIRE);
     expect(await sent("ledgers", [state])).toEqual([WIRE]);
+    const via = new Address("Side", at, null, new Decimal(0));
+    const set = { ...state, via, paid: new Decimal(0), tip: 0, seenAt: at, note: "" };
+    expect(await sent("track", set)).toEqual({
+      ...WIRE,
+      paid: "0.0000",
+      tip: 0,
+      seenAt: AT,
+      note: "",
+      via: { street: "Side", since: AT, geo: null, fee: "0.0000" },
+    });
   });
 
   it("a trail's entry shows a masked field's change as recorded", async () => {

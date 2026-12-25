@@ -35,7 +35,7 @@ signed-off broker design:
 ```ddd
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
@@ -56,7 +56,7 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {          // starts on the foreign event
-          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
     }
@@ -669,8 +669,8 @@ names `causedBy`.
 workflow Fulfil {
   orderId: Order id
   create(p: OrderPlaced) by p.order {           // runs in the tenant that placed the order
-    let s: Shipment id = send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
-    send DispatchShipmentCommand { id: s }       // its handler's gate: requires currentUser.isSystem
+    let s: Shipment id = send CreateShipment { orderRef: p.order, status: "Pending" }
+    send DispatchShipment { id: s }       // its handler's gate: requires currentUser.isSystem
   }
 }
 ```

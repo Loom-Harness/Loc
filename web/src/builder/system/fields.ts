@@ -578,7 +578,14 @@ export function setFieldSensitivity(
   const spans = propSpans(locate(source, kind, owner), index);
   if (!spans) return null;
   const existing = spans.prop.sensitivity?.$cstNode;
-  const clause = clean.length === 0 ? "" : `sensitive(${clean.join(", ")})`;
+  // Whose data it is stays as written.  A new clause says `of this` only where the
+  // row names no other; elsewhere it is left out, and the validator asks for it.
+  const others = propertyList(locate(source, kind, owner)!).list.some(
+    (p) => p.type?.base?.$type === "IdType",
+  );
+  const subject = spans.prop.sensitivity?.subject ?? (others ? undefined : "this");
+  const clause =
+    clean.length === 0 ? "" : `sensitive(${clean.join(", ")})${subject ? ` of ${subject}` : ""}`;
   if (existing) {
     const offset = clause === "" ? eatLeadingSpace(source, existing.offset) : existing.offset;
     return ifParses(applyEdits(source, [{ offset, end: existing.end, newText: clause }]));

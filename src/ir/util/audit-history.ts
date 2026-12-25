@@ -21,9 +21,10 @@
 //   3. `maskedHistoryFields(payloads, agg)` — the fields whose change entry must be
 //      DROPPED for a caller who fails the field's `mask unless` predicate.
 //
-// (3) covers the legacy `audit_records` trail, which has no gate of its own; the
-// trail of a change-audited aggregate is read under `read AuditEntry` and shown
-// as recorded.  The snapshots are written server-side INSIDE
+// (3) covers the `audit_records` trail a frozen backend serves, which has no gate
+// of its own: `withChangeAuditAsAudited` hands it a change-audited aggregate as
+// one whose commands are `audited`.  A live backend reads the `AuditEntry` store
+// alone, under `read AuditEntry`, and shows it as recorded.  The snapshots are written server-side INSIDE
 // the command's transaction, where there is no caller to mask against, so they
 // hold RAW values for every field — including the ones `mask unless` redacts on
 // every other read surface.  A history endpoint that skips the masking pass
@@ -87,9 +88,7 @@ export function snapshotFields(payloads: readonly PayloadIR[], agg: AggregateIR)
  *  `snapshot(row)` a body takes has no such gate and keeps the masks. */
 export function historyDiffFields(payloads: readonly PayloadIR[], agg: AggregateIR): WireField[] {
   const rows = snapshotFields(payloads, agg);
-  return historySource(agg) === "audit-entries"
-    ? rows.map(({ maskUnless: _shownAsRecorded, ...wf }) => wf)
-    : rows;
+  return isChangeAudited(agg) ? rows.map(({ maskUnless: _shownAsRecorded, ...wf }) => wf) : rows;
 }
 
 function containedPartName(t: TypeIR): string | undefined {
@@ -124,17 +123,6 @@ export function aggServesHistory(payloads: readonly PayloadIR[], agg: AggregateI
     (aggHasAuditedTarget(agg) || isChangeAudited(agg)) &&
     historyDiffFields(payloads, agg).length > 0
   );
-}
-
-/** Where a history read reads: the legacy `audit_records` of the audited
- *  commands, or the `change` entries of the built-in `audit_entries` store. */
-export type HistorySource = "audit-records" | "audit-entries";
-
-/** The store `agg`'s history read reads.  An aggregate is never both (an
- *  `audited` command beside a change-audit observer is refused,
- *  `loom.observe-audited`). */
-export function historySource(agg: AggregateIR): HistorySource {
-  return isChangeAudited(agg) ? "audit-entries" : "audit-records";
 }
 
 /** The compiler-synthesized `find history(id)` for an audited aggregate.

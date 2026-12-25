@@ -17,6 +17,7 @@ import { CAPABILITIES_TAG } from "../../src/util/capability-tag.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { SYNTHETIC_NODES } from "../_helpers/synthetic-nodes.js";
 import { theSystem } from "../_helpers/system-view.js";
 
 /** A system whose context holds `body`; with `entry`, the tenancy block binds
@@ -43,12 +44,12 @@ const READER = "policy MemberProfileReader(): bool = currentUser.email != null";
 const HAND = `
       ${READER}
       enum MemberStatus { invited active left revoked erased }
-      published event MemberInvited is tenantOwned { member: Member id  email: string sensitive(pii)  role: string }
+      published event MemberInvited is tenantOwned { member: Member id  email: string sensitive(pii) of member  role: string }
       aggregate Member is tenantOwned {
         user: string?
         role: string
-        name: string sensitive(pii) = "" mask unless MemberProfileReader()
-        email: string? sensitive(pii) mask unless MemberProfileReader()
+        name: string sensitive(pii) of this = "" mask unless MemberProfileReader()
+        email: string? sensitive(pii) of this mask unless MemberProfileReader()
         invitedAt: datetime? managed = now()
         derived tenant: string = tenantId
         status: MemberStatus managed = MemberStatus.invited
@@ -139,7 +140,8 @@ async function declarations(source: string): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (const m of ctx.members) {
     const name = (m as { name?: string }).name;
-    if (name !== undefined) out.set(`${m.$type} ${name}`, printStructural(m));
+    if (name !== undefined && !SYNTHETIC_NODES.has(m.$type))
+      out.set(`${m.$type} ${name}`, printStructural(m));
   }
   return out;
 }
@@ -330,7 +332,7 @@ system Mem {
       aggregate Member is tenantOwned { }
       policy {
         read Org requires !currentUser.isSystem
-        read Member requires !currentUser.isSystem
+        read Member requires currentUser.isSystem || currentUser.permissions.contains(membersManage)
       }
     }
   }
@@ -349,6 +351,24 @@ describe("`membership using` under denyByDefault", () => {
     expect(
       diags.filter((d) => d.source?.startsWith("People/MemberErasure")).map((d) => d.code),
     ).toEqual(["loom.default-deny-by-id-ungated", "loom.default-deny-list-ungated"]);
+  });
+
+  // The job runs as the system principal, so a gate that refuses it would leave
+  // the person's rows in place with nothing but a log line.
+  it.each([
+    ["a read gate", "read Member requires currentUser.isSystem || ", "read Member requires "],
+    [
+      "an authored erase()",
+      "aggregate Member is tenantOwned { }",
+      "aggregate Member is tenantOwned { operation erase() requires currentUser.role == owner { status := MemberStatus.erased } }",
+    ],
+  ])("refuses %s that stops the erase-everywhere job", async (_name, from, to) => {
+    expect(DENY_BY_DEFAULT).toContain(from);
+    const loom = await buildLoomModel(withPlurals(DENY_BY_DEFAULT.replace(from, to)));
+    const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
+    expect(errors.map((d) => [d.code, d.source])).toEqual([
+      ["loom.tenant-membership-erase-gate", "People/MemberEraseEverywhere"],
+    ]);
   });
 
   it("answers the own-memberships feed and the registry search to signed-in callers only", async () => {

@@ -23,20 +23,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const repo = path.resolve(__dirname, "../..");
 const ADAPTERS = [
   "src/generator/_walker/walker-model.ts",
   "src/generator/_walker/walker-model-enriched.ts",
 ];
-
-function tsFiles(dir: string): string[] {
-  return fs.readdirSync(path.join(repo, dir), { withFileTypes: true }).flatMap((e) => {
-    const p = path.posix.join(dir, e.name);
-    if (e.isDirectory()) return tsFiles(p);
-    return e.name.endsWith(".ts") && !e.name.endsWith(".test.ts") ? [p] : [];
-  });
-}
 
 function code(f: string): string {
   return (
@@ -54,7 +47,7 @@ const CONTEXT_READS = /\b(BoundedContextIR|Enriched\w+|bcByAggregate|bcByWorkflo
 
 describe("walker model census", () => {
   it("no walker file outside the adapter reads a bounded context", () => {
-    const files = tsFiles("src/generator/_walker").filter((f) => !ADAPTERS.includes(f));
+    const files = liveSourceFiles("src/generator/_walker").filter((f) => !ADAPTERS.includes(f));
     expectReach("walker files", files.length, 40);
     const hits = files.flatMap((f) =>
       [...new Set(code(f).match(CONTEXT_READS) ?? [])].map((m) => `${f}: ${m}`),
@@ -65,39 +58,17 @@ describe("walker model census", () => {
   it("the adapter modules hold the WalkerModel adapters", () => {
     // Every model member is a required property; a second adapter has to
     // spell this one.
-    const files = tsFiles("src").filter((f) => !ADAPTERS.includes(f));
+    const files = liveSourceFiles("src").filter((f) => !ADAPTERS.includes(f));
     expectReach("source files", files.length, 1000);
     const builders = files.filter((f) => /\bhomeOfAggregate\s*:/.test(code(f)));
     expect(builders).toEqual([]);
     for (const a of ADAPTERS) expect(/\bhomeOfAggregate\s*:/.test(code(a)), a).toBe(true);
   });
 
-  it("React, Vue, Svelte, Angular, Feliz and Flutter walk on the contract-built model, every other target on the enriched one", () => {
-    const CONTRACT = ["react", "vue", "svelte", "angular", "feliz", "flutter"];
-    const ENRICHED = ["elixir"];
+  it("React walks on the contract-built model", () => {
     const calls = (f: string, fn: string) => new RegExp(`\\b${fn}\\s*\\(`).test(code(f));
-    const modes: Record<string, string[]> = {};
-    const wrong: string[] = [];
-    for (const target of [...CONTRACT, ...ENRICHED]) {
-      const files = tsFiles(`src/generator/${target}`);
-      const seen = new Set<string>();
-      for (const f of files) {
-        if (calls(f, "walkerModelOfContract")) seen.add("contract");
-        if (calls(f, "walkerModelOf")) seen.add("enriched");
-      }
-      modes[target] = [...seen].sort();
-      const want = CONTRACT.includes(target) ? "contract" : "enriched";
-      for (const m of seen) if (m !== want) wrong.push(`${target}: walks on the ${m} model`);
-    }
-    expect(wrong).toEqual([]);
-    expect(modes).toEqual({
-      react: ["contract"],
-      vue: ["contract"],
-      svelte: ["contract"],
-      angular: ["contract"],
-      feliz: ["contract"],
-      flutter: ["contract"],
-      elixir: ["enriched"],
-    });
+    const files = liveSourceFiles("src/generator/react");
+    expect(files.filter((f) => calls(f, "walkerModelOfContract"))).not.toEqual([]);
+    expect(files.filter((f) => calls(f, "walkerModelOf"))).toEqual([]);
   });
 });

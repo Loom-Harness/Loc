@@ -18,7 +18,6 @@ import {
 import { contextStaticSubpathRoutes } from "../../../ir/util/api-surface.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
-import { revokedSinceInviteSql } from "../../../ir/util/membership-aggregate.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
   MISSING_FILE_PART_DETAIL,
@@ -29,7 +28,7 @@ import {
 } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH, AUTH_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst, plural } from "../../../util/naming.js";
+import { lowerFirst } from "../../../util/naming.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import {
   BASELINE_SECURITY_HEADERS,
@@ -50,11 +49,11 @@ import {
 } from "../../../util/test-reset.js";
 import { TOOLCHAIN_VERSION } from "../../../util/toolchain-version.js";
 import { ref } from "../../_imports/symbol.js";
-import { jsGlobal, tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
-import { PG_UNIQUE_VIOLATION } from "../../_persistence/pg-sqlstate.js";
 import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
+import { databaseUnavailableArmLines } from "../database-unavailable-arm.js";
 import {
   authModule,
   barrel,
@@ -65,13 +64,12 @@ import {
   resourceModule,
   routesModule,
 } from "../layout.js";
-import { drizzleScopeFnName } from "../repository-find-predicate.js";
+import { openRepository } from "../open-repository.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 import { BUILD_HASH_FILE } from "./build-info.js";
 import { MIGRATIONS_DIR } from "./migrations.js";
-import { rowClassOf } from "./mikroorm-entities.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
 // what's pleasant to read in a template.  This file owns just the
@@ -92,7 +90,7 @@ function testHookGuard(): string[] {
     `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
     "      const expected = Buffer.from(testResetToken);",
     "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
-    '        return c.json({ status: "forbidden", detail: "missing or wrong reset token" }, 403);',
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
     "      }",
   ];
 }
@@ -139,7 +137,7 @@ function renderTestSettleRoute(
             "        pending += counted[0]?.n ?? 0;",
           ]),
           "        if (pending === 0) break;",
-          "        if (performance.now() > deadline) return c.json({ settled: false, parked: [] });",
+          `        if (performance.now() > deadline) return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "settledWire"))}(false, []), 200);`,
           "        await new Promise((resolve) => setTimeout(resolve, 25));",
           "      }",
           ...(severalDatabases
@@ -157,7 +155,7 @@ function renderTestSettleRoute(
           ...(severalDatabases ? ["      }"] : []),
         ]
       : []),
-    "      return c.json({ settled: true, parked: body.forget === true ? [] : parked });",
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "settledWire"))}(true, body.forget === true ? [] : parked), 200);`,
     "    });",
   ];
 }
@@ -170,7 +168,7 @@ function renderTestFailSendRoute(): string[] {
     "      const body = (await c.req.json()) as { records?: string[]; clear?: unknown };",
     `      if (body.clear === true) ${T.clearSendFaults}();`,
     `      ${T.failSends}(body.records ?? []);`,
-    '      return c.json({ status: "ok" });',
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("ok"), 200);`,
     "    });",
   ];
 }
@@ -198,7 +196,7 @@ function renderTestClockRoute(
     `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
     "      const expected = Buffer.from(testResetToken);",
     "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
-    '        return c.json({ status: "forbidden", detail: "missing or wrong reset token" }, 403);',
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
     "      }",
     "      const body = (await c.req.json()) as { ms?: unknown; reset?: unknown };",
     "      if (body.reset === true) {",
@@ -210,13 +208,13 @@ function renderTestClockRoute(
           "        }",
         ]
       : [`        ${T.resetTestClock}();`]),
-    '        return c.json({ status: "reset" });',
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("reset"), 200);`,
     "      }",
     '      if (typeof body.ms !== "number" || !Number.isSafeInteger(body.ms) || body.ms < 0) {',
-    `        return c.json({ status: "bad-request", detail: "ms must be a whole number of milliseconds" }, ${wireStatus("malformed-body")});`,
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "bad-request", detail: "ms must be a whole number of milliseconds" }, ${wireStatus("malformed-body")});`,
     "      }",
     `      await ${T.advanceTestClock}(body.ms);`,
-    '      return c.json({ status: "advanced" });',
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("advanced"), 200);`,
     "    });",
   ];
 }
@@ -311,7 +309,7 @@ function renderTestResetRoute(
     `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
     "      const expected = Buffer.from(testResetToken);",
     "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
-    '        return c.json({ status: "forbidden", detail: "missing or wrong reset token" }, 403);',
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
     "      }",
     // The truncate and the re-seed are DDL-adjacent work the runtime role does
     // not hold privileges for; under drizzle they run as the migrator.
@@ -364,7 +362,7 @@ function renderTestResetRoute(
             "      }",
           ]
         : ["      return targets;", noMigrator ? "      })();" : "      });"]),
-    '      return c.json({ status: "reset", tables: targets.length });',
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "resetWire"))}(targets.length), 200);`,
     "    });",
     ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables, noMigrator) : []),
     ...(testDelivery?.settle
@@ -375,95 +373,26 @@ function renderTestResetRoute(
   ];
 }
 
-/** The registry-style object `membershipRoleMiddleware` is given: `roleOf` reads
- *  the role of the user's active membership row in the tenant it is given (the
- *  request's operating tenant, or the one a `with` block enters), or null; `bind` claims the pending rows invited by the caller's e-mail.
- *  `roleOf` names that tenant AND reads through the aggregate's own read scope,
- *  whose tenant floor is the ambient operating tenant: a caller asking from
- *  another tenant's frame gets no role, never a role held elsewhere.  `bind` crosses tenants by design (an invite binds wherever it was made),
- *  so under mikroorm it turns the entity's tenant filter off — left on, the
- *  filter narrows the update to the operating tenant and an invite made in any
- *  other tenant never binds. */
+/** The memberships as `membershipRoleMiddleware` asks them.  A lookup inside a
+ *  body reads through the body's transaction. */
 function renderMembershipRoleLookup(
-  plan: MembershipRolePlan,
   usingMikro: boolean,
   /** The membership's database, on a deployable with several. */
   database: string | undefined,
 ): string {
-  const { aggregate: agg, bind: b } = plan;
-  const ttlMs = b.ttlDays * 24 * 60 * 60 * 1000;
-  const cutoff = `new Date(Date.now() - ${ttlMs})`;
-  const nameSet = (name: string) => `...(${name} === null ? {} : { ${b.nameField}: ${name} })`;
-  // A concurrent request of the same person may claim a tenant first: the
-  // active-row unique index refuses the second claim, which is then done.
-  const claimed = `.catch((err: unknown) => {\n          const e = err as { code?: string; cause?: { code?: string } };\n          if ((e.code ?? e.cause?.code) !== "${PG_UNIQUE_VIOLATION}") throw err;\n        })`;
-  if (usingMikro) {
-    const row = ref(tsNamed(barrel("entities"), rowClassOf(agg.name)));
-    return [
-      "{",
-      "    async roleOf(userId, org) {",
-      `      return (await db.fork().findOne(${row}, { ${plan.tenantField}: org, ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }))?.${plan.roleField} ?? null;`,
-      "    },",
-      "    async bind(userId, email, name) {",
-      "      const em = db.fork();",
-      `      const address = email.replace(/[\\\\%_]/g, (m) => "\\\\" + m);`,
-      `      const rows = await em.find(${row}, { ${plan.statusField}: ${JSON.stringify(b.invitedValue)}, ${b.emailField}: { $ilike: address }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { filters: false, orderBy: [{ ${b.invitedAtField}: "asc" }, { id: "asc" }] });`,
-      `      const held = new ${jsGlobal("Set")}((await em.find(${row}, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }, { filters: false })).map((m) => m.${plan.tenantField}));`,
-      // An invite issued before the caller's latest revocation in its tenant
-      // stays pending (`revokedSinceInviteSql`).
-      `      const meta = em.getMetadata().get(${row});`,
-      '      const table = [meta.schema, meta.tableName].filter(Boolean).map((part) => `"${part}"`).join(".");',
-      `      const stale = new ${jsGlobal("Set")}((await em.getConnection().execute<{ id: string }[]>(\`select i."id" from \${table} i where ${revokedSinceInviteSql("i", "${table}", "?")}\`, [userId])).map((r) => r.id));`,
-      "      for (const invite of rows) {",
-      "        if (stale.has(invite.id)) continue;",
-      `        if (held.has(invite.${plan.tenantField})) continue;`,
-      `        held.add(invite.${plan.tenantField});`,
-      `        await db.fork().nativeUpdate(${row}, { id: invite.id, ${plan.statusField}: ${JSON.stringify(b.invitedValue)} }, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }, { filters: false })${claimed};`,
-      "      }",
-      "    },",
-      "  }",
-    ].join("\n");
-  }
-  const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
-  const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(agg)));
+  const store = (name: string): string => ref(tsNamed(NODE_MODULES.membershipStore, name));
   const on =
     database === undefined
-      ? "((handle ?? db) as typeof db)"
+      ? "(handle ?? db) as typeof db"
       : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
   return [
     "{",
-    // A lookup inside a body reads through the body's transaction.
-    "    async roleOf(userId, org, handle) {",
-    `      return (await ${on}.select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.tenantField}, org), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}), ${scope}())).limit(1))[0]?.role ?? null;`,
-    "    },",
-    "    async bind(userId, email, name) {",
-    // One row per tenant, the oldest invite, and none in a tenant where the
-    // caller is already active: a person holds one membership there.
-    `      const open = ${T.and}(${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(b.invitedValue)}), ${T.sql}\`lower(\${${t}.${b.emailField}}) = lower(\${email})\`, ${T.sql}\`(\${${t}.${b.invitedAtField}} is null or \${${t}.${b.invitedAtField}} > \${${cutoff}})\`, ${T.sql}\`not ${revokedSinceInviteSql(`\${${t}}`, `\${${t}}`, "${userId}")}\`);`,
-    `      const invites = await db.select({ id: ${t}.id, tenant: ${t}.${plan.tenantField} }).from(${t}).where(open).orderBy(${t}.${b.invitedAtField}, ${t}.id);`,
-    `      const held = new ${jsGlobal("Set")}((await db.select({ tenant: ${t}.${plan.tenantField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)})))).map((m) => m.tenant));`,
-    "      for (const invite of invites) {",
-    "        if (held.has(invite.tenant)) continue;",
-    "        held.add(invite.tenant);",
-    `        await db.update(${t}).set({ ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }).where(${T.and}(${T.eq}(${t}.id, invite.id), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(b.invitedValue)})))${claimed};`,
-    "      }",
-    "    },",
+    usingMikro
+      ? `    roleOf: (userId, org) => ${store("activeRole")}(db, userId, org),`
+      : `    roleOf: (userId, org, handle) => ${store("activeRole")}(${on}, userId, org),`,
+    `    bind: (userId, email, name) => ${store("openMemberships")}(db, ${T.systemScope}("bind invites")).bind(userId, email, name),`,
     "  }",
   ].join("\n");
-}
-
-/** The partner read `bindPartnerLookup` is given: does the operating tenant hold
- *  a partner row naming `from`?  Under drizzle it reads through the
- *  aggregate's own read scope, whose tenant floor is the operating tenant. */
-function renderPartnerLookup(plan: PartnerLinkPlan, usingMikro: boolean): string {
-  const { aggregate: agg } = plan;
-  if (usingMikro) {
-    const row = ref(tsNamed(barrel("entities"), rowClassOf(agg.name)));
-    return `async function partnerOf(from: string) {\n    return (await db.fork().findOne(${row}, { ${plan.tenantField}: ${ref(tsNamed(authModule("middleware"), "currentEventOrigin"))}()?.tenant ?? "", ${plan.field}: from })) !== null;\n  }`;
-  }
-  const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
-  const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(agg)));
-  return `async function partnerOf(from: string, handle?: unknown) {\n    return (await ((handle ?? db) as typeof db).select({ id: ${t}.id }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.field}, from), ${scope}())).limit(1)).length > 0;\n  }`;
 }
 
 export function renderHttpIndex(
@@ -474,7 +403,8 @@ export function renderHttpIndex(
     /** The served OpenAPI document's `info.title`. */
     apiTitle: string;
     /** The deployable keeps state in several databases (`platform/databases.ts`):
-     *  the test reset clears each one. */
+     *  the test reset clears each one, and `createApp` registers the handle it
+     *  wraps. */
     severalDatabases?: boolean;
     /** The model's tests move time (`advance`): the test-clock hook is
      *  registered beside the reset, under the same opt-in. */
@@ -579,7 +509,7 @@ export function renderHttpIndex(
       a.operations.some((o) => o.visibility === "public" && opHasProvSite(o)) ||
       existsReadAggregates(a).length > 0 ||
       isChangeAudited(a);
-    const repoArg = `new ${a.name}Repository(db, events)`;
+    const repoArg = `${openRepository(`${a.name}Repository`, "db", "events")}`;
     const args = needsTx ? `${repoArg}, db, events` : repoArg;
     return `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${lowerFirst(a.name)}Routes(${args}));`;
   });
@@ -695,11 +625,12 @@ export function renderHttpIndex(
     : null;
   const membershipMount =
     authRequired && options.membershipRole
-      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipRole, usingMikro, options.membershipDatabase)}));`
+      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(usingMikro, options.membershipDatabase)}));`
       : null;
+  const isPartner = ref(tsNamed(NODE_MODULES.partnerStore, "isPartner"));
   const partnerMount =
     authRequired && options.partnerLink
-      ? `  ${ref(tsNamed(authModule("middleware"), "bindPartnerLookup"))}(${renderPartnerLookup(options.partnerLink, usingMikro)});`
+      ? `  ${ref(tsNamed(authModule("middleware"), "bindPartnerLookup"))}(${usingMikro ? `(from) => ${isPartner}(db, from)` : `(from, handle) => ${isPartner}((handle ?? db) as typeof db, from)`});`
       : null;
   // The dev-only reset re-applies seed data after truncating (it takes the
   // `_seed` marker with it), so it needs `runSeeds` when — and only
@@ -743,7 +674,7 @@ export function renderHttpIndex(
         `    }`,
         `    const bytes = new Uint8Array(await file.arrayBuffer());`,
         `    const contentType = file.type || "application/octet-stream";`,
-        `    return c.json(await ${files!.upload}(bytes, contentType), 201);`,
+        `    return c.json(await ${files!.upload}(db, bytes, contentType), 201);`,
         `  });`,
         `  // File download — only to a caller entitled to the row that holds it.`,
         `  app.get("${FILES_PATH}/:key", async (c) => {`,
@@ -756,13 +687,7 @@ export function renderHttpIndex(
         // including the `httpStatus NotFound -> <Code>` override, which a
         // hand-built body would not honour.
         `    if (!obj) ${tsNotFoundThrow("File", "key")}`,
-        `    // Copy into a standalone ArrayBuffer — Hono's c.body() rejects a`,
-        `    // Uint8Array whose backing buffer is only ArrayBufferLike.`,
-        `    const ab = obj.body.buffer.slice(`,
-        `      obj.body.byteOffset,`,
-        `      obj.body.byteOffset + obj.body.byteLength,`,
-        `    ) as ArrayBuffer;`,
-        `    return c.body(ab, 200, { "content-type": obj.contentType });`,
+        `    return ${ref(tsNamed(NODE_MODULES.wire, "answerBytes"))}(c, obj);`,
         `  });`,
       ].join("\n")
     : null;
@@ -873,7 +798,7 @@ export function renderHttpIndex(
       'import { secureHeaders } from "hono/secure-headers";',
       'import { TrieRouter } from "hono/router/trie-router";',
       'import type { ContentfulStatusCode } from "hono/utils/http-status";',
-      `import { emptyBodyAsEmptyObject, frameworkProblemBody, limitBody, problemParams } from "${NODE_MODULES.problemDetails}";`,
+      `import { emptyBodyAsEmptyObject, frameworkProblemFields, limitBody, problemParams } from "${NODE_MODULES.problemDetails}";`,
       tsImportSlot("drizzle-orm"),
       `import { requestIdMiddleware } from "${obsModule("request-id")}";`,
       // `recordDomainFault` joins `registry` here for the root DOMAIN ladder
@@ -917,6 +842,20 @@ export function renderHttpIndex(
       // can still pass an explicit dispatcher (e.g. a broker publisher).
       `  events: ${TT.DomainEventDispatcher} = ${defaultEventsExpr},`,
       `): ${T.OpenAPIHono} {`,
+      ...(options.idempotencyKeys
+        ? [
+            // The routes follow the request's transaction through both; the key
+            // middleware takes the connection itself.
+            `  const request = ${ref(tsNamed(NODE_MODULES.requestTransaction, "requestTransaction"))}();`,
+            "  const connection = db;",
+            // A wrapped handle is a new object, so it is registered as the
+            // primary database's, or other contexts would run on it.
+            options.severalDatabases
+              ? `  db = ${T.ownedBy}(${T.DATABASES}[0].name, request.db(db));`
+              : "  db = request.db(db);",
+            "  events = request.events(events);",
+          ]
+        : []),
       ...(options.byIdCache
         ? [`  ${ref(tsNamed(NODE_MODULES.byIdCache, "installByIdCacheEviction"))}();`]
         : []),
@@ -976,7 +915,7 @@ export function renderHttpIndex(
       partnerMount,
       options.bindClosedOrgs ?? null,
       options.idempotencyKeys
-        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db));`
+        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(connection, request));`
         : null,
       authRoutesMount,
       "  // Liveness probe — cheap, no I/O.  K8s livenessProbe / docker-compose",
@@ -987,7 +926,7 @@ export function renderHttpIndex(
       "  // when diagnosing why a load balancer considers the pod down.",
       '  app.get("/health", (c) => {',
       `    ${renderHonoLogCall("healthOk", `checks: ["liveness"]`)}`,
-      '    return c.json({ status: "ok" });',
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("ok"), 200);`,
       "  });",
       "  // Readiness probe — pings the DB.  K8s readinessProbe uses this to",
       '  // decide "should I send traffic to this pod?".  On failure, emits',
@@ -1013,22 +952,22 @@ export function renderHttpIndex(
             options.severalDatabases
               ? `        const dbs = ${T.DATABASES}.map(({ name }) => ${T.databaseHandle}(name));`
               : "        const dbs = [db];",
-            `        const gaps = await ${T.schemaGaps}(dbs, ${T.schema});`,
+            `        const gaps = await ${T.schemaGaps}(dbs);`,
             "        if (gaps.length > 0) {",
             `          ${renderHonoLogCall("dbError", 'error: `database does not match the model: ${gaps.join("; ")}. Record the change with \\`ddd migrate add\\` and redeploy.`')}`,
-            '          return c.json({ status: "not_ready", error: "database does not match the model; see the server log" }, 503);',
+            `          return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "not_ready", error: "database does not match the model; see the server log" }, 503);`,
             "        }",
             "        schemaMatches = true;",
             "      }",
           ]
         : []),
       `      ${renderHonoLogCall("healthOk", `checks: ["readiness", "db"]`)}`,
-      '      return c.json({ status: "ready" });',
+      `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("ready"), 200);`,
       "    } catch (err) {",
       "      const message = err instanceof Error ? err.message : String(err);",
       `      ${renderHonoLogCall("dbError", "error: message")}`,
       `      ${renderHonoLogCall("healthDegraded", `checks: ["db"]`)}`,
-      '      return c.json({ status: "not_ready", error: message }, 503);',
+      `      return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "not_ready", error: message }, 503);`,
       "    }",
       "  });",
       // The operations surfaces answer only the scrape token: a Prometheus
@@ -1054,7 +993,7 @@ export function renderHttpIndex(
       "  // scrapes it on the deployable's port.",
       '  app.get("/metrics", async (c) => {',
       "    const body = await registry.metrics();",
-      '    return c.text(body, 200, { "Content-Type": registry.contentType });',
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answerText"))}(c, body, registry.contentType);`,
       "  });",
       // What is running, behind the scrape token: `build` is the hash of the
       // generated project the image was built from (the Dockerfile writes it
@@ -1110,7 +1049,7 @@ export function renderHttpIndex(
       '      if (kind === "contexts" && name) schema.contexts[name] = tag;',
       "      else schema.deployable = tag;",
       "    }",
-      `    return c.json({ build, schema, toolchain: ${JSON.stringify(TOOLCHAIN_VERSION)} });`,
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "versionWire"))}(build, schema, ${JSON.stringify(TOOLCHAIN_VERSION)}), 200);`,
       "  });",
       ...testResetRoute,
       ...staticSubpathGuard(contextStaticSubpathRoutes([ctx])),
@@ -1156,10 +1095,7 @@ export function renderHttpIndex(
       "    extraHeaders: Record<string, string> = {},",
       "  ) => {",
       `    ${renderHonoBaseLogCall("clientError", "error: detail, status")}`,
-      "    return c.body(frameworkProblemBody(status, detail, c.req.path), status, {",
-      '      "content-type": "application/problem+json",',
-      "      ...extraHeaders,",
-      "    });",
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answerProblem"))}(c, status, frameworkProblemFields(status, detail), extraHeaders);`,
       "  };",
       // `app.notFound` fires for BOTH a path that does not exist and a path
       // that exists under a different verb — hono keys its router on
@@ -1203,6 +1139,7 @@ export function renderHttpIndex(
       `    return frameworkProblem(c, ${wireStatus("no-route")}, ${tsSentence("no-route", "${c.req.method} ${c.req.path}")});`,
       "  });",
       "  app.onError((err, c) => {",
+      ...databaseUnavailableArmLines(),
       ...rootDomainLadder,
       // HTTPException is what Hono itself throws for the faults it detects
       // (unreadable body, an aborted request); anything else reaching here is
@@ -1224,10 +1161,10 @@ export function renderHttpIndex(
             // The middleware authenticates every operation the document
             // lists, so the served document states it (auth/openapi-security.ts).
             '  app.get("/openapi.json", (c) =>',
-            `    c.json(${T.withOpenApiSecurity}(app.getOpenAPI31Document({`,
+            `    ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "openApiWire"))}(${T.withOpenApiSecurity}(app.getOpenAPI31Document({`,
             '      openapi: "3.1.0",',
             `      info: { title: ${JSON.stringify(options.apiTitle)}, version: "1.0.0" },`,
-            "    }))),",
+            "    }))), 200),",
             "  );",
           ]
         : [
@@ -1333,11 +1270,7 @@ function staticSubpathGuard(statics: Record<string, string[]>): string[] {
     "      ? staticSubpathMethods[c.req.path]",
     "      : undefined;",
     "    if (allow && !allow.includes(c.req.method)) {",
-    "      return c.body(",
-    `        frameworkProblemBody(${wireStatus("method-not-allowed")}, \`method \${c.req.method} is not supported for \${c.req.path}\`, c.req.path),`,
-    `        ${wireStatus("method-not-allowed")},`,
-    '        { "content-type": "application/problem+json", allow: allow.join(", ") },',
-    "      );",
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answerProblem"))}(c, ${wireStatus("method-not-allowed")}, frameworkProblemFields(${wireStatus("method-not-allowed")}, \`method \${c.req.method} is not supported for \${c.req.path}\`), { allow: allow.join(", ") });`,
     "    }",
     "    await next();",
     "  });",

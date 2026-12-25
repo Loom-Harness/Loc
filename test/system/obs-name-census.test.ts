@@ -9,11 +9,12 @@
 // else in `src/` is refused, as is the tool-named spelling they replaced and a
 // tracer or logger named after the tool.  A TypeScript comment line is skipped.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
 import { REPO_ROOT } from "../_helpers/ddd-corpus.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const SHARED_SOURCES = ["src/generator/_obs/tracing.ts", "src/generator/_obs/render-phoenix.ts"];
 
@@ -26,17 +27,6 @@ const SPELLED = new RegExp(
   ].join("|"),
   "g",
 );
-
-function sourceFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    if (e.name === "generated") continue;
-    const p = join(dir, e.name);
-    if (e.isDirectory()) out.push(...sourceFiles(p));
-    else if (e.name.endsWith(".ts")) out.push(p);
-  }
-  return out;
-}
 
 function spelledOutSites(files: readonly string[]): string[] {
   const out: string[] = [];
@@ -55,7 +45,7 @@ function spelledOutSites(files: readonly string[]): string[] {
 }
 
 describe("observability names are spelled once", () => {
-  const files = sourceFiles(join(REPO_ROOT, "src"));
+  const files = liveSourceFiles(join(REPO_ROOT, "src"));
 
   it("no span attribute key or domain telemetry event is spelled out of its shared source", () => {
     expect(

@@ -7,13 +7,16 @@
 // machinery via `currentOrigin()` from `factories.ts`.
 
 import type {
+  ActionDecl,
   Area,
   BinaryChain,
   BodyProp,
   BoolLit,
   CallArg,
   CallSuffix,
+  Component,
   Expression,
+  FrameClause,
   IntLit,
   Lambda,
   ListLit,
@@ -31,6 +34,7 @@ import type {
   RouteProp,
   StateBlock,
   StateField,
+  Statement,
   StringLit,
   TernaryExpr,
   TypeRef,
@@ -38,12 +42,15 @@ import type {
   VariantArm,
 } from "../../language/generated/ast.js";
 import {
+  mkActionDecl,
   mkArea,
   mkBinaryChain,
   mkBodyProp,
   mkBoolLit,
   mkCallArg,
   mkCallSuffix,
+  mkComponent,
+  mkFrameClause,
   mkIntLit,
   mkLambda,
   mkListLit,
@@ -328,7 +335,7 @@ export function pageMenuMeta(entries: Record<string, Expression>): PageMenuMeta 
   const origin = _currentOrigin();
   const entryNodes = Object.entries(entries).map(([k, v]) => menuMetaEntry(k, v));
   const meta: PageMenuMeta = _tag(
-    mkPageMenuMeta({ $type: "PageMenuMeta", legacySpelling: false, entries: entryNodes }),
+    mkPageMenuMeta({ $type: "PageMenuMeta", entries: entryNodes }),
     origin,
   );
   entryNodes.forEach((e, i) => {
@@ -411,6 +418,27 @@ export function stateBlock(specs: ReadonlyArray<string | StateFieldSpec>): State
   return block;
 }
 
+/** `action <name>() { … }` of a page. */
+function pageAction(name: string, stmts: Statement[]): ActionDecl {
+  const node = _tag(
+    mkActionDecl({
+      $type: "ActionDecl",
+      name,
+      params: [],
+      stmts,
+      extern: false,
+      gates: [],
+      limits: [],
+      private: false,
+    }),
+    _currentOrigin(),
+  );
+  stmts.forEach((st, i) => {
+    _setContainer(st, node, "stmts", i);
+  });
+  return node;
+}
+
 /** A page declaration.  At minimum needs a name, route, and body;
  * `menu` and `state` (string-field names) are optional. */
 export function page(opts: {
@@ -423,6 +451,8 @@ export function page(opts: {
   requires?: Expression;
   menu?: Record<string, Expression>;
   state?: ReadonlyArray<string | StateFieldSpec>;
+  /** The page's named handlers, without parameters. */
+  actions?: readonly { readonly name: string; readonly stmts: Statement[] }[];
 }): Page & UiMember {
   const origin = _currentOrigin();
   const props: PageProp[] = [];
@@ -430,6 +460,7 @@ export function page(opts: {
   if (opts.requires) props.push(requiresProp(opts.requires));
   props.push(bodyProp(opts.body));
   if (opts.state && opts.state.length > 0) props.push(stateBlock(opts.state));
+  for (const a of opts.actions ?? []) props.push(pageAction(a.name, a.stmts));
   if (opts.menu) props.push(pageMenuMeta(opts.menu));
   const p: Page = _tag(
     mkPage({
@@ -455,4 +486,58 @@ export function area(name: string, members: Array<Page | Area>): Area & UiMember
     _setContainer(m, a, "members", i);
   });
   return a as Area & UiMember;
+}
+
+/** A ui `component <name>() { action … { … }  body: … }` without parameters. */
+export function component(opts: {
+  name: string;
+  actions?: { name: string; stmts: Statement[] }[];
+  body: Expression;
+}): Component & UiMember {
+  const origin = _currentOrigin();
+  const decls = (opts.actions ?? []).map((a) => {
+    const node: ActionDecl = _tag(
+      mkActionDecl({
+        $type: "ActionDecl",
+        name: a.name,
+        params: [],
+        gates: [],
+        limits: [],
+        stmts: a.stmts,
+        extern: false,
+        private: false,
+      }),
+      origin,
+    );
+    a.stmts.forEach((st, i) => {
+      _setContainer(st, node, "stmts", i);
+    });
+    return node;
+  });
+  const c: Component = _tag(
+    mkComponent({
+      $type: "Component",
+      name: opts.name,
+      params: [],
+      extern: false,
+      decls,
+      body: opts.body,
+    }),
+    origin,
+  );
+  decls.forEach((d, i) => {
+    _setContainer(d, c, "decls", i);
+  });
+  _setContainer(opts.body, c, "body");
+  return c as Component & UiMember;
+}
+
+/** The ui's `frame: <markup>`. */
+export function frameClause(value: Expression): FrameClause & UiMember {
+  const f: FrameClause = _tag(
+    mkFrameClause({ $type: "FrameClause", extern: false, value }),
+    _currentOrigin(),
+  );
+  _setContainer(value, f, "value");
+  return f as FrameClause & UiMember;
 }

@@ -4,6 +4,7 @@
     { "name": "paged-principal", "ddd": "test/e2e/fixtures/ts-build/paged-principal.ddd", "api": true, "unit": false, "ui": false },
     { "name": "policy-read-through-service", "ddd": "test/behavioral/policy-read-through-service.ddd", "api": true, "unit": false, "ui": false, "authzLadder": {"seed": {"path": "/api/accounts", "body": {"holder": "ladder"}}, "gated": [{"label": "account list", "method": "GET", "path": "/api/accounts"}, {"label": "account by id", "method": "GET", "path": "/api/accounts/{id}"}, {"label": "service read in the returned expression", "method": "GET", "path": "/api/holder_free/{id}"}, {"label": "service read in a let", "method": "GET", "path": "/api/holder_free_via_let/{id}"}, {"label": "service read in a workflow precondition", "method": "POST", "path": "/api/workflows/open_note", "body": {"holder": "ladder-note"}, "arms": {"unauthorized": 403, "authorized": 204}}], "arms": {"unauthorized": 403, "authorized": 200}} },
     { "name": "node-data-safety", "ddd": "test/behavioral/node-data-safety.ddd", "api": true, "unit": false, "ui": false },
+    { "name": "surface-words", "ddd": "test/behavioral/surface-words.ddd", "api": true, "unit": false, "ui": false },
     { "name": "guid-input", "ddd": "test/behavioral/guid-input.ddd", "api": true, "unit": false, "ui": false },
     {
       "name": "names-as-written",
@@ -174,6 +175,14 @@
       "devStub": true
     },
     {
+      "name": "history-ui",
+      "ddd": "test/behavioral/history-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "history"
+    },
+    {
       "name": "org-switch-ui",
       "ddd": "test/behavioral/org-switch-ui.ddd",
       "api": false,
@@ -183,12 +192,29 @@
       "devStub": true
     },
     {
+      "name": "scaffold-frame-ui",
+      "ddd": "test/behavioral/scaffold-frame-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "scaffold-frame",
+      "devStub": true
+    },
+    {
       "name": "instance-view-ui",
       "ddd": "test/behavioral/instance-view-ui.ddd",
       "api": false,
       "unit": false,
       "ui": true,
       "textProbe": "instance-view"
+    },
+    {
+      "name": "state-types-ui",
+      "ddd": "test/behavioral/state-types-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "state-types"
     },
     {
       "name": "sort-order-ui-react",

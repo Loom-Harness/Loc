@@ -50,6 +50,7 @@ const { sweepFacts, hasSomethingToProtect } = await OUT("conformance/sweep-facts
 const { findingKey } = await OUT("conformance/sweep.js");
 const { serviceSlug } = await OUT("util/service-slug.js");
 const { deployableView } = await OUT("ir/util/tenancy-view.js");
+const { viewForEmission } = await OUT("system/deployable-view.js");
 
 const CLI = process.env.LOOM_SWEEP_CLI ? resolve(process.env.LOOM_SWEEP_CLI) : undefined;
 const PERSISTENCE = process.env.LOOM_SWEEP_PERSISTENCE ?? "drizzle";
@@ -108,7 +109,7 @@ async function sweepCase(c) {
     sys.deployables
       .filter((d) => d.platform === "node" || d.platform.startsWith("node@"))
       .map((d) => {
-        const view = deployableView(sys, d);
+        const view = viewForEmission(deployableView(sys, d), d);
         const contexts = view.subdomains.flatMap((s) => s.contexts).filter((x) => d.contextNames.includes(x.name));
         return { deployable: d, facts: sweepFacts(view, d, contexts) };
       }),

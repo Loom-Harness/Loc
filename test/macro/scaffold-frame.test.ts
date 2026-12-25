@@ -1,0 +1,241 @@
+// The `frame:` that `scaffold(…)` / `pages(of: …)` write around their pages
+// (`src/macros/stdlib/scaffold/_frame.ts`).
+//
+// What this proves: which regions, links and controls the macro writes for a
+// model, that the result is source (it prints, re-parses, and renders the same
+// app), and where nothing is written: an author's own frame, a frozen ui.  What
+// the frame does in a browser is `test/behavioral/scaffold-frame-ui.ddd`.
+
+import { describe, expect, it } from "vitest";
+import { unfoldMacro } from "../../src/api/refactor.js";
+import type { Ui } from "../../src/language/generated/ast.js";
+import { printStructural } from "../../src/language/print/index.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
+import { generateSystemFiles, parseString } from "../_helpers/index.js";
+
+interface Opts {
+  header?: string;
+  body?: string;
+  design?: string;
+  auth?: boolean;
+  tenancy?: string;
+  tenant?: string;
+  /** A second context with its own aggregate and workflow. */
+  billing?: boolean;
+}
+
+const HEADER = "has scaffold(subdomains: [Sales], api: [SalesApi])";
+
+const system = (o: Opts = {}): string =>
+  bindUiApis(`
+system PetShop {
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  roles { admin grants [membersManage] }
+  subdomain Sales {
+    permissions { membersManage, found }  sensitivity { pii }
+    ${o.tenancy ?? ""}
+    context Ordering has handlers {
+      ${o.tenancy ? "aggregate Org has crud { name: string }\n      aggregate Member is tenantOwned { }" : ""}
+      policy { ${o.tenancy ? "write Org requires currentUser.permissions.contains(permissions.found)" : ""} }
+      aggregate Order has crud { code: string }
+      workflow placeOrder { create(code: string) { send CreateOrder { code: code } } }
+    }
+    ${
+      o.billing
+        ? `context Billing has handlers {
+      aggregate Invoice has crud { code: string }
+      workflow billOrder { create(code: string) { send CreateInvoice { code: code } } }
+    }`
+        : ""
+    }
+  }
+  api SalesApi has routes(of: Sales)
+  storage primary { type: postgres }
+  resource orderState { for: Ordering, kind: state, use: primary }
+  ${o.billing ? "resource billingState { for: Billing, kind: state, use: primary }" : ""}
+  deployable svc {
+    platform: node  contexts: [Ordering${o.billing ? ", Billing" : ""}]  dataSources: [orderState${o.billing ? ", billingState" : ""}]  serves: [SalesApi]  port: 3000
+    ${o.auth ? "auth: required" : ""} ${o.tenant ?? ""}
+  }
+  ui Web ${o.header ?? HEADER} { ${o.body ?? ""} }
+  deployable fe { platform: web, design: ${o.design ?? "shadcn"}, targets: svc, ui: Web, port: 3001 ${o.auth ? ", auth: ui" : ""} }
+}
+language Domain {
+  term Order { plural: Orders }
+  ${o.billing ? "term Invoice { plural: Invoices }" : ""}
+  ${
+    o.tenancy
+      ? `term Org { plural: Orgs } term Member { plural: Members } term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres } term MemberFounding { plural: MemberFoundings }`
+      : ""
+  }
+}
+`);
+
+const MEMBERSHIP =
+  "tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }";
+
+/** The ui as the macros left it, printed. */
+async function printedUi(src: string): Promise<string> {
+  const { model, errors } = await parseString(src);
+  expect(errors).toEqual([]);
+  const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
+  return printStructural(sys.members.find((m) => m.$type === "Ui") as Ui);
+}
+
+/** The printed `frame:` clause, one space for any run of whitespace. */
+async function frameOf(o: Opts = {}): Promise<string> {
+  const text = (await printedUi(system(o))).replace(/\s+/g, " ");
+  const at = text.indexOf("frame:");
+  return at < 0 ? "" : text.slice(at);
+}
+
+const webOf = (files: Map<string, string>): [string, string][] =>
+  [...files].filter(([path]) => path.startsWith("fe/")).sort(([a], [b]) => (a < b ? -1 : 1));
+
+describe("the scaffolded frame", () => {
+  it("lists the aggregates, the workflows and the ui's own pages, under the shell's test ids", async () => {
+    const frame = await frameOf({
+      body: `page About { route: "/about" title: "About us" body: Text { "x" } }
+        area Help { page Faq { route: "/faq" body: Text { "x" } } }
+        area Orders { page New { route: "/orders/new" body: Text { "x" } } }
+        page Ask { route: "/ask/:topic" body: Text { "x" } }`,
+    });
+    const nav = frame.slice(frame.indexOf("nav:"));
+    const testids = [...nav.matchAll(/testid: "([^"]+)"/g)].map((m) => m[1]);
+    expect(testids.sort()).toEqual(
+      [
+        "nav-sidebar",
+        "nav-orders",
+        "nav-workflows",
+        "nav-workflow-place_order",
+        "nav-about",
+        "nav-help_faq",
+      ].sort(),
+    );
+    expect(nav).toContain("Orders.List()");
+    expect(nav).toContain("label: plural(Order)");
+    expect(nav).toContain("Help.Faq()");
+    // The landing page is the brand's link, not a menu entry.
+    expect(nav).not.toContain("Home()");
+    expect(frame.slice(0, frame.indexOf("nav:"))).toMatch(/Anchor.*"Pet Shop".*Home\(\)/);
+  });
+
+  it("heads each context's section with its name, workflows beside its aggregates", async () => {
+    const frame = await frameOf({
+      body: `page About { route: "/about" title: "About us" body: Text { "x" } }`,
+    });
+    const sections = [...frame.matchAll(/NavSection \{ "([^"]+)"/g)].map((m) => m[1]);
+    expect(sections).toEqual(["Ordering", "Pages"]);
+    const ordering = frame.slice(frame.indexOf('"Ordering"'), frame.indexOf('"Pages"'));
+    for (const id of ["nav-orders", "nav-workflows", "nav-workflow-place_order"])
+      expect(ordering).toContain(id);
+    expect(ordering).toContain('"All workflows"');
+  });
+
+  it("keeps the workflow index apart when workflows span contexts", async () => {
+    const frame = await frameOf({ billing: true });
+    const sections = [...frame.matchAll(/NavSection \{ "([^"]+)"/g)].map((m) => m[1]);
+    expect(sections).toEqual(["Ordering", "Billing", "Workflows"]);
+  });
+
+  it("offers sign-out only where the ui signs in", async () => {
+    expect(await frameOf()).not.toContain("SessionMenu");
+    expect(await frameOf({ auth: true })).toContain("SessionMenu");
+    expect(await printedUi(system({ auth: true }))).toContain("signOut()");
+  });
+
+  it("offers the tenant switch only when the tenancy binds a membership the header can switch", async () => {
+    const member = { auth: true, tenancy: MEMBERSHIP, tenant: "tenant: user.tenantId" };
+    const frame = await frameOf(member);
+    expect(frame).toContain("mine: SalesApi.myMemberships");
+    expect(frame).toContain("others: SalesApi.searchOrgs");
+    expect(await frameOf({ auth: true })).not.toContain("OrgSwitch");
+  });
+
+  it("offers no tenant switch where the address names the tenant", async () => {
+    const byPath = { auth: true, tenancy: MEMBERSHIP, tenant: `tenant: path "org"` };
+    expect(await frameOf(byPath)).toContain("SessionMenu");
+    expect(await frameOf(byPath)).not.toContain("OrgSwitch");
+  });
+
+  it("is written by pages(of:) too", async () => {
+    const frame = await frameOf({ header: "has pages(of: [SalesApi])" });
+    expect(frame).toContain("Orders.List()");
+  });
+
+  it("prints as source that renders the same app", async () => {
+    const o = {
+      auth: true,
+      tenancy: MEMBERSHIP,
+      tenant: "tenant: user.tenantId",
+      body: `page About { route: "/about" title: "About us" body: Text { "x" } }`,
+    };
+    const src = system(o);
+    const printed = (await printedUi(src)).replace(` ${HEADER}`, "");
+    const at = src.indexOf("  ui Web");
+    const unfolded = `${src.slice(0, at)}${printed}\n${src.slice(src.indexOf("  deployable fe"))}`;
+    expect(unfolded).not.toContain("has scaffold(");
+    const before = webOf(await generateSystemFiles(src));
+    const after = new Map(webOf(await generateSystemFiles(unfolded)));
+    expect(before.length).toBeGreaterThan(0);
+    for (const [path, text] of before) expect(after.get(path), path).toBe(text);
+  });
+
+  it("ejects the same regions with unfold as the expansion writes", async () => {
+    const r = await unfoldMacro(
+      system({ auth: true, tenancy: MEMBERSHIP, tenant: "tenant: user.tenantId" }),
+      "scaffold",
+      "Web",
+    );
+    if (!("edits" in r)) throw new Error(JSON.stringify(r));
+    const text = r.edits.map((e) => e.newText).join("\n");
+    expect(text).toContain(
+      "OrgSwitch { mine: SalesApi.myMemberships, others: SalesApi.searchOrgs }",
+    );
+    expect(text).toContain("component SessionMenu()");
+    // The per-aggregate pages stay behind their own macro; the menu lists them.
+    expect(text).toContain("Orders.List()");
+    expect(text).toContain("WorkflowsIndex()");
+  });
+
+  it("leaves an author's frame alone", async () => {
+    const frame = await frameOf({
+      auth: true,
+      body: 'frame: Frame { banner: { start: Text { "Mine" } } }',
+    });
+    expect(frame).toContain('"Mine"');
+    expect(frame).not.toContain("OrgSwitch");
+    expect(frame).not.toContain("NavLink");
+    expect(frame.match(/frame:/g)).toHaveLength(1);
+  });
+
+  it("leaves an author's SessionMenu in place, and places it", async () => {
+    const text = await printedUi(
+      system({ auth: true, body: 'component SessionMenu() { body: Text { "Mine" } }' }),
+    );
+    expect(text.match(/component SessionMenu/g)).toHaveLength(1);
+    expect(text).toContain('"Mine"');
+  });
+
+  it("links by route a page no typed link can name, unless it is gated", async () => {
+    const card = (gate: string) =>
+      frameOf({ body: `page Card { route: "/card" title: "Card" ${gate} body: Text { "x" } }` });
+    expect(await card("")).toContain('Anchor { "Card", to: "/card", testid: "nav-card" }');
+    expect(await card('requires currentUser.id == "a"')).not.toContain("nav-card");
+  });
+
+  it("writes one frame that links both when two calls scaffold one ui", async () => {
+    const frame = await frameOf({
+      header:
+        "has scaffold(aggregates: [Order], api: [SalesApi]), scaffold(workflows: [placeOrder], api: [SalesApi])",
+    });
+    expect(frame.match(/frame:/g)).toHaveLength(1);
+    expect(frame).toContain("nav-orders");
+    expect(frame).toContain("nav-workflow-place_order");
+  });
+
+  it("writes nothing for a frozen ui", async () => {
+    expect(await frameOf({ design: "mantine" })).toBe("");
+  });
+});

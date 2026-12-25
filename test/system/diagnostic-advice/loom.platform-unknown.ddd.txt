@@ -1,0 +1,13 @@
+// advice: '"node@v5"', in quotes
+system P {
+  subdomain D {
+    context Orders has handlers {
+      aggregate Order has crud { name: string }
+    }
+  }
+  api OrdersApi has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  deployable api { platform: "node@v5" contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
+
+}

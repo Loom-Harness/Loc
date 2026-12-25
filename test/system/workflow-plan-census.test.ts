@@ -13,6 +13,7 @@ import type { Platform } from "../../src/ir/types/loom-ir.js";
 import { TARGET_FACTS } from "../../src/platform/target-facts.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { fenceProblem } from "../_helpers/live-fences.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 // ---------------------------------------------------------------------------
 // Workflow-plan census: each workflow fact `src/ir/plan/` owns has ONE
@@ -159,7 +160,7 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               `workflowClaims` — a backend deciding from the inbox claim
 //               whether a reaction runs in a transaction.  Every reaction
 //               runs in one, claiming inside it when the deployable delivers
-//               durably; and each backend's reaction emitter
+//               durably; and each live backend's reaction emitter
 //               (`REACTION_READERS`) must read that fact.
 //               → use `reactionBoundary`.
 //   post-body   in a generator or platform package: a `for … of` over a
@@ -181,11 +182,9 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               aggregate is saved relative to the loops and branches that
 //               write rows against it.  The spine
 //               (`src/generator/_workflow/stmt-target.ts`) must read both,
-//               and each backend's workflow command route
-//               (`PARENT_FIRST_READERS`) must hand it the body's end saves.
-//               Elixir, which writes a create where the body creates it,
-//               must move that write through `deferredCreates`
-//               (`PARENT_FIRST_PLACERS`).
+//               and each live backend's body that saves rows
+//               (`PARENT_FIRST_READERS`: its command handlers, since a workflow
+//               body changes no row) must hand it the body's end saves.
 //               → render the spine's `saveBefore` leaf.
 //
 //   command-bus in a generator or platform package: a `.find` / `.findIndex`
@@ -194,21 +193,21 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               that catches it.  A record's handler is the plan's decision.
 //               → use `handlerFor` / `handlersOf` / `busEntries`.
 //
-//   reaction-level  each backend's reaction emitter (`REACTION_LEVEL_READERS`)
+//   reaction-level  each live backend's reaction emitter (`REACTION_LEVEL_READERS`)
 //               must read `bodyIsolation({ kind: "reaction", … }).level` and
 //               pin it on the reaction's own transaction: a reaction of a
 //               `transactional(<level>)` workflow runs at that level.
 //
-//   handler-tx  each backend's command-handler emitter (`HANDLER_READERS`)
+//   handler-tx  each live backend's command-handler emitter (`HANDLER_READERS`)
 //               must read `bodyIsolation(handlerScope(h, <role>))` with the
 //               handler's own role: a command handler is one transaction on every backend,
 //               whatever its body holds.  A call with a literal argument
 //               answers a constant and does not count as reading it.
 //
-//   hatch-wrapper  each backend's hand-written-handler wrapper
+//   hatch-wrapper  each live backend's hand-written-handler wrapper
 //               (`HATCH_READERS`) must read `handlerHatch(…)`: the wrapper's
 //               steps, its `(request, ctx)` call and its context surface are
-//               the plan's, not a backend's own.  All five backends.
+//               the plan's, not a backend's own.
 //
 //   write-point a live backend's workflow command envelope
 //               (`WRITE_POINT_READERS`) must render `workflowWritePoint`, and
@@ -221,19 +220,9 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               listed known difference).
 //               → render `workflowWritePoint`.
 //
-//   own-reads   a live backend's workflow command envelope
-//               (`WRITE_POINT_READERS`) must read `ownCopyAggregates`: which
-//               repositories a plain body reads through its own copies is the
-//               plan's, and only the frozen backends read the database as
-//               committed (a listed known difference).
-//               → call `ownCopyAggregates`.
-//
-// READERS.  The two facts above are also checked from the other side: each
-// backend's workflow envelope (`POST_BODY_READERS`) must read
-// `workflowPostBody`, and each backend's workflow route document
-// (`ROUTE_STATUS_READERS`) must read `workflowRouteErrorStatuses`.  A file
-// that never asks cannot be caught by a detector for a spelling it does not
-// use (Elixir assembles its post-body inside a pipeline).
+// READERS.  Each live backend's workflow route document (`ROUTE_STATUS_READERS`)
+// must read `workflowRouteErrorStatuses`: a file that never asks cannot be
+// caught by a detector for a spelling it does not use.
 //
 // WAIVERS.  `post-body`, `route-status`, the `resolveErrorStatus` arm of
 // `wire-status` and the two reader rules accept typed waivers (`WAIVERS`):
@@ -255,16 +244,6 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SCANNED_ROOTS = ["src/generator", "src/platform", "src/system", "src/ir/validate"];
-
-function tsFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, ent.name);
-    if (ent.isDirectory()) out.push(...tsFiles(full));
-    else if (ent.name.endsWith(".ts") && !ent.name.endsWith(".d.ts")) out.push(full);
-  }
-  return out;
-}
 
 /** Strip parentheses; report how many `!` were peeled (parity = negation). */
 function peel(e: ts.Expression): { inner: ts.Expression; negations: number } {
@@ -361,7 +340,6 @@ interface Violation {
     | "es-shared"
     | "post-body"
     | "route-status"
-    | "post-body-reader"
     | "route-status-reader"
     | "reaction-tx"
     | "parent-first"
@@ -381,63 +359,35 @@ interface Violation {
  *  `bodyIsolation(handlerScope(h, <role>))` with the handler's role, not a
  *  literal. */
 const HANDLER_READERS: readonly string[] = [
-  "src/platform/hono/shared/explicit-handlers-builder.ts",
-  "src/generator/dotnet/explicit-handlers-emit.ts",
-  "src/generator/java/explicit-handlers-emit.ts",
-  "src/generator/python/explicit-handlers-emit.ts",
-  "src/generator/elixir/vanilla/explicit-handlers-emit.ts",
+  "src/platform/hono/shared/explicit-handlers/route-body.ts",
+  "src/platform/hono/shared/explicit-handlers/route-registration.ts",
 ];
 
 /** Each backend's reaction emitter: it opens the reaction's transaction at
  *  `bodyIsolation({ kind: "reaction", … }).level`. */
-const REACTION_LEVEL_READERS: readonly string[] = [
-  "src/platform/hono/shared/workflow-builder.ts",
-  "src/generator/python/dispatch-builder.ts",
-  "src/generator/dotnet/workflow-emit.ts",
-  "src/generator/java/emit/dispatch.ts",
-  "src/generator/elixir/dispatch-emit.ts",
-];
+const REACTION_LEVEL_READERS: readonly string[] = ["src/platform/hono/shared/workflow-builder.ts"];
 
 /** Each backend's hand-written (`extern`) handler emitter: it reads the plan's
  *  `handlerHatch(h, ctx)` and renders the wrapper from it. */
 const HATCH_READERS: readonly string[] = [
-  "src/platform/hono/shared/explicit-handlers-builder.ts",
-  "src/generator/python/explicit-handlers-emit.ts",
-  "src/generator/dotnet/explicit-handlers-emit.ts",
-  "src/generator/java/explicit-handlers-emit.ts",
-  "src/generator/elixir/vanilla/explicit-handlers-emit.ts",
+  "src/platform/hono/shared/explicit-handlers/extern-files.ts",
+  "src/platform/hono/shared/explicit-handlers/route-hatch.ts",
 ];
 
 /** The shared statement spine: the one place that places a created
  *  aggregate's save ahead of the loop or branch whose rows reference it. */
 const PARENT_FIRST_SPINE = "src/generator/_workflow/stmt-target.ts";
 
-/** Each sequence backend's workflow command route: it hands the spine the
- *  body's end saves (`wf.savesAtExit`), which the plan reads to place the
- *  early save.  Elixir saves a created aggregate where it is created. */
+/** Each live backend's body that saves rows, a command handler: it hands the
+ *  spine the body's end saves (`savesAtExit`), which the plan reads to place
+ *  the early save. */
 const PARENT_FIRST_READERS: readonly string[] = [
-  "src/platform/hono/shared/workflow-builder.ts",
-  "src/generator/dotnet/workflow-emit.ts",
-  "src/generator/java/emit/workflow.ts",
-  "src/generator/python/workflows-builder.ts",
+  "src/platform/hono/shared/explicit-handlers/route-body.ts",
 ];
-
-/** The backend that persists a create where the body writes it: it moves the
- *  write to the plan's save point (`deferredCreates`), which reads
- *  `parentFirstSaves`. */
-const PARENT_FIRST_PLACERS: Readonly<Record<string, string>> = {
-  "src/generator/elixir/vanilla/workflow-execution-emit.ts": "deferredCreates",
-};
 
 /** Each backend's reaction (reactor / event-triggered create) emitter: it
  *  reads `reactionBoundary`. */
-const REACTION_READERS: readonly string[] = [
-  "src/platform/hono/shared/workflow-builder.ts",
-  "src/generator/dotnet/workflow-emit.ts",
-  "src/generator/java/emit/dispatch.ts",
-  "src/generator/python/dispatch-builder.ts",
-  "src/generator/elixir/dispatch-emit.ts",
-];
+const REACTION_READERS: readonly string[] = ["src/platform/hono/shared/workflow-builder.ts"];
 /** Array methods that walk a list element by element. */
 const ITERATION_METHODS = new Set([
   "map",
@@ -450,30 +400,16 @@ const ITERATION_METHODS = new Set([
   "reduce",
 ]);
 
-/** Each frozen backend's workflow command envelope: it renders
- *  `workflowPostBody`, the route that saves where the body reaches each write.
- *  A live backend renders `workflowWritePoint` instead (`WRITE_POINT_READERS`). */
-const POST_BODY_READERS: Readonly<Record<string, string>> = {
-  "src/generator/dotnet/workflow-emit.ts": "workflowPostBody",
-  "src/generator/java/emit/workflow.ts": "workflowPostBody",
-  "src/generator/python/workflows-builder.ts": "workflowPostBody",
-  "src/generator/elixir/vanilla/workflow-execution-emit.ts": "workflowPostBody",
-};
-
 /** Each backend's workflow command-route document: it declares
  *  `workflowRouteErrorStatuses`. */
 const ROUTE_STATUS_READERS: Readonly<Record<string, string>> = {
-  "src/platform/hono/shared/workflow-builder.ts": "workflowRouteErrorStatuses",
-  "src/generator/dotnet/workflow-emit.ts": "workflowRouteErrorStatuses",
-  "src/generator/java/emit/openapi-docs.ts": "workflowRouteErrorStatuses",
-  "src/generator/python/workflows-builder.ts": "workflowRouteErrorStatuses",
-  "src/generator/elixir/vanilla/openapi-emit.ts": "workflowRouteErrorStatuses",
+  "src/platform/hono/shared/workflow/route.ts": "workflowRouteErrorStatuses",
 };
 
 /** Each LIVE backend's workflow command envelope: it renders the body's one
  *  write point.  Keyed by the platform whose `TARGET_FACTS` row must be live. */
 const WRITE_POINT_READERS: Readonly<Record<string, { platform: Platform; file: string }>> = {
-  node: { platform: "node", file: "src/platform/hono/shared/workflow-builder.ts" },
+  node: { platform: "node", file: "src/platform/hono/shared/workflow/route.ts" },
 };
 
 /** The source roots of the live backends: none of their files may call a fact
@@ -496,7 +432,7 @@ function writePointViolations(): Violation[] {
   const out: Violation[] = [];
   for (const [root, platform] of Object.entries(LIVE_BACKEND_ROOTS)) {
     if (TARGET_FACTS[platform].frozen) continue;
-    for (const file of tsFiles(path.join(repoRoot, root))) {
+    for (const file of liveSourceFiles(path.join(repoRoot, root))) {
       const sf = ts.createSourceFile(
         file,
         fs.readFileSync(file, "utf8"),
@@ -533,8 +469,6 @@ function writePointViolations(): Violation[] {
           where: file,
           text: "never calls workflowWritePoint",
         });
-      if (!/\bownCopyAggregates\(/.test(text))
-        out.push({ rule: "own-reads", where: file, text: "never calls ownCopyAggregates" });
     }
   }
   return out;
@@ -544,29 +478,14 @@ function writePointViolations(): Violation[] {
 const MAX_DEFERRAL_DAYS = 180;
 
 /** The waiver count may only fall: a fix deletes its waiver and lowers this. */
-const WAIVER_CEILING = 11;
+const WAIVER_CEILING = 0;
 
 type Waiver = { standing: string } | { deferred: string; reviewUntil: string; blockedBy?: string };
-
-const HANDLER_POST_BODY: Waiver = {
-  deferred:
-    "a command handler's exit saves are still iterated by hand on Node, .NET, Java and Python; they join the plan with the handler transaction fact in the workflow-plan rework",
-  reviewUntil: "2027-01-31",
-  blockedBy: "#4856",
-};
 
 /** `rule  file  first line of the site's text` → its waiver (a reader rule's
  *  key is `rule  file`).  Keyed by text, not line, so a site moving inside its
  *  file keeps its waiver and an edited site loses it. */
-const WAIVERS: Readonly<Record<string, Waiver>> = {
-  "post-body  src/generator/dotnet/explicit-handlers-emit.ts  h.savesAtExit.flatMap":
-    HANDLER_POST_BODY,
-  "post-body  src/generator/java/explicit-handlers-emit.ts  h.savesAtExit.flatMap":
-    HANDLER_POST_BODY,
-  "post-body  src/generator/java/explicit-handlers-emit.ts  h.savesAtExit.map": HANDLER_POST_BODY,
-  "post-body  src/generator/python/explicit-handlers-emit.ts  h.savesAtExit.flatMap":
-    HANDLER_POST_BODY,
-};
+const WAIVERS: Readonly<Record<string, Waiver>> = {};
 
 /** The waiver key of a violation. */
 function waiverKey(v: Violation): string {
@@ -598,8 +517,6 @@ function readerViolations(): Violation[] {
       }
     }
   };
-  check(POST_BODY_READERS, "post-body-reader");
-  check(PARENT_FIRST_PLACERS, "parent-first");
   check(ROUTE_STATUS_READERS, "route-status-reader");
   return out;
 }
@@ -1228,7 +1145,7 @@ function scan(file: string): Violation[] {
 }
 
 describe("workflow-plan census: plan facts are not recomputed outside src/ir/plan/", () => {
-  const files = SCANNED_ROOTS.flatMap((r) => tsFiles(path.join(repoRoot, r)));
+  const files = SCANNED_ROOTS.flatMap((r) => liveSourceFiles(path.join(repoRoot, r)));
   const found = [
     ...files.flatMap(scan),
     ...readerViolations(),
@@ -1254,13 +1171,13 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
       })),
     ...PARENT_FIRST_READERS.filter(
       (rel) =>
-        !/renderWorkflowStmtChunks\([^;]*\n\s+wf\.savesAtExit,\s*\);/.test(
+        !/renderWorkflowStmtChunks\([^;]*,\s*h\.savesAtExit,?\s*\)/.test(
           fs.readFileSync(path.join(repoRoot, rel), "utf8"),
         ),
     ).map((rel) => ({
       rule: "parent-first" as const,
       where: rel,
-      text: "never hands the spine wf.savesAtExit",
+      text: "never hands the spine savesAtExit",
     })),
     ...HANDLER_READERS.filter(
       (rel) =>
@@ -1294,7 +1211,7 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
   const violations = found.filter((v) => !waived(v));
 
   it("reaches the scanned trees", () => {
-    expectReach("source files", files.length, 700);
+    expectReach("source files", files.length, 540);
   });
 
   it("no backend recomputes the state-row workflow predicate (use hasStateRow / stateRowWorkflows)", () => {
@@ -1440,7 +1357,7 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
   it("no workflow envelope orders its own post-body (render workflowPostBody)", () => {
-    const hits = violations.filter((v) => v.rule === "post-body" || v.rule === "post-body-reader");
+    const hits = violations.filter((v) => v.rule === "post-body");
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
 
@@ -1455,11 +1372,6 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
     const hits = violations.filter(
       (v) => v.rule === "write-point" || v.rule === "write-point-reader",
     );
-    expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
-  });
-
-  it("a live backend reads a plain body's own copies where the plan says (ownCopyAggregates)", () => {
-    const hits = violations.filter((v) => v.rule === "own-reads");
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
 

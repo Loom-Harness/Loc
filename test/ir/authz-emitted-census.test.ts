@@ -8,6 +8,8 @@
 //        S  every read of a filtered aggregate carries every conjunct the IR
 //           applies to it and drops every conjunct an `ignoring` bypasses;
 //        G  every `requires` gate is emitted in a scope its surface names;
+//        C  (node) every act runs behind its gate, every handler runs what it
+//           owes, every scoped store narrows to its scope — read from calls;
 //        M  every masked serializer carries the mask, every raw serializer use
 //           is an audit snapshot, every audit-history entry is guarded.
 //      Each cell's findings must EQUAL its pins (both directions), and S's
@@ -46,6 +48,8 @@ import { contextForEmission, systemForEmission } from "../../src/system/deployab
 import { snake } from "../../src/util/naming.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { nodeAppsOf } from "../_helpers/node-gate-sites.js";
+import { owedRefusals } from "../_helpers/node-refusals.js";
 import { parseString } from "../_helpers/parse.js";
 import { installPlurals, withPlurals } from "../_helpers/plurals.js";
 import { splitPyRepositories } from "../_helpers/python-layout.js";
@@ -64,10 +68,12 @@ import {
   type GateFact,
   gateFacts,
   gateSites,
+  isNodeVariant,
   type MaskFact,
   type MaskSweep,
   maskFacts,
   maskSweep,
+  nodeCallFindings,
   norm,
   type SweepResult,
   scopeFilterSweep,
@@ -81,6 +87,7 @@ import {
   EMITTED_FINDING_PINS,
   PIN_CLASS_CENSUS,
   R,
+  UNCALLED_READ_PINS,
   UNLOCATED_READ_PINS,
 } from "./authz-emitted-census-pins.js";
 import {
@@ -175,7 +182,13 @@ const LEAK_SHAPES = `system LeakShapes {
     }
   }
 
-  api VaultApi has routes(of: Vault)
+  // Every handler is served, so each widened read is one a request reaches.
+  api VaultApi has routes(of: Vault) {
+    route GET "/vault/everything/{c}" -> Store.Everything
+    route GET "/vault/by-code/{c}" -> Store.ByCode
+    route GET "/vault/any-tenant/{c}" -> Store.AnyTenant
+    route GET "/vault/all-tenants/{c}" -> Store.AllTenants
+  }
   storage primary { type: postgres }
   resource storeState { for: Store, kind: state, use: primary }
   resource accountsState { for: Accounts, kind: state, use: primary }
@@ -290,7 +303,13 @@ async function loadCases(): Promise<Case[]> {
 const CASES = await loadCases();
 
 type Cell =
-  | { files: Map<string, string>; gates: ReturnType<typeof gateFacts>; agg: Case["agg"] }
+  | {
+      files: Map<string, string>;
+      gates: ReturnType<typeof gateFacts>;
+      agg: Case["agg"];
+      /** The model as the deployable emits it. */
+      emitted: LoomModel;
+    }
   | { refused: string[] };
 const CELLS = new Map<string, Promise<Cell>>();
 
@@ -328,7 +347,12 @@ function cell(c: Case, v: Variant): Promise<Cell> {
       ),
     );
     const agg = c.agg.filter((a) => hosted.has(a.name));
-    return { files: v.backend === "python" ? splitPyRepositories(files) : files, gates, agg };
+    return {
+      files: v.backend === "python" ? splitPyRepositories(files) : files,
+      gates,
+      agg,
+      emitted,
+    };
   })();
   CELLS.set(key, made);
   return made.then(declare);
@@ -457,7 +481,10 @@ describe("M-T9.41 sweep S — every read of a filtered aggregate carries its con
             uncoveredReads(r.sites, ((await cell(c, v)) as { agg: Case["agg"] }).agg),
             `${c.key} × ${v.id}: IR reads the census could not LOCATE in the output — a read ` +
               "shape the locator does not know, which would otherwise drop out of the sweep",
-          ).toEqual(UNLOCATED_READ_PINS[`${c.key} × ${v.id}`] ?? []);
+          ).toEqual([
+            ...(UNLOCATED_READ_PINS[`${c.key} × ${v.id}`] ?? []),
+            ...(isNodeVariant(v.id) ? (UNCALLED_READ_PINS[c.key] ?? []) : []),
+          ]);
         },
         TIMEOUT,
       );
@@ -481,6 +508,31 @@ describe("M-T9.41 sweep G — every `requires` gate is emitted in a scope its su
               "emitter, or pin it as `gate:<surface>` in authz-emitted-census-pins.ts; a pinned " +
               "surface that is now guarded is a fixed defect: delete its pin.",
           ).toEqual(gatePinsFor(c, v));
+        },
+        TIMEOUT,
+      );
+    }
+  }
+});
+
+// Sweeps C read what the code CALLS, so only a TypeScript backend has them.  A gate
+// spelled in a function nobody calls, an act run without its gate in one body of
+// several, a store that ignores the scope it is opened with: text shows none.
+describe("M-T9.41 sweeps C — every act behind its gate, every handler complete, every store scoped (node)", () => {
+  for (const c of CASES) {
+    for (const v of VARIANTS.filter((x) => isNodeVariant(x.id))) {
+      if (!declared(c, v)) continue;
+      it(
+        `${c.key} × ${v.id}`,
+        async () => {
+          const got = await cell(c, v);
+          if ("refused" in got) return;
+          expect(
+            nodeCallFindings(got.files, got.gates, got.emitted),
+            `${c.key} × ${v.id}: A an act that runs without its gate, B a handler that leaves out ` +
+              "an act or a gate it owes, R another refusal the plan decides, O a store that does " +
+              "not narrow to its scope, D a scope no query takes. Fix the emitter; there is no pin for these.",
+          ).toEqual([]);
         },
         TIMEOUT,
       );
@@ -719,7 +771,7 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
   dotnet: [
     {
       file: /Repositories\/SecretRepository\.cs$/,
-      after: " FindFirstSecretsEverythingIgnoringAll(",
+      after: " FindFirstSecretsEverythingIgnoringAllAsync(",
       from: 'IgnoreQueryFilters(["TenantIdFilter"])',
       to: "IgnoreQueryFilters()",
     },
@@ -727,7 +779,7 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
   dapper: [
     {
       file: /Repositories\/SecretRepository\.cs$/,
-      after: " FindFirstSecretsEverythingIgnoringAll(",
+      after: " FindFirstSecretsEverythingIgnoringAllAsync(",
       from: 'WHERE (code = @c) AND " + SecretScope.WhereIgnoringAll',
       to: 'WHERE (code = @c)"',
     },
@@ -751,8 +803,8 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
     {
       file: /app\/host\/read_scope\.py$/,
       after: "def _secret_scope(",
-      from: "    # policy deny\n    out.append(",
-      to: '    # policy deny\n    if not _bypassed("policy", ignoring):\n        out.append(',
+      from: "    # policy deny\n    criteria.append(",
+      to: '    # policy deny\n    if not _bypassed("policy", ignoring):\n        criteria.append(',
     },
   ],
   // The deny is `base_query/0`'s, which no `skip_filters:` reaches; seeded as
@@ -801,7 +853,7 @@ const LEAK_AGG: Record<VariantId, Edit[]> = {
   dapper: [
     {
       file: /OrderVolumeQpHandler\.cs$/,
-      from: " WHERE (tenant_id = @__cu_operatingTenant)",
+      from: " WHERE (tenant_id = @currentUserOperatingTenant)",
       to: "",
     },
   ],
@@ -816,7 +868,7 @@ const LEAK_AGG: Record<VariantId, Edit[]> = {
   // The tenant floor is a hook criterion; seeded as the read lifting it.
   python: [
     {
-      file: /query_projections_routes\.py$/,
+      file: /query_projection_routes\.py$/,
       after: "def order_volume_projection",
       from: "select(func.count()).select_from(OrderRow)",
       to: 'select(func.count()).select_from(OrderRow).execution_options(ignoring=frozenset({"*"}))',
@@ -842,7 +894,7 @@ const NOOP_GATE: Record<VariantId, Edit[]> = {
   node: [
     {
       file: /support\/dispatch\.ts$/,
-      after: "export async function dispatchCloseTicketCommand",
+      after: "export async function dispatchCloseTicket",
       from: CLOSE_GUARD,
       to: "",
       deleteLine: true,
@@ -851,7 +903,7 @@ const NOOP_GATE: Record<VariantId, Edit[]> = {
   mikroorm: [
     {
       file: /support\/dispatch\.ts$/,
-      after: "export async function dispatchCloseTicketCommand",
+      after: "export async function dispatchCloseTicket",
       from: CLOSE_GUARD,
       to: "",
       deleteLine: true,
@@ -901,15 +953,15 @@ const MASK_LEAK: Record<VariantId, Edit[]> = {
   node: [
     {
       file: /staff-api\/routes\.ts$/,
-      from: "employees.toWireMasked(item, viewer)",
-      to: "employees.toWire(item)",
+      from: "employeeWire(item, viewer)",
+      to: "employeeSnapshot(item)",
     },
   ],
   mikroorm: [
     {
       file: /staff-api\/routes\.ts$/,
-      from: "employees.toWireMasked(item, viewer)",
-      to: "employees.toWire(item)",
+      from: "employeeWire(item, viewer)",
+      to: "employeeSnapshot(item)",
     },
   ],
   dotnet: [{ file: /GetEmployeeByIdHandler\.cs$/, from: '"people.unmask"', to: '"people.view"' }],
@@ -958,15 +1010,15 @@ const MASK_PART_LEAK: Record<VariantId, Edit[]> = {
   dotnet: [
     {
       file: /GetEmployeeByIdHandler\.cs$/,
-      from: '"people.unmask"))) ? (string?)(__e.Note)',
-      to: '"people.view"))) ? (string?)(__e.Note)',
+      from: '"people.unmask"))) ? (string?)(item.Note)',
+      to: '"people.view"))) ? (string?)(item.Note)',
     },
   ],
   dapper: [
     {
       file: /GetEmployeeByIdHandler\.cs$/,
-      from: '"people.unmask"))) ? (string?)(__e.Note)',
-      to: '"people.view"))) ? (string?)(__e.Note)',
+      from: '"people.unmask"))) ? (string?)(item.Note)',
+      to: '"people.view"))) ? (string?)(item.Note)',
     },
   ],
   java: [
@@ -979,8 +1031,8 @@ const MASK_PART_LEAK: Record<VariantId, Edit[]> = {
   python: [
     {
       file: /employee_repository\.py$/,
-      from: '"people.unmask" in _mask_user.permissions)):\n                        _m0_e["note"]',
-      to: '"people.view" in _mask_user.permissions)):\n                        _m0_e["note"]',
+      from: '"people.unmask" in viewer.permissions)):\n                        reviews_item["note"]',
+      to: '"people.view" in viewer.permissions)):\n                        reviews_item["note"]',
     },
   ],
   elixir: [
@@ -1092,6 +1144,131 @@ describe("M-T9.41 mutation proofs — the historical leaks re-seeded on EMITTED 
       },
       TIMEOUT,
     );
+  }
+});
+
+/** Refusals no handler's own gate list holds: each is a decision of its plan
+ *  function (`test/_helpers/node-refusals.ts`), so the census must miss it when
+ *  the one line that renders it goes. */
+const PLANNED_REFUSALS: readonly (readonly [
+  what: string,
+  key: string,
+  file: RegExp,
+  line: RegExp,
+])[] = [
+  [
+    "a concrete's gate on its base's list",
+    "inheritance-read-gates",
+    /vehicle\.routes\.ts$/,
+    /find all/,
+  ],
+  [
+    "the `requires` of a start an event triggers",
+    "system-gate",
+    /host\/workflows\.ts$/,
+    /Forbidden: /,
+  ],
+  [
+    "whose row a tenant block writes",
+    "cross-tenant-write",
+    /desk-api\/routes\.ts$/,
+    /tenantId\) !== /,
+  ],
+  [
+    "whether an event's tenant is a partner",
+    "tenant-links",
+    /directory\/dispatch\.ts$/,
+    /"Pinged"/,
+  ],
+  [
+    "the same, in an operation's save",
+    "tenant-links",
+    /bulletin\.repository\.ts$/,
+    /of pendingEvents\) if/,
+  ],
+  [
+    "whether the tenant entered is closed",
+    "tenant-closed",
+    /auth\/middleware\.ts$/,
+    /throw new ForbiddenError/,
+  ],
+];
+
+/** What the generator refuses to emit, so that nothing is there to take out. */
+const NOT_EMITTED: Readonly<Record<string, readonly string[]>> = {
+  "tenant-links × mikroorm": ["loom.with-operation", "loom.observe-persistence-unsupported"],
+};
+
+describe("mutation proofs — a refusal the plan decides, taken out of the emitted code (node)", () => {
+  for (const [what, key, path, line] of PLANNED_REFUSALS) {
+    for (const v of VARIANTS.filter((x) => isNodeVariant(x.id))) {
+      const c = caseOf(`corpus/${key}`);
+      if (!declared(c, v)) continue;
+      it(
+        `${v.id}: ${what}`,
+        async () => {
+          const got = await cell(c, v);
+          if ("refused" in got) {
+            expect(got.refused, "refused for another reason").toEqual(
+              NOT_EMITTED[`${key} × ${v.id}`],
+            );
+            return;
+          }
+          const [file] = [...got.files.keys()].filter((p) => path.test(p));
+          const lines = got.files.get(file!)!.split("\n");
+          const at = lines.findIndex((l) => line.test(l) && l.includes("ForbiddenError"));
+          expect(at, "nothing to take out").toBeGreaterThan(-1);
+          const without = new Map(got.files).set(
+            file!,
+            lines.filter((_, i) => i !== at).join("\n"),
+          );
+          const found = nodeCallFindings(without, got.gates, got.emitted);
+          expect(found.length, found.join("\n")).toBeGreaterThan(0);
+          expect(found.every((f) => f.startsWith("R "))).toBe(true);
+        },
+        TIMEOUT,
+      );
+    }
+  }
+});
+
+// The census finds a body's code by the name it is emitted under.  A name that
+// stops matching must read as a refusal lost, never as nothing owed.
+describe("reach — every body the plan gives a refusal is found, and a renamed one is missed (node)", () => {
+  for (const key of new Set(PLANNED_REFUSALS.map(([, k]) => k))) {
+    for (const v of VARIANTS.filter((x) => isNodeVariant(x.id))) {
+      const c = caseOf(`corpus/${key}`);
+      if (!declared(c, v)) continue;
+      it(
+        `${v.id}: ${key}`,
+        async () => {
+          const got = await cell(c, v);
+          if ("refused" in got) {
+            expect(got.refused, "refused for another reason").toEqual(
+              NOT_EMITTED[`${key} × ${v.id}`],
+            );
+            return;
+          }
+          const { planned, matched } = owedRefusals(nodeAppsOf(got.files), got.emitted);
+          expect(planned.length, "the plan asks nothing of this fixture").toBeGreaterThan(0);
+          expect([...matched.keys()].sort()).toEqual([...planned].sort());
+          for (const [body, labels] of matched) {
+            const renamed = new Map(got.files);
+            for (const [path, text] of got.files) {
+              let out = text;
+              for (const l of labels) out = out.replace(new RegExp(`\\b${l}\\b`, "g"), "movedAway");
+              renamed.set(path, out);
+            }
+            const found = nodeCallFindings(renamed, got.gates, got.emitted);
+            expect(
+              found.filter((f) => f.startsWith(`R ${body}: `)),
+              `${body}, emitted as ${[...labels].join(", ")}`,
+            ).not.toEqual([]);
+          }
+        },
+        TIMEOUT,
+      );
+    }
   }
 });
 

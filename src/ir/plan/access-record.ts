@@ -45,8 +45,13 @@ export function accessRecord(sys: SystemIR): AccessRecordPlan | undefined {
  *  admits read every tenant), so it lets a caller operate in a foreign tenant.  A system with no switch gate
  *  (nothing reads `currentTenant`) never switches. */
 export function switchLeavesHomeOrg(sys: SystemIR): boolean {
+  return !!sys.tenancy?.claimField && systemReadsTenantContext(sys) && registryReadRung(sys);
+}
+
+/** Does a rule read every tenant's registry row (`allow on <Registry> when …`)? */
+export function registryReadRung(sys: SystemIR): boolean {
   const registry = sys.tenancy?.registryName;
-  if (!registry || !sys.tenancy?.claimField || !systemReadsTenantContext(sys)) return false;
+  if (!registry) return false;
   const ctxName = registryContextName(sys);
   const ctx = sys.subdomains.flatMap((s) => s.contexts).find((c) => c.name === ctxName);
   return (ctx?.policyReadLevels ?? []).some(

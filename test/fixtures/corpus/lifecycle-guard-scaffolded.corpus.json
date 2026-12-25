@@ -201,32 +201,34 @@
   "behavioural": {
     "xfail": {
       "dotnet": {
-        "issue": "#7067, #7495",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingTenant, isSystem, causedBy and role are absent; a DELETE with a stale If-Match answers problem.referenced-in-use where node answers problem.version-conflict"
+        "issue": "#8150",
+        "expect": "error",
+        "match": "loom\\.target-frozen-unsupported Warehouse/handler/CreateShipment",
+        "reason": "frozen target: a sent command whose handler creates a row behind a `requires` gate is refused at generate time"
       },
       "dapper": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingTenant, isSystem, causedBy and role are absent"
+        "issue": "#8150",
+        "expect": "error",
+        "match": "loom\\.target-frozen-unsupported Warehouse/handler/CreateShipment",
+        "reason": "frozen target: a sent command whose handler creates a row behind a `requires` gate is refused at generate time"
       },
       "java": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingTenant, isSystem, causedBy and role are absent"
+        "issue": "#8150",
+        "expect": "error",
+        "match": "loom\\.target-frozen-unsupported Warehouse/handler/CreateShipment",
+        "reason": "frozen target: a sent command whose handler creates a row behind a `requires` gate is refused at generate time"
       },
       "python": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingTenant, isSystem, causedBy and role are absent"
+        "issue": "#8150",
+        "expect": "error",
+        "match": "loom\\.target-frozen-unsupported Warehouse/handler/CreateShipment",
+        "reason": "frozen target: a sent command whose handler creates a row behind a `requires` gate is refused at generate time"
       },
       "elixir": {
-        "issue": "#6925",
-        "expect": "fail",
-        "tests": {
-          "gate order — destroy handler with a stale If-Match answers the caller's 403, not 409 (row-reading gate) — authenticated-but-unauthorized": "expected 403, got 409"
-        },
-        "reason": "frozen target: a scaffolded destroy handler checks the If-Match version before the row-reading lifecycle gate"
+        "issue": "#8150",
+        "expect": "error",
+        "match": "loom\\.target-frozen-unsupported Warehouse/handler/CreateShipment",
+        "reason": "frozen target: a sent command whose handler creates a row behind a `requires` gate is refused at generate time"
       },
       "mikroorm": {
         "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",

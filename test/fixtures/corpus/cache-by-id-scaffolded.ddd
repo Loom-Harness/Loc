@@ -43,7 +43,7 @@ system CacheByIdScaffolded {
       }
       workflow relabel {
         create(item: Item id, to: string) {
-          send RenameItemCommand { id: item, to: to }
+          send RenameItem { id: item, to: to }
         }
       }
       policy {

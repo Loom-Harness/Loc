@@ -1,5 +1,7 @@
 # D-CODEC — how a value is encoded on the wire, in a column, in memory and in a lineage comes from one IR fact
 
+**Reference:** [ch 04 § Numeric representation rules](../language-reference/04-type-system.md#numeric-representation-rules), [ch 04 § `money` — precise column, string on the wire](../language-reference/04-type-system.md#money--precise-column-string-on-the-wire), [ch 04 § `date` — a calendar day](../language-reference/04-type-system.md#date--a-calendar-day)
+
 **Status:** PINNED (encodes RS-4, RS-12, RS-24, RS-37, RS-38, RS-42,
 D-LONG-AVG-DEFAULTS, the owner ruling on #3527 and the four owner rulings on
 #3593; fact landed for #3593 item 5).
@@ -44,22 +46,23 @@ no backend is moved onto a value for one. It is empty.
 spells it in `src/generator/typescript/codec-spelling.ts` and
 `numeric-codec.ts`, and `test/generator/hono/codec-census.test.ts` fails on a
 scale, range bound, column factory, money grammar or ISO-8601 trim that a node
-emitter chooses itself. python/FastAPI spells it in
-`src/generator/python/codec-spelling.ts` and `numeric-codec.ts`, guarded the
-same way by `test/generator/python/codec-census.test.ts` (SQLAlchemy column
+emitter chooses itself. The other backends are frozen, so their spelling is
+held by `test/system/frozen-emitter-census.test.ts`: their source changes only
+by a declared change. python/FastAPI spells it in
+`src/generator/python/codec-spelling.ts` and `numeric-codec.ts` (SQLAlchemy column
 types, money grammar and bounds, `.isoformat()`). .NET (EF Core and Dapper)
-spells it in `src/generator/dotnet/codec-spelling.ts` and `numeric-codec.ts`,
-guarded by `test/generator/dotnet/codec-census.test.ts` (Postgres column types,
+spells it in `src/generator/dotnet/codec-spelling.ts` and `numeric-codec.ts`
+(Postgres column types,
 money bound and grammar, the `yyyy-MM-dd` / `fff` formats, the `ToString("o")`
 envelope time). java/Spring spells it in `src/generator/java/codec-spelling.ts`
-and `numeric-codec.ts`, guarded by `test/generator/java/codec-census.test.ts`
+and `numeric-codec.ts`
 (the `?::jsonb` casts, money scale, bound and grammar, the int range, the
 `truncatedTo(MILLIS)` instant, `LocalDate` text, the `Instant.now().toString()`
 envelope time); a lineage value goes through the emitted `ProvWire` helper.
 elixir (plain Phoenix / Ecto) spells it in
 `src/generator/elixir/vanilla/codec-spelling-ex.ts`, `numeric-codec.ts` and
-`datetime-type-emit.ts` (the `Loom.Datetime` Ecto type, whose `wire/1` is the
-instant's spelling), guarded by `test/generator/elixir/codec-census.test.ts`
+`datetime-type-emit.ts` (the `<App>.Datetime` Ecto type, whose `wire/1` is the
+instant's spelling)
 (Ecto schema and migration types, the money bound, scale and grammar, the int
 range, `to_iso8601` / `DateTime.truncate`, the Ecto datetime types). Every
 backend is on the fact.

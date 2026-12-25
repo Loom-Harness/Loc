@@ -26,14 +26,14 @@ system ValueCollectionCopy {
       workflow draftNext transactional {
         create(source: RuleSet id): RuleSet id {
           let src = RuleSet.get(source)
-          let next: RuleSet id = send CreateRuleSetCommand { name: "next", rules: src.rules }
+          let next: RuleSet id = send CreateRuleSet { name: "next", rules: src.rules }
           return next
         }
       }
       workflow adoptFrom transactional {
         create(target: RuleSet id, source: RuleSet id) {
           let src = RuleSet.get(source)
-          send AdoptRuleSetCommand { id: target, other: src.rules }
+          send AdoptRuleSet { id: target, other: src.rules }
         }
       }
     }

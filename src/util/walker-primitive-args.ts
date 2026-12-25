@@ -145,7 +145,7 @@ export const WALKER_PRIMITIVE_NAMED_ARGS: Record<string, readonly string[]> = {
   Timeline: ["of"],
   Skeleton: ["count", "height"],
   Alert: ["title", "color"],
-  QueryView: ["of", "loading", "error", "empty", "data", "single", "paged"],
+  QueryView: ["of", "loading", "error", "forbidden", "empty", "data", "single", "paged"],
   InstanceView: ["of"],
   Modal: ["trigger", "title", "open"],
   CodeBlock: ["source", "language", "title"],

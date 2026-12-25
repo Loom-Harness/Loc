@@ -66,10 +66,11 @@ import {
   valueCollectionRows,
 } from "../repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
-import { inRowTenant } from "../row-tenant.js";
 import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
+  rowGone,
+  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -85,11 +86,7 @@ import {
   stampUpsertCall,
   updateStampEntries,
 } from "./audit-stamp.js";
-import {
-  MIKRO_OUTBOX_DRAIN_LINES,
-  mikroOutboxRecordLine,
-  mikroSaveTxLines,
-} from "./mikroorm-config.js";
+import { mikroSaveDispatchLines, mikroSaveTxLines } from "./mikroorm-config.js";
 import {
   joinRowClassOf,
   partRowClassOf,
@@ -669,6 +666,8 @@ export function renderMikroRepository(
   foreign: readonly ForeignProbe[] = [],
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
   /** `agg` is the system's membership table. */
   membership?: MembershipRolePlan,
 ): string {
@@ -798,7 +797,7 @@ export function renderMikroRepository(
     // so a foreign-subtype id matches nothing and raises ConcurrencyError
     // instead of rewriting that row.
     `    const existing = await em.findOne(${tableRow}, { id: aggregate.id as string }, { filters: false });`,
-    `    if (existing === null) {`,
+    `    if (existing === null && !${T.isStored}(aggregate)) {`,
     `      await em.insert(${row}, ${insertValues});`,
     savedVersionOnInsert("      "),
     `    } else {`,
@@ -825,6 +824,21 @@ export function renderMikroRepository(
           : projectionObject("aggregate", [...nonVersionEntriesAll, ...provEntries]),
       })
     : [];
+
+  // The id keeps the SET non-empty for an aggregate with no column of its own.
+  const unversionedUpdate = projectionObject("aggregate", [
+    { fieldName: "id", expr: "aggregate.id as string" },
+    ...nonVersionEntriesAll,
+    ...provEntries,
+  ]);
+  const unversionedSaveLines = [
+    `    if (${T.isStored}(aggregate)) {`,
+    `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string }, ${audited ? stampUpdateCall(agg, unversionedUpdate) : unversionedUpdate}, { filters: false });`,
+    rowGone("      ", "affected === 0", agg.name),
+    `    } else {`,
+    ...upsertCall.split("\n").map((l) => `  ${l}`),
+    `    }`,
+  ];
 
   const dbg = (find: string, rowsExpr: string) =>
     `    requestLog().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${find}", rows: ${rowsExpr} });`;
@@ -1016,14 +1030,10 @@ export function renderMikroRepository(
           ? lines(
               `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
               `    const em = this.em.fork({ keepTransactionContext: true });`,
-              // The entities carry no relation, so clear the owner's pivot rows +
-              // contained child rows before the root delete.
-              ...(agg.associations ?? []).map(
-                (a) =>
-                  `    await em.nativeDelete(${rowRef(joinRowClassOf(a))}, { ${joinColumnName(a.ownerFk)}: id as string });`,
-              ),
-              ...containCascadeDeleteLines(agg, "em", "id as string", "    "),
+              // The root goes first, as a save locks it first: the other order
+              // deadlocks with a save that is writing the parts.
               `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
+              ...deleteCleanup(),
               `  }`,
             )
           : lines(
@@ -1040,14 +1050,14 @@ export function renderMikroRepository(
       : versioned
         ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
         : `  async save(aggregate: ${agg.name}): Promise<void> {`,
-    ...MIKRO_OUTBOX_DRAIN_LINES,
+    ...attach,
     versioned && savedVersionDecl("    "),
     ...refPortLines(agg, ctx, foreign, "mikroorm"),
-    ...mikroSaveTxLines([
+    ...mikroSaveTxLines(agg, [
       // Reference admission first, so a refused reference writes nothing.
       ...(membership ? mikroInviteGuardLines(membership) : []),
       ...mikroRefAdmissionLines(agg, ctx, foreign),
-      ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : [upsertCall]),
+      ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : unversionedSaveLines),
       ...(hasAssocs ? assocSaveLines(agg, "em", "    ") : []),
       ...(hasContains ? containSaveLines(agg, ctx, "em", "    ") : []),
       ...mikroValueCollectionSyncLines(
@@ -1058,15 +1068,12 @@ export function renderMikroRepository(
         "    ",
         ctx,
       ),
-      mikroOutboxRecordLine(agg),
     ]),
     versioned && applySavedVersion("    "),
+    rowSaved("    "),
     `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     "",
-    `    for (const event of dispatchAfterCommit) {`,
-    `      requestLog().info({ event: "event_dispatched", event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string });`,
-    `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
-    `    }`,
+    ...mikroSaveDispatchLines(agg),
     `  }`,
   ];
 
@@ -1176,7 +1183,7 @@ export function renderMikroRepository(
       // Persist-time audit stamping helper — pulled in only when this
       // aggregate's `save()` stamps (audited).  Stamps the audit columns from
       // the ambient request principal at the upsert (db/audit-stamp.ts).
-      audited && stampImportLine(agg, { update: versioned || guarded }),
+      audited && stampImportLine(agg, { update: true }),
       // The aggregate root + its contained entity parts (same domain module).
       `import { ${[agg.name, ...(agg.parts ?? []).map((p) => p.name)].join(", ")} } from "${aggregateModule(agg.name)}";`,
       voImportLine,

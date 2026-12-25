@@ -56,7 +56,9 @@ import { runHistoryReadGateChecks } from "./history-read-gate.mjs";
 import { runHistoryStoreChecks } from "./history-store.mjs";
 import { runMembershipDefaultDenyChecks } from "./membership-default-deny.mjs";
 import { runNestedSensitiveChecks } from "./nested-sensitive.mjs";
+import { runWorkflowStoreChecks } from "./workflow-stores.mjs";
 import { runConsumedFoldChecks } from "./consumed-fold.mjs";
+import { runSaveAfterDeleteChecks } from "./save-after-delete.mjs";
 import { runFoldConcurrencyChecks } from "./fold-concurrency.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runEventlogDestroyChecks } from "./eventlog-destroy.mjs";
@@ -69,10 +71,15 @@ import { runApiCallStepChecks } from "./api-call-steps.mjs";
 import { runNamedStartChecks } from "./named-starts.mjs";
 import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
+import { runEffectKeyOwnerChecks } from "./effect-key-owners.mjs";
+import { runListenerOnlyChecks } from "./listener-only.mjs";
 import { runTwoTenancyChecks } from "./two-tenancies.mjs";
 import { runMaskResultChecks } from "./mask-results.mjs";
 import { runFileAccessChecks } from "./file-access.mjs";
+import { runFileLinkChecks } from "./file-link.mjs";
+import { runMaskedReaderChecks } from "./masked-readers.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
+import { closeFastHost, compareFastRun, comparesFast, FAST_CASES, runFastRunChecks } from "./fast-run.mjs";
 import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
@@ -425,6 +432,10 @@ function assertRunnerBounded(caseName, ms) {
   process.exit(1);
 }
 
+/** What the current case's normal run answered; the fast run is compared with it. */
+let normal = null;
+let fastFailed = 0;
+
 /** Load the typed feature corpus (`test/fixtures/corpus/manifest.ts`) via a
  *  one-shot esbuild bundle — the SAME single source of truth the generation and
  *  compile tiers iterate, so the behavioural tier needs no hand-maintained
@@ -534,6 +545,7 @@ async function runCase(c) {
     // A gated broker counts the backend's boot from here (the worker boots it).
     fakes.backendStarting();
     const out = await runInWorker(bundle, fakes.env);
+    normal = { results: out.results, waits: !!outboxDrain?.settle };
     return { ...out, effects: await fakes.effects() };
   } finally {
     await fakes?.stop();
@@ -581,6 +593,11 @@ const exampleCases = JSON.parse(readFileSync(join(HERE, "corpus.json"), "utf8"))
 // a case fails the leg on every shard rather than passing with a hole.
 const SHARD = parseShard(process.env.LOOM_BH_SHARD);
 const allCases = [...features, ...shared, ...exampleCases];
+const unknownFast = [...FAST_CASES].filter((n) => !allCases.some((c) => c.name === n));
+if (unknownFast.length) {
+  process.stdout.write(`\n✗ fast-run.mjs names no such case: ${unknownFast.join(", ")}\n`);
+  process.exit(1);
+}
 const slices = partition(allCases, SHARD.count);
 const splitProblems = coverageProblems(allCases, slices);
 if (splitProblems.length) {
@@ -655,8 +672,18 @@ for (const c of corpus) {
   // static coverage gates require goldens only of e2e-declaring cases.  One
   // rule, all seven legs.
   const t0 = Date.now();
+  normal = null;
   await loop.run(c, runCase, { header: "node", compareWire: declaresE2e(c.source), extra: requirementFailures });
   assertRunnerBounded(c.name, Date.now() - t0);
+  // The same model through `ddd test`'s in-process run gets the same verdicts.
+  if (normal && comparesFast(c.name)) {
+    const fast = await compareFastRun(c, normal);
+    for (const p of fast.problems) process.stdout.write(`  ✗ [fast] ${p}\n`);
+    for (const w of fast.waited) process.stdout.write(`  ○ [fast] needs a \`settle\`, which this leg's own wait hides: ${w}\n`);
+    for (const r of fast.skips) process.stdout.write(`  ○ [fast] ${r.name}: ${r.reason}\n`);
+    if (fast.problems.length === 0) process.stdout.write(`  ⟐ fast run: same verdicts${fast.waited.length > 0 ? " otherwise" : ""} (${fast.ms} ms)\n`);
+    else fastFailed = 1;
+  }
 }
 
 await oidc?.stop();
@@ -665,6 +692,17 @@ await oidc?.stop();
 // delivery and rollback on the generated relay, which no `test e2e` block can
 // drive (it needs a stopped relay, a redelivery and a poison event).
 let deliveryFailed = 0;
+// `ddd test` agrees with the normal run on tests that FAIL (fast-run.mjs).
+if (runsCheck("fast-run")) {
+  process.stdout.write("\n▶ fast-run\n");
+  const checks = await runFastRunChecks(runCase);
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.some((c) => !c.ok)) fastFailed = 1;
+}
+await closeFastHost();
 // A single-row save and its outbox record commit together (save-outbox-atomic.mjs).
 if (runsCheck("save-outbox-atomic")) {
   process.stdout.write("\n▶ save-outbox-atomic\n");
@@ -815,8 +853,8 @@ if (runsCheck("closed-org")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
-// The history-store checks (history-store.mjs): a rendered module no generated
-// app emits.
+// The history-store checks (history-store.mjs): the stored rows, and a frame
+// handed in, are not on the wire.
 if (runsCheck("history-store")) {
   process.stdout.write("\n▶ history-store\n");
   const checks = await runHistoryStoreChecks();
@@ -843,6 +881,18 @@ if (runsCheck("history-read-gate")) {
 if (runsCheck("nested-sensitive")) {
   process.stdout.write("\n▶ nested-sensitive\n");
   const checks = await runNestedSensitiveChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The checks of the workflow instances' and the outbox's stores
+// (workflow-stores.mjs): rendered modules no generated app emits.
+if (runsCheck("workflow-stores")) {
+  process.stdout.write("\n▶ workflow-stores\n");
+  const checks = await runWorkflowStoreChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -901,6 +951,18 @@ if (runsCheck("cross-database-sends")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// Whose an effect key is (effect-key-owners.mjs): one `Idempotency-Key` from two
+// callers and at two workflows, which a `test e2e` block cannot send.
+if (runsCheck("effect-key-owners")) {
+  process.stdout.write("\n▶ effect-key-owners\n");
+  const checks = await runEffectKeyOwnerChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The two-tenancy checks (two-tenancies.mjs): three apps in one process, and a
 // token of one tenancy at the other's app, which no `test e2e` block can send.
 if (runsCheck("two-tenancies")) {
@@ -913,11 +975,35 @@ if (runsCheck("two-tenancies")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// The listener-only checks (listener-only.mjs): two apps in one process, one of
+// which takes no request, so no `test e2e` block can reach what it wrote.
+if (runsCheck("listener-only")) {
+  process.stdout.write("\n▶ listener-only\n");
+  const checks = await runListenerOnlyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The masked-result checks (mask-results.mjs): the same route asked by a
 // caller the mask admits and one it refuses.
 if (runsCheck("mask-results")) {
   process.stdout.write("\n▶ mask-results\n");
   const checks = await runMaskResultChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The masked-reader checks (masked-readers.mjs): an event stream and a read
+// port, asked by a caller the mask admits and one it refuses.
+if (runsCheck("masked-readers")) {
+  process.stdout.write("\n▶ masked-readers\n");
+  const checks = await runMaskedReaderChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -949,11 +1035,35 @@ if (runsCheck("file-access")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// The file-link checks (file-link.mjs): a stored file's address opens it with the
+// sign-in alone, however the deployable's request names its tenant.
+if (runsCheck("file-link")) {
+  process.stdout.write("\n▶ file-link\n");
+  const checks = await runFileLinkChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The browser-backplane checks (browser-backplane.mjs): two replicas over one
 // broker, a browser on each, which a single-app \`test e2e\` block cannot boot.
 if (runsCheck("browser-backplane")) {
   process.stdout.write("\n▶ browser-backplane\n");
   const checks = await runBrowserBackplaneChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A row whose delete was answered stays deleted (save-after-delete.mjs): the case
+// saves a row it loaded before the delete, which a `test e2e` block cannot.
+if (runsCheck("save-after-delete")) {
+  process.stdout.write("\n▶ save-after-delete\n");
+  const checks = await runSaveAfterDeleteChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -1011,7 +1121,7 @@ if (only.length === 0 || only.includes("tenant-gate")) {
 const wireBad = await wire.finish();
 
 process.exit(
-  loop.finish(wireBad, reqFailing ? `, ${reqFailing} requirement(s) FAILING` : "") || deliveryFailed,
+  loop.finish(wireBad, reqFailing ? `, ${reqFailing} requirement(s) FAILING` : "") || deliveryFailed || fastFailed,
 );
 
 /** A schema module's source with the modules it re-exports (`export * from`)

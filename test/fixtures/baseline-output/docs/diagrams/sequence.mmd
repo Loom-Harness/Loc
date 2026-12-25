@@ -6,5 +6,5 @@ sequenceDiagram
   participant Orders
   note over WF: Orders · placeOrder(customerId, productId, quantity)
   note over WF: precondition: quantity > 0
-  WF->>Orders: CreateOrderCommand
-  WF->>Orders: AddLineOrderCommand
+  WF->>Orders: CreateOrder
+  WF->>Orders: AddLineOrder

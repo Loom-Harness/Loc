@@ -14,7 +14,16 @@ import {
 import { corpusIds } from "./corpus.js";
 import { generate } from "./harness.js";
 import { KNOWN_FAILURES } from "./known-failures.js";
-import { isTypeSlot, LANDINGS, landingModel, NAME_SLOTS, nameModel } from "./names.js";
+import {
+  isTypeSlot,
+  LANDINGS,
+  LOWERED,
+  landingModel,
+  loweredModel,
+  loweredNames,
+  NAME_SLOTS,
+  nameModel,
+} from "./names.js";
 import { disagreements, expand, groupsOf, type KnownFailure } from "./register.js";
 
 const CELLS: readonly Cell[] = [
@@ -76,9 +85,9 @@ describe("the known-failure register", () => {
     for (const k of KNOWN_FAILURES) {
       expect(k.issue, k.what).toMatch(/^#\d+$/);
       for (const pattern of k.cells.flatMap(expand)) {
-        const name = /^(?:name|landing)\/(\w+)\.\w+$/.exec(pattern);
+        const name = /^(name|landing|lowered)\/(\w+)\.\w+$/.exec(pattern);
         const known = name
-          ? name[1]! in NAME_SLOTS || name[1]! in LANDINGS
+          ? name[2]! in { name: NAME_SLOTS, landing: LANDINGS, lowered: LOWERED }[name[1]!]!
           : ids.some((id) => groupsOf([{ ...k, cells: [pattern] }], id).length > 0);
         expect(known, `${k.issue}: ${pattern}`).toBe(true);
       }
@@ -123,6 +132,23 @@ describe("the sweep's cells", () => {
         slot,
       ).toBe(true);
     }
+  });
+
+  it("declare an ordinary name in every lower-cased slot", async () => {
+    for (const slot of Object.keys(LOWERED)) {
+      const g = await generate(loweredModel(slot, ["Zz1", "Zz2"]));
+      expect("files" in g ? [] : g.errors, slot).toEqual([]);
+    }
+  });
+
+  it("try a lower-cased slot under the names it can meet", () => {
+    const names = (text: string): string[] => loweredNames(new Map([["c/x.ts", text]]));
+    const alone = names("export const zz9 = 1;\nconst rows = 2;\n");
+    expect(alone).toEqual(expect.arrayContaining(["Await", "New", "Rows"]));
+    expect(names("const rows = schema.zz9;\n")).toEqual([]);
+    expect(names("const zz9Routes = 1;\nconst authRoutes = 2;\nconst rows = 3;\n")).toEqual([
+      "Auth",
+    ]);
   });
 
   it("put an ordinary type in every landing", async () => {

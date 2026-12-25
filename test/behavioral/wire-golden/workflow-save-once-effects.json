@@ -107,11 +107,17 @@
       "method": "GET",
       "path": "/api/workflows/record_bump/instances",
       "status": 200,
-      "body": [
-        {
-          "counter": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "counter": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,
@@ -302,79 +308,85 @@
       "method": "GET",
       "path": "/api/counters/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "main",
-              "before": null,
-              "field": "label"
-            },
-            {
-              "after": 0,
-              "before": null,
-              "field": "n"
-            },
-            {
-              "after": {
-                "lineage": null,
-                "value": 0
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "main",
+                "before": null,
+                "field": "label"
               },
-              "before": null,
-              "field": "total"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "BumpAll",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 112,
-              "before": 0,
-              "field": "n"
-            },
-            {
-              "after": {
-                "lineage": {
-                  "computedValue": 336,
-                  "inputs": [
-                    {
-                      "path": "n",
-                      "value": 112
-                    },
-                    {
-                      "path": "per",
-                      "value": 3
-                    }
-                  ],
-                  "snapshotId": "<volatile:key>",
-                  "target": {
-                    "field": "total",
-                    "type": "Counter"
-                  }
+              {
+                "after": 0,
+                "before": null,
+                "field": "n"
+              },
+              {
+                "after": {
+                  "lineage": null,
+                  "value": 0
                 },
-                "value": 336
+                "before": null,
+                "field": "total"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "BumpAll",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 112,
+                "before": 0,
+                "field": "n"
               },
-              "before": {
-                "lineage": null,
-                "value": 0
-              },
-              "field": "total"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+              {
+                "after": {
+                  "lineage": {
+                    "computedValue": 336,
+                    "inputs": [
+                      {
+                        "path": "n",
+                        "value": 112
+                      },
+                      {
+                        "path": "per",
+                        "value": 3
+                      }
+                    ],
+                    "snapshotId": "<volatile:key>",
+                    "target": {
+                      "field": "total",
+                      "type": "Counter"
+                    }
+                  },
+                  "value": 336
+                },
+                "before": {
+                  "lineage": null,
+                  "value": 0
+                },
+                "field": "total"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 23,

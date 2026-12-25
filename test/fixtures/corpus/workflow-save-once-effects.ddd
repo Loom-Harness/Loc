@@ -60,7 +60,7 @@ system WorkflowSaveOnceEffects {
       workflow recordBump {
         counter: Counter id
         create(e: Bumped) by e.counter {
-          send CreateTallyCommand { counter: e.counter, n: e.n }
+          send CreateTally { counter: e.counter, n: e.n }
         }
       }
     }
@@ -120,7 +120,7 @@ system WorkflowSaveOnceEffects {
     let c = api.counters.create({ label: "main", n: 0, total: 0 })
     api.shop.bumpAll({ c: c.id })
     let trail = api.counters.history(c)
-    expect(trail.length).toBe(2)
+    expect(trail.total).toBe(2)
   }
 }
 

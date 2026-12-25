@@ -186,7 +186,7 @@ defining property of a value object — and means exactly what `a == b` means
 on two value objects.  It lowers to that same comparison, so each backend
 renders its own value-equality idiom: python `==` (frozen-dataclass
 `__eq__`), Java `Objects.equals` (record `equals`), .NET record `==`, Elixir
-`Loom.ValueObject.equal?/2` (field-wise across the map, column and
+`<App>.ValueObject.equal?/2` (field-wise across the map, column and
 collection-element shapes a value object takes there), TypeScript the
 `equals()` method every value-object class emits.  The
 argument must be the same value object type and the receiver must be
@@ -220,7 +220,7 @@ valueObject Money { amount: money  currency: Currency }
 
 `Currency` declares the 156 active ISO 4217 alphabetic codes.  The
 operators over `Money` and the currency check are in
-[`language.md`](language.md#money-and-currency--an-amount-with-its-currency).
+[`language.md`](language-reference/05-expressions.md#money-and-currency--operators).
 
 ## Snapshots — `snapshot(x)`, `changes(a, b)` and `typeName(x)`
 
@@ -300,7 +300,9 @@ Seen by a context that names `AuditEntry` or `AuditEntries`; read through `Audit
 | `commandId` | `string` | the command the line was written under |
 | `before` | `json?` | the row before the change; absent on a create and on a read |
 | `after` | `json?` | the row after the change; absent on a destroy and on a read |
-| `fields` | `json?` | the names of the fields the change touched, as a JSON list |
+| `fields` | `json?` | the names of the fields the change touched, or the read served, as a JSON list |
+| `subjectType` | `string?` | the aggregate of the row whose data was disclosed; on a disclosure only |
+| `subjectId` | `string?` | the row whose data was disclosed; on a disclosure only |
 | `actor` | `json?` | the principal as recorded at command time |
 | `operatingTenant` | `string?` | the tenant the actor operated in |
 | `correlationId` | `string?` | the request the line was written in, as the logs name it |

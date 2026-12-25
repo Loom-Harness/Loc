@@ -12,14 +12,14 @@ import { applyPatches, diff, generate, snapshot, validate } from "../../src/api/
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-const CLEAN = `context Sales {
+const CLEAN = `context Sales has handlers {
   aggregate Order {
     total: int
   }
 }
 `;
 
-const BARE = `context Sales {
+const BARE = `context Sales has handlers {
   aggregate Order { customer: Customer }
   aggregate Customer { name: string }
 }
@@ -119,7 +119,7 @@ describe("toolkit: diff (evolution)", () => {
     }
   }
   subdomain Stocking {
-    context Stock {
+    context Stock has handlers {
       aggregate Item has crud { sku: string ${extra} }
     }
   }

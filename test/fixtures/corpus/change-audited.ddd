@@ -46,13 +46,13 @@ system ChangeAuditedSys {
 
       workflow Restock {
         create(title: string) {
-          send CreateOrderCommand { title: title, qty: 9 }
+          send CreateOrder { title: title, qty: 9 }
         }
       }
 
       workflow Echo {
         on(e: Bumped) {
-          send CreateOrderCommand { title: "echo", qty: 0 }
+          send CreateOrder { title: "echo", qty: 0 }
         }
       }
 
@@ -159,12 +159,12 @@ system ChangeAuditedSys {
     // The row's history is its own change entries, oldest first, each folded
     // into the fields that moved: the update moved both fields, the bump one.
     let trail = api.orders.history(o)
-    expect(trail.count).toBe(3)
-    expect(trail.first().action).toBe("create")
-    let renamed = trail.skip(1).first()
+    expect(trail.total).toBe(3)
+    expect(trail.items.first().action).toBe("create")
+    let renamed = trail.items.skip(1).first()
     expect(renamed.action).toBe("update")
     expect(renamed.changes.count).toBe(2)
-    let bumped = trail.skip(2).first()
+    let bumped = trail.items.skip(2).first()
     expect(bumped.action).toBe("bump")
     expect(bumped.changes.count).toBe(1)
     expect(bumped.changes.first().field).toBe("qty")

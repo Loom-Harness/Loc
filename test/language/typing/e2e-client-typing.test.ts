@@ -189,7 +189,7 @@ describe("the rest of the e2e api client's surface", () => {
     sys(body)
       .replace(
         "aggregate Customer is optimisticallyConcurrent, has crud {",
-        "aggregate Customer is optimisticallyConcurrent, has crud, audited {",
+        "aggregate Customer is optimisticallyConcurrent, has crud, is changeAudited {",
       )
       .replace(
         "aggregate Order is optimisticallyConcurrent, has crud {",
@@ -212,12 +212,13 @@ describe("the rest of the e2e api client's surface", () => {
     expect(await typeOfText(src, `api.checkout.run({ o: "x" })`)).toBe("never");
   });
 
-  it("history answers audit entries; a change names its field", async () => {
-    const src = audited(`let h = api.customers.history("x")  let a = h.first().at
-      let n = h.first().changes.where(c => c.field == "name").count()`);
-    expect(await typeOfText(src, `api.customers.history("x")`)).toBe("[rec:AuditEntry]");
-    expect(await typeOfText(src, "h.first().at")).toBe("p:string");
+  it("history answers a page of audit entries; a change names its field", async () => {
+    const src = audited(`let h = api.customers.history("x")  let a = h.items.first().at
+      let n = h.items.first().changes.where(c => c.field == "name").count()  let t = h.total`);
+    expect(await typeOfText(src, `api.customers.history("x")`)).toBe("paged<rec:AuditEntry>");
+    expect(await typeOfText(src, "h.items.first().at")).toBe("p:string");
     expect(await typeOfText(src, `c.field == "name"`)).toBe("p:bool");
+    expect(await typeOfText(src, "h.total")).toBe("p:int");
   });
 
   it("a list query and a write's options are their fixed records", async () => {

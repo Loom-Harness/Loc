@@ -5,9 +5,7 @@
 // recorded in a provenance lineage and carried inside a channel envelope; this
 // file only says how C#, EF Core and Dapper write that decision down.  Every
 // .NET emitter asks here, or `numeric-codec.ts` for the read-boundary numeric
-// leaves, instead of choosing an encoding itself —
-// `test/generator/dotnet/codec-census.test.ts` fails on a column type, a
-// scale, a range bound or a date / datetime format chosen anywhere else.
+// leaves, instead of choosing an encoding itself.
 
 import {
   envelopeInstantWire,

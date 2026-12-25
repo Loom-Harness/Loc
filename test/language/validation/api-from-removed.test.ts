@@ -6,7 +6,7 @@ import { diagText } from "../../_helpers/diagnostics.js";
 
 // `api X from S` is not part of the language: a whole-subdomain api is
 // `api X has routes(of: S)` with `handlers` on S's contexts.  The
-// keyword still parses, so the refusal names the rewrite.
+// refusal lands on `from` and names the rewrite.
 
 async function codes(source: string): Promise<{ code: string; message: string }[]> {
   const services = createDddServices(NodeFileSystem);

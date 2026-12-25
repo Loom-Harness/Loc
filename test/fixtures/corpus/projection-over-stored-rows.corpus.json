@@ -1,0 +1,47 @@
+{
+  "title": "a query-time projection over another read model's stored row — a folded projection's and a workflow's — answers `decimal`, `money`, an optional enum and an optional `datetime` in their declared wire form",
+  "doc": "language",
+  "backends": [
+    "node",
+    "java"
+  ],
+  "note": "A `numeric` column reaches some drivers as text, so the read has to convert it: node typed the row as the response without converting.",
+  "apiCaller": {
+    "unattributed": [
+      "api.openReviews.list (no such aggregate)",
+      "api.recentRatings.list (no such aggregate)"
+    ]
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8135",
+        "expect": "error",
+        "match": "CS8629",
+        "reason": "frozen target: a projection over a stored row does not compile"
+      },
+      "dapper": {
+        "issue": "#8135",
+        "expect": "error",
+        "match": "CS0234",
+        "reason": "frozen target: a projection over a stored row does not compile"
+      },
+      "python": {
+        "issue": "#8135",
+        "expect": "fail",
+        "tests": {
+          "a read over a stored row answers each field in its declared form": "recent_ratings → 500"
+        },
+        "reason": "frozen target: a projection over a stored row fails the read"
+      },
+      "elixir": {
+        "issue": "#8135",
+        "expect": "fail",
+        "tests": {
+          "a read over a stored row answers each field in its declared form": "expected \"4.5\" to be 4.5"
+        },
+        "reason": "frozen target: a projection over a stored row answers a decimal as text"
+      }
+    }
+  }
+}

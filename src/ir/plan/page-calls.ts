@@ -10,7 +10,7 @@
 import { camelId, opHandler } from "../../util/openapi-ids.js";
 import { PAGING_CONTROLS } from "../../util/paging-controls.js";
 import { isRequiredCreateInput } from "../enrich/wire-projection.js";
-import type { ExprIR, SystemIR, UiIR } from "../types/loom-ir.js";
+import type { ExprIR, SystemIR, TypeIR, UiIR } from "../types/loom-ir.js";
 import { FORM_OPERAND_KIND, formTarget } from "../util/api-forms.js";
 import { routeReplyPlan } from "../util/routed-handler.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
@@ -144,6 +144,8 @@ function scanPageCalls(
 export interface CallParameter {
   readonly name: string;
   readonly required: boolean;
+  /** The declared type; absent for a paging control. */
+  readonly type?: TypeIR;
 }
 
 /** The named arguments a call on `op` takes.  A path or query parameter is its
@@ -161,12 +163,12 @@ export function callParameters(
           const agg = c.aggregates.find((a) => a.name === (p.type as { name: string }).name);
           if (!agg) continue;
           for (const f of createRequestFields(c.payloads, agg)) {
-            out.push({ name: f.name, required: isRequiredCreateInput(f) });
+            out.push({ name: f.name, required: isRequiredCreateInput(f), type: f.type });
           }
         }
       }
     } else {
-      out.push({ name: p.name, required: p.type.kind !== "optional" });
+      out.push({ name: p.name, required: p.type.kind !== "optional", type: p.type });
     }
   }
   if (op.paged) for (const name of PAGING_CONTROLS) out.push({ name, required: false });

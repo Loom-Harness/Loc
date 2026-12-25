@@ -67,6 +67,7 @@ import type {
   DataSourceIR,
   DeclaredSystemIR,
   DeployableIR,
+  EntityPartIR,
   ExprIR,
   FieldIR,
   PayloadIR,
@@ -74,9 +75,11 @@ import type {
   SystemIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
+import { declaredResponseFor } from "../util/declared-response.js";
 import { aggregateIsEventSourced } from "../util/resolve-datasource.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { walkExprDeep } from "../util/walk.js";
+import { recordedRow } from "./disclosures.js";
 
 /** The response header a cached by-id read sets: `hit` when the answer came
  *  from the cache, `miss` when it was read from the database and stored.  The
@@ -157,7 +160,12 @@ export interface CachedByIdRead {
 }
 
 /** Why an aggregate under a cache resource is read from the database. */
-export type CacheSkipReason = "event-sourced" | "inheritance" | "scope-reads-other-rows";
+export type CacheSkipReason =
+  | "event-sourced"
+  | "inheritance"
+  | "scope-reads-other-rows"
+  // A hit answers a stored body, which no observer sees.
+  | "reads-recorded";
 
 export interface UncachedRead {
   aggregate: string;
@@ -204,10 +212,10 @@ function shapeHash(text: string): string {
 function wireShapeOf(payloads: readonly PayloadIR[], agg: AggregateIR): string {
   const fields = (fs: readonly { name: string; type: unknown; optional: boolean }[]) =>
     fs.map((f) => [f.name, f.type, f.optional]);
-  return JSON.stringify([
-    fields(responseWireFor(payloads, agg)),
-    agg.parts.map((p) => [p.name, fields(responseWireFor(payloads, p))]),
-  ]);
+  // A model without the record is refused, and this still runs on it.
+  const rows = (e: AggregateIR | EntityPartIR) =>
+    declaredResponseFor(payloads, e) ? fields(responseWireFor(payloads, e)) : [];
+  return JSON.stringify([rows(agg), agg.parts.map((p) => [p.name, rows(p)])]);
 }
 
 /** The read's stance: which restrictions apply (the tenancy floor, a
@@ -313,6 +321,7 @@ function decide(
   });
   if (aggregateIsEventSourced(agg)) return skip("event-sourced");
   if (agg.isAbstract || agg.extendsAggregate !== undefined) return skip("inheritance");
+  if (recordedRow(agg, ctx)) return skip("reads-recorded");
   const restrictions = readFilterRestrictions(readScopeFor(agg, ctx.aggregates, opts));
   const masks = maskPredicates(agg, ctx.valueObjects);
   const masked = maskedFields(agg, ctx.valueObjects);

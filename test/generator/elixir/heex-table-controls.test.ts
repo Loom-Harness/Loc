@@ -36,7 +36,7 @@ system Shop {
   resource cState { for: C, kind: state, use: loomDb }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: ShopApi,
-    ui: ShopUi, port: 4000
+    ui: ShopUi { ShopApi: phoenixApp }, port: 4000
   }
 }
 `;
@@ -59,7 +59,6 @@ system Shop {
     // nothing and loom.ui-read-unresolved refuses the model — which is the
     // point of that gate: before it, this fixture emitted undefined into the
     // page and ddd generate system still reported success.
-    api ShopApi: ShopApi
     page Listing {
       route: "/listing"
       body: QueryView(
@@ -102,7 +101,7 @@ system Sales {
   resource cState { for: C, kind: state, use: loomDb, shape: { Order: document } }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: SalesApi,
-    ui: SalesUi, port: 4000
+    ui: SalesUi { SalesApi: phoenixApp }, port: 4000
   }
 }
 `;
@@ -161,8 +160,8 @@ describe("HEEx table controls — the markup", () => {
     const live = await liveView(SCAFFOLD_SRC, "product_list_live.ex");
     // The paged envelope keys are the shared camelCase WIRE names, not snake
     // Elixir idiom — `@items.total_pages` would raise KeyError at render time.
-    expect(live).toContain("<.pager page={@page_num} total_pages={@items.totalPages} />");
-    expect(live).not.toContain("total_pages={@items.total_pages}");
+    expect(live).toContain("<.pager page={@page_num} total_pages={@product_page.totalPages} />");
+    expect(live).not.toContain("total_pages={@product_page.total_pages}");
   });
 });
 
@@ -189,8 +188,8 @@ describe("HEEx table controls — the handlers", () => {
     // back to 1, not raise (`String.to_integer/1` would) and not drive a
     // negative OFFSET.
     expect(live).toContain("case Integer.parse(to_string(page)) do");
-    expect(live).toContain("{n, _} when n > 0 -> n");
-    expect(live).toContain("assign(socket, :page_num, page_num)");
+    expect(live).toContain("{number, _} when number > 0 -> number");
+    expect(live).toContain("assign(socket, :page_num, page)");
     const pageClause = live.slice(live.indexOf('"__page"'));
     expect(pageClause).toContain("list_products(socket.assigns.page_num");
   });

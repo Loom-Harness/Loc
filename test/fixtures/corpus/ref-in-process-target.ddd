@@ -4,6 +4,9 @@
 // repository, in the save's own transaction, exactly as it probes a table: a
 // row the caller cannot read and a row that does not exist are refused alike.
 // `Order` names both kinds across a context border and one inside its context.
+// A reference the row already holds is not asked for again: an order whose
+// account and place have since closed can still be edited, and cannot be
+// pointed at another closed one.
 system RefInProcessTarget {
   user { id: string  tenantId: string }
   subdomain Shop {
@@ -16,7 +19,13 @@ system RefInProcessTarget {
       }
     }
     context Prod has handlers {
-      aggregate Acct is tenantOwned, optimisticallyConcurrent { name: string  create(name: string) { name := name } }
+      aggregate Acct is tenantOwned, optimisticallyConcurrent {
+        name: string
+        closed: bool = false
+        filter !this.closed
+        create(name: string) { name := name }
+        operation close() { closed := true }
+      }
       aggregate Rate persistedAs: eventLog {
         label: string
         create(label: string) { emit RateSet { rate: id, label: label } }
@@ -25,16 +34,27 @@ system RefInProcessTarget {
       event RateSet { rate: Rate id, label: string }
     }
     context Sales has handlers {
-      aggregate Loc is tenantOwned, optimisticallyConcurrent { name: string  create(name: string) { name := name } }
+      aggregate Loc is tenantOwned, optimisticallyConcurrent {
+        name: string
+        closed: bool = false
+        filter !this.closed
+        create(name: string) { name := name }
+        operation close() { closed := true }
+      }
       aggregate Order is tenantOwned, optimisticallyConcurrent {
         acct: Prod.Acct id
         rates: Prod.Rate id[]
         loc: Loc id?
+        near: Loc id[]
+        note: string = ""
         create(acct: Prod.Acct id, rates: Prod.Rate id[], loc: Loc id?) {
           acct := acct
           rates := rates
           loc := loc
         }
+        operation around(near: Loc id[]) { near := near }
+        operation annotate(note: string) { note := note }
+        operation move(acct: Prod.Acct id, loc: Loc id) { acct := acct  loc := loc }
       }
     }
   }
@@ -84,6 +104,31 @@ system RefInProcessTarget {
     expect(api.rates.all().length).toBe(1)
     expect(api.orgs.all().items.length).toBe(1)
     expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+  }
+
+  test e2e "a reference the row already holds is not asked for again" against d {
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1" }
+    in { tenant: acme }
+    let acct = api.accts.create({ name: "old" })
+    let shut = api.accts.create({ name: "shut" })
+    let loc = api.locs.create({ name: "old" })
+    let gone = api.locs.create({ name: "gone" })
+    let open = api.locs.create({ name: "open" })
+    let order = api.orders.create({ acct: acct.id, rates: [], loc: loc.id })
+    api.orders.around(order, { near: [loc.id] })
+    api.accts.close(acct)
+    api.accts.close(shut)
+    api.locs.close(loc)
+    api.locs.close(gone)
+    expect(api.accts.getById(acct)).toThrow(404)
+    expect(api.locs.getById(loc)).toThrow(404)
+    api.orders.annotate(order, { note: "kept" })
+    expect(api.orders.getById(order).note).toBe("kept")
+    // One held and one new reference in the same list: only the new one is asked for.
+    api.orders.around(order, { near: [loc.id, open.id] })
+    expect(api.orders.around(order, { near: [loc.id, gone.id] })).toThrow(422)
+    expect(api.orders.move(order, { acct: shut.id, loc: loc.id })).toThrow(422)
+    expect(api.orders.move(order, { acct: acct.id, loc: gone.id })).toThrow(422)
   }
 }
 

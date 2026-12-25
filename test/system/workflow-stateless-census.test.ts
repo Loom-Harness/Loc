@@ -7,18 +7,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
 
-const EMITTERS = [
-  "src/platform/hono/shared/workflow-builder.ts",
-  "src/generator/dotnet/workflow-emit.ts",
-  "src/generator/elixir/dispatch-emit.ts",
-  "src/generator/python/dispatch-builder.ts",
-  "src/generator/java/emit/dispatch.ts",
-];
+const EMITTERS = ["src/platform/hono/shared/workflow/reactors.ts"];
 
 describe("stateless-workflow census", () => {
   it("no reactor emitter derives 'persisted?' from the correlation field", () => {
     const offenders: string[] = [];
-    expectReach("reactor emitters", EMITTERS.length, 5);
+    expectReach("reactor emitters", EMITTERS.length, 1);
     for (const f of EMITTERS) {
       readFileSync(f, "utf8")
         .split("\n")
@@ -29,11 +23,5 @@ describe("stateless-workflow census", () => {
         });
     }
     expect(offenders).toEqual([]);
-  });
-
-  it("the Java reactor arm reads the plan fact", () => {
-    expect(readFileSync("src/generator/java/emit/dispatch.ts", "utf8")).toContain(
-      "isStatelessWorkflow",
-    );
   });
 });

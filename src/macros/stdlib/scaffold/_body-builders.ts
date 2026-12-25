@@ -33,6 +33,7 @@ import type {
 } from "../../../language/generated/ast.js";
 import { isPayloadDecl } from "../../../language/generated/ast.js";
 import { hasPermissionQuery } from "../../../language/op-gate-params.js";
+import { serverSortable } from "../../../language/server-sortable.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { AUDIT_HISTORY_FIND } from "../../../util/audit-names.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
@@ -64,6 +65,7 @@ import {
   modelTextExpr,
   nameRefExpr,
   not,
+  nullLit,
   stringLit,
   ternaryExpr,
   variantMatch,
@@ -544,8 +546,9 @@ export function scaffoldWorkflowsIndex(workflows: readonly Workflow[]): Expressi
 /** `scaffoldInstanceList` — scaffolds an observable workflow's running-instances
  *  list page body.  The correlation
  *  column links to the instance detail (an `Anchor`, not an `IdLink`), the rest
- *  dispatch by type; `rowTestid` keys on the correlation field. */
-export function scaffoldInstanceList(wf: Workflow, api?: string): Expression {
+ *  dispatch by type; `rowTestid` keys on the correlation field.  A `paged` read
+ *  is shown a page at a time, by the page's `pageNum` state. */
+export function scaffoldInstanceList(wf: Workflow, api?: string, paged = false): Expression {
   const slug = snake(wf.name);
   const humanWf = humanize(wf.name);
   const lowerWf = humanWf.toLowerCase();
@@ -592,7 +595,17 @@ export function scaffoldInstanceList(wf: Workflow, api?: string): Expression {
 
   const table = callExpr("Table", [
     ...cols,
-    { name: "rows", value: nameRefExpr("rows") },
+    {
+      name: "rows",
+      value: paged ? memberAccess(nameRefExpr("rows"), "items") : nameRefExpr("rows"),
+    },
+    ...(paged
+      ? [
+          { name: "page", value: nameRefExpr("pageNum") },
+          { name: "serverPaged", value: boolLit(true) },
+          { name: "totalPages", value: memberAccess(nameRefExpr("rows"), "totalPages") },
+        ]
+      : []),
     { name: "striped", value: boolLit(true) },
     { name: "highlight", value: boolLit(true) },
     { name: "sticky", value: boolLit(true) },
@@ -644,10 +657,16 @@ export function scaffoldInstanceList(wf: Workflow, api?: string): Expression {
           value: api
             ? memberAccess(nameRefExpr(api), camelId(opHandler(instanceListHandlerName(wf.name))), {
                 call: true,
-                args: [],
+                namedArgs: paged
+                  ? [
+                      { name: "page", value: nameRefExpr("pageNum") },
+                      { name: "pageSize", value: intLit(10) },
+                    ]
+                  : [],
               })
             : memberAccess(queryRoot(), "all"),
         },
+        ...(paged ? [{ name: "paged", value: boolLit(true) }] : []),
         { name: "loading", value: callExpr("Skeleton", [{ name: "count", value: intLit(5) }]) },
         {
           name: "error",
@@ -763,20 +782,62 @@ export function scaffoldDetails(
   return callExpr("Stack", scaffoldDetailsParts(agg, opts));
 }
 
+/** Whether the Detail page of `agg`, reading through `api`, gets its history a
+ *  page at a time: through the `Get<Agg>History` route `has handlers` writes,
+ *  in a context live targets alone serve. */
+export function historyPages(
+  agg: Aggregate,
+  api: string | undefined,
+  servedLive: ((context: string) => boolean) | undefined,
+): boolean {
+  const ctx = agg.$container as BoundedContext | undefined;
+  return (
+    api !== undefined &&
+    ctx !== undefined &&
+    aggregateServesHistory(agg) &&
+    headerCalls(ctx.header).some((c) => c.name === "handlers") &&
+    (servedLive?.(ctx.name) ?? true)
+  );
+}
+
 /** The history read: the api's route to the context's `Get<Agg>History` handler when the page
  *  reads through an api that routes one (`SalesApi.getOrderHistory(id: id)`), else the
  *  aggregate's own `history(id)`. */
-function historyRead(agg: Aggregate, queryRoot: () => Expression, api?: string): Expression {
+function historyRead(
+  agg: Aggregate,
+  queryRoot: () => Expression,
+  api?: string,
+  paged = false,
+): Expression {
   // `has handlers` writes `Get<Agg>History` for every aggregate that serves history.
   const ctx = agg.$container as BoundedContext | undefined;
   if (api && ctx && headerCalls(ctx.header).some((c) => c.name === "handlers")) {
     return memberAccess(nameRefExpr(api), camelId(opHandler(historyHandlerName(agg.name))), {
       call: true,
-      namedArgs: [{ name: "id", value: nameRefExpr("id") }],
+      namedArgs: [
+        { name: "id", value: nameRefExpr("id") },
+        ...(paged
+          ? [
+              { name: "page", value: nameRefExpr(HISTORY_PAGE.state) },
+              { name: "pageSize", value: intLit(HISTORY_PAGE_SIZE) },
+            ]
+          : []),
+      ],
     });
   }
   return memberAccess(queryRoot(), AUDIT_HISTORY_FIND, { call: true, args: [nameRefExpr("id")] });
 }
+
+/** The state field and actions of a Detail page whose History section pages
+ *  (`scaffoldHistorySection`). */
+export const HISTORY_PAGE = {
+  state: "historyPage",
+  back: "historyBack",
+  next: "historyNext",
+} as const;
+
+/** How many entries a page of the History section shows. */
+const HISTORY_PAGE_SIZE = 20;
 
 /** The Detail page's History section — a framed `Timeline` over the derived
  *  `history(id)` read (docs/audit.md).
@@ -791,46 +852,91 @@ function scaffoldHistorySection(
   agg: Aggregate,
   queryRoot: () => Expression,
   api?: string,
+  /** The read answers a page of the trail (`AuditEntry paged`), so the section
+   *  shows one page at a time. */
+  paged = false,
 ): Expression {
   const slug = routeSegmentFor(agg.name);
   const timeline = callExpr("Timeline", [
-    { name: "of", value: nameRefExpr("entries") },
+    {
+      name: "of",
+      value: paged ? memberAccess(nameRefExpr("entries"), "items") : nameRefExpr("entries"),
+    },
     { name: "testid", value: stringLit(`${slug}-detail-history-timeline`) },
   ]);
-  return callExpr("Card", [
+  const page = (): Expression => nameRefExpr(HISTORY_PAGE.state);
+  const step = (label: string, action: string, disabled: Expression, id: string): Expression =>
+    callExpr("Button", [
+      { value: stringLit(label) },
+      { name: "onClick", value: nameRefExpr(action) },
+      { name: "disabled", value: disabled },
+      { name: "testid", value: stringLit(`${slug}-detail-history-${id}`) },
+    ]);
+  const shown = paged
+    ? callExpr("Stack", [
+        { value: timeline },
+        {
+          value: callExpr("Group", [
+            {
+              value: step(
+                "Previous",
+                HISTORY_PAGE.back,
+                binaryExpr(page(), "<=", intLit(1)),
+                "previous",
+              ),
+            },
+            {
+              value: step(
+                "Next",
+                HISTORY_PAGE.next,
+                binaryExpr(page(), ">=", memberAccess(nameRefExpr("entries"), "totalPages")),
+                "next",
+              ),
+            },
+          ]),
+        },
+      ])
+    : timeline;
+  const framed = (content: Expression): Expression =>
+    callExpr("Card", [
+      {
+        value: callExpr("Stack", [
+          {
+            value: callExpr("Heading", [
+              { value: stringLit("History") },
+              { name: "level", value: intLit(4) },
+            ]),
+          },
+          { value: content },
+        ]),
+      },
+      { name: "testid", value: stringLit(`${slug}-detail-history`) },
+    ]);
+  // The paged read is refused (403) to a caller without the grant, who sees no
+  // section at all: the card and its heading sit inside the arms that show
+  // them, and `forbidden:` and `loading:` have neither.
+  const arm = (content: Expression): Expression => (paged ? framed(content) : content);
+  const view = callExpr("QueryView", [
+    { name: "of", value: historyRead(agg, queryRoot, api, paged) },
+    ...(paged ? [{ name: "paged", value: boolLit(true) }] : []),
+    { name: "loading", value: callExpr("Skeleton", [{ name: "count", value: intLit(3) }]) },
     {
-      value: callExpr("Stack", [
-        {
-          value: callExpr("Heading", [
-            { value: stringLit("History") },
-            { name: "level", value: intLit(4) },
-          ]),
-        },
-        {
-          value: callExpr("QueryView", [
-            {
-              name: "of",
-              value: historyRead(agg, queryRoot, api),
-            },
-            { name: "loading", value: callExpr("Skeleton", [{ name: "count", value: intLit(3) }]) },
-            {
-              name: "error",
-              value: callExpr("Alert", [{ value: stringLit("Couldn't load history") }]),
-            },
-            {
-              name: "empty",
-              value: callExpr("Alert", [
-                { value: stringLit("No history yet.") },
-                { name: "color", value: stringLit("yellow") },
-              ]),
-            },
-            { name: "data", value: lambda("entries", timeline) },
-          ]),
-        },
-      ]),
+      name: "error",
+      value: arm(callExpr("Alert", [{ value: stringLit("Couldn't load history") }])),
     },
-    { name: "testid", value: stringLit(`${slug}-detail-history`) },
+    ...(paged ? [{ name: "forbidden", value: nullLit() }] : []),
+    {
+      name: "empty",
+      value: arm(
+        callExpr("Alert", [
+          { value: stringLit("No history yet.") },
+          { name: "color", value: stringLit("yellow") },
+        ]),
+      ),
+    },
+    { name: "data", value: lambda("entries", arm(shown)) },
   ]);
+  return paged ? view : framed(view);
 }
 
 /** The Detail read-section's `Stack` children — `[Breadcrumbs, Heading,
@@ -848,6 +954,9 @@ export function scaffoldDetailsParts(
     /** Offer the hard delete.  Set for a ui on the reference pair only: a
      *  frozen target takes no new rendering. */
     withDelete?: boolean;
+    /** The api's history route answers a page (`historyPages`): the History
+     *  section reads one page and steps through them. */
+    pagedHistory?: boolean;
   } = {},
 ): Array<{ name?: string; value: Expression }> {
   const slug = routeSegmentFor(agg.name);
@@ -937,7 +1046,7 @@ export function scaffoldDetailsParts(
     // non-audited aggregate's Detail page stays byte-identical — there is no
     // `history()` on its api client to call.
     ...(aggregateServesHistory(agg)
-      ? [{ value: scaffoldHistorySection(agg, queryRoot, opts.api) }]
+      ? [{ value: scaffoldHistorySection(agg, queryRoot, opts.api, opts.pagedHistory) }]
       : []),
   ];
 }
@@ -1347,24 +1456,6 @@ export interface ScaffoldColumn {
    *  src/ir/util/sortable-fields.ts), so a SERVER-paged list may mark it
    *  `sortable:`.  See `serverSortable`. */
   serverSortable?: boolean;
-}
-
-/** The AST-side twin of `sortableFields` (src/ir/util/sortable-fields.ts) —
- *  the server's `?sort=` whitelist, which the macro cannot import (it reads the
- *  enriched IR wire shape; the macro runs on the AST).  A declared property is
- *  sortable iff it is a single orderable root column the read surface shows:
- *  a required, non-array primitive or enum, not `provenanced` (the wire carries
- *  a `{ value, lineage }` object), not the `token` access (`rowVersion`), not
- *  `secret`/`internal`, and not `mask unless` (ordering would leak the hidden
- *  value).  `test/macro/scaffold-sortable-allowlist.test.ts` pins the two lists
- *  equal over one aggregate exercising every exclusion. */
-function serverSortable(p: Property): boolean {
-  if (p.access === "token" || p.access === "secret" || p.access === "internal") return false;
-  if (p.maskUnless || p.provenanced) return false;
-  const t = p.type;
-  if (t.array || t.optional || t.alternatives.length > 0 || t.ctors.length > 0) return false;
-  if (t.base.$type === "PrimitiveType") return true;
-  return t.base.$type === "NamedType" && t.base.target.ref?.$type === "EnumDecl";
 }
 
 /** A type-dispatched cell renderer rooted at an arbitrary receiver — the

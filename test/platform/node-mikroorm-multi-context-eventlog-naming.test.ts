@@ -62,7 +62,7 @@ describe("multi-context event-log naming (node/mikroorm, merged contexts)", () =
     const repo = nodeFile(files, "api/db/repositories/job-repository.ts") ?? "";
     expect(repo).toContain('import { BetaEventRow } from "./entities"');
 
-    const workflows = get("api/host/workflows.ts");
+    const workflows = get("api/host/workflows.store.ts");
     expect(workflows).toMatch(/import \{[^}]*\bBetaEventRow\b[^}]*\} from "\.\/entities/);
     expect(workflows).not.toContain("AlphaEventRow");
   });

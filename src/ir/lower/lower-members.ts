@@ -169,7 +169,9 @@ export function lowerField(p: Property, env?: Env): FieldIR {
     optional: !!p.type?.optional,
     provenanced: !!p.provenanced,
     ...(sensitivity ? { sensitivity } : {}),
-    ...(p.sensitivity?.subject ? { subjectField: p.sensitivity.subject } : {}),
+    ...(p.sensitivity?.subject && p.sensitivity.subject !== "this"
+      ? { subjectField: p.sensitivity.subject }
+      : {}),
     // `access` lives on the field, not the type — it's a field role
     // (input-shaping, read exposure) rather than a type property.
     // Enrichment fills in the default / inferred-from-type cases.
@@ -403,8 +405,8 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
 // — its synthesised IR `name` is the keyword itself, and `canonical` is
 // set so the Phase-2 route enrichment can route it to the bare
 // collection URL.  create / destroy are never `private` / `extern`, so
-// those default off; `audited` is read from the postfix grammar slot
-// (`create(...) audited { }` / `destroy audited { }`).
+// those default off; `audited` is set by the frozen targets' audit plan
+// (`ir/plan/frozen-change-audit.ts`), never from source.
 export function lowerCreate(c: Create, env: Env): OperationIR {
   const ir = lowerActionBody(
     {

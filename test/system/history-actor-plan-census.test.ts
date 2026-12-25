@@ -20,6 +20,7 @@ import {
 } from "../../src/ir/plan/history-actor.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 
@@ -40,14 +41,6 @@ const VOCABULARY = new RegExp(
     `["'\`]${HISTORY_PSEUDONYM.prefix}["'\`]`,
   ].join("|"),
 );
-
-function sources(dir: string): string[] {
-  return fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
-    const rel = path.posix.join(dir, e.name);
-    if (e.isDirectory()) return e.name === "generated" ? [] : sources(rel);
-    return e.name.endsWith(".ts") ? [rel] : [];
-  });
-}
 
 const MODEL = (membership: boolean) => `
 system S {
@@ -76,7 +69,7 @@ system S {
 `;
 
 describe("history-actor plan census", () => {
-  const files = sources("src");
+  const files = liveSourceFiles("src");
 
   it("reaches the source tree", () => {
     expectReach("source files", files.length, 500);
@@ -94,38 +87,34 @@ describe("history-actor plan census", () => {
   });
 
   it("the node emitters read the plan", () => {
-    for (const f of [
-      "src/platform/hono/shared/emit.ts",
-      "src/platform/hono/shared/adapters/layered-style.ts",
-    ]) {
-      expect(fs.readFileSync(path.join(ROOT, f), "utf8")).toMatch(/\bhistoryActorsOn\(/);
-    }
-    expect(
-      fs.readFileSync(path.join(ROOT, "src/platform/hono/shared/routes-builder.ts"), "utf8"),
-    ).toMatch(/\bresolvesHistoryActors\(/);
+    const text = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf8");
+    expect(text("src/platform/hono/shared/emit.ts")).toMatch(/\bhistoryActorsOn\(/);
+    expect(text("src/generator/typescript/emit/history-store.ts")).toMatch(
+      /\bresolvesHistoryActors\(/,
+    );
   });
 
   it("the emitted module holds the plan's kinds and pseudonym spelling", async () => {
     const out = await generateSystemFiles(MODEL(true));
-    const mod = [...out].find(([p]) => p.endsWith("audit/actors.ts"))?.[1] ?? "";
+    const mod = [...out].find(([p]) => p.endsWith("audit/actors.store.ts"))?.[1] ?? "";
     expect(mod).toContain(`kind: ${JSON.stringify(HISTORY_ACTOR_KINDS.pseudonym)}`);
     expect(mod).toContain(`kind: ${JSON.stringify(HISTORY_ACTOR_KINDS.member)}`);
     expect(mod).toContain(`kind: ${JSON.stringify(HISTORY_ACTOR_KINDS.unknown)}`);
     expect(mod).toContain(HISTORY_PSEUDONYM.keyEnv);
     expect(mod).toContain(`.slice(0, ${HISTORY_PSEUDONYM.hexChars})`);
     for (const s of HISTORY_ACTOR_MEMBER_STATUSES) expect(mod).toContain(`'${s}'`);
-    const routes = [...out].find(([p]) => p.endsWith("/note.routes.ts"))?.[1] ?? "";
-    expect(routes).toContain("resolveHistoryActors(");
+    const store = [...out].find(([p]) => p.endsWith("/history.store.ts"))?.[1] ?? "";
+    expect(store).toContain("resolveHistoryActors(");
   });
 
   it("a tenancy with no membership emits the pseudonym arm alone", async () => {
     const out = await generateSystemFiles(MODEL(false));
-    const mod = [...out].find(([p]) => p.endsWith("audit/actors.ts"))?.[1] ?? "";
+    const mod = [...out].find(([p]) => p.endsWith("audit/actors.store.ts"))?.[1] ?? "";
     expect(mod).toContain(`kind: ${JSON.stringify(HISTORY_ACTOR_KINDS.pseudonym)}`);
     for (const k of ["member", "service", "unknown"] as const)
       expect(mod).not.toContain(`kind: ${JSON.stringify(HISTORY_ACTOR_KINDS[k])}`);
-    const routes = [...out].find(([p]) => p.endsWith("/note.routes.ts"))?.[1] ?? "";
-    expect(routes).toContain("resolveHistoryActors(");
+    const store = [...out].find(([p]) => p.endsWith("/history.store.ts"))?.[1] ?? "";
+    expect(store).toContain("resolveHistoryActors(");
   });
 
   it("a system with no tenancy emits neither the module nor the call", async () => {
@@ -138,9 +127,9 @@ describe("history-actor plan census", () => {
         )
         .replace(" tenant: user.tenantId", ""),
     );
-    expect([...out.keys()].filter((p) => p.endsWith("audit/actors.ts"))).toEqual([]);
-    const routes = [...out].find(([p]) => p.endsWith("/note.routes.ts"))?.[1] ?? "";
-    expect(routes).toContain("export async function readNoteHistory");
-    expect(routes).not.toContain("resolveHistoryActors");
+    expect([...out.keys()].filter((p) => p.endsWith("audit/actors.store.ts"))).toEqual([]);
+    const reads = [...out].filter(([p]) => /\/(note\.history\.query|history\.store)\.ts$/.test(p));
+    expect(reads.map(([p]) => p.split("/").pop())).toContain("note.history.query.ts");
+    for (const [p, text] of reads) expect(text, p).not.toContain("resolveHistoryActors");
   });
 });

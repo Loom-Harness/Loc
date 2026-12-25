@@ -13,11 +13,12 @@
 
 import { type ReadOrderTerm, readOrderFor } from "../../ir/enrich/read-scope.js";
 import { streamTenancyFor } from "../../ir/enrich/stream-tenancy.js";
-import { clientSortTieBreak } from "../../ir/plan/index.js";
+import { clientSortTieBreak, orderingCollatesByCodePoint } from "../../ir/plan/index.js";
 import { isMoneyType } from "../../ir/plan/money-ops.js";
 import {
   hasIgnoring,
   type ReadBypass,
+  type ReadRestriction,
   type ReadScope,
   readDiscriminator,
   readFilterRestrictions,
@@ -44,14 +45,14 @@ import { durationCtorOperand } from "../../ir/util/temporal.js";
 import { guidFromStringSelfScope } from "../../ir/util/tenant-stance.js";
 import { runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util/intrinsics.js";
-import { nestedKey, plural } from "../../util/naming.js";
+import { nestedKey } from "../../util/naming.js";
 import { DURATION_UNIT_MS, type DurationUnit } from "../../util/temporal.js";
 import { pgRoundHalfEven } from "../_expr/pg-intrinsics.js";
 import { renderPrincipalMembership, renderPrincipalTest } from "../_expr/principal-term.js";
 import { refuseOutOfVocabulary } from "../_expr/target.js";
 import { ref, spellMarkers } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
-import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { columnTypeOf, filterOperand, mayBeNull } from "./filter-operand.js";
 import { barrel } from "./layout.js";
@@ -429,6 +430,10 @@ export function lowerToDrizzleSymbols(
       // value, so the other side renders as its column reference.
       const valueExpr = renderValue(oriented.value) ?? renderColumnRef(oriented.value);
       if (colExpr === null || valueExpr === null) return null;
+      // Text orders by code point, as a sort does; equality needs no collation.
+      const collates = orderingCollatesByCodePoint(e);
+      if (collates) ops.add("sql");
+      const compared = collates ? `${T.sql}\`\${${colExpr}} collate "C"\`` : colExpr;
       // A NULLABLE value operand — `this.techId == currentUser.techId` with the
       // claim declared `Technician id?`, or an optional find param.  Drizzle
       // types the value slot `column | value` with no `null`, so binding it
@@ -453,9 +458,9 @@ export function lowerToDrizzleSymbols(
         // capability-filter accessor), so the non-null branch asserts what the
         // ternary just tested.
         const narrowed = valueExpr.includes("(") ? `${valueExpr}!` : valueExpr;
-        return `(${valueExpr} == null ? ${onNull} : ${op(orientedFn)}(${colExpr}, ${boundValue(oriented.value, narrowed, oriented.column, colExpr, true)}))`;
+        return `(${valueExpr} == null ? ${onNull} : ${op(orientedFn)}(${compared}, ${boundValue(oriented.value, narrowed, oriented.column, colExpr, true)}))`;
       }
-      return `${op(orientedFn)}(${colExpr}, ${boundValue(oriented.value, valueExpr, oriented.column, colExpr)})`;
+      return `${op(orientedFn)}(${compared}, ${boundValue(oriented.value, valueExpr, oriented.column, colExpr)})`;
     }
     if (e.kind === "unary" && e.op === "!") {
       // A bare boolean column under `!` — `!this.isDeleted` — has no
@@ -481,7 +486,7 @@ export function lowerToDrizzleSymbols(
       e.args.length === 1
     ) {
       const fieldName = refCollectionFieldName(e.receiver);
-      const owner = ctx.aggregates.find((a) => N.stem(plural(a.name)) === tableName);
+      const owner = ctx.aggregates.find((a) => tsTableConst(a.name) === tableName);
       const assoc = owner
         ? associationsOf(owner).find((x) => x.fieldName === fieldName)
         : undefined;
@@ -845,11 +850,11 @@ export function allContextFilterEntries(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
   bypass?: FilterBypass,
+  applies: (r: ReadRestriction) => boolean = () => true,
 ): { predicate: ExprIR; criterionRef?: { name: string; args: ExprIR[] } }[] {
-  return readFilterRestrictions(drizzleReadScope(agg, ctx, bypass)).map((r) => ({
-    predicate: r.predicate,
-    criterionRef: r.criterionRef,
-  }));
+  return readFilterRestrictions(drizzleReadScope(agg, ctx, bypass))
+    .filter(applies)
+    .map((r) => ({ predicate: r.predicate, criterionRef: r.criterionRef }));
 }
 
 /** The WRITE scope of `agg` as a call of its generated scope helper
@@ -1256,7 +1261,7 @@ export function renderCriterionArg(e: ExprIR): string {
  *  `schema.cars.tenantId` against `select().from(schema.vehicles)` — a table
  *  object that does not exist under TPH (`F2-CB-C3`, 7 × TS2339). */
 export function repoTableName(agg: EnrichedAggregateIR, ctx: BoundedContextIR): string {
-  return N.stem(plural(tableOwnerName(agg, ctx.aggregates)));
+  return tsTableConst(tableOwnerName(agg, ctx.aggregates));
 }
 
 /** The read scope of `agg` as a call of its generated scope helper (the `kind`

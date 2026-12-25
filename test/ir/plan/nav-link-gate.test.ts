@@ -2,7 +2,12 @@
 // evaluates that page's `requires`, and only under `auth: ui`.
 
 import { describe, expect, it } from "vitest";
-import { navLinkGate, navLinkGates } from "../../../src/ir/plan/nav-link-gate.js";
+import {
+  exactNavRoutes,
+  navLinkGate,
+  navLinkGates,
+  navSectionGates,
+} from "../../../src/ir/plan/nav-link-gate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 
 const SRC = `
@@ -44,5 +49,25 @@ describe("nav-link gate plan", () => {
     const u = await ui();
     expect(navLinkGate(u.pages.find((p) => p.name === "Console")!, false)).toBeUndefined();
     expect(navLinkGates(u, false).size).toBe(0);
+  });
+});
+
+describe("nav section and active-link plan", () => {
+  it("a heading stands behind its links' gates only when every link is gated", async () => {
+    const gate = (await ui()).pages.find((p) => p.name === "Console")!.requires!;
+    expect(navSectionGates([gate, gate])).toEqual([gate]);
+    expect(navSectionGates([gate, undefined])).toBeUndefined();
+    expect(navSectionGates([])).toBeUndefined();
+  });
+
+  it("a link is current only on itself at `/` and above another link of its menu", () => {
+    const exact = exactNavRoutes([
+      "/",
+      "/workflows",
+      "/workflows/ship",
+      "/orders",
+      "/orders_archive",
+    ]);
+    expect([...exact]).toEqual(["/", "/workflows"]);
   });
 });

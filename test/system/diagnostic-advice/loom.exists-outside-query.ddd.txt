@@ -1,0 +1,10 @@
+// advice: the header 'requires' of a create
+system S {
+  subdomain M { context C has handlers {
+    aggregate Tag has crud { label: string }
+    aggregate Doc has crud {
+      title: string
+      operation touch() requires exists Tag as t where t.label == this.title { title := "x" }
+    }
+  } }
+}

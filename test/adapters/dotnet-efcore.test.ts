@@ -23,7 +23,7 @@ import { theSystem } from "../_helpers/system-view.js";
 const SRC = `
 system Sys {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent {
         name: string
       }
@@ -114,7 +114,7 @@ describe("efcore PersistenceAdapter (real)", () => {
     const RICH = `
       system S {
         subdomain Cat {
-          context Catalog {
+          context Catalog has handlers {
             enum Vis { Private, Public }
             aggregate Project is optimisticallyConcurrent {
               displayName: string

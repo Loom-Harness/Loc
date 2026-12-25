@@ -1,7 +1,7 @@
-// An optional source column selected into a required row field.
+// A `select` that can be absent, in a field the row declares required.
 system P {
   subdomain S { context C {
-    aggregate Employee has crud { nick: string? }
-    projection Picked { nick: string  from Employee as e  select nick = e.nick }
+    aggregate Order has crud { note: string? }
+    projection Notes { note: string  from Order as o  select note = o.note }
   } }
 }

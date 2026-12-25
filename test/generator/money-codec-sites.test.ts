@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -7,7 +8,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // fact (src/ir/enrich/codec.ts): a seed-row literal is a Decimal, never a float.
 
 function sys(platform: string, body: string): string {
-  return `system R {
+  return bindUiApis(`system R {
   subdomain S {
     context C has handlers {
 ${body}
@@ -18,7 +19,7 @@ ${body}
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 }
 }
-`;
+`);
 }
 
 function gen(src: string): Promise<Map<string, string>> {
@@ -59,13 +60,15 @@ const UNION = `
 
 describe("union-variant money payload (#3544)", () => {
   it("node: the success arm's money rides as the 4-dp string", async () => {
-    const r = pick(await gen(sys("node", UNION)), /\/a\/routes\.ts$/);
-    // The route re-encodes the success arm's money before answering.
-    expect(r).toMatch(/if \(\w+\.type === "Repaired"\) \{/);
-    expect(r).toContain("unitCost: variant.unitCost.toFixed(4, Decimal.ROUND_HALF_EVEN)");
-    expect(r).toContain(
-      "extra: variant.extra == null ? null : variant.extra.toFixed(4, Decimal.ROUND_HALF_EVEN)",
+    const files = await gen(sys("node", UNION));
+    const w = pick(files, /\/record-wires\.ts$/);
+    expect(w).toContain("unitCost: r.unitCost.toFixed(4, Decimal.ROUND_HALF_EVEN)");
+    expect(w).toContain(
+      "extra: r.extra == null ? null : r.extra.toFixed(4, Decimal.ROUND_HALF_EVEN)",
     );
+    // The body answers its success arm through that serializer.
+    const body = [...files].filter(([p]) => /\/(routes|dispatch)\.ts$/.test(p));
+    expect(body.map(([, c]) => c).join("\n")).toContain('wireArm("Repaired", repairedWire(');
   });
 });
 

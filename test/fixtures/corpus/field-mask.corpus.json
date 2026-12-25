@@ -105,31 +105,6 @@
   },
   "behavioural": {
     "xfail": {
-      "dotnet": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingTenant, isSystem and causedBy are absent"
-      },
-      "dapper": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingTenant, isSystem and causedBy are absent"
-      },
-      "java": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingTenant, isSystem and causedBy are absent"
-      },
-      "python": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingTenant, isSystem and causedBy are absent"
-      },
-      "elixir": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingTenant, isSystem and causedBy are absent"
-      },
       "mikroorm": {
         "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
         "issue": "#7261",

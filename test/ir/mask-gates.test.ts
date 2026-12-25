@@ -1,3 +1,4 @@
+// Holds D-MASK-FLOW (docs/decisions/D-MASK-FLOW.md).
 // The gates a `mask unless` field puts on others (`src/ir/enrich/mask-gates.ts`):
 // a read it shapes, and an operation that changes it, wherever the read or the
 // assignment stands.

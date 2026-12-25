@@ -37,6 +37,7 @@ import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import { coerceTestArgs, testRepoReadParams } from "../../_test/arg-coercion.js";
 import { renderTestPrincipal } from "../../_test/principal-target.js";
 import { aggregateModule, barrel, NODE_FILES, NODE_MODULES, repositoryModule } from "../layout.js";
+import { openRepository } from "../open-repository.js";
 import { renderTsExpr } from "../render-expr.js";
 import { T } from "../ts-symbols.js";
 import {
@@ -386,7 +387,10 @@ export function renderContextIntegrationTest(
       ? "      const events = createInProcessDispatcher(scoped);"
       : "      const events = NoopDomainEventDispatcher;",
     `      repos = { ${usedAggs
-      .map((a) => `${lowerFirst(a.name)}: new ${a.name}Repository(scoped, events)`)
+      .map(
+        (a) =>
+          `${lowerFirst(a.name)}: ${openRepository(`${a.name}Repository`, "scoped", "events")}`,
+      )
       .join(", ")} };`,
     "      await body();",
     "      tx.rollback();",

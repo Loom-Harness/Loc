@@ -32,6 +32,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 const SCANNED = ["src/generator", "src/platform"];
@@ -57,16 +58,6 @@ const DIRECT_WAIVERS: Readonly<Record<string, Waiver>> = {};
 /** The `direct` waiver count may only fall. */
 const DIRECT_WAIVER_CEILING = 0;
 
-function sourceFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
-    const rel = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) out.push(...sourceFiles(rel));
-    else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts")) out.push(rel);
-  }
-  return out;
-}
-
 /** The file's text with line and block comments blanked, so prose naming a
  *  function is not a call of it. */
 function code(rel: string): string {
@@ -76,7 +67,7 @@ function code(rel: string): string {
     .replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
 }
 
-const FILES = SCANNED.flatMap(sourceFiles);
+const FILES = SCANNED.flatMap(liveSourceFiles);
 
 function waiverProblem(w: Waiver, today: Date): string {
   if (w.deferred.trim() === "") return "a deferral needs a reason";

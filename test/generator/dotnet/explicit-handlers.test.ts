@@ -61,7 +61,7 @@ describe(".NET — extern commandHandler / queryHandler", () => {
     // The body is called as `(request, ctx)`, the request built from the same
     // flat fields the Mediator record carries.
     expect(handler).toContain("new PlaceOrderRequest(command.Code)");
-    expect(handler).toContain("await _impl.Handle(__request, __ctx, cancellationToken);");
+    expect(handler).toContain("await _impl.Handle(request, context, cancellationToken);");
   });
 
   it("emits a scaffold-once [ExternHandler] impl that throws", async () => {
@@ -103,10 +103,10 @@ system Shop {
     }
   }
   api SalesApi has routes(of: Sales) {
-    httpStatus CreateOrderCommand -> 201
-    route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
-    route POST "/orders" send Ordering.CreateOrderCommand
-    route POST "/orders/{id}/set_note" send Ordering.SetNoteOrderCommand
+    httpStatus CreateOrder -> 201
+    route GET "/orders/{id}" send Ordering.GetOrderById
+    route POST "/orders" send Ordering.CreateOrder
+    route POST "/orders/{id}/set_note" send Ordering.SetNoteOrder
     route GET "/orders" -> Ordering.ListOrders
   }
   storage pg { type: postgres }
@@ -188,7 +188,7 @@ describe("dotnet — paged-run queryHandler over run(criterion)", () => {
   it("the aggregate controller does NOT auto-expose the synthesized find", async () => {
     const m = await generateSystemFiles(PAGED_SRC);
     const key = dotnetPaths(m, "Api/OrdersController.cs")[0];
-    if (key) expect(m.get(key)!).not.toContain("FindAllByInRegion");
+    if (key) expect(m.get(key)!).not.toContain("PageInRegion");
   });
 });
 

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 // ---------------------------------------------------------------------------
 // Value-object-params census: "which params of a command entry point bear a
@@ -23,33 +24,10 @@ import { expectReach } from "../_helpers/census-reach.js";
 //           `"valueobject"` arm builds a `{ name, each }` result — a local
 //           copy of `valueObjectBorne`.
 //
-// THE READERS: each emitter that renders a backend's workflow or command
-// request validation, where the decision is spelled, imports
-// `valueObjectParams` / `valueObjectBorne`.  A backend that judges through a
-// schema (zod, pydantic) builds it from the declared types and is not a
-// reader.  A new backend's request validator is added here.
 // ---------------------------------------------------------------------------
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const PLAN = "src/ir/plan/value-object-params.ts";
-
-const READERS: readonly { file: string; name: string }[] = [
-  { file: "src/generator/java/emit/validator.ts", name: "valueObjectParams" },
-  { file: "src/generator/dotnet/validator-emit.ts", name: "valueObjectParams" },
-  { file: "src/generator/dotnet/workflow-emit.ts", name: "valueObjectParams" },
-  { file: "src/generator/elixir/vanilla/workflow-execution-emit.ts", name: "valueObjectParams" },
-];
-
-function tsFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, ent.name);
-    if (ent.isDirectory()) {
-      if (ent.name !== "generated") out.push(...tsFiles(full));
-    } else if (ent.name.endsWith(".ts") && !ent.name.endsWith(".d.ts")) out.push(full);
-  }
-  return out;
-}
 
 function source(file: string): ts.SourceFile {
   return ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
@@ -82,21 +60,9 @@ function borneCopies(sf: ts.SourceFile): number[] {
   return lines;
 }
 
-function imports(sf: ts.SourceFile, name: string): boolean {
-  return sf.statements.some(
-    (s) =>
-      ts.isImportDeclaration(s) &&
-      ts.isStringLiteral(s.moduleSpecifier) &&
-      s.moduleSpecifier.text.endsWith("/ir/plan/value-object-params.js") &&
-      s.importClause?.namedBindings !== undefined &&
-      ts.isNamedImports(s.importClause.namedBindings) &&
-      s.importClause.namedBindings.elements.some((e) => e.name.text === name),
-  );
-}
-
 describe("value-object-params census", () => {
   it("no source file re-spells which type bears a value object", () => {
-    const files = tsFiles(path.join(repoRoot, "src"));
+    const files = liveSourceFiles(path.join(repoRoot, "src"));
     expectReach("source files", files.length, 1300);
     const hits: string[] = [];
     for (const f of files) {
@@ -111,12 +77,5 @@ describe("value-object-params census", () => {
     // Reach for the detector: if it stops matching the one implementation it
     // exists to protect, it would pass every copy too.
     expect(borneCopies(source(path.join(repoRoot, PLAN)))).toHaveLength(1);
-  });
-
-  it("every request-validation reader asks the plan", () => {
-    const missing = READERS.filter(
-      (r) => !imports(source(path.join(repoRoot, r.file)), r.name),
-    ).map((r) => `${r.file} does not import ${r.name}`);
-    expect(missing).toEqual([]);
   });
 });

@@ -48,6 +48,8 @@ export function walkBodyToTsx(
   i18nPrefix: string | undefined = undefined,
   /** Menu-link gates by route (`navLinkGates`). */
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
+  /** See `WalkEnv.storeReserved`. */
+  storeReserved?: ReadonlySet<string>,
 ): WalkResult {
   return walkBody(
     body,
@@ -69,5 +71,6 @@ export function walkBodyToTsx(
     undefined,
     undefined,
     navGates,
+    storeReserved,
   );
 }

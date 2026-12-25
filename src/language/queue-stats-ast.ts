@@ -4,20 +4,19 @@
 
 import { AstUtils } from "langium";
 import { QUEUE_STATS_VERB } from "../util/queue-stats.js";
+import { projectSystemMembers } from "./composed-roots.js";
 import {
   type BoundedContext,
   isMemberSuffix,
   isNameRef,
   isPostfixChain,
   isResource,
-  isSystem,
 } from "./generated/ast.js";
 
-/** The queue resources of `ctx`'s system, by name. */
+/** The queue resources of the project, by name. */
 function queueResources(ctx: BoundedContext): Set<string> {
-  const sys = AstUtils.getContainerOfType(ctx, isSystem);
   const out = new Set<string>();
-  for (const n of sys ? AstUtils.streamAllContents(sys) : [])
+  for (const n of projectSystemMembers(ctx))
     if (isResource(n) && n.kind === "queue") out.add(n.name);
   return out;
 }

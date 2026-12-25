@@ -43,10 +43,16 @@ describe("runtime kit census", () => {
       // Likewise the send-fault switch (test/ir/test-delivery.test.ts).
       if (f === "platform/test-faults.ts") continue;
       // The answer door ships with every project; its verbatim-copy check is below.
-      if (f === "platform/wire.ts") continue;
+      if (f === "platform/wire.ts" || f === "platform/probes.wire.ts") continue;
       // The store vocabulary ships with a project that has a store; its
       // verbatim-copy check is below.
       if (f === "platform/store.ts") continue;
+      // The request transaction ships with a project that keeps request keys or
+      // declares a route's level; its verbatim-copy check is below.
+      if (f === "platform/request-transaction.ts") continue;
+      // The write-only marks ship with a value object that has a `secret` field;
+      // the verbatim-copy check is below.
+      if (f === "platform/write-only.ts") continue;
       // The cookie origin check ships with an `auth { oidc }` project; its
       // verbatim-copy check is below.
       if (f === "platform/auth/cookie-origin.ts") continue;
@@ -61,6 +67,8 @@ describe("runtime kit census", () => {
       // (`src/generator/typescript/gates-builder.ts`); their verbatim-copy check
       // is below.
       if (f === "platform/row.ts" || f === "platform/gate.ts") continue;
+      // The unit of work ships when repositories open with it (#7878, step 10).
+      if (f === "platform/work.ts") continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );
@@ -78,14 +86,38 @@ describe("runtime kit census", () => {
     expect(files.get("d/platform/wire.ts")).toBe(
       readFileSync(join(root, "platform/wire.ts"), "utf8"),
     );
+    expect(files.get("d/platform/probes.wire.ts")).toBe(
+      readFileSync(join(root, "platform/probes.wire.ts"), "utf8"),
+    );
     expect(files.get("d/platform/store.ts")).toBe(
       readFileSync(join(root, "platform/store.ts"), "utf8"),
+    );
+    expect(files.get("d/platform/request-transaction.ts")).toBe(
+      readFileSync(join(root, "platform/request-transaction.ts"), "utf8"),
     );
     expect(files.has("d/platform/route.ts")).toBe(false);
     for (const f of ["row", "gate"])
       expect(files.get(`d/platform/${f}.ts`)).toBe(
         readFileSync(join(root, `platform/${f}.ts`), "utf8"),
       );
+  });
+
+  it("the write-only marks ship verbatim, and only where a schema has one", async () => {
+    const model = (access: string) =>
+      generateSystemFiles(`system S {
+  subdomain M { context C has handlers {
+    valueObject Contact { city: string  phone: string ${access} }
+    aggregate A has crud { contact: Contact }
+  } }
+  api A has routes(of: M)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+}`);
+    expect((await model("secret")).get("d/platform/write-only.ts")).toBe(
+      readFileSync(join(root, "platform/write-only.ts"), "utf8"),
+    );
+    expect((await model("")).has("d/platform/write-only.ts")).toBe(false);
   });
 
   it("the cookie origin check ships verbatim, and is mounted, with an OIDC sign-in only", async () => {

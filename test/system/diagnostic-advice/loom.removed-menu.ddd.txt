@@ -1,0 +1,5 @@
+// advice: NavLink { Orders(), label: "Orders" }
+system S {
+  ui Web { frame: Frame { nav: Nav { NavLink { Orders(), label: "Orders" } } }
+    page Orders { route: "/orders"  body: Text { "x" } } }
+}

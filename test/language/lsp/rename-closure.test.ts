@@ -1,0 +1,279 @@
+// Rename rewrites every site that names a declaration, or refuses and names the
+// ones it cannot: it never answers with a model that stopped validating.
+
+import { type AstNode, AstUtils, EmptyFileSystem, URI } from "langium";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { TextDocument } from "vscode-languageserver-textdocument";
+import { applyPatches, validate } from "../../../src/api/index.js";
+import { rename } from "../../../src/api/refactor.js";
+import { createDddServices } from "../../../src/language/ddd-module.js";
+import type { Model } from "../../../src/language/generated/ast.js";
+import { USE_SITE_TYPES } from "../../../src/language/lsp/name-refs.js";
+import { setDeclaredPlurals } from "../../../src/util/naming.js";
+
+// Each rename builds the whole project twice, to compare its errors.
+vi.setConfig({ testTimeout: 120_000 });
+
+const MODEL = `system Shop {
+  roles { admin grants [manage] }
+  user { id: string  role: string  permissions: string[] }
+  api SalesApi has routes(of: Core)
+  ui WebApp has scaffold(subdomains: [Core], api: [SalesApi]) {
+    on Sales.ReceiptIssued(e) { }
+  }
+  subdomain Core {
+    permissions { manage }
+    context Sales has handlers {
+      enum Status { Draft, Open }
+      valueObject Price { amount: int  currency: string
+        invariant amount >= 0
+        derived label: string = currency
+        function doubled(): int = amount * 2 }
+      published event ReceiptIssued { receipt: Receipt id, total: int }
+      error Refused { reason: string }
+      channel Lifecycle { carries: ReceiptIssued  delivery: broadcast  retention: ephemeral }
+      aggregate Item has crud {
+        title: string
+        state: Status
+        price: Price
+        contains lines: Line[]
+        entity Line { qty: int }
+        invariant title.length > 0
+        derived display: string = title
+        function ready(): bool = state == Open
+        operation touch() requires currentUser.role == admin { title := title }
+        operation open() { precondition !ready()  state := Status.Open  touch() }
+        operation add(qty: int) { lines += Line { qty: qty } }
+      }
+      aggregate Receipt has crud { note: string  item: Item id?  total: int }
+      criterion Titled of Item = title != ""
+      retrieval ItemsByTitle of Item { where Titled  sort: [title asc, price.amount desc] }
+      domainService Pricing { operation quote(base: int): int { return base * 2 } }
+      command IssueReceipt { note: string }
+      commandHandler Issuing(cmd: IssueReceipt): Receipt id {
+        let r = Receipt.create(note: cmd.note, total: Pricing.quote(1))
+        return r.id
+      }
+      command TouchAll { by: string }
+      commandHandler Touching(cmd: TouchAll): int {
+        let items = Item.all(ItemsByTitle)
+        for it in items { it.touch() }
+        return 1
+      }
+      workflow Issue {
+        receipt: Receipt id
+        create(n: string) {
+          let made: Receipt id = send IssueReceipt { note: n }
+          send TouchAll { by: n }
+          let again = Receipt.get(made)
+          emit ReceiptIssued { receipt: made, total: again.total }
+        }
+        on(e: ReceiptIssued) by e.receipt { let z = Receipt.get(e.receipt) }
+      }
+      projection Totals {
+        total: int
+        note: string
+        from Receipt as r
+        where r.total > 0
+        join Item as i on r.item
+        select total = r.total, note = i.title
+      }
+      policy { write Item requires currentUser.permissions.contains(manage) }
+    }
+  }
+  storage primary { type: postgres }
+  storage bus { type: redis }
+  resource st { for: Sales, kind: state, use: primary }
+  channelSource cs { for: Lifecycle, use: bus }
+  deployable backend { platform: node, contexts: [Sales], dataSources: [st], channels: [cs], serves: SalesApi, port: 3000, auth: required }
+  deployable web { platform: web, design: shadcn, targets: backend, ui: WebApp { SalesApi: backend }, port: 3001 }
+  test e2e "item round-trips" against backend verifies TC_1 {
+    let i = api.items.create({ title: "a", state: "Draft", price: { amount: 1, currency: "EUR" } })
+    expect(api.items.getById(i).title).toBe("a")
+  }
+}
+requirement R_1 { type: UserStory  title: "items" }
+solution S_1 for R_1 { title: "s"  entitles [ Core.Sales.Item, SalesApi ] }
+language Shop { term Item { plural: Items } term Receipt { plural: Receipts } term Glossary { plural: Glossaries } }
+testCase TC_1 verifies R_1 { title: "t"  covers [ Core.Sales.Item.touch, Core.Sales.Price.amount, Core.Sales.Status.Open, Core.Sales.Pricing.quote ] }
+`;
+
+const services = createDddServices(EmptyFileSystem);
+const doc = services.shared.workspace.LangiumDocumentFactory.fromString<Model>(
+  MODEL,
+  URI.parse("memory:///rename.ddd"),
+);
+
+const errorsOf = async (source: string): Promise<string[]> =>
+  (await validate(source)).diagnostics.filter((d) => d.severity === "error").map((d) => d.message);
+
+/** The source after renaming whatever stands at `offset`; throws the refusal. */
+async function renameAt(offset: number, newName: string): Promise<string> {
+  const edit = await services.Ddd.lsp.RenameProvider!.rename(doc, {
+    textDocument: { uri: doc.textDocument.uri },
+    position: doc.textDocument.positionAt(offset),
+    newName,
+  });
+  const text = TextDocument.create(doc.textDocument.uri, "ddd", 0, MODEL);
+  return TextDocument.applyEdits(text, edit?.changes?.[doc.textDocument.uri] ?? []);
+}
+
+/** The offset of the name token `name` inside the first line holding `line`. */
+function tokenIn(line: string, name: string, after = ""): number {
+  const at = MODEL.indexOf(line);
+  expect(at, line).toBeGreaterThanOrEqual(0);
+  const from = at + (after ? line.indexOf(after) : 0);
+  return from + MODEL.slice(from).search(new RegExp(`\\b${name}\\b`));
+}
+
+beforeAll(async () => {
+  services.shared.workspace.LangiumDocuments.addDocument(doc);
+  await services.shared.workspace.DocumentBuilder.build([doc], { validation: true });
+  expect(await errorsOf(MODEL)).toEqual([]);
+});
+
+describe("rename — every declaration", () => {
+  // `display` is a reserved member name: the pickers read it by that name.
+  const refused = new Set(["DerivedProp display"]);
+
+  it("leaves the model validating, or is refused", async () => {
+    const declarations: { label: string; offset: number; newName: string }[] = [];
+    for (const node of AstUtils.streamAllContents(doc.parseResult.value) as Iterable<AstNode>) {
+      const token = services.Ddd.references.NameProvider.getNameNode(node);
+      if (!token || !node.$cstNode || node.$cstNode.offset > token.offset) continue;
+      // keywords-as-names and uses of a declaration are not declarations
+      if (USE_SITE_TYPES.has(node.$type) || token.text.startsWith('"')) continue;
+      if (["PrimitiveType", "MacroCall", "MacroArg", "RequirementProp"].includes(node.$type))
+        continue;
+      declarations.push({
+        label: `${node.$type} ${token.text}`,
+        offset: token.offset,
+        newName: `${token.text}Zq`,
+      });
+    }
+    expect(declarations.length).toBeGreaterThan(60);
+
+    const broken: string[] = [];
+    for (const d of declarations) {
+      try {
+        const errors = await errorsOf(await renameAt(d.offset, d.newName));
+        if (errors.length > 0 && !refused.has(d.label)) broken.push(`${d.label}: ${errors[0]}`);
+        if (errors.length === 0 && refused.has(d.label)) broken.push(`${d.label}: stale entry`);
+      } catch (err) {
+        if (!refused.has(d.label)) broken.push(`${d.label}: ${(err as Error).message}`);
+      }
+    }
+    expect(broken).toEqual([]);
+  }, 600_000);
+});
+
+describe("rename — from a use site", () => {
+  const cases: [string, string, string, string, string?][] = [
+    ["a static receiver", "let r = Receipt.create(", "Receipt", "Voucher"],
+    ["a repository read", "Item.all(ItemsByTitle)", "Item", "Product"],
+    ["a domain service", "Pricing.quote(1)", "Pricing", "Tariff"],
+    ["a domain service operation", "Pricing.quote(1)", "quote", "price"],
+    ["a sort path", "sort: [title asc", "title", "name", "sort:"],
+    ["a create-body key", "api.items.create({ title:", "title", "name", "{ title"],
+    ["a create call argument", "Receipt.create(note: cmd", "note", "memo", "(note"],
+    ["a construction key", "Line { qty: qty }", "qty", "count", "{ qty"],
+    ["a macro argument", "routes(of: Core)", "Core", "Kernel"],
+    ["a macro argument naming an api", "api: [SalesApi]", "SalesApi", "ShopApi", "["],
+    ["a traceability ref", "Core.Sales.Item.touch,", "Item", "Product"],
+    ["a retrieval", "Item.all(ItemsByTitle)", "ItemsByTitle", "ByTitle"],
+  ];
+  it.each(cases)("%s", async (_label, line, name, newName, after) => {
+    const out = await renameAt(tokenIn(line, name, after ?? ""), newName);
+    expect(await errorsOf(out)).toEqual([]);
+    expect(out).toMatch(new RegExp(`\\b${newName}\\b`));
+  });
+
+  it("refuses a new name that is taken", async () => {
+    await expect(renameAt(tokenIn("aggregate Receipt has", "Receipt"), "Item")).rejects.toThrow(
+      /would leave the model invalid/,
+    );
+  });
+
+  it("refuses a name whose declaration it cannot find, naming the site", async () => {
+    // a `from … as r` alias is bound by the query, not declared
+    await expect(renameAt(tokenIn("join Item as i on r.item", "r", "on "), "row")).rejects.toThrow(
+      /cannot be rewritten/,
+    );
+  });
+});
+
+describe("rename — a `language` term", () => {
+  const TERM = "term Item { plural: Items }";
+
+  it.each([
+    ["the declaration", "aggregate Item has", "Item"],
+    ["the term", TERM, "Item"],
+  ])("follows its aggregate, from %s", async (_, line, name) => {
+    const out = await renameAt(tokenIn(line, name), "Product");
+    expect(await errorsOf(out)).toEqual([]);
+    expect(out).toContain("aggregate Product has crud");
+    // the declared plural is kept, so the handle and the routes do not move
+    expect(out).toContain("term Product { plural: Items }");
+    expect(out).toContain("api.items.create(");
+  });
+
+  it("reads the project's own terms, whichever model was built last", async () => {
+    setDeclaredPlurals(new Map());
+    const at = tokenIn("api.items.create({ title:", "title", "{ title");
+    const out = await renameAt(at, "caption");
+    expect(out).toContain('api.items.create({ caption: "a"');
+    expect(out).toContain("caption: string");
+  });
+
+  it("renames a term no declaration carries on its own", async () => {
+    const out = await renameAt(tokenIn("term Glossary", "Glossary"), "Lexicon");
+    expect(out).toBe(MODEL.replace("term Glossary", "term Lexicon"));
+  });
+
+  it("is copied when another declaration keeps the name", async () => {
+    const shared = `language L { term Note { plural: Notes } }
+system S { subdomain D {
+  context A { aggregate Note { n: int } }
+  context B { aggregate Note { n: int } }
+} }`;
+    const patched = await applyPatches(shared, [
+      { op: "rename", target: "aggregate A.Note", source: "Memo" },
+    ]);
+    expect(patched.errors).toEqual([]);
+    expect(patched.text).toContain("term Note { plural: Notes } term Memo { plural: Notes }");
+    expect(patched.text).toContain("context B { aggregate Note {");
+  });
+});
+
+describe("rename — the toolkit", () => {
+  it.each([
+    ["Sales.Item", "Product"],
+    ["Sales.Item.title", "name"],
+    ["Sales.Receipt", "Voucher"],
+    ["Core", "Kernel"],
+    ["Sales", "Selling"],
+  ])("`rename` %s validates", async (symbol, newName) => {
+    const result = await rename(MODEL, symbol, newName);
+    expect("edits" in result ? "" : result.message).toBe("");
+  });
+
+  it("`rename` and `applyPatches` refuse, and name the site", async () => {
+    const renamed = await rename(MODEL, "Sales.Item.display", "shown");
+    expect("error" in renamed && renamed.error).toBe("refused");
+    expect("message" in renamed && renamed.message).toContain("derived display");
+    const patched = await applyPatches(MODEL, [
+      { op: "rename", target: "aggregate Sales.Item.display", source: "shown" },
+    ]);
+    expect(patched.ok).toBe(false);
+    expect(patched.text).toBe(MODEL);
+    expect(patched.errors[0]!.message).toContain("derived display");
+  });
+
+  it("`applyPatches` rewrites a dotted traceability ref", async () => {
+    const patched = await applyPatches(MODEL, [
+      { op: "rename", target: "aggregate Sales.Item", source: "Product" },
+    ]);
+    expect(patched.errors).toEqual([]);
+    expect(patched.text).toContain("Core.Sales.Product.touch");
+  });
+});

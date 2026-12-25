@@ -12,6 +12,9 @@ const SORTED = [
   /** `CreateForm { of: …, then: … }`: what the page does after a create,
    *  in place of opening the new record. */
   "arg:createFormThen@ui",
+  /** A `QueryView`'s `forbidden:` arm: what the page shows, in place of
+   *  `error:`, when the server refuses the read (403). */
+  "arm:forbidden@QueryView",
   /** An audited create or operation inside a loop or a branch of a command
    *  handler that saves the aggregate at its exit: one audit row per call,
    *  written after that save (`queuedAuditSubjects`,
@@ -30,6 +33,10 @@ const SORTED = [
    *  resolved against the api's routed operations and rendered through the
    *  operation's hooks. */
   "call:apiOperation@page",
+  /** A call to an operation of an in-system api written as a statement in a
+   *  workflow or handler body (`orders.shipOrder(id)`), its answer discarded:
+   *  the typed call lowered into a `resource-call` statement. */
+  "call:bareRemoteApi@workflow",
   /** `X.create(…)` on an event-sourced aggregate whose `create(…)` action
    *  declares parameters: the call binds to the action's parameters and runs
    *  the action (`declaredCreateParams`, `src/language/factory-call.ts`). */
@@ -109,6 +116,9 @@ const SORTED = [
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
   "mask:projectionRow@projection",
+  /** An `Ok => …` match arm in a page: the success arm of an operation that
+   *  answers nothing (`awaitsNothing`, `src/ir/plan/awaited-result.ts`). */
+  "match:okArm@ui",
   /** An `internal` or `secret` field of an event, a folded projection or a
    *  workflow's state (`isNeverRead`, `src/ir/util/wire-access.ts`): the reads
    *  of the reference leave it out. */
@@ -137,6 +147,10 @@ const SORTED = [
    *  carries the tenant in the query, which the route reads
    *  (\`src/ir/plan/link-tenant.ts\`). */
   "param:linkTenant@route",
+  /** A level rule that narrows (`own`, `when`, `where`) on an aggregate with no
+   *  tenant: its floor is every row, so the caller's reach is a filter of its
+   *  own (`AggregateIR.reachSlot`). */
+  "policy:levelWithoutTenant@context",
   /** The registry rung (`allow [write] on <Registry> when …`): the callers
    *  its `when` admits reach every tenant's registry row, an arm of the row scope
    *  that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
@@ -162,6 +176,14 @@ const SORTED = [
    *  caller's active membership there, and `currentUser.role` is that
    *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
   "read:membershipRole@principal",
+  /** A queryHandler that returns `AuditEntry paged` over `X.history(id)`: one
+   *  row's audit trail, a page at a time (`pagedRowRead`,
+   *  `src/ir/util/paged-run.ts`). */
+  "read:pagedHistory@queryHandler",
+  /** A paged queryHandler over a workflow's instances (`W.instances()`) or a
+   *  projection's rows (`P.all()`), a page at a time (`returnedListRead`,
+   *  `src/ir/util/paged-run.ts`). */
+  "read:pagedList@queryHandler",
   /** A projection reading another context's aggregate under its read gate,
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */

@@ -145,7 +145,11 @@ export async function run() {
     const erased = await until(async () => (await q("select status from people.members where \\"user\\" = 'erin'")).every((r) => r.status === "erased"));
     check("setup: a switch to another org without a membership needs a reason, and Erin's memberships are erased", noReason.status === 400 && erased, { noReason: noReason.status, erased });
 
-    const history = async (who) => send(who, "GET", "/api/accounts/" + acct + "/history");
+    // The first page holds the whole trail here, so the checks read its entries.
+    const history = async (who, account = acct) => {
+      const r = await send(who, "GET", "/api/accounts/" + account + "/history");
+      return { ...r, body: r.body?.items };
+    };
     const by = (r, label) => r.body.find((e) => e.changes.some((c) => c.field === "label" && c.after === label))?.actor;
 
     memberReads = 0;
@@ -231,12 +235,12 @@ export async function run() {
     const rawOf = (r) => ["Olga Other", "olga", "tess", B1, C1].filter((s) => r.text.includes(s));
     const opened = await send(olga, "POST", "/api/open-elsewhere", { tenant: A1, label: "opened from B1" });
     const theirs = (await q("select id from people.accounts where label = 'opened from B1'"))[0]?.id;
-    const entered = await send(admin, "GET", "/api/accounts/" + theirs + "/history");
+    const entered = await history(admin, theirs);
     check("tenant block: a caller of another tenant is a pseudonym in the history of the tenant the block entered",
       opened.status < 300 && entered.body?.length === 1 && entered.body[0].actor?.kind === "pseudonym" && /^actor_[0-9a-f]{24}$/.test(entered.body[0].actor.id) && rawOf(entered).length === 0,
       { status: opened.status, body: opened.body, entered: entered.body, raw: rawOf(entered) });
     const asCause = await send(tess, "POST", "/api/relabel-as-cause", { account: theirs, label: "as the cause" }, { "x-tenant-context": A1, "x-access-reason": "ticket-42" });
-    const caused = await send(admin, "GET", "/api/accounts/" + theirs + "/history");
+    const caused = await history(admin, theirs);
     check("cause block: so is the cause of another tenant",
       asCause.status < 300 && by(caused, "as the cause")?.kind === "pseudonym" && rawOf(caused).length === 0,
       { status: asCause.status, body: asCause.body, actor: by(caused, "as the cause"), raw: rawOf(caused) });
@@ -248,8 +252,8 @@ export async function run() {
     await ok(olga, "POST", "/api/boards/" + board + "/announce", { tenant: B1, label: "announced to B1" });
     const idOf = async (label) => (await q("select id from people.accounts where label = '" + label + "'"))[0]?.id;
     await until(async () => (await idOf("announced to A1")) && (await idOf("announced to B1")));
-    const inA1 = await send(admin, "GET", "/api/accounts/" + (await idOf("announced to A1")) + "/history");
-    const inB1 = await send(olga, "GET", "/api/accounts/" + (await idOf("announced to B1")) + "/history");
+    const inA1 = await history(admin, await idOf("announced to A1"));
+    const inB1 = await history(olga, await idOf("announced to B1"));
     check("shared event: the tenant a reaction enters is not told which user of another tenant caused it",
       inA1.status === 200 && inA1.body.length === 1 && inA1.body[0].actor.isSystem === true && inA1.body[0].actor.causedBy === null && rawOf(inA1).length === 0,
       { status: inA1.status, body: inA1.body, raw: rawOf(inA1) });
@@ -335,9 +339,9 @@ export async function run() {
     const id = "actor_" + createHmac("sha256", KEY).update(A1 + "\\u0000" + "support-7f3").digest("hex").slice(0, 24);
     for (const path of ["/history", "/trail"]) {
       const trail = await send(carol, "GET", "/api/accounts/" + acct + path);
-      const [own, foreign] = (trail.body ?? []).map((e) => e.actor);
+      const [own, foreign] = (trail.body?.items ?? []).map((e) => e.actor);
       check("bare: " + path + " shows another tenant's actor as an opaque id with their access reason",
-        changed.status < 300 && trail.status === 200 && trail.body.length === 2 &&
+        changed.status < 300 && trail.status === 200 && trail.body.total === 2 &&
           JSON.stringify(foreign) === JSON.stringify({ kind: "pseudonym", id, name: null, role: null, reason: "ticket-42" }),
         { changed: changed.status, foreign });
       const leaked = ["support-7f3", "sam.support", "carol@a1.test", B1].filter((s) => trail.text.includes(s));
@@ -371,8 +375,8 @@ export async function run() {
     delete process.env.HISTORY_PSEUDONYM_KEY;
     const keyless = await send(carol, "GET", "/api/accounts/" + acct + "/history");
     check("no key: the read answers, with the other tenant's actor hidden outright",
-      keyless.status === 200 && keyless.body.length === 2 && keyless.body[0].actor.id === "carol" &&
-        JSON.stringify(keyless.body[1].actor) === JSON.stringify({ kind: "pseudonym", id: null, name: null, role: null, reason: "ticket-42" }) &&
+      keyless.status === 200 && keyless.body.total === 2 && keyless.body.items[0].actor.id === "carol" &&
+        JSON.stringify(keyless.body.items[1].actor) === JSON.stringify({ kind: "pseudonym", id: null, name: null, role: null, reason: "ticket-42" }) &&
         !keyless.text.includes("support-7f3") && !keyless.text.includes(B1), keyless);
     const other = await send(sam, "GET", "/api/accounts/" + acct + "/history");
     check("bare: the other tenant cannot read the trail", other.status === 404 && !other.text.includes("carol"), other);

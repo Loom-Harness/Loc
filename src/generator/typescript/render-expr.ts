@@ -41,9 +41,11 @@ import {
 } from "../_expr/target.js";
 import { ref as importRef } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
+import { tsBackingSlot, tsRepoHandle } from "../_symbols/plan.js";
 import { type LiveTypeTarget, renderTypeWith } from "../_type/target.js";
 import { renderChangesCall } from "./emit/snapshot.js";
 import { obsModule, repositoryModule } from "./layout.js";
+import { openRepository } from "./open-repository.js";
 import { T, TT } from "./ts-symbols.js";
 
 // ---------------------------------------------------------------------------
@@ -261,7 +263,7 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   // transactional signature), so the quantified aggregate's repository is
   // constructed in place, as a workflow does.
   existsRead: (e, args, ctx) =>
-    `((await new ${importRef(tsNamed(`${repositoryModule(e.aggregate)}`, `${e.aggregate}Repository`))}(${ctx.existsHandle ?? "db"}, events).${e.read.find}(${args.join(", ")})) !== null)`,
+    `((await ${openRepository(importRef(tsNamed(`${repositoryModule(e.aggregate)}`, `${e.aggregate}Repository`)), ctx.existsHandle ?? "db", "events")}.${e.read.find}(${args.join(", ")})) !== null)`,
 };
 
 export function renderTsExpr(e: ExprIR, ctx: TsRenderContext = DEFAULT): string {
@@ -351,7 +353,7 @@ function renderRef(e: RefExpr, ctx: TsRenderContext): string {
       // getter, which is just the bare name on the runtime instance.
       return fromOutside
         ? (ctx.propExpr?.(e.name) ?? `${ctx.thisName}.${escapeTargetFieldMember("ts", e.name)}`)
-        : `this._${e.name}`;
+        : `this.${tsBackingSlot(e.name)}`;
     case "this-vo-prop":
       return `${fromOutside ? ctx.thisName : "this"}.${escapeTargetFieldMember("ts", e.name)}`;
     case "this-derived":
@@ -631,7 +633,7 @@ function renderCall(
       // instead of being dropped for the whole-table read.  A single-result
       // `find` takes the first row (`((…)[0] ?? null)`), mirroring the if-let render.
       const read = e.repoRead!;
-      const handle = lowerFirst(read.repo);
+      const handle = tsRepoHandle(read.repo);
       if (read.retrievalName) {
         if (!ctx.queryMethod) {
           throw new Error(
@@ -1136,24 +1138,32 @@ const TS_TYPE_TARGET: LiveTypeTarget = {
   // variants (entity / value object) intersect their domain type, scalars
   // wrap a `value`, and `none` is the bare unit.  The wire DTO emitters
   // (Hono routes / React api) produce the matching `z.discriminatedUnion`.
-  union: (t) => `(${t.variants.map(renderUnionVariantTs).join(" | ")})`,
+  union: (t) => renderUnionTs(t),
   none: () => `{ type: "none" }`,
 };
 
-export function renderTsType(t: TypeIR): string {
-  return renderTypeWith(t, TS_TYPE_TARGET);
+/** Writes a value object's, enum's or entity's name in a type position. */
+export type TsNamedType = NonNullable<LiveTypeTarget["named"]>;
+
+export function renderTsType(t: TypeIR, named?: TsNamedType): string {
+  if (!named) return renderTypeWith(t, TS_TYPE_TARGET);
+  return renderTypeWith(t, { ...TS_TYPE_TARGET, named, union: (u) => renderUnionTs(u, named) });
+}
+
+function renderUnionTs(t: Extract<TypeIR, { kind: "union" }>, named?: TsNamedType): string {
+  return `(${t.variants.map((v) => renderUnionVariantTs(v, named)).join(" | ")})`;
 }
 
 /** One TS member of a tagged union: `{ type: "Tag" } & Domain` for a record-ish
  *  variant, `{ type: "Tag"; value: T }` for a scalar, `{ type: "none" }` for
  *  the unit.  Mirrors the `unionMembers` wire shape on the domain side. */
-function renderUnionVariantTs(v: TypeIR): string {
+function renderUnionVariantTs(v: TypeIR, named?: TsNamedType): string {
   const tag = variantTag(v);
   if (v.kind === "none") return `{ type: "none" }`;
   if (v.kind === "entity" || v.kind === "valueobject") {
-    return `({ type: "${tag}" } & ${renderTsType(v)})`;
+    return `({ type: "${tag}" } & ${renderTsType(v, named)})`;
   }
-  return `{ type: "${tag}"; value: ${renderTsType(v)} }`;
+  return `{ type: "${tag}"; value: ${renderTsType(v, named)} }`;
 }
 
 // `asRegexLiteral` moved to `../_expr/regex-literal.ts` (imported above) so the

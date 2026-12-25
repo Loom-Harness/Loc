@@ -3,9 +3,11 @@
 // of the same operation renders: the same hook, the same bindings.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
 
-const system = (route: string, of: string, use = "") => `
+const system = (route: string, of: string, use = "") =>
+  bindUiApis(`
 system Shop {
   subdomain Sales {
     context Sales has handlers {
@@ -17,15 +19,14 @@ system Shop {
   resource orderState { for: Sales, kind: state, use: primary }
   deployable svc { platform: node, contexts: [Sales], dataSources: [orderState], serves: [SalesApi], port: 3000 }
   ui Web {
-    api Sales: SalesApi
     page P {
       route: "${route}"
       ${use}
       body: QueryView { of: ${of}, data: rows => Text { "x" } }
     }
   }
-  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web { Sales: svc }, port: 3001 }
-}`;
+  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
+}`);
 
 const page = async (route: string, of: string): Promise<string | undefined> =>
   (await generateSystemFiles(system(route, of))).get("fe/src/pages/p.tsx");
@@ -44,19 +45,20 @@ describe("a page read through an api operation", () => {
   it("renders the list read as the aggregate-shaped read does", async () => {
     const viaApi = await page("/p", "SalesApi.listOrder()");
     expect(viaApi).toBeDefined();
-    expect(viaApi).toBe(await aggregatePage("/p", "Sales.Order.all"));
+    expect(viaApi).toBe(await aggregatePage("/p", "SalesApi.Order.all"));
   });
 
   it("renders the by-id read as the aggregate-shaped read does", async () => {
     const viaApi = await page("/p/:id", "SalesApi.getOrderById(id: id)");
     expect(viaApi).toBeDefined();
-    expect(viaApi).toBe(await aggregatePage("/p/:id", "Sales.Order.byId(id)"));
+    expect(viaApi).toBe(await aggregatePage("/p/:id", "SalesApi.Order.byId(id)"));
   });
 });
 
 // A write: the call names its instance, and the page renders what the
 // aggregate-shaped `match await` on the route id renders.
-const WRITE = (subject: string, route = "/orders/:id", state = "") => `
+const WRITE = (subject: string, route = "/orders/:id", state = "") =>
+  bindUiApis(`
   error Failed { reason: string }
   system Shop {
     api SalesApi has routes(of: Sales) { httpStatus Failed -> 422 }
@@ -73,7 +75,6 @@ const WRITE = (subject: string, route = "/orders/:id", state = "") => `
     storage primarySql { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primarySql }
     ui Web {
-      api Sales: SalesApi
       page OrderDetail {
         route: "${route}"
         state { message: string = ""${state} }
@@ -87,9 +88,9 @@ const WRITE = (subject: string, route = "/orders/:id", state = "") => `
       }
     }
     deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], serves: SalesApi, port: 3000 }
-    deployable web { platform: web, design: shadcn, targets: api, ui: Web { Sales: api }, port: 3001 }
+    deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
   }
-`;
+`);
 
 describe("a page write through an api operation", () => {
   it("renders the awaited operation as the aggregate-shaped one does", async () => {
@@ -99,7 +100,7 @@ describe("a page write through an api operation", () => {
     expect(viaApi).toBeDefined();
     const viaAggregate = (
       await generateSystemFilesUnchecked(
-        WRITE("Sales.Order.placeOrder()"),
+        WRITE("SalesApi.Order.placeOrder()"),
         "the aggregate-shaped call is the comparator for the api call",
       )
     ).get("web/src/pages/order-detail.tsx");
@@ -117,7 +118,8 @@ describe("a page write through an api operation", () => {
   });
 });
 
-const useSystem = (use: string, text: string) => `
+const useSystem = (use: string, text: string) =>
+  bindUiApis(`
 system Shop {
   subdomain Sales { context Sales has handlers {
     aggregate Order has crud { status: string }
@@ -134,7 +136,7 @@ system Shop {
     }
   }
   deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
-}`;
+}`);
 
 describe("a page's use handle", () => {
   it("renders the read it names, as the inline read does", async () => {

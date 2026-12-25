@@ -59,11 +59,11 @@ system WorkflowExpectedFailure {
       workflow Pay transactional {
         create(account: Account id, amt: int): Receipt or PaymentDeclined {
           emit Attempted { account: account, amt: amt }
-          let r = send WithdrawAccountCommand { id: account, amt: amt }
+          let r = send WithdrawAccount { id: account, amt: amt }
           match r {
             int left => { return Receipt { left: left } }
             Insufficient e => {
-              send CreateNoteCommand { text: "declined" }
+              send CreateNote { text: "declined" }
               fail PaymentDeclined { available: amt - e.needed }
             }
           }
@@ -73,7 +73,7 @@ system WorkflowExpectedFailure {
       workflow Audit {
         attemptOf: Account id
         create(e: Attempted) by e.account {
-          send CreateNoteCommand { text: "attempted" }
+          send CreateNote { text: "attempted" }
         }
       }
 
@@ -83,7 +83,7 @@ system WorkflowExpectedFailure {
         create(account: Account id, amt: int): Hold or PaymentDeclined {
           holdOf := account
           amount := amt
-          let r = send WithdrawAccountCommand { id: account, amt: amt }
+          let r = send WithdrawAccount { id: account, amt: amt }
           match r {
             int left => { return this }
             Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
@@ -215,7 +215,7 @@ system WorkflowExpectedFailure {
   test e2e "an audited operation a handler calls leaves its entry" against d {
     let w = api.wallets.create({ funds: 1 })
     api.ledger.topup(w.id, 4)
-    expect(api.wallets.history(w).count).toBe(2)
+    expect(api.wallets.history(w).total).toBe(2)
   }
 }
 

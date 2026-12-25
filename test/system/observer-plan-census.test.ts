@@ -15,26 +15,17 @@
 // never count): what it guards is an import discipline, which no booted tier
 // can observe.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = join(__dirname, "..", "..");
 const SCANNED = ["src/generator", "src/platform", "src/system"];
 /** A save's observers, and a response's (`src/ir/plan/read-observers.ts`). */
 const FIELDS = new Set(["observers", "readObservers"]);
-
-function tsFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) out.push(...tsFiles(p));
-    else if (p.endsWith(".ts")) out.push(p);
-  }
-  return out;
-}
 
 /** Every read of one of `FIELDS` in `text`: a property access, a
  *  string-keyed element access, or a destructuring binding. */
@@ -97,14 +88,14 @@ function appendReads(path: string, text: string): string[] {
 
 describe("observer plan census", () => {
   it("no emitter reads the observers of a model outside the plan", () => {
-    const files = SCANNED.flatMap((d) => tsFiles(join(ROOT, d)));
-    expectReach("emitter source files", files.length, 500);
+    const files = SCANNED.flatMap((d) => liveSourceFiles(join(ROOT, d)));
+    expectReach("emitter source files", files.length, 410);
     const offences = files.flatMap((p) => reads(relative(ROOT, p), readFileSync(p, "utf8")));
     expect(offences).toEqual([]);
   });
 
   it("no emitter finds an observer's appended rows outside observerAppends", () => {
-    const files = SCANNED.flatMap((d) => tsFiles(join(ROOT, d)));
+    const files = SCANNED.flatMap((d) => liveSourceFiles(join(ROOT, d)));
     const offences = files.flatMap((p) => appendReads(relative(ROOT, p), readFileSync(p, "utf8")));
     expect(offences).toEqual([]);
   });

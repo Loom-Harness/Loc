@@ -25,13 +25,13 @@ system MikroWf {
 
       workflow Open transactional {
         create(holder: string) {
-          send CreateAccountCommand { holder: holder, balance: 0 }
+          send CreateAccount { holder: holder, balance: 0 }
         }
       }
 
       workflow TopUp transactional(serializable) {
         create(target: Account id, amount: int) {
-          send DepositAccountCommand { id: target, amount: amount }
+          send DepositAccount { id: target, amount: amount }
         }
       }
     }

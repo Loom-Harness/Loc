@@ -27,7 +27,6 @@ import {
   type StyleAdapter,
 } from "../../../../generator/_adapters/index.js";
 import type { HonoArtifactCategory } from "../../../../generator/typescript/layout.js";
-import { historyActorsOn } from "../../../../ir/plan/history-actor.js";
 import type {
   AggregateIR,
   EnrichedAggregateIR,
@@ -104,7 +103,6 @@ export const layeredStyleAdapter: StyleAdapter = {
       // (`db.transactional` + `em.insert(<Row>, …)`).  drizzle keeps the false
       // default, so its routes stay byte-identical.
       ctx.deployable.persistence === "mikroorm",
-      historyActorsOn(ctx.sys, ctx.deployable),
       databaseOfContext(ctx.sys, ctx.deployable, owningCtx.name),
     );
     const category: HonoArtifactCategory = "http-routes";

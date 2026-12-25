@@ -55,12 +55,14 @@
         "reason": "a frozen backend cannot save a seeded auditable row: no user is behind the save, so its stamp fails (ruling 252 is node-only)"
       },
       "python": {
-        "issue": "#7067",
+        "issue": "#7067, #7740",
         "expect": "fail",
         "tests": {
-          "a save with no user at all is stamped by the system id": "expected \"\" to be \"00000000-0000-0000-0000-000000000000\""
+          "a save with no user at all is stamped by the system id": "expected \"\" to be \"00000000-0000-0000-0000-000000000000\"",
+          "the audit actor is the fixed copy of the caller": "expected undefined to be 2",
+          "the history shows a changed sensitive field as recorded": "expected undefined to be 2"
         },
-        "reason": "a frozen backend stamps a save with no user behind it with an empty actor (ruling 252 is node-only)"
+        "reason": "a frozen backend stamps a save with no user behind it with an empty actor (ruling 252 is node-only); the history route answers the whole trail as a list, not a page"
       },
       "mikroorm": {
         "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",

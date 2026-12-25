@@ -13,22 +13,13 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 const SCANNED = ["src/generator", "src/platform"];
 const TARGET = "honoWorkflowStmtTarget";
 /** The target's load-scope parameter, counted from zero. */
 const LOAD_SCOPE_ARG = 3;
-
-function sourceFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
-    const rel = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) out.push(...sourceFiles(rel));
-    else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts")) out.push(rel);
-  }
-  return out;
-}
 
 /** The file's text with line and block comments blanked, so prose naming the
  *  target is not a call of it. */
@@ -66,7 +57,7 @@ interface Site {
   readonly loadScope: string | undefined;
 }
 
-const SITES: Site[] = SCANNED.flatMap(sourceFiles).flatMap((file) => {
+const SITES: Site[] = SCANNED.flatMap(liveSourceFiles).flatMap((file) => {
   const src = code(file);
   const out: Site[] = [];
   const call = new RegExp(`(?<!function )\\b${TARGET}\\s*\\(`, "g");

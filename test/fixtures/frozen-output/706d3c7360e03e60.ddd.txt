@@ -8,9 +8,8 @@
     }
     api DemoApi has routes(of: M)
     ui DemoUi {
-      api Api: DemoApi
       page Landing { route: "/:id" body: QueryView {
-        of: Api.Doc.byId(id),
+        of: DemoApi.Doc.byId(id),
         empty: Empty { "not found" },
         data: rec => Text { rec.name }
       } }
@@ -19,7 +18,7 @@
     resource st { for: C, kind: state, use: pg, shape: { Note: document } }
     deployable phoenixApp {
       platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: DemoApi, port: 4000
-      ui: DemoUi { Api: phoenixApp }
+      ui: DemoUi { DemoApi: phoenixApp }
     }
   }
 

@@ -90,16 +90,6 @@ const WAIVERS: { file: string; line: string; reason: string }[] = [
     reason:
       "the auth surface (OIDC callback/refresh, dev-claims header, current-tenant switch, 401) is its own contract (docs/auth.md), not a request-input refusal",
   },
-  {
-    file: "src/generator/typescript/emit/routes.ts",
-    line: `"missing or wrong reset token"`,
-    reason: "the test-only reset route's token gate, not a domain route",
-  },
-  {
-    file: "src/generator/typescript/emit/routes.ts",
-    line: `status: "not_ready"`,
-    reason: "the /ready probe's 503 is an operability signal, not a request refusal",
-  },
 ];
 
 function hits(rel: string): { what: string; line: number; text: string }[] {

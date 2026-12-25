@@ -169,8 +169,9 @@ export const PORT_CALL_TIMEOUT_MS = 10_000;
 /** Where the base of a port effect's key comes from, in the order a body
  *  takes the first one it has (target-language.md §7): the id of the message
  *  that started it, else its request's `Idempotency-Key`, else a fresh id for
- *  the one execution.  The key is then `<base>:<Port>.<op>:<position>`
- *  (`effectKeyOf`), the position counting the body's port effects from 0. */
+ *  the one execution; `effectKeyBase` says what each is told apart by.  The key
+ *  is then `<base>:<Port>.<op>:<position>` (`effectKeyOf`), the position counting
+ *  the body's port effects from 0. */
 export const PORT_EFFECT_KEY_BASES = ["message", "request-key", "execution"] as const;
 
 /** The step part of a port effect's key: `<Port>.<op>`. */

@@ -8,7 +8,13 @@
 // field?" predicate, so it lives here (at the layer both consumers sit above),
 // not duplicated per call site.
 
-import type { AggregateIR, FieldIR, TypeIR, ValueObjectIR } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  FieldIR,
+  TypeIR,
+  ValueObjectIR,
+} from "../types/loom-ir.js";
 
 /** True iff `t` is the `File` primitive, unwrapping `T?` / `T[]` wrappers. */
 export function typeIsFile(t: TypeIR): boolean {
@@ -55,4 +61,16 @@ export function aggregateHasFileField(
   valueObjects: readonly ValueObjectIR[] = [],
 ): boolean {
   return aggregateFileField(agg, valueObjects) !== undefined;
+}
+
+/** The value objects an aggregate of a context may hold, declared there or in a
+ *  sibling context. */
+export type FileHolderContext = Pick<BoundedContextIR, "aggregates" | "valueObjects"> & {
+  readonly siblingValueObjects?: readonly ValueObjectIR[];
+};
+
+/** Whether `agg`, declared in `ctx`, has a `File` field of its own or in a value
+ *  object it holds. */
+export function holdsFiles(agg: AggregateIR, ctx: FileHolderContext): boolean {
+  return aggregateHasFileField(agg, [...ctx.valueObjects, ...(ctx.siblingValueObjects ?? [])]);
 }

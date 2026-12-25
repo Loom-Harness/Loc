@@ -8,10 +8,10 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
-import { obsModule } from "../../../generator/typescript/layout.js";
+import { NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
 import { type Entry, entryCommand } from "../../../ir/plan/entry-surface.js";
 import { contextReadsCommand } from "../../../ir/plan/observers.js";
-import type { BoundedContextIR } from "../../../ir/types/loom-ir.js";
+import type { BoundedContextIR, IsolationLevel } from "../../../ir/types/loom-ir.js";
 
 type EntryKey = Pick<Entry, "kind" | "owner" | "trigger">;
 
@@ -33,9 +33,32 @@ export function commandMiddlewareLines(
   ctx: BoundedContextIR,
   entry: Omit<EntryKey, "trigger">,
   indent: string,
+  /** The level the entry's transaction runs at, when it names one: the route
+   *  declares it, so a transaction opened around the request runs at it too. */
+  level?: IsolationLevel,
 ): string[] {
   const name = commandNameIn(ctx, entry);
-  if (name === undefined) return [];
-  const command = ref(tsNamed(obsModule("command"), "command"));
-  return [`${indent}middleware: [${command}(${JSON.stringify(name)})] as const,`];
+  const mounts: string[] = [];
+  if (name !== undefined)
+    mounts.push(`${ref(tsNamed(obsModule("command"), "command"))}(${JSON.stringify(name)})`);
+  if (level !== undefined)
+    mounts.push(
+      `${ref(tsNamed(NODE_MODULES.requestTransaction, "atIsolation"))}("${pgIsolationLevel(level)}")`,
+    );
+  if (mounts.length === 0) return [];
+  return [`${indent}middleware: [${mounts.join(", ")}] as const,`];
+}
+
+/** The level as postgres, drizzle and MikroORM's enum values spell it. */
+export function pgIsolationLevel(level: IsolationLevel): string {
+  switch (level) {
+    case "readUncommitted":
+      return "read uncommitted";
+    case "readCommitted":
+      return "read committed";
+    case "repeatableRead":
+      return "repeatable read";
+    case "serializable":
+      return "serializable";
+  }
 }

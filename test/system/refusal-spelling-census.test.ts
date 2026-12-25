@@ -17,7 +17,7 @@
 // comment lines inside templates) are skipped: prose may name a code.
 // ---------------------------------------------------------------------------
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { QUERY_PARAM_MISMATCH_MESSAGES } from "../../src/ir/plan/projection-params.js";
@@ -29,32 +29,16 @@ import {
   wireFixedDetail,
 } from "../../src/ir/util/wire-policy.js";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = join(__dirname, "../..");
 
-/** The backend emitters — every directory that renders a server's refusals.
+/** The backend emitters — every live directory that renders a server's refusals.
  *  Frontend code reads codes (it localizes by them) and is not in scope. */
-const BACKEND_DIRS = [
-  "src/platform/hono",
-  "src/generator/typescript",
-  "src/generator/dotnet",
-  "src/generator/java",
-  "src/generator/python",
-  "src/generator/elixir",
-];
+const BACKEND_DIRS = ["src/platform/hono", "src/generator/typescript"];
 
 /** A sentence shorter than this is too generic to attribute (`"internal"`). */
 const MIN_SENTENCE = 12;
-
-function tsFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) out.push(...tsFiles(p));
-    else if (p.endsWith(".ts") && !p.endsWith(".test.ts")) out.push(p);
-  }
-  return out;
-}
 
 const isCommentLine = (line: string): boolean => /^\s*(\/\/|\*|\/\*|#)/.test(line);
 
@@ -86,11 +70,7 @@ function sentences(): string[] {
 
 /** `file:needle` → why the literal stays.  Ratchets: a waiver whose literal is
  *  gone fails the census, so a fix deletes its waiver. */
-const WAIVERS: Readonly<Record<string, string>> = {
-  // Prose inside an emitted Python docstring, which the comment filter cannot
-  // tell from code.
-  "src/generator/python/index.ts:problem.domain-floor": "docstring prose",
-};
+const WAIVERS: Readonly<Record<string, string>> = {};
 
 function hits(): Map<string, string> {
   const needles = [
@@ -102,7 +82,7 @@ function hits(): Map<string, string> {
   ];
   const found = new Map<string, string>();
   for (const dir of BACKEND_DIRS) {
-    for (const file of tsFiles(join(ROOT, dir))) {
+    for (const file of liveSourceFiles(join(ROOT, dir))) {
       const rel = relative(ROOT, file);
       readFileSync(file, "utf8")
         .split("\n")
@@ -132,9 +112,10 @@ describe("refusal-spelling census", () => {
 
   it("reaches the emitters it names", () => {
     // Guards against a census that scans nothing (a moved directory).
-    for (const dir of BACKEND_DIRS) expect(tsFiles(join(ROOT, dir)).length).toBeGreaterThan(0);
-    const scanned = BACKEND_DIRS.reduce((n, dir) => n + tsFiles(join(ROOT, dir)).length, 0);
-    expectReach("backend emitter files", scanned, 400);
+    for (const dir of BACKEND_DIRS)
+      expect(liveSourceFiles(join(ROOT, dir)).length).toBeGreaterThan(0);
+    const scanned = BACKEND_DIRS.reduce((n, dir) => n + liveSourceFiles(join(ROOT, dir)).length, 0);
+    expectReach("backend emitter files", scanned, 120);
     expect(wireCodes()).toContain("field.type-mismatch");
     expect(sentences()).toContain(QUERY_PARAM_MISMATCH_MESSAGES.bool);
   });

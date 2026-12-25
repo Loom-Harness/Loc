@@ -76,7 +76,7 @@ const CROSS_AGGREGATE = (platform: string) => `system R16 {
       create(job: Job id, tech: Tech id) {
         let t = Tech.get(tech)
         precondition t.hasSkill("physio")
-        send FinishJobCommand { id: job }
+        send FinishJob { id: job }
       }
     }
   } }
@@ -122,7 +122,7 @@ describe("an aggregate `function` is callable from the code that calls it", () =
         "Commands/CloseHandler.cs",
         "Queries/CanCloseHandler.cs",
       );
-      expect(handlers).toContain("aggregate.IsOpen()");
+      expect(handlers).toContain("doc.IsOpen()");
     });
 
     it("java: public method, and the service reaches it", async () => {
@@ -131,7 +131,7 @@ describe("an aggregate `function` is callable from the code that calls it", () =
       expect(domain).not.toContain("private boolean isOpen(");
 
       const service = await emitted(WHEN_GATE("java"), "/DocService.java");
-      expect(service).toContain("aggregate.isOpen()");
+      expect(service).toContain("doc.isOpen()");
     });
 
     it("python: one spelling on the `def` and on the route", async () => {
@@ -140,14 +140,14 @@ describe("an aggregate `function` is callable from the code that calls it", () =
       expect(domain).not.toContain("def _is_open(");
 
       const routes = await emitted(WHEN_GATE("python"), "app/http/doc_routes.py");
-      expect(routes).toContain("found.is_open()");
-      expect(routes).not.toContain("found._is_open()");
+      expect(routes).toContain("doc.is_open()");
+      expect(routes).not.toContain("doc._is_open()");
     });
 
     it("elixir: a struct-guarded context function, called bare", async () => {
       const ctx = await emitted(WHEN_GATE("elixir"), "lib/api/c.ex");
-      expect(ctx).toContain("def is_open(%Api.C.Doc{} = record) do");
-      expect(ctx).toContain("is_open(record)");
+      expect(ctx).toContain("def is_open(%Api.C.Doc{} = doc) do");
+      expect(ctx).toContain("is_open(doc)");
     });
   });
 
@@ -185,16 +185,15 @@ describe("an aggregate `function` is callable from the code that calls it", () =
       expect(domain).toContain("def has_skill(self, s: str) -> bool:");
       expect(domain).not.toContain("def _has_skill(");
 
-      const wf = await emitted(CROSS_AGGREGATE("python"), "app/http/workflows_routes.py");
+      const wf = await emitted(CROSS_AGGREGATE("python"), "app/http/workflow_routes.py");
       expect(wf).toContain('t.has_skill("physio")');
       expect(wf).not.toContain('t._has_skill("physio")');
     });
 
     it("elixir: a module call, not a field access on the struct", async () => {
       const wf = await emitted(CROSS_AGGREGATE("elixir"), "workflows/assign.ex");
-      // `Context` is the `alias Api.C, as: Context` the module already emits.
-      expect(wf).toContain("alias Api.C, as: Context");
-      expect(wf).toContain('Context.has_skill(t, "physio")');
+      expect(wf).toContain("alias Api.C\n");
+      expect(wf).toContain('C.has_skill(t, "physio")');
       // The raising spelling: `t` is a struct, so this is a remote call on a
       // map, not a function call.
       expect(wf).not.toContain('t.has_skill("physio")');

@@ -1,9 +1,32 @@
 import { plural } from "../../../util/naming.js";
+import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { BCL_COLLIDING_TYPE_NAMES } from "../bcl-collision.js";
+import { renameCsBindings, reservedLocal } from "../cs-names.js";
 import { ROLE_ROOT } from "../layout.js";
 
 // Mediator command/query records + their handler scaffolds.  Body is
 // pre-rendered upstream — we just splice it into the handler.
+
+const N = DOMAIN_NAMES.csharp;
+
+/** `src` naming the handler's repository and the row it loads after its
+ *  aggregate: `_wallets`, `wallet`.  A field of that name the handler also
+ *  injects keeps the repository on `_repo`. */
+function nameHandlerInstances(
+  src: string,
+  aggName: string,
+  deps: readonly { readonly field: string }[],
+): string {
+  const collection = N.stem(plural(aggName));
+  const words: Record<string, string> = {
+    aggregate: reservedLocal(N.stem(aggName), "aggregate"),
+  };
+  if (!deps.some((d) => d.field === `_${collection}`)) {
+    words._repo = `_${collection}`;
+    words.repo = reservedLocal(collection, "repository");
+  }
+  return renameCsBindings(src, words);
+}
 
 export function renderCommand(args: {
   ns: string;
@@ -81,7 +104,8 @@ export function renderCommandHandler(args: {
     .filter((u) => !fixedUsings.has(u))
     .map((u) => `using ${u};`)
     .join("\n");
-  return `// Auto-generated.
+  return nameHandlerInstances(
+    `// Auto-generated.
 using System.Threading;
 using System.Threading.Tasks;
 using Mediator;
@@ -105,7 +129,10 @@ ${allFields.join("\n")}
     {
 ${args.body}    }
 }
-`;
+`,
+    args.aggName,
+    deps,
+  );
 }
 
 export function renderQuery(args: {
@@ -172,7 +199,8 @@ export function renderQueryHandler(args: {
     .filter((u) => !fixedUsings.has(u))
     .map((u) => `using ${u};`)
     .join("\n");
-  return `// Auto-generated.
+  return nameHandlerInstances(
+    `// Auto-generated.
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -197,5 +225,8 @@ ${allFields.join("\n")}
     {
 ${args.body}    }
 }
-`;
+`,
+    args.aggName,
+    deps,
+  );
 }

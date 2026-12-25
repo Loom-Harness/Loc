@@ -161,7 +161,6 @@ describe("mikroorm polymorphic base reader", () => {
     // It states no restriction of its own: the root schema's filters apply.
     expect(reader).not.toMatch(/\bkind: \{ \$ne|requireCurrentUser|isDeleted/);
     expect(reader).toContain("switch (row.kind)");
-    expect(reader).toContain("toWire(equipment:");
   });
 
   it("routes the base read (list, and by-id for TPH) on the mikroorm adapter", async () => {

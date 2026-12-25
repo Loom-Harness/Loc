@@ -16,7 +16,7 @@
 //     returned `""`.  The shell then emitted the module-scope `<Op>Form`
 //     component and its `open<Op>Modal` opener with NOTHING in the body calling
 //     them — an empty page on React/Vue, and on Svelte a page that declared
-//     `{#snippet <op>OpModal(…)}` (never `{@render}`ed) while calling
+//     `{#snippet <op>Modal(…)}` (never `{@render}`ed) while calling
 //     `createForm` / `toast.*` with none of the three symbols imported, because
 //     `addImportsForPrimitive(ctx, "primitive-modal")` was reached only by the
 //     instance-qualified shape, never the by-name one.
@@ -27,16 +27,18 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** `of:`/`op:` (no record in scope) vs `<inst>.<op>` (a QueryView data lambda). */
 const SHAPES = {
   byName: `OperationForm { of: Item, op: activate }`,
-  byInstance: `QueryView { of: Ops.Item.byId(id), single: true, data: row => OperationForm { row.activate } }`,
+  byInstance: `QueryView { of: OpsApi.Item.byId(id), single: true, data: row => OperationForm { row.activate } }`,
 } as const;
 
-const sys = (framework: string, body: string) => `
+const sys = (framework: string, body: string) =>
+  bindUiApis(`
 system OpForm {
   subdomain S {
     context Ops has handlers {
@@ -49,7 +51,6 @@ system OpForm {
   }
   ui App {
     framework: ${framework}
-    api Ops: OpsApi
     page Detail {
       route: "/items/:id"
       body: Stack { ${body} }
@@ -59,8 +60,8 @@ system OpForm {
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable app { platform: web${designClauseFor(framework)} targets: api ui: App { Ops: api } port: 3007 }
-}`;
+  deployable app { platform: web${designClauseFor(framework)} targets: api ui: App port: 3007 }
+}`);
 
 /** The emitted Detail page, whichever file the framework routes it to. */
 async function detailPage(framework: string, body: string): Promise<string> {
@@ -86,7 +87,7 @@ const ROUTE_ID_BINDING: Record<string, RegExp> = {
 const TRIGGER_CALL: Record<string, RegExp> = {
   react: /onClick=\{\(\) => openActivateModal\(/,
   vue: /@click="openActivateModal\(/,
-  svelte: /\{@render activateOpModal\(/,
+  svelte: /\{@render activateModal\(/,
 };
 
 describe.each(["react", "vue", "svelte"])("%s — bare OperationForm", (framework) => {

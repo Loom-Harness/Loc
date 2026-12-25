@@ -46,7 +46,7 @@ const SRC = `
         workflow touchActive {
           create(needle: string) {
               if let p = Project.find(ActiveNamed(needle)) {
-                  send AddTagProjectCommand { id: p.id, t: "found" }
+                  send AddTagProject { id: p.id, t: "found" }
               } else {
                   precondition needle.length > 0
               }

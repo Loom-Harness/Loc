@@ -88,7 +88,7 @@ describe("MikroORM timerSource scheduling", () => {
       `execute("CREATE TABLE IF NOT EXISTS ${runs} (timer text PRIMARY KEY, last_fired_at timestamptz NOT NULL DEFAULT now())")`,
       `execute("INSERT INTO ${runs} (timer, last_fired_at) VALUES (?, now()) ON CONFLICT (timer) DO UPDATE SET last_fired_at = now()", [queue])`,
       `execute("INSERT INTO ${runs} (timer, last_fired_at) VALUES (?, now()) ON CONFLICT (timer) DO NOTHING", [queue])`,
-      `(await conn.getConnection().execute("SELECT last_fired_at FROM ${runs} WHERE timer = ?", [queue])) as unknown[]`,
+      `(await conn.execute("SELECT last_fired_at FROM ${runs} WHERE timer = ?", [queue])) as unknown[]`,
     ]) {
       expect(src).toContain(statement);
     }
@@ -97,7 +97,7 @@ describe("MikroORM timerSource scheduling", () => {
 
   it("claims the period on the EntityManager connection and maps the claim table", async () => {
     expect(await store("every: 30s")).toContain(
-      '(await conn.getConnection().execute(CLAIMS[timer].replace("__NOW_MS__", String(Date.now())))) as unknown[]',
+      '(await conn.execute(CLAIMS[timer].replace("__NOW_MS__", String(Date.now())))) as unknown[]',
     );
     const files = await emit(sys("mikroorm", "every: 30s"));
     expect(nodeFile(files, "d/db/entities.ts") as string).toContain('tableName: "__timer",');

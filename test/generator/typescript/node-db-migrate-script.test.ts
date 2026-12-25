@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles, recordChain } from "../../_helpers/generate.js";
 
 const shop = (v2: boolean) => `system Market {
-  subdomain Commerce { context Store {
+  subdomain Commerce { context Store has handlers {
     enum OrderStatus { Open, Paid }
     aggregate Order is optimisticallyConcurrent, has crud { ref: string  status: OrderStatus  qty: int }
   }}

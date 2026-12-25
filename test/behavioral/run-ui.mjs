@@ -76,8 +76,11 @@ import {
   withThemeFont,
 } from "./form-spec-ui.mjs";
 import { claimsHeader, frameProbe, navGateProbe } from "./frame-ui.mjs";
-import { orgSwitchProbe } from "./org-switch-ui.mjs";
+import { historyProbe } from "./history-ui.mjs";
 import { instanceViewProbe } from "./instance-view-ui.mjs";
+import { stateTypesProbe } from "./state-types-ui.mjs";
+import { orgSwitchProbe } from "./org-switch-ui.mjs";
+import { scaffoldFrameProbe } from "./scaffold-frame-ui.mjs";
 import { signOutProbe } from "./sign-out-ui.mjs";
 import { judgeMoneyCompare, MONEY_COMPARE_ROUTE } from "./money-compare-ui.mjs";
 import { judgeSortOrder, SORT_ORDER_ROUTE } from "./sort-order-ui.mjs";
@@ -395,6 +398,46 @@ async function instanceViewUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "state-types"` — typed page, component and store cells on the
+ *  built app (`state-types-ui.mjs`). */
+async function stateTypesUiProbe(origin) {
+  const name = "state types probe: cells read empty, then filled, and a picker's label";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    why.push(...(await stateTypesProbe(page, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "history"` — the scaffolded History section on the built app
+ *  (`history-ui.mjs`). */
+async function historyUiProbe(origin) {
+  const name = "history probe: the section steps through a trail longer than a page";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    why.push(...(await historyProbe(page, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 /** `textProbe: "tenant-switch"` — the tenant switcher on the built app
  *  (`tenant-switch-ui.mjs`). */
 async function orgSwitchUiProbe(origin) {
@@ -412,6 +455,30 @@ async function orgSwitchUiProbe(origin) {
       return page;
     };
     why.push(...(await orgSwitchProbe(open, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "scaffold-frame"` — the frame `scaffold` writes, on the
+ *  built app (`scaffold-frame-ui.mjs`). */
+async function scaffoldFrameUiProbe(origin) {
+  const name = "scaffold-frame probe: the menu, its gated link and current entry, and the banner";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const errors = [];
+    const open = async (principal) => {
+      const context = await browser.newContext({ extraHTTPHeaders: claimsHeader(principal) });
+      const page = await context.newPage();
+      page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+      return page;
+    };
+    why.push(...(await scaffoldFrameProbe(open, origin)));
     if (errors.length) why.push(errors.slice(0, 3).join(" | "));
   } finally {
     await browser.close().catch(() => {});
@@ -696,6 +763,26 @@ async function runCase(c) {
           })),
         );
       }
+      if (c.textProbe === "state-types") {
+        results.push(
+          await stateTypesUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "state types probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "history") {
+        results.push(
+          await historyUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "history probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
       if (c.textProbe === "org-switch") {
         results.push(
           await orgSwitchUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
@@ -711,6 +798,16 @@ async function runCase(c) {
           await uploadTimeUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "upload-time probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "scaffold-frame") {
+        results.push(
+          await scaffoldFrameUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "scaffold-frame probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),

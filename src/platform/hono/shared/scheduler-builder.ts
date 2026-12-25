@@ -106,7 +106,7 @@ const NOW_SLOT = "__NOW_MS__";
 /** `platform/timers.store.ts`: the timers' own rows — the `cron:` catch-up
  *  watermark and the `every:` period claim.  Both are platform rows, plain SQL
  *  on either adapter: drizzle spells a statement `execute(sql`…`)` answering
- *  `{ rows }`, MikroORM `getConnection().execute(sql, params)` answering the
+ *  `{ rows }`, MikroORM `execute(sql, params)` answering the
  *  rows.  The scheduler names a timer; it never hands the store a statement. */
 export function renderTimerStore(
   timers: readonly TimerSourceIR[],
@@ -118,7 +118,7 @@ export function renderTimerStore(
   // One statement over the timer named `queue`, or over none.
   const rows = (text: string, conn = "conn"): string =>
     usingMikro
-      ? `(await ${conn}.getConnection().execute(${JSON.stringify(text.replace("${queue}", "?"))}${text.includes("${queue}") ? ", [queue]" : ""})) as unknown[]`
+      ? `(await ${conn}.execute(${JSON.stringify(text.replace("${queue}", "?"))}${text.includes("${queue}") ? ", [queue]" : ""})) as unknown[]`
       : `(await ${conn}.execute(${T.sql}\`${text}\`)).rows as unknown[]`;
   const run = (text: string, conn?: string): string =>
     rows(text, conn).replace(/^\((await .*)\)(?:\.rows)? as unknown\[\]$/s, "$1");
@@ -187,7 +187,7 @@ export function renderTimerStore(
           "    /** Claim the current period of `timer`; true for one caller per period. */",
           "    async claim(timer: keyof typeof CLAIMS): Promise<boolean> {",
           usingMikro
-            ? `      const won = (await conn.getConnection().execute(${claimSql})) as unknown[];`
+            ? `      const won = (await conn.execute(${claimSql})) as unknown[];`
             : `      const won = (await conn.execute(${T.sql}.raw(${claimSql}))).rows as unknown[];`,
           "      return won.length > 0;",
           "    },",

@@ -1,5 +1,7 @@
 # D-OPENAPI-FRAMEWORK-NATIVE — each backend's OpenAPI document comes from its framework's own generator
 
+**Reference:** none — internal rule for how backends produce OpenAPI documents
+
 **Status:** owner ruling, 2026-11-08.
 
 **Decision.** A backend's served OpenAPI document is produced by its

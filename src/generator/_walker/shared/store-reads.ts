@@ -13,8 +13,14 @@
 // list, on every shell that hoists derived bindings; React had it privately,
 // Svelte re-derived nothing and emitted `const count = $derived(count);` (F50).
 
-import type { ExprIR } from "../../../ir/types/loom-ir.js";
-import { walkExprDeep } from "../../../ir/util/walk.js";
+import type { ActionIR, ExprIR, StmtIR } from "../../../ir/types/loom-ir.js";
+import {
+  walkExprDeep,
+  walkExprStmtsDeep,
+  walkStmtDeep,
+  walkStmtExprsDeep,
+} from "../../../ir/util/walk.js";
+import { upperFirstName } from "../js-target-helpers.js";
 
 /** The `<Store>.<field>` reads inside an expression, in encounter order. */
 export function collectStoreReads(expr: ExprIR): Array<{ store: string; member: string }> {
@@ -38,4 +44,58 @@ export function collidingDerivedNames(
   return collectStoreReads(expr)
     .map((r) => r.member)
     .filter((m) => derivedNames.has(m) && !seenDerived.has(m));
+}
+
+/** Names a React page or component file binds beside its own declarations: the
+ *  navigator and the session hooks' results, and the module imports a body
+ *  calls. */
+const SHELL_NAMES = ["api", "currentUser", "navigate", "signOut", "t", "toast"];
+
+/** Every name a store member's local must stay clear of in one page or
+ *  component file, decided once for the use sites and the binding
+ *  (`WalkEnv.storeReserved`): a member named here binds under its store's name
+ *  (`deskHold`).  The page's own state cells with their setters, parameters,
+ *  derived values and actions; what a lambda, an action or a `let` binds; and a
+ *  member the page uses from two stores. */
+export function storeReservedNames(page: {
+  readonly stateNames: ReadonlySet<string>;
+  readonly paramNames: ReadonlySet<string>;
+  readonly derived: readonly { readonly name: string; readonly expr: ExprIR }[];
+  readonly actions: readonly ActionIR[];
+  readonly body: ExprIR;
+}): ReadonlySet<string> {
+  const out = new Set<string>([...SHELL_NAMES, ...page.stateNames, ...page.paramNames]);
+  for (const s of page.stateNames) out.add(`set${upperFirstName(s)}`);
+  const storeOf = new Map<string, string>();
+  const use = (store: string | undefined, member: string): void => {
+    if (store === undefined) return;
+    if ((storeOf.get(member) ?? store) !== store) out.add(member);
+    storeOf.set(member, store);
+  };
+  const expr = (e: ExprIR): void => {
+    if (e.kind === "lambda") out.add(e.param);
+    if (e.kind === "ref" && e.refKind === "store-field") use(e.storeName, e.name);
+    if (e.kind === "action-ref") use(e.storeName, e.actionName);
+    if (e.kind === "call" && e.callKind === "store-action") {
+      use(e.storeAction.store, e.storeAction.action);
+    }
+  };
+  const stmt = (s: StmtIR): void => {
+    if (s.kind === "let") out.add(s.name);
+    if (s.kind === "call" && s.target === "store-action") use(s.store, s.name);
+  };
+  for (const e of [page.body, ...page.derived.map((d) => d.expr)]) {
+    walkExprDeep(e, expr);
+    walkExprStmtsDeep(e, stmt);
+  }
+  for (const d of page.derived) out.add(d.name);
+  for (const a of page.actions) {
+    out.add(a.name);
+    for (const p of a.params) out.add(p.name);
+    for (const s of a.body) {
+      walkStmtExprsDeep(s, expr);
+      walkStmtDeep(s, stmt);
+    }
+  }
+  return out;
 }

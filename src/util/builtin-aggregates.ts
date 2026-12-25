@@ -205,7 +205,13 @@ export const AUDIT_STORE: BuiltinAggregate = {
   repository: AUDIT_ENTRIES,
   response: AUDIT_ENTRY_RESPONSE,
   seenBy: "a context that names `AuditEntry` or `AuditEntries`",
-  store: { kind: "context", indexes: [["targetType", "targetId"]] },
+  store: {
+    kind: "context",
+    indexes: [
+      ["targetType", "targetId"],
+      ["subjectType", "subjectId"],
+    ],
+  },
   capabilities: ["appendOnly"],
   fields: [
     {
@@ -263,7 +269,21 @@ export const AUDIT_STORE: BuiltinAggregate = {
       type: "json",
       optional: true,
       column: "fields",
-      doc: "the names of the fields the change touched, as a JSON list",
+      doc: "the names of the fields the change touched, or the read served, as a JSON list",
+    },
+    {
+      name: "subjectType",
+      type: "string",
+      optional: true,
+      column: "subject_type",
+      doc: "the aggregate of the row whose data was disclosed; on a disclosure only",
+    },
+    {
+      name: "subjectId",
+      type: "string",
+      optional: true,
+      column: "subject_id",
+      doc: "the row whose data was disclosed; on a disclosure only",
     },
     {
       name: "actor",

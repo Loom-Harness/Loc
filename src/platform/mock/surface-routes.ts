@@ -9,6 +9,7 @@
 // response; a command changes nothing.
 // ---------------------------------------------------------------------------
 
+import { tsDeclSlot } from "../../generator/_imports/ts.js";
 import { requestComponentNamer } from "../../generator/_openapi/request-component-names.js";
 import {
   camelId,
@@ -52,13 +53,14 @@ import { peelCollection, peelNullable, wireTypeInfo } from "../../ir/types/wire-
 import { normalizeHandlerReturn, requestRecordFor } from "../../ir/util/handler-contracts.js";
 import { isMergePatchUpdate } from "../../ir/util/merge-patch.js";
 import {
-  eventStreamReadStmt,
+  pagedRowRead,
   pagedRunArgs,
   pagedRunFindName,
   pagedRunSortColumns,
   pagedRunSortDefault,
   pagedRunStmt,
   requirePagedRunStmt,
+  returnedListRead,
 } from "../../ir/util/paged-run.js";
 import { projectionReadShape } from "../../ir/util/projection-read.js";
 import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
@@ -93,7 +95,7 @@ import {
   zodFor,
   zodForResponse,
 } from "../hono/shared/routes-builder.js";
-import { voSchemaFields } from "../hono/shared/wire-schema-decls.js";
+import { PROVENANCE_LINEAGE_DECL, voSchemaFields } from "../hono/shared/wire-schema-decls.js";
 import {
   emitInstanceResponseSchemas,
   zodForWorkflowParam,
@@ -117,10 +119,13 @@ export interface MockRouterFile {
 function scopeFor(
   body: string,
   ctx: EnrichedBoundedContextIR,
+  imported: ReadonlyMap<string, string>,
 ): { decls: string[]; imports: Map<string, Set<string>> } {
   const decls: string[] = [];
   const imports = new Map<string, Set<string>>();
-  const done = new Set<string>();
+  // A name the file imports by name is not declared again, whatever record
+  // shares its stem.
+  const done = new Set<string>(imported.keys());
   const vos = valueObjectPool(ctx);
   const enums = enumPool(ctx);
   const ownerOf = (name: string): string | undefined =>
@@ -142,11 +147,12 @@ function scopeFor(
           `const ${ref} = z.enum([${e.values.map((v) => JSON.stringify(v)).join(", ")}]).openapi("${name}");`,
         ];
       } else if (vo) {
-        const names = new Set(voSchemaFields(vo).map((f) => f.name));
+        const members = voSchemaFields(vo, (zod) => `${zod}.openapi({ writeOnly: true })`);
+        const names = new Set(members.map((f) => f.name));
         decl = emitWireSchema(
           `const ${ref}`,
           name,
-          voSchemaFields(vo),
+          members,
           singleFieldRules(vo.invariants, names),
           names,
         );
@@ -194,7 +200,7 @@ function routerFile(
     "  return app;",
     "}",
   ].join("\n");
-  const { decls, imports } = scopeFor(body, ctx);
+  const { decls, imports } = scopeFor(body, ctx, named);
   for (const [name, module] of named) {
     imports.set(module, new Set([...(imports.get(module) ?? []), name]));
   }
@@ -224,6 +230,7 @@ function routerFile(
     `import { type MockStore${runtime.map((n) => `, ${n}`).join("")} } from "./mock-runtime";`,
     ...[...imports].map(([m, names]) => `import { ${[...names].sort().join(", ")} } from "${m}";`),
     "",
+    tsDeclSlot([PROVENANCE_LINEAGE_DECL], [""]),
     full,
     "",
   );
@@ -350,11 +357,11 @@ function pagedRunRoute(
   // One slot per flat param or per field of a `query` record param.
   const slots = routedParamBindings(route, h, ctx).flatMap((b) => b.slots);
   const pathParams = slots.filter((s) => s.source === "path");
-  // An event-stream read pages by `page` / `pageSize` only, oldest first; the
-  // mock keeps no stored events, so every stream reads empty.
-  const stream = eventStreamReadStmt(h);
+  // A read that pages in its own order takes `page` / `pageSize` only.  The mock
+  // keeps no stored records, instances or projection rows, so it reads empty.
+  const stream = pagedRowRead(h) ?? returnedListRead(h);
   const queryParams = stream ? [] : slots.filter((s) => s.source !== "path");
-  const run = stream ?? requirePagedRunStmt(h, ctx.name);
+  const run = stream ? undefined : requirePagedRunStmt(h, ctx.name);
   const paged = h.returnType ? pagedReturn(h.returnType) : null;
   const carrier =
     paged?.arg.kind === "entity" &&
@@ -407,7 +414,7 @@ function pagedRunRoute(
             '      const input: Record<string, unknown> = { ...query, ...(c.req.valid("param") as Record<string, unknown>) };',
           ]
         : ["      const input: Record<string, unknown> = query;"]),
-    stream
+    run === undefined
       ? "      return c.json(pageOf([], query), 200);"
       : `      return c.json(pageOf(filterRows(store.rows(${JSON.stringify(run.aggName)}), ${runCriteria(h, ctx) ?? "input"}), query) as never, 200);`,
     "    },",

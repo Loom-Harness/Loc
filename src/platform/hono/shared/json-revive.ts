@@ -66,8 +66,13 @@ export function reviveTs(t: TypeIR, json: string, contexts: readonly BoundedCont
     case "entity": {
       const rec = contexts.flatMap((c) => c.payloads).find((p) => p.name === t.name);
       if (!rec || rec.variants) return `${json} as ${renderTsType(t)}`;
-      const o = `(${json} as Record<string, unknown>)`;
-      return `{ ${rec.fields.map((f) => `${f.name}: ${reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, `${o}[${JSON.stringify(f.name)}]`, contexts)}`).join(", ")} }`;
+      // A response masks: a required field of it is `null` for some callers.
+      const masks = rec.kind === "response";
+      return reviveRecordTs(
+        masks ? rec.fields.map((f) => ({ ...f, optional: true })) : rec.fields,
+        json,
+        contexts,
+      );
     }
     case "union": {
       // The tagged value: each arm revived by its own type, its tag kept.
@@ -98,4 +103,19 @@ export function reviveTs(t: TypeIR, json: string, contexts: readonly BoundedCont
       return unreachable;
     }
   }
+}
+
+/** `json` as a record of `fields`, each revived by its type. */
+export function reviveRecordTs(
+  fields: readonly { name: string; type: TypeIR; optional: boolean }[],
+  json: string,
+  contexts: readonly BoundedContextIR[],
+): string {
+  const o = `(${json} as Record<string, unknown>)`;
+  const entries = fields.map((f) => {
+    const t: TypeIR =
+      f.optional && f.type.kind !== "optional" ? { kind: "optional", inner: f.type } : f.type;
+    return `${f.name}: ${reviveTs(t, `${o}[${JSON.stringify(f.name)}]`, contexts)}`;
+  });
+  return `{ ${entries.join(", ")} }`;
 }

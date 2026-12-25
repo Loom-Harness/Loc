@@ -21,9 +21,7 @@ export function registerI18nCommand(program: Command): void {
 
   i18n
     .command("extract <file>")
-    .description(
-      "Write the fresh source catalog to <out>/messages.<source>.json (phases ①–⑥, no codegen).",
-    )
+    .description("Write the fresh source catalog to <out>/messages.<source>.json (no codegen).")
     .option("-o, --out <dir>", "output directory (default: the .ddd file's dir)")
     .action(async (file: string, options: { out?: string }) => {
       await runI18nExtract(file, options);

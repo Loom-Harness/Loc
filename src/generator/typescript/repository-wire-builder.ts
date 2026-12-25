@@ -12,7 +12,6 @@ import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import type { WireMaskPlan } from "../../ir/util/response-wire.js";
 import { responseWireFor } from "../../ir/util/response-wire.js";
 import { forApiRead } from "../../ir/util/wire-access.js";
-import { FILES_PATH } from "../../util/api-base.js";
 import { lines } from "../../util/code-builder.js";
 import { numericEncode } from "../_numeric/target.js";
 import { provenancedEntries } from "../_payload/provenanced-wire.js";
@@ -21,8 +20,8 @@ import { aggregateSnapshotRef, aggregateWireRef } from "./aggregate-wire-names.j
 import { tsInstantWire } from "./codec-spelling.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
-import { renderTsExpr, renderTsType } from "./render-expr.js";
-import { TT } from "./ts-symbols.js";
+import { renderTsExpr } from "./render-expr.js";
+import { T, TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -179,8 +178,7 @@ export function canonicalIsoExpr(dateExpr: string): string {
 }
 
 /** The address of the stored file `expr` names, as a JS expression. */
-export const fileUrlExpr = (expr: string): string =>
-  `${JSON.stringify(`${FILES_PATH}/`)} + ${expr}.key`;
+export const fileUrlExpr = (expr: string): string => `${T.fileAddress}(${expr}.key)`;
 
 /** Render one DOMAIN value to its wire form.  Exported because the query-time
  *  projection route emitter must serialise a `select`ed domain value EXACTLY as
@@ -219,14 +217,16 @@ export function wireProjectionValue(
       return optional ? `(${expr} == null ? null : ${file})` : file;
     }
     // decimal: JSON number — .NET serializes decimal the same way, so
-    // both backends round-trip identically.
+    // both backends round-trip identically.  Every other primitive is held in
+    // its wire form.
     return expr;
   }
   if (t.kind === "id") return `${expr} as string`;
-  if (t.kind === "enum") return `${expr} as string`;
+  // An enum is its text already; its own type is what the response schema checks.
+  if (t.kind === "enum") return expr;
   if (t.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, t.name);
-    if (!vo) return expr;
+    if (!vo) throw unserializable(`value object '${t.name}', which is not in scope`);
     const fields = forApiRead(vo.fields)
       .map(
         (vf) =>
@@ -261,7 +261,7 @@ export function wireProjectionValue(
       return optional ? `(${expr} == null ? null : { ${members} })` : `{ ${members} }`;
     }
     const part = ctx.aggregates.flatMap((a) => a.parts).find((p) => p.name === t.name);
-    if (!part) return expr;
+    if (!part) throw unserializable(`${t.declKind} '${t.name}'`);
     const projected = wireProjectionEntity(part, expr, ctx);
     return optional ? `(${expr} == null ? null : ${projected})` : projected;
   }
@@ -278,7 +278,24 @@ export function wireProjectionValue(
       .join(", ");
     return `{ ${members} }`;
   }
-  return expr;
+  switch (t.kind) {
+    case "genericInstance":
+    case "union":
+    case "none":
+    case "slot":
+    case "action":
+      throw unserializable(t.kind === "genericInstance" ? t.ctor : t.kind);
+    default: {
+      const unreachable: never = t;
+      return unreachable;
+    }
+  }
+}
+
+/** A field whose value would leave as it is held in memory: no serializer may
+ *  write one. */
+function unserializable(what: string): Error {
+  return new Error(`internal: a serializer cannot write ${what}`);
 }
 
 /** The payload record `t` names; an aggregate, a part or an error has none. */
@@ -288,67 +305,4 @@ function recordOf(
 ): PayloadIR | undefined {
   if (t.declKind === "aggregate" || t.declKind === "part") return undefined;
   return ctx.payloads.find((p) => p.name === t.name);
-}
-
-/** Whether a DOMAIN value of type `t` serializes to something else than its wire
- *  form: a `money` loses its scale and a `datetime` keeps an empty fraction
- *  (RS-12, RS-4), and a value object is a class instance, not the record its
- *  response declares.  Read through optionals, lists and payload records. */
-function needsWireAnswer(t: TypeIR, ctx: BoundedContextIR): boolean {
-  switch (t.kind) {
-    case "optional":
-      return needsWireAnswer(t.inner, ctx);
-    case "array":
-      return needsWireAnswer(t.element, ctx);
-    case "primitive":
-      return t.name === "money" || t.name === "datetime";
-    case "valueobject":
-      return true;
-    case "entity":
-      return !!recordOf(t, ctx)?.fields.some((f) => needsWireAnswer(f.type, ctx));
-    // Text already, or an answer another step encodes (a union per variant, a
-    // page per row).
-    case "id":
-    case "enum":
-    case "union":
-    case "genericInstance":
-    case "none":
-    case "slot":
-    case "action":
-      return false;
-    default: {
-      const unreachable: never = t;
-      return unreachable;
-    }
-  }
-}
-
-/** The wire form of an answered domain value that is a value object, a payload
- *  record or a list; `undefined` for any other type, and when the value
- *  serializes to its wire form as it is.  `expr` is evaluated once. */
-export function wireAnswer(
-  expr: string,
-  t: TypeIR | undefined,
-  ctx: BoundedContextIR,
-): string | undefined {
-  const inner = t?.kind === "optional" ? t.inner : t;
-  if (!t || !inner || inner.kind === "primitive" || !needsWireAnswer(inner, ctx)) return undefined;
-  const body = wireProjectionValue("__v", inner, ctx, false);
-  const absent = t.kind === "optional" ? "__v == null ? null : " : "";
-  const value = body.startsWith("{") ? `(${body})` : body;
-  return `((__v: ${answerType(t, ctx)}) => ${absent}${value})(${expr})`;
-}
-
-/** The TS type of an answered domain value.  A payload record is spelled by its
- *  members: it is a plain object, with no declared type to import. */
-function answerType(t: TypeIR, ctx: BoundedContextIR): string {
-  if (t.kind === "optional") return `${answerType(t.inner, ctx)} | null | undefined`;
-  if (t.kind === "array") return `(${answerType(t.element, ctx)})[]`;
-  const record = t.kind === "entity" ? recordOf(t, ctx) : undefined;
-  if (!record) return renderTsType(t);
-  const members = record.fields.map((f) => {
-    const absent = f.optional && f.type.kind !== "optional" ? " | null | undefined" : "";
-    return `${f.name}: ${answerType(f.type, ctx)}${absent}`;
-  });
-  return `{ ${members.join("; ")} }`;
 }

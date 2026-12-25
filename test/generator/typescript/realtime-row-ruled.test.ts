@@ -6,12 +6,14 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModelUnchecked } from "../../_helpers/ir.js";
 
 const model = (
   opts: { rule?: boolean; toast?: string; projection?: string; platform?: string } = {},
-) => `
+) =>
+  bindUiApis(`
 system Shop {
   roles { customer }
   user { id: string  tenantId: string  role: string  customerId: string }
@@ -19,7 +21,7 @@ system Shop {
     tenancy using Org
     context Orgs has handlers {
       aggregate Org has crud { name: string }
-      policy { write Org requires true }
+      policy { write Org requires currentUser.isSystem == false }
     }
     context Sales has multitenancy, handlers {
       aggregate Quote is tenantOwned {
@@ -51,7 +53,7 @@ system Shop {
     auth: required
   }
   deployable web { platform: web design: shadcn  targets: api  ui: Web  port: 3001 }
-}`;
+}`);
 
 /** The frame the generated stream writes for `event`, run from the emitted
  *  `http/realtime.ts` (its SSE route cut off: the frame is the subject). */
@@ -62,12 +64,18 @@ async function pushed(source: string, event: Record<string, unknown>): Promise<u
     .slice(0, emitted.indexOf("export function realtimeRoutes("))
     .replace(/^import .*$/gm, "")
     .replace("function publishRealtime", "function publishRealtimeInner");
+  // What a frame carries is its serializer's, `http/realtime.wire.ts`.
+  const [, frames] = [...files].find(
+    ([p]) => p.endsWith("/realtime.wire.ts") && p.startsWith("api/"),
+  )!;
   const js = ts.transpileModule(
     `const requestContext = () => ({ currentUser: { operatingTenant: "o1" } });
+const wire = (value: unknown) => value;
+${frames.replace(/^import .*$/gm, "")}
 ${body}
 export function run(event: any): unknown {
   let out: unknown;
-  const sub = (frame: any) => { out = JSON.parse(typeof realtimeWire === "function" ? realtimeWire(frame) : JSON.stringify(frame)); };
+  const sub = (frame: any) => { out = JSON.parse(JSON.stringify(frameWire(frame))); };
   subscribers.add(sub);
   roomFor("o1").add(sub);
   publishRealtimeInner(event);
@@ -132,8 +140,8 @@ describe("what the model may do with it", () => {
 const shared = (opts: { gated?: boolean; toast?: string } = {}) =>
   model({ rule: false })
     .replace(
-      "      policy { write Org requires true }\n    }",
-      `      policy { write Org requires true }
+      "      policy { write Org requires currentUser.isSystem == false }\n    }",
+      `      policy { write Org requires currentUser.isSystem == false }
     }
     context Catalog has handlers {
       aggregate Product {

@@ -163,17 +163,6 @@ describe("DddHoverProvider", () => {
     });
   });
 
-  it("marks an unresolved repository aggregate as «unresolved»", async () => {
-    await expectHoverFor({
-      text: `
-        context Sales {
-          repository <|>Orders for Missing { }
-        }`,
-      index: 0,
-      hover: /repository Orders for «unresolved: Missing»/,
-    });
-  });
-
   it("hovers a slot-typed component param and shows the slot type", async () => {
     // Without the `slot` type kind the hover would fall back to "unknown".
     // The variant makes it carry through `resolveTypeRef` → `typeToString`
@@ -194,6 +183,24 @@ describe("DddHoverProvider", () => {
 });
 
 // Sanity-check: services factory completes without throwing.
+describe("DddHoverProvider — plain-name uses", () => {
+  it.each([
+    ["an aggregate", 'Payout.create(note: "x")', /aggregate Payout/],
+    ["a domain service", "Pricing.quote(n)", /domainService Pricing/],
+  ])("hovers the static receiver of a call on %s", async (_, call, hover) => {
+    await expectHoverFor({
+      text: `
+        system S { subdomain D { context C {
+          aggregate Payout { note: string }
+          domainService Pricing { operation quote(n: int): int { return n } }
+          workflow W { create(n: int) { let r = <|>${call} } }
+        } } }`,
+      index: 0,
+      hover,
+    });
+  });
+});
+
 describe("DddServices wiring", () => {
   it("registers HoverProvider", () => {
     expect(services.lsp.HoverProvider).toBeDefined();

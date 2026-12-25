@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { parseString } from "../../_helpers/parse.js";
 
 /** IR-validation diagnostic codes for a parsed-clean `source` (validation here
@@ -13,12 +14,12 @@ async function irCodes(source: string): Promise<string[]> {
 }
 
 describe("store/elixir — validator (IR level)", () => {
-  const wrapElixir = (body: string) => `
+  const wrapElixir = (body: string) =>
+    bindUiApis(`
 system Demo {
   subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
   api A has routes(of: S)
   ui Web {
-    api C: A
     ${body}
   }
   storage primary { type: postgres }
@@ -29,18 +30,18 @@ system Demo {
     contexts: [C]
     dataSources: [st]
     serves: A
-    ui: Web { C: app }
+    ui: Web
     port: 4000
   }
-}`;
+}`);
 
   // SPA twin — same body on a react deployable that targets a separate backend.
-  const wrapReact = (body: string) => `
+  const wrapReact = (body: string) =>
+    bindUiApis(`
 system Demo {
   subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
   api A has routes(of: S)
   ui Web {
-    api C: A
     ${body}
   }
   storage primary { type: postgres }
@@ -56,10 +57,10 @@ system Demo {
     platform: web
     design: mantine
     targets: api
-    ui: Web { C: api }
+    ui: Web
     port: 3001
   }
-}`;
+}`);
 
   it("(a) a memory store on a phoenixLiveView mount is CLEAN — no loom.store-*-unsupported", async () => {
     const codes = await irCodes(

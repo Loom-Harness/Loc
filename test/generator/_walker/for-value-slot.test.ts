@@ -22,13 +22,14 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** One page body, one frontend platform. */
 function sys(platform: "feliz" | "flutter", body: string): string {
-  return `
+  return bindUiApis(`
     system Shop {
       subdomain Sales {
         context Orders has handlers {
@@ -40,7 +41,6 @@ function sys(platform: "feliz" | "flutter", body: string): string {
       resource ordersState { for: Orders, kind: state, use: pg }
       ui WebApp {
         framework: ${platform}
-        api Sales: SalesApi
         page Listing {
           route: "/orders"
           state { flag: bool = true }
@@ -48,9 +48,9 @@ function sys(platform: "feliz" | "flutter", body: string): string {
         }
       }
       deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-      deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: WebApp { Sales: api } port: 3000 }
+      deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: WebApp port: 3000 }
     }
-  `;
+  `);
 }
 
 const ITEM = `For { each: rows, o => Text { o.code } }`;
@@ -65,8 +65,11 @@ async function emitted(platform: "feliz" | "flutter", body: string): Promise<str
 
 describe("feliz: `For` splices only into a list slot", () => {
   it("a `QueryView` `data:` lambda body takes ONE element, not a `yield!`", async () => {
-    const fs = await emitted("feliz", `QueryView { of: Sales.Order.all, data: rows => ${ITEM} }`);
-    expect(fs).toContain("React.fragment (allOrders |> List.map (fun o ->");
+    const fs = await emitted(
+      "feliz",
+      `QueryView { of: SalesApi.Order.all, data: rows => ${ITEM} }`,
+    );
+    expect(fs).toContain("React.fragment (orders |> List.map (fun o ->");
     // The only `For` in this page is the one in the lambda, so a `yield!`
     // anywhere in the emitted app is the FS0747 shape coming back.
     expect(fs).not.toContain("yield!");
@@ -75,21 +78,21 @@ describe("feliz: `For` splices only into a list slot", () => {
   it("a ternary branch takes ONE element, not a `yield!`", async () => {
     const fs = await emitted(
       "feliz",
-      `QueryView { of: Sales.Order.all, data: rows => flag ? ${ITEM} : Text { "off" } }`,
+      `QueryView { of: SalesApi.Order.all, data: rows => flag ? ${ITEM} : Text { "off" } }`,
     );
-    expect(fs).toContain("React.fragment (allOrders |> List.map (fun o ->");
+    expect(fs).toContain("React.fragment (orders |> List.map (fun o ->");
     expect(fs).not.toContain("yield!");
   });
 
   it("a `match` arm takes ONE element, not a `yield!`", async () => {
     const fs = await emitted(
       "feliz",
-      `QueryView { of: Sales.Order.all, data: rows => match {
+      `QueryView { of: SalesApi.Order.all, data: rows => match {
          flag == true => ${ITEM}
          else => Text { "off" }
        } }`,
     );
-    expect(fs).toContain("React.fragment (allOrders |> List.map (fun o ->");
+    expect(fs).toContain("React.fragment (orders |> List.map (fun o ->");
     expect(fs).not.toContain("yield!");
   });
 });

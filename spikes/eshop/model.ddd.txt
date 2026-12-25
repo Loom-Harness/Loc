@@ -193,7 +193,7 @@ system EShop {
         contains paymentMethods: PaymentMethod[]
         entity PaymentMethod {
           alias: string
-          paymentToken: string sensitive(cred) check tokenRequired: paymentToken.trim().length > 0
+          paymentToken: string sensitive(cred) of this check tokenRequired: paymentToken.trim().length > 0
         }
         create(identityGuid: string, name: string) requires currentUser.isSystem { }
 
@@ -459,7 +459,7 @@ system EShop {
         type: WebhookType
         date: datetime
         destUrl: string check urlRequired: destUrl.trim().length > 0
-        token: string? sensitive(cred) secret
+        token: string? sensitive(cred) of this secret
         userId: string immutable
         create(type: WebhookType, destUrl: string, token: string?, date: datetime, userId: string) requires currentUser.isSystem || currentUser.id == userId {
         }
@@ -533,9 +533,8 @@ system EShop {
   deployable webhooks { platform: node contexts: [Webhooks] dataSources: [webhooksState] channels: [orderingBus, catalogBus] serves: WebhooksApi auth: required port: 5105 }
 
   ui CatalogAdmin has scaffold(subdomains: [Products]) {
-    api Catalog: CatalogApi
   }
-  deployable webapp { platform: web design: shadcn targets: catalog ui: CatalogAdmin { Catalog: catalog } port: 5100 }
+  deployable webapp { platform: web design: shadcn targets: catalog ui: CatalogAdmin port: 5100 }
 }
 
 language Domain {

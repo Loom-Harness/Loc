@@ -29,7 +29,7 @@ const src = (platform: string) => `
 system X {
   user { id: string  technicianId: Technician id?  boss: Technician id }
   auth { enforcement: opt, oidc { issuer: env("I") clientId: env("C") } }
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     valueObject Price { amount: decimal  currency: string }
     aggregate Technician has crud { fullName: string  derived display: string = fullName }
     aggregate WorkOrder has crud { technicianId: Technician id?  priority: int  cost: Price  derived display: string = "wo" }
@@ -66,32 +66,32 @@ async function file(platform: string, suffix: string): Promise<string> {
 
 describe("elixir (Ecto) — nullable value operand", () => {
   /** The retrieval module `run(<Criterion>)` reads. */
-  const retrieval = (snake: string) => file("elixir", `c/retrievals/find_all_by_${snake}.ex`);
+  const retrieval = (snake: string) => file("elixir", `c/retrievals/work_order_${snake}.ex`);
 
   it("a nullable claim binds through type/2 and branches on nil (no bare ^nil comparison)", async () => {
     const r = await retrieval("mine");
     expect(r).toContain(
-      "where: ((^(not is_nil(current_user) and is_nil(current_user.technician_id)) and is_nil(record.technician_id)) or record.technician_id == type(^(current_user && current_user.technician_id), record.technician_id))",
+      "where: ((^(not is_nil(current_user) and is_nil(current_user.technician_id)) and is_nil(work_order.technician_id)) or work_order.technician_id == type(^(current_user && current_user.technician_id), work_order.technician_id))",
     );
     expect(r).not.toMatch(/== \^\(current_user && current_user\.technician_id\)/);
   });
 
   it("!= mirrors to not is_nil; an optional param is null-aware; an ordering is typed, no nil arm", async () => {
     expect(await retrieval("not_mine")).toContain(
-      "((^(not is_nil(current_user) and is_nil(current_user.technician_id)) and not is_nil(record.technician_id)) or type(^(current_user && current_user.technician_id), record.technician_id) != record.technician_id)",
+      "((^(not is_nil(current_user) and is_nil(current_user.technician_id)) and not is_nil(work_order.technician_id)) or type(^(current_user && current_user.technician_id), work_order.technician_id) != work_order.technician_id)",
     );
     expect(await retrieval("by_tech")).toContain(
-      "((^(is_nil(t)) and is_nil(record.technician_id)) or record.technician_id == type(^t, record.technician_id))",
+      "((^(is_nil(t)) and is_nil(work_order.technician_id)) or work_order.technician_id == type(^t, work_order.technician_id))",
     );
     expect(await retrieval("above")).toContain(
-      "where: record.priority > type(^p, record.priority)",
+      "where: work_order.priority > type(^p, work_order.priority)",
     );
   });
 
   it("non-nullable values keep the plain pinned comparison", async () => {
-    expect(await retrieval("exact")).toContain("where: record.technician_id == ^t)");
+    expect(await retrieval("exact")).toContain("where: work_order.technician_id == ^t)");
     expect(await retrieval("boss_of")).toContain(
-      "where: record.technician_id == ^(current_user && current_user.boss))",
+      "where: work_order.technician_id == ^(current_user && current_user.boss))",
     );
   });
 });
@@ -113,7 +113,7 @@ describe("java (JPQL) — nullable value operand", () => {
   it("orderings and non-nullable values stay plain", async () => {
     const c = await criteria();
     expect(c).toContain('cb.greaterThan(root.<Integer>get("priority"), p)');
-    const exact = c.slice(c.indexOf("Specification<WorkOrder> Exact("));
+    const exact = c.slice(c.indexOf("Specification<WorkOrder> exact("));
     expect(exact.split("\n")[1]).toContain('cb.equal(root.<TechnicianId>get("technicianId"), t)');
     expect(await repo()).toContain(
       '@Query("select e from WorkOrder e where e.technicianId = :#{@currentUserAccessor.user()?.boss()} order by e.id asc")',
@@ -125,11 +125,11 @@ describe("java (JPQL) — nullable value operand", () => {
   // An ordering against an optional param stays plain (null matches nothing).
   it("an optional param tests null in the Specification", async () => {
     const c = await criteria();
-    const byTech = c.slice(c.indexOf("Specification<WorkOrder> ByTech("));
+    const byTech = c.slice(c.indexOf("Specification<WorkOrder> byTech("));
     expect(byTech.split("\n")[1]).toContain(
       'return (root, query, cb) -> (t == null ? cb.isNull(root.<TechnicianId>get("technicianId")) : cb.equal(root.<TechnicianId>get("technicianId"), t));',
     );
-    const above = c.slice(c.indexOf("Specification<WorkOrder> Above("));
+    const above = c.slice(c.indexOf("Specification<WorkOrder> above("));
     expect(above.split("\n")[1]).toContain('cb.greaterThan(root.<Integer>get("priority"), p)');
   });
 });
@@ -141,25 +141,27 @@ describe(".NET dapper — nullable value operand + value-object leaf", () => {
   it("a nullable claim / optional param compares null-aware and binds the id's .Value", async () => {
     const r = await repo();
     expect(r).toContain(
-      "WHERE (technician_id = @__cu_technicianId OR (@__cu_technicianId IS NULL AND technician_id IS NULL))",
+      "WHERE (technician_id = @currentUserTechnicianId OR (@currentUserTechnicianId IS NULL AND technician_id IS NULL))",
     );
     expect(r).toContain(
-      'p.Add("__cu_technicianId", RequestContext.Current!.CurrentUser!.TechnicianId?.Value);',
+      'parameters.Add("currentUserTechnicianId", RequestContext.Current!.CurrentUser!.TechnicianId?.Value);',
     );
     expect(r).toContain(
-      "WHERE (@__cu_technicianId <> technician_id OR (@__cu_technicianId IS NULL AND technician_id IS NOT NULL))",
+      "WHERE (@currentUserTechnicianId <> technician_id OR (@currentUserTechnicianId IS NULL AND technician_id IS NOT NULL))",
     );
     expect(r).toContain("WHERE (technician_id = @t OR (@t IS NULL AND technician_id IS NULL))");
-    expect(r).toContain('p.Add("t", t?.Value);');
+    expect(r).toContain('parameters.Add("t", t?.Value);');
     expect(r).toContain('WHERE (priority > @p) ORDER BY id ASC";');
-    expect(r).toContain('__p.Add("p", p);');
+    expect(r).toContain('parameters.Add("p", p);');
   });
 
   it("non-nullable values stay plain; a non-optional id claim binds .Value", async () => {
     const r = await repo();
     expect(r).toContain('WHERE (technician_id = @t) ORDER BY id ASC";');
-    expect(r).toContain('p.Add("t", t.Value);');
-    expect(r).toContain('WHERE (technician_id = @__cu_boss) ORDER BY id ASC";');
-    expect(r).toContain('p.Add("__cu_boss", RequestContext.Current!.CurrentUser!.Boss.Value);');
+    expect(r).toContain('parameters.Add("t", t.Value);');
+    expect(r).toContain('WHERE (technician_id = @currentUserBoss) ORDER BY id ASC";');
+    expect(r).toContain(
+      'parameters.Add("currentUserBoss", RequestContext.Current!.CurrentUser!.Boss.Value);',
+    );
   });
 });

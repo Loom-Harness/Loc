@@ -15,7 +15,7 @@ system S {
   user { id: string  tenantId: string  role: string }
   subdomain M {
     tenancy using Org
-    context C {
+    context C has handlers {
       aggregate Org has crud { name: string }
       aggregate Doc is tenantOwned, timestamped, attributed has crud { title: string  owner: string }
       aggregate Tag is tenantOwned has crud { doc: Doc id  grantee: string }

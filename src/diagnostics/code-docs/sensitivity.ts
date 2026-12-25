@@ -5,5 +5,6 @@
 export const anchors: Readonly<Record<string, string>> = {
   "loom.sensitive-flow": "17-auth.md#sensitive--field-tagging",
   "loom.sensitive-served-unmasked": "17-auth.md#sensitive--field-tagging",
+  "loom.sensitive-subject-missing": "17-auth.md#sensitive--field-tagging",
   "loom.sensitive-tag-unknown": "17-auth.md#sensitive--field-tagging",
 };

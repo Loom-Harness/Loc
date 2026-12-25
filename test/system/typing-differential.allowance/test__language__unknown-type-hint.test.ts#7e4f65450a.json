@@ -1,5 +1,0 @@
-{
-  "test/language/unknown-type-hint.test.ts#7e4f65450a :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
-  "test/language/unknown-type-hint.test.ts#7e4f65450a :: nobody-knows": {"n": 3, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
-  "test/language/unknown-type-hint.test.ts#7e4f65450a :: unknown{unresolved-type}": {"n": 3, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

@@ -460,11 +460,11 @@ function renderVariantMatchNotifier(
 
   const out: string[] = ["Map<String, dynamic> result;", "try {"];
   out.push(
-    `  final res = await http.post(apiUri('/${coll}/\${id}/${opPath}'),`,
+    `  final __response__0 = await http.post(apiUri('/${coll}/\${id}/${opPath}'),`,
     "      headers: const {'Content-Type': 'application/json'},",
     `      body: jsonEncode(${bodyMap}));`,
-    "  final decoded = jsonDecode(res.body) as Map<String, dynamic>;",
-    "  if (res.statusCode >= 200 && res.statusCode < 300) {",
+    "  final decoded = jsonDecode(__response__0.body) as Map<String, dynamic>;",
+    "  if (__response__0.statusCode >= 200 && __response__0.statusCode < 300) {",
     "    result = decoded;",
   );
   if (errorVariants.length === 1) {

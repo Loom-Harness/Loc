@@ -33,7 +33,7 @@ system PrincipalCopy {
       policy { write Org requires currentUser.role == admin }
       aggregate Note is changeAudited, tenantOwned, timestamped, attributed, optimisticallyConcurrent {
         body: string
-        phone: string? sensitive(pii) mask unless currentUser.role == clerk
+        phone: string? sensitive(pii) of this mask unless currentUser.role == clerk
         create(body: string) {
           body := body
         }
@@ -55,7 +55,7 @@ system PrincipalCopy {
       workflow acknowledge {
         note: Note id
         create(e: NoteFiled) by e.note {
-          send CreateReceiptCommand { note: e.body }
+          send CreateReceipt { note: e.body }
         }
       }
     }
@@ -79,10 +79,10 @@ system PrincipalCopy {
     api.notes.edit(n, { body: "hello again" })
 
     let trail = api.notes.history(n)
-    expect(trail.count).toBe(2)
+    expect(trail.total).toBe(2)
     // The actor of each entry is the wire golden's record: the seven copy
     // fields, `email` and `nickname` absent.
-    expect(trail.first().action).toBe("create")
+    expect(trail.items.first().action).toBe("create")
   }
 
   test e2e "a save with no user behind it is stamped by the user who caused it" against d {
@@ -111,8 +111,8 @@ system PrincipalCopy {
     expect(api.notes.getById(n).phone).toBe("555-0100")
 
     let trail = api.notes.history(n)
-    expect(trail.count).toBe(2)
-    let dial = trail.where(e => e.action == "dial").first()
+    expect(trail.total).toBe(2)
+    let dial = trail.items.where(e => e.action == "dial").first()
     expect(dial.changes.count).toBe(1)
     expect(dial.changes.first().field).toBe("phone")
     expect(dial.changes.first().after).toBe(null)

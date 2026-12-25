@@ -1,5 +1,7 @@
 # D-FOR-IN-DOMAIN — `for` in a domain body is an honest gap with a successor; `variant-match` and `if let` outside their home are permanent refusals
 
+**Reference:** [ch 06 § `for` & `if let` — workflow bodies only](../language-reference/06-behavior-and-statements.md#for--if-let--workflow-bodies-only)
+
 **Status:** applied — the proposed default took effect 2026-09-13 (merged to `main` 2026-09-11 in #2863; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 
 **Question.** `for`, `if let` and `variant-match` all parse inside an operation
@@ -76,5 +78,10 @@ variants. The `if let` and `for` halves are unchanged.
 [`2026-09-03-language-docs-audit-findings.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/2026-09-03-language-docs-audit-findings.md)
 F1/F4; `src/ir/lower/lower-stmt.ts`, `src/ir/lower/lower-workflow.ts`,
 `src/generator/_stmt/target.ts`, `src/language/ddd.langium`.
+
+**Amendment (2026-12-24, #5794).** The `for` message says that a loop in a domain
+body is a gap and not supported yet, and leaves out the successor's id: an author
+cannot do anything with a work-tracking id. This record names the successor:
+M-T5.30 (#3380).
 
 **Enforced by:** `test/language/validators/stmt-placement.test.ts`

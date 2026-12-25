@@ -1,3 +1,4 @@
+// Holds D-MASK-FLOW (docs/decisions/D-MASK-FLOW.md).
 // What a routed body may answer of a `mask unless` field
 // (`src/ir/plan/mask-answers.ts`): every way a masked value reaches a result
 // is refused, and every way that keeps it from the caller is admitted.  A
@@ -85,6 +86,10 @@ describe("a result computed from a masked field is refused", () => {
     [
       "the masked field of a record",
       query("int?", "let c = Card { pay: e.pay, name: e.name }  return c.pay"),
+    ],
+    [
+      "a record that one branch builds from it",
+      query("Card?", "return e.rate > 1 ? Card { pay: e.pay, name: e.name } : null"),
     ],
     [
       "a value chosen by it",

@@ -34,6 +34,7 @@
 
 import { build } from "esbuild";
 import { runOpsJobChecks } from "./ops-jobs.mjs";
+import { runUploadCleanupChecks } from "./upload-cleanup.mjs";
 import pg from "pg";
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -42,11 +43,17 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, fileProbesOf, otherTenantCredentials, resetDatabase, awaitOutboxDrained, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
+import { reportKeyedIsolation } from "./keyed-isolation.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runFileAccessChecksOnMikroorm } from "./file-access.mjs";
-import { reportChecks, runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
+import { runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
+import { runEffectKeyOwnerChecksOnMikroorm } from "./effect-key-owners.mjs";
 import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
+import { runMikroInstanceFreshnessChecks } from "./instance-freshness-mikroorm.mjs";
+import { reportChecks } from "./mikro-app.mjs";
+import { runWorkflowStoreChecksOnMikroorm } from "./workflow-stores.mjs";
+import { runSaveAfterDeleteChecksOnPostgres } from "./save-after-delete.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
@@ -526,6 +533,14 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
   deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT));
 }
 
+// Whose an effect key is (effect-key-owners.mjs): one `Idempotency-Key` from two
+// callers and at two workflows, which a `test e2e` block cannot send.
+let effectKeysBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("effect-key-owners"))) {
+  process.stdout.write("\n▶ effect-key-owners  [mikroorm]\n");
+  effectKeysBad = !reportChecks(await runEffectKeyOwnerChecksOnMikroorm({ databaseUrl: DATABASE_URL }));
+}
+
 // Folds of one row over two connections are each kept (fold-concurrency.mjs), on
 // both adapters: the row lock needs the real Postgres this leg has.
 let foldsBad = false;
@@ -534,8 +549,39 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("fold-concurrency"))) 
   foldsBad = !reportChecks(await runFoldConcurrencyChecksOnPostgres({ databaseUrl: DATABASE_URL }));
 }
 
+// A reaction continues the stored instance, not the copy this process loaded
+// (instance-freshness-mikroorm.mjs): the case needs a write beside the server.
+let freshnessBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("instance-freshness"))) {
+  process.stdout.write("\n▶ instance-freshness  [mikroorm]\n");
+  freshnessBad = !reportChecks(await runMikroInstanceFreshnessChecks(DATABASE_URL, PORT));
+}
+
+// The checks of the workflow instances' and the outbox's stores
+// (workflow-stores.mjs): the outbox's is a rendered module no generated app emits.
+let storesFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("workflow-stores"))) {
+  process.stdout.write("\n▶ workflow-stores  [mikroorm]\n");
+  const checks = await runWorkflowStoreChecksOnMikroorm({ databaseUrl: DATABASE_URL });
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) storesFailed = 1;
+}
+
+// A deleted row stays deleted when a save races the delete (save-after-delete.mjs),
+// on both adapters: the race needs the real Postgres this leg has.
+let deletesBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("save-after-delete"))) {
+  process.stdout.write("\n▶ save-after-delete  [drizzle and mikroorm]\n");
+  deletesBad = !reportChecks(await runSaveAfterDeleteChecksOnPostgres({ databaseUrl: DATABASE_URL }));
+}
+
 const wireBad = await wire.finish();
 
+// Two keyed requests at once, on both adapters, against this leg's Postgres.
+const keyedBad = only.length === 0 ? await reportKeyedIsolation(DATABASE_URL) : 0;
 // The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
 // they need, with two roles in it.
 let jobsFailed = 0;
@@ -547,6 +593,19 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("ops-jobs"))) {
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
   }
   if (checks.length === 0 || checks.some((c) => !c.ok)) jobsFailed = 1;
+}
+
+// The deletion of uploads no row holds (upload-cleanup.mjs), on both adapters:
+// this leg has the Postgres its two databases need.
+let uploadsFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("upload-cleanup"))) {
+  process.stdout.write("\n▶ upload-cleanup\n");
+  const checks = await runUploadCleanupChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) uploadsFailed = 1;
 }
 
 // `npm run db:migrate` over two databases (db-migrate.mjs), on both adapters:
@@ -564,5 +623,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || deadLettersBad || foldsBad || filesFailed || jobsFailed || migrateFailed ? 1 : 0,
+  failed || deadLettersBad || effectKeysBad || foldsBad || deletesBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0
+    ? 1
+    : 0,
 );

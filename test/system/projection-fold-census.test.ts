@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { isLiveSource } from "../_helpers/live-sources.js";
 
 /** The inbox table as a SQL token: `_inbox` on its own, not inside an
  *  identifier (`_inbox_retention_days`) or a member (`_inbox.ApplyOnceAsync`). */
@@ -65,7 +66,7 @@ function scan(): Scan {
   for (const sf of program.getSourceFiles()) {
     if (sf.isDeclarationFile) continue;
     const rel = path.relative(repoRoot, sf.fileName).replaceAll(path.sep, "/");
-    if (!SCANNED_ROOTS.some((r) => rel.startsWith(r))) continue;
+    if (!SCANNED_ROOTS.some((r) => rel.startsWith(r)) || !isLiveSource(rel)) continue;
     const visit = (node: ts.Node): void => {
       if (ts.isPropertyAccessExpression(node) && node.name.text === "statements") {
         out.statementsReads++;
@@ -113,12 +114,11 @@ function scan(): Scan {
 
 describe("projection fold-plan census — no backend walks a fold handler's raw statements", () => {
   it("scans the emitters' statement reads", () => {
-    expectReach("`.statements` reads", scan().statementsReads, 150);
+    expectReach("`.statements` reads", scan().statementsReads, 77);
   });
 
   it("every fold emitter renders the plan's steps", () => {
-    // node, .NET, java, python, elixir.
-    expectReach("files calling foldSteps", scan().consumers.size, 5);
+    expectReach("files calling foldSteps", scan().consumers.size, 1);
   });
 
   it("reads no `ProjectionOnIR.statements` outside src/ir/plan", () => {
@@ -133,12 +133,10 @@ describe("projection fold-plan census — no backend walks a fold handler's raw 
 
 describe("consumer inbox census — the claim and the prune are spelled once", () => {
   it("every backend claims through the shared statement", () => {
-    // node (workflows, folds), .NET (port, EF folds, Dapper folds), python,
-    // java, elixir (handlers, event-sourced handlers).
     expectReach(
       "files calling inboxClaimSql",
       scan().inboxCallers.get("inboxClaimSql")?.size ?? 0,
-      9,
+      2,
     );
   });
 
@@ -147,7 +145,7 @@ describe("consumer inbox census — the claim and the prune are spelled once", (
     expectReach(
       "files calling inboxPurgeSql",
       scan().inboxCallers.get("inboxPurgeSql")?.size ?? 0,
-      5,
+      1,
     );
   });
 

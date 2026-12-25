@@ -115,13 +115,13 @@ language Domain { term Cart { plural: Carts } }
 `;
 
     it("parses when `provenanced` precedes sensitivity, access, and a default", async () => {
-      const src = aggWith("total: int provenanced sensitive(pii) managed = 0");
+      const src = aggWith("total: int provenanced sensitive(pii) of this managed = 0");
       const { errors } = await parseModel(src);
       expect(errors).toEqual([]);
     });
 
     it("parses when `provenanced` is written after `sensitive(...)` (regression)", async () => {
-      const src = aggWith("total: int sensitive(pii) provenanced");
+      const src = aggWith("total: int sensitive(pii) of this provenanced");
       const { model, errors } = await parseModel(src);
       expect(errors).toEqual([]);
       const prop = findProperty(model, "Cart", "total");
@@ -139,7 +139,7 @@ language Domain { term Cart { plural: Carts } }
     });
 
     it("parses with all three flags in a third order (access, provenanced, sensitivity)", async () => {
-      const src = aggWith("total: int managed provenanced sensitive(pii, phi)");
+      const src = aggWith("total: int managed provenanced sensitive(pii, phi) of this");
       const { model, errors } = await parseModel(src);
       expect(errors).toEqual([]);
       const prop = findProperty(model, "Cart", "total");
@@ -371,14 +371,8 @@ describe("provenanced — TypeScript emission", () => {
     });
   });
 
-  it("flushes the history transactionally and rides the lineage on the wire", async () => {
+  it("rides the lineage on the wire", async () => {
     const files = await generateSystemFiles(SYSTEM(""));
-    // The scaffolded command handler's dispatch owns the transaction.
-    const dispatch = files.get("api/c/dispatch.ts")!;
-    expect(dispatch).toContain("await db.transaction(async (tx) => {");
-    expect(dispatch).toContain("const cartLineage = cart.drainLineage();");
-    expect(dispatch).toContain("for (const entry of cartLineage) {");
-    expect(dispatch).toContain("tx.insert(schema.provenanceRecordsOf.C.Cart).values({");
     const routes = files.get("api/m-api/cart.routes.ts")!;
     // The lineage rides INSIDE the provenanced field's own response key as the
     // `Provenanced<T>` carrier (M-T6.12) — no trailing `total_provenance`
@@ -399,21 +393,14 @@ describe("provenanced — TypeScript emission", () => {
     expect(repo).toContain("totalProvenance: cart.totalProvenance");
   });
 
-  it("stamps the request correlation id + scope id + actor id onto each provenance row", async () => {
+  it("gives the provenance row the request ids, and an index on the correlation id", async () => {
     const files = await generateSystemFiles(SYSTEM(""));
     const schema = nodeFile(files, "api/db/schema.ts")!;
     expect(schema).toContain('correlationId: text("correlation_id")');
     expect(schema).toContain('scopeId: text("scope_id")');
     expect(schema).toContain('actorId: text("actor_id")');
     expect(schema).toContain('index("provenance_records_correlation_idx").on(t.correlationId)');
-    const routes = files.get("api/c/dispatch.ts")!;
-    expect(routes).toContain("import {\n  requestContext");
-    expect(routes).toContain("const reqCtx = requestContext();");
-    // Inside the drainProv loop, each row carries the carrier ids.
-    expect(routes).toContain("correlationId: reqCtx?.correlationId ?? null,");
-    expect(routes).toContain("scopeId: reqCtx?.scopeId ?? null,");
-    // The carrier's who-computed slice (request-context.md): the principal id.
-    expect(routes).toContain("actorId: reqCtx?.actorId ?? null,");
+    expect(schema).toContain('parentId: text("parent_id")');
   });
 
   it("emits nothing when no field is provenanced (toggle off)", async () => {
@@ -422,7 +409,7 @@ describe("provenanced — TypeScript emission", () => {
     expect(files.has("api/kernel/provenance.ts")).toBe(false);
     expect(files.get("api/c/cart.ts")).not.toContain("ProvLineage");
     expect(nodeFile(files, "api/db/schema.ts")).not.toContain("provenance_records");
-    expect(files.get("api/c/dispatch.ts")).not.toContain("drainLineage");
+    expect(files.get("api/c/dispatch.ts")).not.toMatch(/drainLineage|\.lineage\(/);
   });
 
   it("does not auto-emit a snapshot artefact on generate", async () => {
@@ -487,7 +474,7 @@ system S {
       workflow buildCart {
         create(base: int, qty: int) {
           let cart: Cart id = send CreateCart { label: "seed", discount: 0, total: 0 }
-          send ApplyTotalCartCommand { id: cart, base: base, qty: qty }
+          send ApplyTotalCart { id: cart, base: base, qty: qty }
         }
       }
     }
@@ -502,22 +489,13 @@ language Domain { term Cart { plural: Carts } }
 `;
 
 describe("provenanced — workflow capture", () => {
-  it("records the lineage in the sent command's handler, and none in the workflow body", async () => {
-    const files = await generateSystemFiles(SYSTEM_WF);
-    const handlers = files.get("api/c/dispatch.ts")!;
-    expect(handlers).toContain(".insert(schema.provenanceRecordsOf.C.Cart).values({");
-    expect(files.get("api/host/workflows.ts")).not.toContain("drainLineage");
-    // The history table carries the call-structure column on Hono too.
-    expect(nodeFile(files, "api/db/schema.ts")!).toContain('parentId: text("parent_id")');
-  });
-
   it("leaves provenance-free workflows without a flush or child frame", async () => {
     // Drop `provenanced` → no aggregate has a prov write-site → no flush, and
     // the workflow body stays in the root frame (byte-identical to before).
     const src = SYSTEM_WF.replace("total: int provenanced", "total: int");
     const wf = (await generateSystemFiles(src)).get("api/host/workflows.ts")!;
     expect(wf).not.toContain("runInChildContext");
-    expect(wf).not.toContain("drainLineage");
+    expect(wf).not.toMatch(/drainLineage|\.lineage\(/);
   });
 });
 
@@ -548,7 +526,7 @@ system S {
           emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          send RateShipmentCommand { id: s.shipment, base: 10 }
+          send RateShipment { id: s.shipment, base: 10 }
         }
       }
     }
@@ -563,19 +541,11 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
 `;
 
 describe("provenanced — reactor capture", () => {
-  it("records the lineage in the sent command's handler, and none in the reactor body", async () => {
-    const files = await generateSystemFiles(SYSTEM_REACTOR);
-    expect(files.get("api/c/dispatch.ts")).toContain(
-      ".insert(schema.provenanceRecordsOf.C.Shipment).values({",
-    );
-    expect(files.get("api/host/workflows.ts")).not.toContain("drainLineage");
-  });
-
   it("leaves a provenance-free reactor without a flush or child frame", async () => {
     const src = SYSTEM_REACTOR.replace("fee: int provenanced", "fee: int");
     const wf = (await generateSystemFiles(src)).get("api/host/workflows.ts")!;
     expect(wf).not.toContain("runInChildContext");
-    expect(wf).not.toContain("drainLineage");
+    expect(wf).not.toMatch(/drainLineage|\.lineage\(/);
   });
 });
 

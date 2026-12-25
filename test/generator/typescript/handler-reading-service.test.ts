@@ -84,7 +84,7 @@ describe("node/Hono handler → reading domain service", () => {
 
   it("the reading call is awaited — the service op is async", async () => {
     const body = handlerBody(await routes(), "holderFree");
-    expect(body).toContain("(await Registration.isHolderFree(accounts, holder))");
+    expect(body).toContain("answer(c, await Registration.isHolderFree(accounts, holder), 200)");
   });
 
   it("the handler CONSTRUCTS the port repository, even though its own body never reads it", async () => {

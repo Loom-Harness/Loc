@@ -105,20 +105,26 @@
       "method": "GET",
       "path": "/api/workflows/deal/instances",
       "status": 200,
-      "body": [
-        {
-          "agreed": {
-            "fallback": null,
-            "price": "4.5000",
-            "window": {
-              "factor": 1.5,
-              "from": "<timestamp>"
-            }
-          },
-          "offer": "<uuid>",
-          "total": "4.5000"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "agreed": {
+              "fallback": null,
+              "price": "4.5000",
+              "window": {
+                "factor": 1.5,
+                "from": "<timestamp>"
+              }
+            },
+            "offer": "<uuid>",
+            "total": "4.5000"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 8,

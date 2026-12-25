@@ -28,7 +28,7 @@ describe("validator: `contains`-less entity-typed field", () => {
     ["line: OrderLine provenanced", "'provenanced' does not apply"],
     ["line: OrderLine immutable", "does not apply"],
     ['line: OrderLine = OrderLine { sku: "x" }', "'= default' does not apply"],
-    ["line: OrderLine sensitive(pii)", "'sensitive(...)' does not apply"],
+    ["line: OrderLine sensitive(pii) of this", "'sensitive(...)' does not apply"],
     ['line: OrderLine check line.sku != ""', "'check' does not apply"],
   ] as const) {
     it(`rejects value-property modifier on: ${mod}`, async () => {

@@ -28,13 +28,13 @@ import {
 } from "../../ir/util/value-collections.js";
 import { builtinDescriptor, runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { lines } from "../../util/code-builder.js";
-import { nestedKey, plural } from "../../util/naming.js";
+import { nestedKey } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { jsGlobal } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
-import { DOMAIN_NAMES, TS_RUNTIME } from "../_symbols/plan.js";
+import { DOMAIN_NAMES, TS_RUNTIME, tsTableConst } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
 import { observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
@@ -54,6 +54,8 @@ import { crossOrgSaveCheck, dispatchSavedEvent, inRowTenant } from "./row-tenant
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
+  rowGone,
+  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -122,7 +124,7 @@ function valueCollectionSyncLines(
 function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: boolean): string[] {
   // Under TPH the upsert targets the shared base table; non-TPH aggregates
   // resolve to their own table (byte-identical output).
-  const tableName = N.stem(plural(tableOwnerName(agg, ctx.aggregates)));
+  const tableName = tsTableConst(tableOwnerName(agg, ctx.aggregates));
   // Diff-sync one containment level and RECURSE into each part's own nested
   // containments.  `ownerExpr`/`ownerIdExpr` are the domain object holding this
   // collection and its id — child rows are reconciled against the DB rows whose
@@ -140,7 +142,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   ): string[] => {
     const part = agg.parts.find((p) => p.name === c.partName);
     if (!part) return [];
-    const childTable = N.stem(plural(part.name));
+    const childTable = tsTableConst(part.name);
     const cap = N.type(c.name);
     // Two containments may hold the same part, so the names are numbered here
     // and settled by `spellLocals`.
@@ -302,7 +304,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     return [
       `      const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
       `      const existingRow = await tx.select({ id: schema.${tableName}.id }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-      `      if (existingRow.length === 0) {`,
+      `      if (existingRow.length === 0 && !${T.isStored}(aggregate)) {`,
       `        await tx.insert(schema.${tableName}).values(${insertValues});`,
       savedVersionOnInsert("        "),
       `      } else {`,
@@ -318,19 +320,16 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
 
   const insertValues = audited ? stampInsertCall(agg, "rootRow") : "rootRow";
   const updateSet = audited ? stampUpdateCall(agg, "rootRow") : "rootRow";
+  const byId = `eq(schema.${tableName}.id, aggregate.id)`;
+  const updatedRow = kindPred ? `and(${byId}, ${kindPred})` : byId;
   return [
     `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
-    // NOTE: this unversioned arm is UNREACHABLE today and deliberately carries
-    // no `kind` guard.  `applyDefaultVersioning` (macros/expander.ts) tags every
-    // aggregate `versioned` except `persistedAs: eventLog`, and an eventLog
-    // aggregate routes to `buildEventSourcedRepositoryFile` instead of here — so
-    // `rowVersionGuarded` is true for everything that reaches this function.
-    // Were default versioning ever narrowed, this line would need the same
-    // guard the branch above carries (`setWhere: eq(schema.<t>.kind, "<C>")`,
-    // which drizzle's `onConflictDoUpdate` accepts) or the TPH corruption
-    // returns; it is left unwritten rather than shipped untested, because
-    // nothing today can exercise it.
-    `      await tx.insert(schema.${tableName}).values(${insertValues}).onConflictDoUpdate({ target: schema.${tableName}.id, set: ${updateSet} });`,
+    `      if (${T.isStored}(aggregate)) {`,
+    `        const updated = await tx.update(schema.${tableName}).set(${updateSet}).where(${updatedRow}).returning({ id: schema.${tableName}.id });`,
+    rowGone("        ", "updated.length === 0", agg.name),
+    `      } else {`,
+    `        await tx.insert(schema.${tableName}).values(${insertValues}).onConflictDoUpdate({ target: schema.${tableName}.id, set: ${updateSet} });`,
+    `      }`,
     ...containBlocks,
     ...assocBlocks,
     ...valueCollectionBlocks,
@@ -345,6 +344,8 @@ export function saveMethod(
   /** An operation of `agg` raises events in another tenant
    *  (`aggregateCrossOrgEmits`): the save checks them and keeps their tenant. */
   crossOrg = false,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
   /** `agg` is the system's membership table: a new pending row is checked
    *  against the tenant's rows for its address. */
   membership?: MembershipRolePlan,
@@ -396,6 +397,7 @@ export function saveMethod(
   body.push(...observe.inTx);
   return lines(
     saveSig,
+    ...attach,
     ...drainLines,
     ...observe.before,
     versioned && savedVersionDecl("    "),
@@ -416,6 +418,7 @@ export function saveMethod(
         ]
       : [`    await this.db.transaction(async (tx) => {`, ...body, ...recordLine, `    });`],
     versioned && applySavedVersion("    "),
+    rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     "",
     `    for (const event of dispatchAfterCommit) {`,

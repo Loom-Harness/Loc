@@ -39,7 +39,7 @@ public sealed class Order
     {
         if (!(this.IsMutable())) throw new DomainException("Lines can only be added to draft orders", DomainErrorKind.Precondition, "Orders.Order.rule.linesCanOnlyBeAddedToDraftOrders", "");
         if (!(qty > 0)) throw new DomainException("Quantity must be positive", DomainErrorKind.Precondition, "Orders.Order.rule.quantityMustBePositive", "/qty", new System.Collections.Generic.Dictionary<string, object?> { ["qty"] = qty });
-        _lines.Add(OrderLine._Create(new OrderLine.__State { Id = OrderLineId.New(), ParentId = this.Id, ProductId = productId, Quantity = qty }));
+        _lines.Add(OrderLine.Restore(new OrderLine.State { Id = OrderLineId.New(), ParentId = this.Id, ProductId = productId, Quantity = qty }));
         AssertInvariants();
     }
 
@@ -74,7 +74,7 @@ public sealed class Order
         if (!(this.CustomerId.Trim().EnumerateRunes().Count() > 0)) throw new DomainException("Customer id is required", DomainErrorKind.Invariant, "Orders.Order.rule.customerIdIsRequired", "", new System.Collections.Generic.Dictionary<string, object?> { ["customerId"] = this.CustomerId });
     }
 
-    public sealed class __State
+    public sealed class State
     {
         public OrderId Id { get; init; } = default!;
         public string CustomerId { get; init; } = default!;
@@ -84,27 +84,27 @@ public sealed class Order
         public IReadOnlyList<OrderLine>? Lines { get; init; }
     }
 
-    public static Order _Create(__State s)
+    public static Order Restore(State state)
     {
-        var e = new Order();
-        e.Id = s.Id;
-        e.CustomerId = s.CustomerId;
-        e.Status = s.Status;
-        e.PlacedAt = s.PlacedAt;
-        e.RowVersion = s.RowVersion;
-        if (s.Lines != null) e._lines.AddRange(s.Lines);
-        e.AssertInvariants();
-        return e;
+        var order = new Order();
+        order.Id = state.Id;
+        order.CustomerId = state.CustomerId;
+        order.Status = state.Status;
+        order.PlacedAt = state.PlacedAt;
+        order.RowVersion = state.RowVersion;
+        if (state.Lines != null) order._lines.AddRange(state.Lines);
+        order.AssertInvariants();
+        return order;
     }
     public static Order Create(string customerId, OrderStatus status, DateTime placedAt)
     {
-        var e = new Order();
-        e.Id = new OrderId(Guid.CreateVersion7());
-        e.CustomerId = customerId;
-        e.Status = status;
-        e.PlacedAt = placedAt;
-        e.RowVersion = 1;
-        e.AssertInvariants();
-        return e;
+        var order = new Order();
+        order.Id = new OrderId(Guid.CreateVersion7());
+        order.CustomerId = customerId;
+        order.Status = status;
+        order.PlacedAt = placedAt;
+        order.RowVersion = 1;
+        order.AssertInvariants();
+        return order;
     }
 }

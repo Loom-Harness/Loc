@@ -1,3 +1,0 @@
-{
-  "test/ir/inherited-rules-functions.test.ts#09f4e869a9 :: ir-differs": {"n":1,"why":"a hand-written page body: the walker component (`Text`) is a record to lowering and a slot to the typing pass"}
-}

@@ -17,36 +17,58 @@ import { responseMaskPlan } from "../../ir/util/response-wire.js";
 import { lines } from "../../util/code-builder.js";
 import { lowerFirst } from "../../util/naming.js";
 import { ref } from "../_imports/symbol.js";
-import { tsNamed } from "../_imports/ts.js";
+import { refType, tsNamed } from "../_imports/ts.js";
 import { aggregateSnapshotName, aggregateWireName } from "./aggregate-wire-names.js";
+import { readOnlyRow } from "./gates-builder.js";
 import { aggregateModule, NODE_MODULES } from "./layout.js";
 import { wireProjectionEntity } from "./repository-wire-builder.js";
 import { TT } from "./ts-symbols.js";
 
 const kit = (name: "wire" | "snapshot"): string => ref(tsNamed(NODE_MODULES.wire, name));
 
+/** The masks of a part answered by itself. */
+export const partMaskPlan = (
+  agg: EnrichedAggregateIR,
+  part: EnrichedAggregateIR["parts"][number],
+  ctx: EnrichedBoundedContextIR,
+): ReturnType<typeof responseMaskPlan> => responseMaskPlan(ctx.payloads, part, agg.parts);
+
 export function buildAggregateWireFile(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
+  /** The contained parts a body answers by themselves. */
+  parts: ReadonlySet<string> = new Set(),
 ): string {
   const masked = aggregateWireMasked(agg);
   const plan = masked ? responseMaskPlan(ctx.payloads, agg, agg.parts) : null;
-  // Written by hand, not through `ref`: an aggregate can be called `User`, and the
-  // finalizer aliases a derived import (the principal's type) around a hand one.
-  const classes = new Set([agg.name]);
-  const domain = (name: string): string => {
-    classes.add(name);
-    return name;
-  };
+  const domain = (part: string): string => refType(tsNamed(aggregateModule(agg.name), part));
   const instance = `__${lowerFirst(agg.name)}__0`;
   const project = (withPlan: boolean): string =>
     wireProjectionEntity(agg, instance, ctx, {
       ...(withPlan && plan ? { plan } : {}),
       partType: domain,
     });
-  const root = `${instance}: ${domain(agg.name)}`;
+  const principal = `, currentUser: ${TT.User} | null`;
+  const partSerializers = agg.parts
+    .filter((p) => parts.has(p.name))
+    .flatMap((p) => {
+      const inner = partMaskPlan(agg, p, ctx);
+      const part = `__${lowerFirst(p.name)}__0`;
+      const project = wireProjectionEntity(p, part, ctx, {
+        ...(inner ? { plan: inner } : {}),
+        partType: domain,
+      });
+      return [
+        "",
+        `export function ${aggregateWireName(p.name)}(${part}: ${domain(p.name)}${inner ? principal : ""}) {`,
+        `  return ${kit("wire")}(${project});`,
+        "}",
+      ];
+    });
+  // Whatever a body holds: a loaded row, one a gated function returned, or the class.
+  const root = `${instance}: ${readOnlyRow(agg, ctx)}`;
   const body = lines(
-    `export function ${aggregateWireName(agg.name)}(${root}${masked ? `, currentUser: ${TT.User} | null` : ""}) {`,
+    `export function ${aggregateWireName(agg.name)}(${root}${masked ? principal : ""}) {`,
     `  return ${kit("wire")}(${project(true)});`,
     "}",
     ...(masked
@@ -58,12 +80,8 @@ export function buildAggregateWireFile(
           "}",
         ]
       : []),
+    ...partSerializers,
     "",
   );
-  return lines(
-    "// Auto-generated.  Do not edit by hand.",
-    `import type { ${[...classes].join(", ")} } from "${aggregateModule(agg.name)}";`,
-    "",
-    body,
-  );
+  return lines("// Auto-generated.  Do not edit by hand.", "", body);
 }

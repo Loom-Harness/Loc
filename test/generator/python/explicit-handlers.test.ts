@@ -54,10 +54,10 @@ system Shop {
     }
   }
   api SalesApi has routes(of: Sales) {
-    httpStatus CreateOrderCommand -> 201
-    route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
-    route POST "/orders" send Ordering.CreateOrderCommand
-    route POST "/orders/{id}/reprice" send Ordering.RepriceOrderCommand
+    httpStatus CreateOrder -> 201
+    route GET "/orders/{id}" send Ordering.GetOrderById
+    route POST "/orders" send Ordering.CreateOrder
+    route POST "/orders/{id}/reprice" send Ordering.RepriceOrder
     route GET "/orders" -> Ordering.ListOrders
   }
   storage pg { type: postgres }
@@ -70,7 +70,7 @@ describe("python — scaffolded handlers consume record params (M-T5.10)", () =>
   it("create handler flattens the command record into flat def params + reads cmd.<field>", async () => {
     const m = await generateSystemFiles(withPlurals(SCAFFOLD_SRC));
     const h = fileEndingWith(m, "app/application/create_order.py");
-    // The `cmd: CreateOrderCommand` record is FLATTENED into its fields as flat
+    // The `cmd: CreateOrder` record is FLATTENED into its fields as flat
     // domain-typed def params (not a single `cmd` object param).
     expect(h).toContain(
       "async def create_order(session: AsyncSession, code: str, status: str, total: Cost) -> OrderId:",
@@ -93,7 +93,7 @@ describe("python — scaffolded handlers consume record params (M-T5.10)", () =>
     // The record builds from the flat fields in declared order; the VO field
     // coerces to the domain class.
     expect(ctrl).toContain(
-      "result = await dispatch_create_order_command(session, CreateOrderCommand(code=body.code, status=body.status, total=Cost(body.total.amount, body.total.currency)))",
+      "result = await handle_create_order(session, CreateOrder(code=body.code, status=body.status, total=Cost(body.total.amount, body.total.currency)))",
     );
   });
 });

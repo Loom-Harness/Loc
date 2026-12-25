@@ -20,8 +20,7 @@ import { platformModule, platformTestModule } from "../layout.js";
 // loaded association (parts, value-collection rows).  Every emitted write goes
 // through it too, which turns a change to a virtual value-object field into
 // the changes to its leaf columns, recursing into nested association
-// changesets.  `test/system/elixir-records-seam-census.test.ts` forbids a raw
-// `Repo.<read>` / `Repo.<write>` in the elixir emitters outside this module.
+// changesets.  No other elixir emitter writes a raw `Repo.<read>` / `Repo.<write>`.
 //
 // Composition reads each schema's `__value_columns__/0` (emitted only by a
 // schema with a stored value object): `[{field, node}]`, where a node is

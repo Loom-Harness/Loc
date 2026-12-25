@@ -66,22 +66,69 @@ ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }
 
 ```ddd
 QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
-QueryView { of: SalesApi.getOrderHistory(id: id), … }     // `has handlers`, change-audited aggregate
+QueryView { of: SalesApi.getOrderHistory(id: id, page: historyPage, pageSize: 20), paged: true, … }  // `has handlers`, change-audited aggregate
 QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, observable workflow
 ```
 
-`node scripts/codemod-scaffold-api.mjs <file>…` adds `api:` to existing headers: the api the ui binds
-(`api D: DeskApi`), else the first api of the system.
+`node scripts/codemod-scaffold-api.mjs <file>…` adds `api:` to existing headers: the first api of the
+system.
 
-### `pages(of: [Api])` — pages built from the apis a ui calls
+### The scaffolded frame
+
+On the React/shadcn ui, `scaffold(…)` and `pages(of: …)` also write the ui's `frame:`, so `unfold` ejects
+it with the pages. The menu has a section per context, headed with its name, holding its aggregates' lists and its
+workflows (the index of workflows from several contexts sits under "Workflows"), then every page you wrote
+that has a route and no parameters. The banner holds the system's name, `OrgSwitch` when the ui's apis route
+the two reads of one tenancy that binds a `membership`, `LocaleSwitcher`, and under `auth: ui` a
+`SessionMenu` component that signs out.
+
+```ddd
+ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  page About { route: "/about" title: "About us" body: Text { "…" } }
+}
+```
+
+```ddd
+component SessionMenu() {
+  action leave() { signOut() }
+  body: Button { "Sign out", onClick: leave, variant: "secondary", testid: "sign-out" }
+}
+frame: Frame {
+  banner: { start: Anchor { "Pet Shop", to: Home() }, end: Group { LocaleSwitcher {}, SessionMenu {} } },
+  nav: Nav {
+    NavSection { "Ordering", NavLink { Orders.List(), label: plural(Order), testid: "nav-orders" } },
+    NavSection { "Pages", NavLink { About(), testid: "nav-about" } },
+    testid: "nav-sidebar"
+  }
+}
+```
+
+```tsx
+// src/App.tsx
+<Frame hasBanner={ true } bannerEnd={<><LocaleSwitcher /><SessionMenu /></>} nav={<><nav data-testid="nav-sidebar" …>
+  <NavSection label={<>Ordering</>}><NavLink to="/orders" data-testid="nav-orders">{ "Orders" }</NavLink></NavSection>
+  …
+```
+
+A `frame:` or a `component SessionMenu` you write yourself stands, and the macro writes none. A link to a
+page that declares `requires` is shown to a caller who passes it, as every `NavLink` is. `OrgSwitch` is
+left out when the backend reads the tenant from the path. A page whose name a primitive or component
+already has is linked by its route; when it is gated it gets no link and `loom.page-unlinked` names it.
+Another target keeps its generated shell.
+
+### `pages(of: [Api])` and `home` — pages built from the apis a ui calls
 
 On the React/shadcn ui, `pages(of: [...])` takes apis. Every aggregate an api routes (the contexts of the
 subdomain its `has routes(of: S)` names, plus the context of each explicit route) gets its `area` with
-List, New and Detail, and the ui gets one Home. The reads are the api's operations, so `unfold` prints
+List, New and Detail. `home` writes the landing page at `/`: a card per list page of the ui, a row of
+totals per aggregate whose context `has dashboard`, and the workflows index when the ui has a page that
+starts a workflow. It reads the pages the ui has, so it stays the same after `pages` is unfolded, and a
+ui that routes its own page at `/` keeps that page. Without `home` and without such a page, `/` shows the
+"not found" page. The reads are the api's operations, so `unfold` prints
 them as calls the reach check sees:
 
 ```ddd
-ui Web has pages(of: [SalesApi]) { framework: react }
+ui Web has pages(of: [SalesApi]), home { framework: react }
 ```
 
 ```ddd
@@ -282,7 +329,7 @@ a paged `queryHandler` over `<Agg>.all(<read>)`, and `pagedRoute` (target
 `api`) emits the `GET /<plural>/projections/<read>` route bound to it. `of:` takes
 either kind, and the macro reads the argument's kind. Over a retrieval, the
 `sort:` is the page's default order. The handler takes one query record,
-`<Handler>Query`, whose fields are the read's params; they ride the query
+named like the handler, whose fields are the read's params; they ride the query
 string beside `page` / `pageSize` / `sort` / `dir`, which a field may not
 shadow (`loom.paged-param-reserved`). `requires: <Policy>` (a parameterless
 function-form policy) gates the handler, the same rule as `crud(requires:)`:
@@ -295,12 +342,12 @@ api TasksApi has routes(of: Core), pagedRoute(of: TasksInProject) { }
 expands to (unfold ejects exactly this):
 
 ```ddd
-query ListTaskByTasksInProjectQuery { p: Project id }
-queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProjectQuery): Task paged requires Members() {
+query ListTaskByTasksInProject { p: Project id }
+queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProject): Task paged requires Members() {
   let result = Task.all(TasksInProject(query.p))
   return result
 }
-route GET "/tasks/projections/tasks_in_project" send Projects.ListTaskByTasksInProjectQuery
+route GET "/tasks/projections/tasks_in_project" send Projects.ListTaskByTasksInProject
 ```
 
 The generated route and backend are in
@@ -333,21 +380,21 @@ api ShopApi has routes(of: Sales), getRoute(of: ByCode), getRoute(of: Item, key:
 expands to (unfold ejects exactly this):
 
 ```ddd
-query GetOrderByCodeQuery { code: string }
-queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order requires Clerks() {
+query GetOrderByCode { code: string }
+queryHandler GetOrderByCode(query: GetOrderByCode): Order requires Clerks() {
   if let order = Order.find(ByCode(query.code)) {
     return order
   } else {
     notFound "not_found"
   }
 }
-query GetItemBySkuQuery { sku: string }
-queryHandler GetItemBySku(query: GetItemBySkuQuery): Item {
+query GetItemBySku { sku: string }
+queryHandler GetItemBySku(query: GetItemBySku): Item {
   let item = Item.getBy(sku: query.sku)
   return item
 }
-route GET "/orders/by_code" send Shop.GetOrderByCodeQuery   // GET /api/orders/by_code?code=…
-route GET "/items/by_sku" send Shop.GetItemBySkuQuery       // GET /api/items/by_sku?sku=…
+route GET "/orders/by_code" send Shop.GetOrderByCode   // GET /api/orders/by_code?code=…
+route GET "/items/by_sku" send Shop.GetItemBySku       // GET /api/items/by_sku?sku=…
 ```
 
 The path is the aggregate's collection route plus the read's snake-cased name
@@ -376,15 +423,15 @@ createRoute({
   request: { query: z.object({ code: z.string() }) },
   …
 }),
-async (httpCtx) => {
-  const queryParams = httpCtx.req.valid("query");
+async (c) => {
+  const queryParams = c.req.valid("query");
   const code = queryParams.code;
   const orders = new OrderRepository(db, events);
   const x = (await orders.findByCode(code, { limit: 1 }))[0] ?? null;
   if (x === null) {
     throw new AggregateNotFoundError("not_found");
   }
-  return httpCtx.json(orders.toWire(x) as z.infer<typeof OrderResponse>, 200);
+  return c.json(orders.toWire(x) as z.infer<typeof OrderResponse>, 200);
 },
 ```
 
@@ -409,8 +456,8 @@ The `Ordering` context gains:
 
 ```ddd
 response OrderResponse { code: string, status: string, rowVersion: int }
-query GetOrderByIdQuery { }
-command CreateOrderCommand { code: string, status: string }
+query GetOrderById { }
+command CreateOrder { code: string, status: string }
 ```
 
 For a context a deployable hosts directly the routes and handlers stay derived,
@@ -472,44 +519,45 @@ ordinary query handlers, and `routes` routes them at the paths the derived
 surface serves them on, so the explicit route owns the slot:
 
 ```ddd
-// an change-audited aggregate `Order`
-query GetOrderHistoryQuery { id: Order id }
-queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry[] {
+// a change-audited aggregate `Order`
+query GetOrderHistory { id: Order id }
+queryHandler GetOrderHistory(query: GetOrderHistory): AuditEntry paged {
   let h = Order.history(query.id)
   return h
 }
 // a folded projection `Totals keyed by order`
-query GetTotalsQuery { key: Order id }
-queryHandler ListTotals(): Totals[] { let result = Totals.all()  return result }
-queryHandler GetTotals(query: GetTotalsQuery): Totals { let result = Totals.get(query.key)  return result }
+query GetTotals { key: Order id }
+queryHandler ListTotals(): Totals paged { let result = Totals.all()  return result }
+queryHandler GetTotals(query: GetTotals): Totals { let result = Totals.get(query.key)  return result }
 
 // on the api
-route GET "/orders/{id}/history" send Ordering.GetOrderHistoryQuery
+route GET "/orders/{id}/history" send Ordering.GetOrderHistory
 route GET "/projections/totals" -> Ordering.ListTotals
-route GET "/projections/totals/{key}" send Ordering.GetTotalsQuery
+route GET "/projections/totals/{key}" send Ordering.GetTotals
 ```
 
-The wire is the derived routes' wire: the trail as an `AuditEntry` array (404
-when the row is unreachable), the rows as `TotalsResponse`, and 404 for an
-absent key. The key is typed as its declared id, so a malformed key answers
+The history handler answers a page of the trail (`?page=2&pageSize=20`; 404 when
+the row is unreachable). In a context that a frozen backend hosts or a frozen ui
+reads, it returns `AuditEntry[]`, the whole trail, instead. The projection reads
+answer on the derived routes' wire: a page of the rows, each as `TotalsResponse`
+(the whole list, `Totals[]`, where a frozen target serves the context), and 404
+for an absent key. A workflow's `List<W>Instances` is paged the same way. The key is typed as its declared id, so a malformed key answers
 422.
 
 A query-time projection is read the same way, at its derived path: an unkeyed
 projection answering rows by `List<P>` (`P.all()`), one answering a single
 aggregate row by `Get<P>` (`P.get()`), and a parameterised one through a
-`<Handler>Query` record carrying its parameters (`P(query.max).all()`).  Its
+record named like the handler, carrying its parameters (`P(query.max).all()`).  Its
 parameters must be `string`, `int`, `long`, `bool` or `X id`; a projection with
 another parameter type keeps its derived route.  A frozen backend omits these
 handlers and routes and answers the slot through its derived route.
 
 ```ts
-// node — <context>/dispatch.ts
-export async function dispatchGetOrderHistoryQuery(db, events, query: GetOrderHistoryQuery) {
-  const orders = new OrderRepository(db, events);
-  const h = await readOrderHistory(db, orders, query.id);
-  if (!h) throw new AggregateNotFoundError(`Order ${query.id} not found`);
-  return h;
-}
+// node — <api>/routes.ts, the route's handler
+const query = { id: Ids.OrderId(params.id) };
+const result = await readOrderHistoryPage(db, query.id, __query.page, __query.pageSize);
+if (!result) throw new AggregateNotFoundError(`Order ${query.id} not found`);
+return answer(c, result, 200);
 ```
 
 ### The event-stream read
@@ -720,7 +768,7 @@ operation update(title: string, note: string?) {
   patch(title, note)
 }
 // written by `has handlers`: load and call
-commandHandler UpdateMemo(cmd: UpdateMemoCommand) {
+commandHandler UpdateMemo(cmd: UpdateMemo) {
   let memo = Memo.get(cmd.id)
   memo.update(cmd)
 }
@@ -751,6 +799,22 @@ Pass `has crud(updateOnly: true)` to emit only `update` — no
 canonical `create`/`destroy`.  Use it when another macro owns the
 create/delete lifecycle, e.g. `has crud(updateOnly: true),
 softDeletable` leaves the soft-delete terminator uncontested.
+
+`crud`'s `update` takes every writable field, containments included, and no
+public operation can take an entity part (`loom.entity-part-param-unsupported`).
+On an aggregate with parts, declare `update` yourself over the other fields:
+a declared member replaces the macro's one of the same name, and `crud` still
+adds `create` and `destroy`.
+
+```ddd
+aggregate Order is optimisticallyConcurrent, has crud {
+  ref: string
+  lines: Line[]
+  entity Line { sku: string  qty: int }
+  operation update(ref: string) { this.ref := ref }
+  operation addLine(sku: string, qty: int) { lines += Line { sku: sku, qty: qty } }
+}
+```
 
 ### `crud` delete under `softDeletable` — `loom.crud-hard-delete`
 

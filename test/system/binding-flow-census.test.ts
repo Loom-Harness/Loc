@@ -31,6 +31,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
 import { fenceProblem } from "../_helpers/live-fences.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SCANNED_ROOTS = ["src/generator", "src/platform", "src/system"];
@@ -50,16 +51,6 @@ interface Violation {
   file: string;
   line: number;
   text: string;
-}
-
-function tsFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, ent.name);
-    if (ent.isDirectory()) out.push(...tsFiles(full));
-    else if (ent.name.endsWith(".ts") && !ent.name.endsWith(".d.ts")) out.push(full);
-  }
-  return out;
 }
 
 function isNameSetCall(e: ts.Node): boolean {
@@ -129,12 +120,12 @@ function waiverProblem(w: Waiver, today: Date): string {
 }
 
 describe("binding-flow census: liveness is answered by src/ir/plan/binding-flow.ts", () => {
-  const files = SCANNED_ROOTS.flatMap((r) => tsFiles(path.join(repoRoot, r)));
+  const files = SCANNED_ROOTS.flatMap((r) => liveSourceFiles(path.join(repoRoot, r)));
   const found = files.flatMap(scan);
   const open = found.filter((v) => !Object.hasOwn(WAIVERS, keyOf(v)));
 
   it("reaches the scanned trees", () => {
-    expectReach("source files", files.length, 700);
+    expectReach("source files", files.length, 410);
   });
 
   it("no backend re-spells a read-after test (use isReadAfter / readAfter)", () => {

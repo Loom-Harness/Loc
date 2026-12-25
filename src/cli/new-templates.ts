@@ -243,7 +243,7 @@ function renderDeployment(
     platform: elixir,
     contexts: [${context}],
     dataSources: [appState],${serves}
-    ui: WebApp,
+    ui: WebApp { ${api}: app },
     port: ${BACKEND_PORT.elixir},
     design: ${design}
   }`;
@@ -266,7 +266,7 @@ function renderDeployment(
   deployable webApp {
     platform: web,
     targets: api,
-    ui: WebApp,
+    ui: WebApp { ${api}: api },
     port: ${frontendPort(frontendFramework)},
     design: ${design}
   }`;
@@ -365,7 +365,7 @@ system ${sys} {
   deployable webApp {
     platform: web,
     targets: api,
-    ui: WebApp,
+    ui: WebApp { ${sys}Api: api },
     auth: ui,
     port: ${frontendPort("react")},
     design: shadcn
@@ -592,6 +592,10 @@ change, \`${opts.invocation} migrate add <what-changed> main.ddd\` (kebab-case).
 Each run writes the change to \`migrations/\` — **commit that directory**.
 \`generate\` renders every backend's migrations from it, and refuses to run
 while the model has a schema change that is not recorded there.
+
+The first \`migrate add\` renames the initial migration files.  The ones
+generated before it (\`…_initial.sql\` under \`api/migrations/\`, not listed in
+their folder's \`meta/_journal.json\`) are no longer run; delete them.
 
 ${opts.template === "tenant" ? TENANT_README_SECTION : STARTER_README_AUTH_SECTION}
 ## Learn more

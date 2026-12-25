@@ -6,6 +6,7 @@
 
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { describe, expect, it } from "vitest";
+import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import { nullishZod } from "../../../src/generator/typescript/codec-spelling.js";
 import { zodForResponseInner } from "../../../src/platform/hono/shared/routes-builder.js";
 import { wireSchemaRef } from "../../../src/platform/hono/shared/wire-schema-decls.js";
@@ -54,11 +55,13 @@ describe("nullishZod", () => {
   });
 
   it("keeps the shared lineage component non-null, and the property required", () => {
-    const field = zodForResponseInner({
-      kind: "genericInstance",
-      ctor: "provenanced",
-      arg: { kind: "primitive", name: "int" },
-    });
+    const field = spellMarkers(
+      zodForResponseInner({
+        kind: "genericInstance",
+        ctor: "provenanced",
+        arg: { kind: "primitive", name: "int" },
+      }),
+    );
     const spelling = /lineage: (.*?\.nullable\(\))/.exec(field)?.[1];
     const schemas = served("ProvenanceLineage", "lineage", spelling ?? "missing");
     expect(schemas?.ProvenanceLineage).toMatchObject({ type: "object" });

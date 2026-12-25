@@ -105,7 +105,7 @@ system TenantNamedGatePath {
     in { tenant: globex, reason: "ticket 8104" }
     let n = api.notes.create({ text: "checked" })
     api.notes.update(n, { text: "checked twice" })
-    expect(api.notes.history(n).length).toBe(2)
+    expect(api.notes.history(n).total).toBe(2)
   }
 }
 

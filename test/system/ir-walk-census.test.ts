@@ -766,6 +766,10 @@ const TYPE_PREDICATE = {
 } as const;
 
 const WAIVERS: Record<string, Waiver> = {
+  "src/generator/_walker/shared/store-reads.ts#expr": {
+    standing:
+      "a visitor `walkExprDeep` calls on every node: it reads the names four kinds bind or use and descends into nothing itself",
+  },
   "src/ir/plan/structural-crossings.ts#answers": {
     standing:
       "follows only the value positions of an answer (`paren`, the ternary branches, the value `match` arms); every other kind IS the answer, so nothing is traversed",
@@ -774,7 +778,7 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/_frontend/aggregate-model.ts#reachesMoney": TYPE_PREDICATE,
   "src/generator/_frontend/api-module.ts#member": TYPE_POSITION,
   "src/generator/_frontend/api-module.ts#recordRefsToEntities": TYPE_PREDICATE,
-  "src/generator/_frontend/api-module.ts#typeParsesFormText": TYPE_PREDICATE,
+  "src/generator/_frontend/api-module.ts#formStateDiffers": TYPE_PREDICATE,
   "src/generator/_frontend/form-helpers.ts#initialValueTs": TYPE_POSITION,
   "src/generator/_frontend/form-helpers.ts#probe": TYPE_PREDICATE,
   "src/generator/_frontend/form-spec.ts#formFieldKindOf": TYPE_POSITION,
@@ -794,27 +798,21 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName": TYPE_POSITION,
   "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName$2": TYPE_POSITION,
   "src/generator/typescript/emit/value-objects.ts#fieldEquals": TYPE_POSITION,
-  "src/generator/typescript/emit/value-objects.ts#visit": TYPE_IMPORT_COLLECTOR,
-  "src/generator/typescript/emit/value-objects.ts#visitTsTypeUsage": TYPE_IMPORT_COLLECTOR,
   "src/generator/typescript/render-expr.ts#renderUnionVariantTs": TYPE_POSITION,
   "src/generator/typescript/repository-document-builder.ts#deserializeField": TYPE_POSITION,
   "src/generator/typescript/repository-document-builder.ts#serializeField": TYPE_POSITION,
   "src/generator/typescript/repository-imports-builder.ts#visit": TYPE_IMPORT_COLLECTOR,
   "src/generator/typescript/repository-imports-builder.ts#visit$2": TYPE_IMPORT_COLLECTOR,
   "src/generator/typescript/repository-save-builder.ts#projectValueEntries": TYPE_POSITION,
-  "src/generator/typescript/repository-wire-builder.ts#wireProjectionValue": TYPE_POSITION,
   "src/generator/typescript/filter-operand.ts#mayBeNull": SHAPE_PREDICATE,
-  "src/generator/typescript/instance-wire.ts#storedType": TYPE_POSITION,
   "src/generator/typescript/instance-wire.ts#storedValue": TYPE_POSITION,
   "src/generator/typescript/record-wire.ts#wireType": TYPE_POSITION,
-  "src/platform/hono/shared/files-store-builder.ts#ofType": TYPE_PREDICATE,
   "src/platform/hono/shared/adapters/api-client.ts#tsParamType": TYPE_POSITION,
   "src/platform/hono/shared/auth-emit.ts#stubValueForType": TYPE_POSITION,
   "src/platform/hono/shared/auth-emit.ts#systemValueFor": SOUND_FALLBACK_DISPATCH,
-  "src/platform/hono/shared/explicit-handlers-builder.ts#paramParse": TYPE_POSITION,
+  "src/platform/hono/shared/explicit-handlers/request.ts#paramParse": TYPE_POSITION,
   "src/platform/hono/shared/projection-query-routes-builder.ts#zodForRow": TYPE_POSITION,
   "src/platform/hono/shared/skeleton-shell/index.ts#claimType": TYPE_POSITION,
-  "src/platform/hono/shared/workflow-send-builder.ts#structuralResultTs": TYPE_POSITION,
   "src/ir/plan/stored-events.ts#isConstantDefault": {
     standing:
       "classifies one default node; every kind it does not name is not a constant, so a new kind is refused (the default arm), and nothing is traversed",
@@ -842,6 +840,10 @@ const WAIVERS: Record<string, Waiver> = {
   "src/ir/util/row-scope.ts#truth": {
     standing:
       "closed three-valued rewrite over the boolean skeleton (paren / ! / && / ||); every other kind is an atom whose claim reads are found by walkExprDeep, so no child is skipped",
+  },
+  "src/ir/util/row-scope.ts#known": {
+    standing:
+      "closed three-valued rewrite over the forms a condition is put together with (paren / ! / && / || / ternary / match / exists); every other kind is an atom whose claim reads are found by walkExprDeep and guarded, so an unknown kind fails closed",
   },
   "src/ir/util/row-scope.ts#substituteSystem": {
     standing:

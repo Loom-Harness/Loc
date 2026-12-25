@@ -52,6 +52,7 @@ import type {
   TypeIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody, entryName } from "../../util/bodies.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
 import { walkStmtDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -363,36 +364,42 @@ export function matchArmShapeRefusals(
     const slug = elixirWorkflowMatchRefusal(stmts, ctx);
     if (slug) out.push({ where, slug });
   };
-  for (const agg of ctx.aggregates) {
-    // An event-sourced command body is not a statement sequence at all.
-    const opKind: ElixirIfBodyKind = aggregateIsEventSourced(agg) ? "event-sourced" : "operation";
-    for (const op of agg.operations) {
-      flag(`operation '${agg.name}.${op.name}'`, op.statements, opKind);
-    }
-    for (const c of agg.creates ?? []) {
-      flag(`create '${agg.name}.${c.name}'`, c.statements, opKind);
-    }
-    for (const d of agg.destroys ?? []) {
-      flag(`destroy '${agg.name}.${d.name}'`, d.statements, opKind);
-    }
-  }
-  for (const svc of ctx.domainServices) {
-    for (const op of svc.operations) {
-      flag(`domainService operation '${svc.name}.${op.name}'`, op.body, "value");
-    }
-  }
-  for (const wf of ctx.workflows) {
-    const bodies = [
-      ...(wf.creates ?? []).map((c) => c.statements),
-      ...(wf.subscriptions ?? []).map((s) => s.statements),
-    ];
-    flagWorkflow(`workflow '${wf.name}'`, bodies.flat());
-  }
-  for (const h of ctx.commandHandlers ?? []) {
-    flagWorkflow(`commandHandler '${h.name}'`, h.statements);
-  }
-  for (const h of ctx.queryHandlers ?? []) {
-    flagWorkflow(`queryHandler '${h.name}'`, h.statements);
-  }
+  // A workflow reports once, over all its creates and reactors together.
+  const workflows = new Map<string, WorkflowStmtIR[]>();
+  eachContextBody(
+    ctx,
+    {
+      expr: "an expression holds no statement `match`",
+      test: "a test statement has no `match` form",
+      applier: "a statement `match` in a fold is `loom.variant-match-placement`",
+      "projection-fold": "a statement `match` in a fold is `loom.variant-match-placement`",
+      function: "a statement `match` in a `function` is `loom.variant-match-placement`",
+      observer: "`observe` is refused on Phoenix (`loom.target-frozen-unsupported`)",
+      action: "a ui action is not a context body",
+    },
+    (b) => {
+      if (b.form === "workflow") {
+        if (b.workflow) {
+          const all = workflows.get(b.workflow.name) ?? [];
+          all.push(...b.stmts);
+          workflows.set(b.workflow.name, all);
+        } else {
+          const owner = b.kind === "query-handler" ? "queryHandler" : "commandHandler";
+          flagWorkflow(`${owner} '${entryName(b)}'`, b.stmts);
+        }
+        return;
+      }
+      if (b.form !== "stmts") return;
+      const source = b.source.slice(ctx.name.length + 1).replace("/", ".");
+      if (!b.aggregate) {
+        flag(`domainService operation '${source}'`, b.stmts, "value");
+        return;
+      }
+      // An event-sourced command body is not a statement sequence at all.
+      const kind = aggregateIsEventSourced(b.aggregate) ? "event-sourced" : "operation";
+      flag(`${b.kind} '${b.aggregate.name}.${entryName(b)}'`, b.stmts, kind);
+    },
+  );
+  for (const [name, stmts] of workflows) flagWorkflow(`workflow '${name}'`, stmts);
   return out;
 }

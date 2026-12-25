@@ -37,8 +37,11 @@ import {
   isQueryTimeProjection,
   isShorthandProjection,
 } from "../../types/loom-ir.js";
+
 import type { SystemIR } from "../../types/system.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { joinReadFieldNames } from "../../util/join-read.js";
+
 import { type GroupKey, groupKeyOf, sameGroupKey } from "../../util/projection-aggregate.js";
 import { typeLabel } from "../../util/type-label.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
@@ -469,7 +472,6 @@ function validateQueryComprehension(
         aggregating: aggregating.map((s) => s.field).join(", "),
         perRow: perRow.join(", "),
         perRow2: perRow.join("/"),
-        perRow3: perRow.map((f) => `<source>.${f}`).join(", "),
       }),
       source: `${ctx.name}/${proj.name}`,
       origin: proj.origin,
@@ -567,6 +569,38 @@ function validateQueryComprehension(
       });
       continue;
     }
+    // The row's schema says a required field is never null, so a value that may
+    // be absent cannot fill it.  A field read through a `join` is published
+    // nullable whatever it declares (`joinReadFieldNames`), and an aggregate's
+    // NULL is the author's choice (`checkAggregateDeclaredType`).
+    const declared = proj.stateFields.find((f) => f.name === s.field);
+    if (
+      s.type?.kind === "optional" &&
+      declared &&
+      !declared.optional &&
+      declared.type.kind !== "optional" &&
+      !joinRead.has(s.field)
+    ) {
+      const type = typeLabel(s.type.inner);
+      diags.push({
+        severity: "error",
+        code: "loom.projection-select-optional",
+        message: q.groupBy?.length
+          ? diagMessage("loom.projection-select-optional#group-key", {
+              name: proj.name,
+              field: s.field,
+              type,
+            })
+          : diagMessage("loom.projection-select-optional", {
+              name: proj.name,
+              field: s.field,
+              type,
+            }),
+        source: `${ctx.name}/${proj.name}`,
+        origin: proj.origin,
+      });
+      continue;
+    }
     const misAritied = misAritiedAggregation(s.expr);
     if (misAritied) {
       diags.push({
@@ -591,30 +625,6 @@ function validateQueryComprehension(
     }
     const unresolved = firstUnresolvedRefName(s.expr);
     if (!unresolved) {
-      // The row's schema says a required field is never null, so a value that may
-      // be absent cannot fill it.  A field read through a `join` is published
-      // nullable whatever it declares (`joinReadFieldNames`), and an aggregate's
-      // NULL is the author's choice (`checkAggregateDeclaredType`).
-      const target = proj.stateFields.find((f) => f.name === s.field);
-      if (
-        s.type?.kind === "optional" &&
-        target &&
-        !target.optional &&
-        target.type.kind !== "optional" &&
-        !joinRead.has(s.field)
-      ) {
-        diags.push({
-          severity: "error",
-          code: "loom.projection-select-optional",
-          message: diagMessage("loom.projection-select-optional", {
-            name: proj.name,
-            field: s.field,
-            type: typeLabel(target.type),
-          }),
-          source: `${ctx.name}/${proj.name}`,
-          origin: proj.origin,
-        });
-      }
       continue;
     }
     const hint = !WHOLE_TABLE_AGGREGATIONS.has(unresolved)
@@ -887,7 +897,20 @@ function validateHandlers(
     }
   }
   const seen = new Set<string>();
+  const folds = new Map<object, readonly StmtIR[]>();
+  eachContextBody(
+    ctx,
+    {
+      expr: "a fold is a statement block",
+      workflow: "a fold is a statement block, not a workflow body",
+      test: "a fold is not a test",
+    },
+    (b) => {
+      if (b.form === "stmts" && b.kind === "projection-fold") folds.set(b.decl, b.stmts);
+    },
+  );
   for (const h of proj.handlers) {
+    const body = folds.get(h) ?? [];
     if (seen.has(h.event)) {
       diags.push({
         severity: "error",
@@ -936,7 +959,7 @@ function validateHandlers(
     // A running total needs a starting value.  A required field starts at its
     // type's zero; an optional one starts absent, and `absent + n` has no
     // answer, so it must declare the value it starts from.
-    for (const stmt of h.statements) {
+    for (const stmt of body) {
       if ((stmt.kind !== "add" && stmt.kind !== "remove") || stmt.collection) continue;
       const fieldName = stmt.target.segments[stmt.target.segments.length - 1];
       const field = proj.stateFields.find((f) => f.name === fieldName);
@@ -959,7 +982,7 @@ function validateHandlers(
     // The key is immutable: the row is addressed by it, so a fold that assigns
     // it would move the row (or, under `by <expr>`, write a key the routing
     // never reads).  The allocation stamps the key from the routing value.
-    for (const stmt of h.statements) {
+    for (const stmt of body) {
       if (assignsFoldKey(proj, stmt)) {
         diags.push({
           severity: "error",
@@ -979,7 +1002,7 @@ function validateHandlers(
     // Fold purity — the projection/reactor boundary (reuses the applier
     // discipline).  A handler that emits or calls out is a reactor, not a
     // projection (a derived read model must be replayable).
-    for (const stmt of h.statements) {
+    for (const stmt of body) {
       const impurity = foldImpurity(stmt);
       if (impurity) {
         diags.push({

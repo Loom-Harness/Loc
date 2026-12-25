@@ -141,7 +141,6 @@ function parseOperation(m: ParseMethod): DomainServiceOperation {
     gates: [],
     limits: [],
     stmts,
-    audited: false,
     extern: false,
     private: false,
   });

@@ -21,8 +21,9 @@
 // (`portKitSource`) holds `UpstreamFailed`, which a mailer client raises too.
 
 import { ref } from "../../../../generator/_imports/symbol.js";
-import { tsNamed } from "../../../../generator/_imports/ts.js";
+import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
 import { renderHonoBaseLogCall } from "../../../../generator/_obs/render-hono.js";
+import { DOMAIN_NAMES, tsSignatureName } from "../../../../generator/_symbols/plan.js";
 import { renderOperationReturnType } from "../../../../generator/typescript/emit/aggregate.js";
 import { resourceFile } from "../../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../../generator/typescript/render-expr.js";
@@ -63,7 +64,7 @@ function portInterfaceName(context: string, port: string): string {
 }
 
 const settingsTypeName = (a: AdapterIR): string => `${upperFirst(a.name)}Settings`;
-const adapterFactory = (a: AdapterIR): string => lowerFirst(a.name);
+const adapterFactory = (a: AdapterIR): string => DOMAIN_NAMES.ts.binding(lowerFirst(a.name));
 
 function settingTs(t: TypeIR): string {
   const base = t.kind === "optional" ? t.inner : t;
@@ -72,10 +73,12 @@ function settingTs(t: TypeIR): string {
 }
 
 function opSignature(op: PortOperationIR, ctx: BoundedContextIR): string {
-  const params = op.params.map((p) => `${p.name}: ${renderTsType(p.type)}`);
+  const params = op.params.map(
+    (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`,
+  );
   if (op.kind === "effect") params.push("opts: { idempotencyKey: string }");
   const ret = op.returnType ? renderOperationReturnType(op.returnType, ctx) : "void";
-  return `${op.name}(${params.join(", ")}): Promise<${ret}>`;
+  return `${tsSignatureName(op.name)}(${params.join(", ")}): Promise<${ret}>`;
 }
 
 function portInterface(context: string, port: PortIR, ctx: BoundedContextIR): string[] {
@@ -249,10 +252,9 @@ export function emitPortsRuntime(
     "",
     `const keyScope = new ${ref(tsNamed("node:async_hooks", "AsyncLocalStorage"))}<{ base: string; position: number }>();`,
     "",
-    `/** Start the effect keys of one body: \`base\` is the message id, else the`,
-    ` *  request's Idempotency-Key, else a fresh id for this execution. */`,
-    `export function beginPortKeys(base: string | undefined): void {`,
-    `  keyScope.enterWith({ base: base ?? ${ref(tsNamed("node:crypto", "randomUUID"))}(), position: 0 });`,
+    `/** Start the effect keys of one body under \`base\` (platform/effect-keys.ts). */`,
+    `export function beginPortKeys(base: string): void {`,
+    `  keyScope.enterWith({ base, position: 0 });`,
     `}`,
     "",
     `function keys(): { base: string; position: number } {`,
@@ -291,7 +293,7 @@ export function emitPortsRuntime(
     `    const result = await Promise.race([`,
     `      call(opts),`,
     `      new Promise<never>((_, reject) => {`,
-    "        timer = setTimeout(() => reject(new Error(`timed out after " +
+    `        timer = setTimeout(() => reject(new ${jsGlobal("Error")}(\`timed out after ` +
       PORT_CALL_TIMEOUT_MS +
       " ms`)), " +
       PORT_CALL_TIMEOUT_MS +

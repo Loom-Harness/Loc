@@ -1,6 +1,8 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath, URL } from "node:url";
 
 // Build identity injected into the bundle (read by `src/util/build-info.ts`).
@@ -55,8 +57,11 @@ const loomLoaderShim = (): Plugin => ({
 // `"./vscode/*" -> "./vscode/src/*.js"` exports-pattern, so deep imports like
 // `.../vscode/vs/base/browser/cssValue` fail to resolve.  Node's resolver
 // honours the pattern, so delegate every `@codingame/...` deep import to it.
+// The dev server resolves them itself, to its pre-bundled copy: a file path
+// from here would be a second copy beside it.
 const codingameExportsResolve = (): Plugin => ({
   name: "codingame-exports-resolve",
+  apply: "build",
   enforce: "pre",
   resolveId(source) {
     if (!source.startsWith("@codingame/")) return null;
@@ -67,6 +72,31 @@ const codingameExportsResolve = (): Plugin => ({
     }
   },
 });
+
+// The dev server's pre-bundling moves a package's code into one file, where
+// `new URL("./onig.wasm", import.meta.url)` no longer finds its neighbour.
+// Point each such address at the file itself, which the server serves under
+// `/@fs/`.
+const assetUrlsForPrebundling = {
+  name: "asset-urls-for-prebundling",
+  setup(build: {
+    onLoad(
+      filter: { filter: RegExp },
+      load: (args: { path: string }) => { contents: string; loader: "js" } | null,
+    ): void;
+  }) {
+    build.onLoad({ filter: /[\\/]node_modules[\\/]@codingame[\\/].*\.js$/ }, ({ path }) => {
+      const source = readFileSync(path, "utf8");
+      if (!source.includes("import.meta.url")) return null;
+      const contents = source.replace(
+        /new URL\((["'])(\.[^"']*)\1,\s*import\.meta\.url\)/g,
+        (_whole, _quote: string, relative: string) =>
+          `new URL(${JSON.stringify(`/@fs/${resolve(dirname(path), relative).replace(/^\//, "")}`)}, import.meta.url)`,
+      );
+      return { contents, loader: "js" };
+    });
+  },
+};
 
 // The web app imports the Loom toolchain straight from `../src` — the
 // language services, IR lowering, and generators are pure TS with no
@@ -237,13 +267,20 @@ export default defineConfig({
     plugins: () => [loomLoaderShim()],
   },
   optimizeDeps: {
-    // The vscode-api packages use `new URL(import.meta.url)` worker refs and
-    // top-level await that esbuild's dep pre-bundler mangles; exclude them so
-    // Vite serves them as real ESM (the documented monaco-vscode-api setup).
-    exclude: [
-      "@codingame/monaco-vscode-editor-api",
+    // Pre-bundle the whole vscode-api stack together, listed up front: served
+    // file by file it is some 3,000 requests, more than Chrome keeps open at
+    // once, and a package found late would start a second copy of the services
+    // the others register with.
+    include: [
+      ...Object.keys(
+        JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).dependencies,
+      ).filter((name) => name.startsWith("@codingame/")),
+      "monaco-editor",
       "monaco-languageclient",
-      "vscode",
+      "monaco-languageclient/vscodeApiWrapper",
+      "vscode-languageclient/browser.js",
+      "vscode-languageserver-protocol/browser.js",
     ],
+    esbuildOptions: { target: "es2022", plugins: [assetUrlsForPrebundling] },
   },
 });

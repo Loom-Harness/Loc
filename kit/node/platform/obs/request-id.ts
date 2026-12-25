@@ -3,6 +3,7 @@ import { SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { createMiddleware } from "hono/factory";
 import { randomUUID } from "node:crypto";
 import { type RequestContext, requestContextStore } from "~/platform/obs/als";
+import { watchRequest } from "~/platform/obs/database";
 import { baseLogger, type RequestLogger } from "~/platform/obs/log";
 import { recordHttpRequest } from "~/platform/obs/metrics";
 import { tracer } from "~/platform/obs/tracing";
@@ -72,7 +73,7 @@ export const requestIdMiddleware = createMiddleware<{
     // request_end and every line between (the mixin reads the ambient frame).
     log.info({ event: "request_start", method: c.req.method, path: url.pathname });
     try {
-      await next();
+      await watchRequest(next);
     } finally {
       // Echo the correlation id on the (now-finalised) response, on both
       // the cross-backend X-Correlation-Id and the legacy X-Request-Id.

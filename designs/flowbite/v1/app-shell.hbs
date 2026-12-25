@@ -7,7 +7,7 @@
 {{/if}}{{#if authUi}}  import { signOut } from "$lib/auth/session";
 {{/if}}
   let { children } = $props();
-  let opened = $state(false);
+  let menuOpen = $state(false);
 {{#if navUsesSession}}  // Verified session claims — gate forbidden pages' nav links (auth: ui).
   const currentUser = useSession().user as Record<string, any>;
 {{/if}}
@@ -18,7 +18,7 @@
   // Mobile UX: close the drawer after navigating.
   $effect(() => {
     void page.url.pathname;
-    opened = false;
+    menuOpen = false;
   });
 </script>
 
@@ -29,14 +29,14 @@
       type="button"
       class="rounded-lg p-2 text-gray-500 hover:bg-gray-100 sm:hidden dark:hover:bg-gray-700"
       {{{toggleNavAria}}}
-      onclick={() => { opened = !opened; }}
+      onclick={() => { menuOpen = !menuOpen; }}
     >☰</button>
     <span class="text-base font-semibold" data-testid="app-title">{{systemNameHuman}}</span>
 {{#if localeSwitchable}}    <LocaleSwitcher class="ml-auto rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-400" />
 {{/if}}{{#if authUi}}    <button type="button" class="{{#unless localeSwitchable}}ml-auto {{/unless}}rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-900 hover:bg-gray-100 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700" onclick={signOut} data-testid="sign-out">{{{chrome "signOut"}}}</button>
 {{/if}}  </header>
   <div class="flex flex-1">
-    <nav {{{primaryNavAria}}} class={"w-56 shrink-0 border-r bg-background p-3 " + (opened ? "block" : "hidden sm:block")}>
+    <nav {{{primaryNavAria}}} class={"w-56 shrink-0 border-r bg-background p-3 " + (menuOpen ? "block" : "hidden sm:block")}>
       <div class="flex flex-col gap-1">
 {{#each navSections}}        <p class="px-3 pb-1 pt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">{{{labelText}}}</p>
 {{#each entries}}{{#if requiresJs}}        {#if ({{{requiresJs}}})}

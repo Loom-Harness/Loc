@@ -82,7 +82,7 @@ system SubformShowcase {
       // The workflow form is the third form declaration of a pack.
       workflow OpenOrder {
         create(reference: string, courier: Courier?, tags: string[]) {
-          send CreateOrderCommand { reference: reference, items: [], courier: courier, tags: tags }
+          send CreateOrder { reference: reference, items: [], courier: courier, tags: tags }
         }
       }
     }
@@ -93,8 +93,6 @@ system SubformShowcase {
   }
 
   ui WebApp has scaffold(subdomains: [Sales], api: [ShopApi]) {
-    api Shop: ShopApi
-
     page Home {
       route: "/"
       body: Heading { "Sub-form showcase", level: 1 }
@@ -104,13 +102,13 @@ system SubformShowcase {
       route: "/orders/:id/dispatch"
       state { message: string = "" }
       action ship() {
-        match await Shop.Order.dispatch() {
+        match await ShopApi.Order.dispatch() {
           Dispatched d => { message := d.tracking.code }
           NotDispatchable e => { message := e.reason }
         }
       }
       action again() {
-        match await Shop.Order.redispatch() {
+        match await ShopApi.Order.redispatch() {
           Dispatched d => { message := d.tracking.code }
           NotDispatchable e => { message := e.reason }
         }
@@ -138,7 +136,7 @@ system SubformShowcase {
     platform: web
     design: mantine
     targets: api
-    ui: WebApp { Shop: api }
+    ui: WebApp { ShopApi: api }
     port: 3001
   }
 }

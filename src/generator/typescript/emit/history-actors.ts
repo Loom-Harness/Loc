@@ -1,8 +1,8 @@
 // ---------------------------------------------------------------------------
-// History actors — `platform/audit/actors.ts`, node / Hono
+// History actors — `platform/audit/actors.store.ts`, node / Hono
 // (docs/tenancy.md → "Who acted, in a tenant's history").
 //
-// One per-project module whose `resolveHistoryActors(db, rows, tenant)` turns
+// One per-project store whose `resolveHistoryActors(db, rows, tenant)` turns
 // the stored principal copy of each history row (or of the entry mapped from
 // it) into the actor the viewed tenant sees: a declared service principal as
 // `service:<Name>`, a member by name (masked as the membership's own read masks
@@ -22,17 +22,20 @@
 import {
   type HistoryActorHosts,
   HISTORY_ACTOR_KINDS as K,
+  memberNameSeenWhen,
   HISTORY_PSEUDONYM as P,
 } from "../../../ir/plan/history-actor.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
-import { jsGlobal } from "../../_imports/ts.js";
+import { ref } from "../../_imports/symbol.js";
+import { jsGlobal, refType, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall } from "../../_obs/render-hono.js";
 import { historyActorStatements } from "../../_persistence/history-actor-sql.js";
-import { authModule, obsModule } from "../layout.js";
+import { authModule, NODE_MODULES, obsModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
+import { TT } from "../ts-symbols.js";
 
-/** The per-project `platform/audit/actors.ts` module. */
+/** The per-project `platform/audit/actors.store.ts` module. */
 export function renderHistoryActorsModule(
   sys: SystemIR,
   hosts: HistoryActorHosts,
@@ -41,29 +44,29 @@ export function renderHistoryActorsModule(
   rowReads = false,
 ): string {
   const st = historyActorStatements(sys, hosts);
-  const nameField = hosts.membership?.aggregate.fields.find((f) => f.name === "name");
-  const mask = nameField?.maskUnless
-    ? renderTsExpr(nameField.maskUnless, { thisName: "this", principalExpr: "currentUser" })
+  const seenWhen = memberNameSeenWhen(hosts);
+  const mask = seenWhen
+    ? renderTsExpr(seenWhen, { thisName: "this", principalExpr: "currentUser" })
     : undefined;
   const J = JSON.stringify;
+  const Db = refType(tsNamed(NODE_MODULES.store, "Db"));
+  const conn = `${ref(tsNamed(NODE_MODULES.store, "sqlOf"))}<${usingMikro ? TT.EntityManager : TT.NodePgDatabase}>(db)`;
   const run = usingMikro
     ? [
-        "async function run(db: unknown, text: string, params: unknown[]): Promise<Row[]> {",
+        `async function run(db: ${Db}, text: string, params: unknown[]): Promise<Row[]> {`,
         "  const { text: flat, values } = expand(text, params);",
-        "  const conn = (db as { getConnection(): { execute(t: string, p: unknown[]): Promise<Row[]> } }).getConnection();",
-        "  return await conn.execute(flat, values);",
+        `  return (await ${conn}.execute(flat, values)) as Row[];`,
         "}",
       ]
     : [
-        "async function run(db: unknown, text: string, params: unknown[]): Promise<Row[]> {",
+        `async function run(db: ${Db}, text: string, params: unknown[]): Promise<Row[]> {`,
         "  const { text: flat, values } = expand(text, params);",
         '  const chunks = flat.split("?");',
         '  let query = sql.raw(chunks[0] ?? "");',
         "  values.forEach((v, i) => {",
         '    query = sql`${query}${v}${sql.raw(chunks[i + 1] ?? "")}`;',
         "  });",
-        "  const res = (await (db as { execute(q: unknown): Promise<unknown> }).execute(query)) as { rows: Row[] };",
-        "  return res.rows;",
+        `  return (await ${conn}.execute(query)).rows as Row[];`,
         "}",
       ];
   const reads = [
@@ -152,7 +155,7 @@ export function renderHistoryActorsModule(
     "/** Resolve the actor of every history row (or of the entry mapped from it)",
     " *  for the viewer of `tenant`'s rows. */",
     "export async function resolveHistoryActors<E extends { readonly actor?: unknown; readonly at: string | Date }>(",
-    `  ${readsRows ? "db" : "_db"}: unknown,`,
+    `  ${readsRows ? "db" : "_db"}: ${Db},`,
     "  entries: readonly E[],",
     "  tenant: string,",
     "): Promise<E[]> {",
@@ -250,7 +253,7 @@ export function renderHistoryActorsModule(
           "/** The same for rows that may belong to several tenants, in their order: each",
           " *  is shown as the tenant `of` names may see it. */",
           "export async function resolveRowActors<E extends { readonly actor?: unknown; readonly at: string | Date }>(",
-          "  db: unknown,",
+          `  db: ${Db},`,
           "  rows: readonly E[],",
           "  of: (row: E) => string,",
           "): Promise<E[]> {",

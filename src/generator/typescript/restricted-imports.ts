@@ -11,8 +11,16 @@
 // function calling `wire` is what a serializer is; exporting `wire` itself, under
 // any name, is refused.
 
-import { isGatesFile, isSerializerFile, isStoreFile, NODE_FILES, NODE_MODULES } from "./layout.js";
-import { UNCONVERTED } from "./store-imports.js";
+import {
+  authFile,
+  authModule,
+  isGatesFile,
+  isSerializerFile,
+  isStoreFile,
+  NODE_FILES,
+  NODE_MODULES,
+} from "./layout.js";
+import { MAKES_ITS_CALLER, UNCONVERTED } from "./store-imports.js";
 
 /** Modules that are not stores and keep the tables for good. */
 const WIRING: ReadonlySet<string> = new Set([
@@ -20,8 +28,25 @@ const WIRING: ReadonlySet<string> = new Set([
   NODE_FILES.hostIndex,
   NODE_FILES.seedCli,
   NODE_FILES.mikroConfig,
+  // It creates the tables, and compares the database with them.
+  NODE_FILES.migrate,
   // First-boot rows, written before anyone can call.
   NODE_FILES.seed,
+]);
+
+/** Modules that start work, so they say who it is for. */
+const ENTRIES: ReadonlySet<string> = new Set([
+  NODE_FILES.hostApp,
+  NODE_FILES.hostBoot,
+  NODE_FILES.idempotency,
+  NODE_FILES.inboxPurge,
+  NODE_FILES.projections,
+  NODE_FILES.purgeAudit,
+  NODE_FILES.purgeTenant,
+  NODE_FILES.rateLimit,
+  NODE_FILES.scheduler,
+  NODE_FILES.sendResultPurge,
+  NODE_FILES.uploadCleanup,
 ]);
 
 const base = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
@@ -38,10 +63,20 @@ const KINDS = {
   tables: (path) => ["read-scopes.ts", "schema.ts", "entities.ts"].includes(base(path)),
   /** Opens the connection, or writes before anyone can call. */
   wiring: (path) => WIRING.has(path),
+  /** The sign-in modules: they redirect, and refuse with a plain body. */
+  auth: (path) => path.startsWith(authFile("x").slice(0, -"x.ts".length)),
+  /** The host app: its probes, metrics and test hooks answer for no context. */
+  hostApp: (path) => path === NODE_FILES.hostApp,
+  /** Starts work: a request, a tick, a delivered event. */
+  entry: (path) => ENTRIES.has(path),
+  /** Says who a request, a reaction or a `with` block runs as. */
+  callers: (path) => path === authFile("callers"),
   /** The generated project's own tests. */
   test: (path) => path.endsWith(".test.ts"),
   /** Still waits for its store. */
   unconverted: (path) => UNCONVERTED.some((u) => u.file.test(path)),
+  /** Still says itself who it runs for. */
+  makesItsCaller: (path) => MAKES_ITS_CALLER.some((m) => m.file.test(path)),
 } as const satisfies Record<string, (path: string) => boolean>;
 
 type ModuleKind = keyof typeof KINDS;
@@ -63,6 +98,7 @@ const kit =
   (file: keyof typeof NODE_MODULES) =>
   (module: string): boolean =>
     `~/${module}` === NODE_MODULES[file];
+const callersModule = (module: string): boolean => `~/${module}` === authModule("callers");
 
 export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   {
@@ -71,6 +107,32 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["wire", "snapshot"],
     only: ["serializer"],
     why: "only a serializer module (`*.wire.ts`, `record-wires.ts`) marks a value as serialized",
+  },
+  // The answers that take a raw string: a route that could import one could
+  // write `JSON.stringify(row)` past the door.
+  {
+    from: kit("wire"),
+    names: ["answerRedirect"],
+    only: ["auth"],
+    why: "only a sign-in module (`platform/auth/`) redirects",
+  },
+  {
+    from: kit("wire"),
+    names: ["answerAuthError"],
+    only: ["auth"],
+    why: "only a sign-in module (`platform/auth/`) answers the OAuth error body: its description is a free string",
+  },
+  {
+    from: kit("wire"),
+    names: ["answerProbeRefusal"],
+    only: ["hostApp"],
+    why: "only the host app refuses a probe or a test hook with a plain body",
+  },
+  {
+    from: kit("wire"),
+    names: ["answerText"],
+    only: ["hostApp"],
+    why: "only the host app (`host/app.ts`, the metrics exposition) answers text: it takes any string",
   },
   {
     from: kit("store"),
@@ -84,6 +146,47 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["gatedAsync"],
     only: ["gates"],
     why: "only a gates module (`*.gates.ts`) acts on an aggregate's row",
+  },
+  {
+    // A body that made its own caller could pass for a reaction, whose creates run no
+    // gate, or for another tenant's user.
+    from: kit("store"),
+    names: ["principalScope", "reactionScope", "anonymousScope"],
+    only: ["callers", "test", "makesItsCaller"],
+    why: "only `platform/auth/callers.ts` says which user a body runs for",
+  },
+  {
+    // Neither runs for a user, so no gate applies to what they open.
+    from: kit("store"),
+    names: ["tenantScope", "systemScope"],
+    only: ["entry", "test"],
+    why: "only a module that starts work opens a store for a tenant or for the system",
+  },
+  {
+    from: callersModule,
+    names: ["requestCaller", "reactionTo"],
+    only: ["entry", "test"],
+    why: "only a module that starts work names its caller",
+  },
+  {
+    from: kit("work"),
+    names: ["withWork"],
+    only: ["entry", "test"],
+    why: "only a module that starts work opens a `work`",
+  },
+  {
+    // The whole `work` behind the narrow one hand-written code holds.
+    from: kit("work"),
+    names: ["own"],
+    only: ["store", "gates"],
+    why: "only a store or a gates module takes the whole `work` back",
+  },
+  {
+    // What a store knows about a row it holds; a body asks the store instead.
+    from: kit("row"),
+    names: ["storedRow", "isStored"],
+    only: ["store"],
+    why: "only a store module (`*.store.ts`, `*.repository.ts`) says whether a row is stored",
   },
   {
     // The tables themselves, and the barrels that join each context's.  A type
@@ -108,9 +211,10 @@ const REACHES = new RegExp(
   "gm",
 );
 /** `import(path)`, `require(path)`: a module nobody can check.  A model may call
- *  an operation `import` or `require`, so a declaration (typed parameters) is
- *  not one, nor is a call of a function the module declares itself. */
-const COMPUTED = /(?<![.\w])(?<!function )(import|require)\s*\(\s*(?!["'`)]|\w+\??\s*:)/g;
+ *  an operation `import` or `require`, so a declaration (typed parameters, or a
+ *  body after them) is not one, nor is a call of a function the module declares itself. */
+const COMPUTED =
+  /(?<![.\w])(?<!function )(import|require)\s*\(\s*(?!["'`)]|\w+\??\s*:|[^()]*\)\s*\{)/g;
 const computesAnImport = (text: string): boolean =>
   [...text.matchAll(COMPUTED)].some(([, verb]) => !new RegExp(`\\bfunction ${verb}\\b`).test(text));
 

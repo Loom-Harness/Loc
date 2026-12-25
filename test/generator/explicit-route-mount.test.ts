@@ -86,12 +86,12 @@ system Shop {
     }
   }
   api SalesApi has routes(of: Sales) {
-    httpStatus CreateOrderCommand -> 201
-    route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
-    route POST "/orders" send Ordering.CreateOrderCommand
-    route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
-    route DELETE "/orders/{id}" send Ordering.DestroyOrderCommand
-    route GET "/orders/{id}/can_cancel" send Ordering.CanCancelOrderQuery
+    httpStatus CreateOrder -> 201
+    route GET "/orders/{id}" send Ordering.GetOrderById
+    route POST "/orders" send Ordering.CreateOrder
+    route POST "/orders/{id}/cancel" send Ordering.CancelOrder
+    route DELETE "/orders/{id}" send Ordering.DestroyOrder
+    route GET "/orders/{id}/can_cancel" send Ordering.CanCancelOrder
     route GET "/orders" -> Ordering.ListOrders
   }
   storage pg { type: postgres }
@@ -123,7 +123,7 @@ describe("M-T6.73 — an explicit route serves under API_BASE_PATH on every back
     const index = await fileEndingWith(CLEAN_SRC("node"), "host/app.ts");
     expect(index).toContain('app.route("/api", aRoutes(');
     // The scalar return crosses the wire BARE — no envelope.
-    expect(routes).toContain("c.json(text as string, 200)");
+    expect(routes).toContain("answer(c, result, 200)");
   });
 
   it("dotnet puts /api IN the [Http*] template (a leading slash is root-absolute)", async () => {
@@ -142,7 +142,7 @@ describe("M-T6.73 — an explicit route serves under API_BASE_PATH on every back
     // \"hi\"".  int / bool / decimal / an entity DTO already fall through to the
     // JSON formatter, which is why only this arm changes.
     const ctrl = await fileEndingWith(CLEAN_SRC("dotnet"), "Api/ARoutesController.cs");
-    expect(ctrl).toContain("return new JsonResult(__result);");
+    expect(ctrl).toContain("return new JsonResult(result);");
   });
 
   it("dotnet leaves a NON-string scalar on Ok() (the formatter does not touch it)", async () => {
@@ -153,7 +153,7 @@ describe("M-T6.73 — an explicit route serves under API_BASE_PATH on every back
       )
       .replace('route POST "/echo/{text}" -> Sales.Echo', 'route GET "/sum/{a}/{b}" -> Sales.Sum');
     const ctrl = await fileEndingWith(intSrc, "Api/ARoutesController.cs");
-    expect(ctrl).toContain("return Ok(__result);");
+    expect(ctrl).toContain("return Ok(result);");
     expect(ctrl).not.toContain("JsonResult");
   });
 

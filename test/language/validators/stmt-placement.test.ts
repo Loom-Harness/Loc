@@ -175,15 +175,18 @@ system S {
     expect(raised[0]!.message).not.toMatch(/M-T\d/);
   });
 
-  it("refuses `for` outside a workflow as an HONEST GAP naming its successor mission", async () => {
+  it("refuses `for` outside a workflow as an HONEST GAP whose successor the decision record names", async () => {
     const raised = await placementDiagnostics("stmt-placement-for");
     expect(raised.map((r) => r.code)).toEqual(["loom.for-placement"]);
     expect(raised[0]!.line).toBe(lineOf("stmt-placement-for", "for n in notes"));
     expect(raised[0]!.message).toContain("operation 'touch'");
     // The half of ruling D-FOR-IN-DOMAIN this code exists to carry: a gap, with
-    // a named owner — NOT a design rule.
+    // a named owner — NOT a design rule.  The author reads that it is a gap; the
+    // owner's id means nothing to them, so the record holds it.
     expect(raised[0]!.message).toContain("GAP, not a design rule");
-    expect(raised[0]!.message).toContain("M-T5.30");
+    expect(raised[0]!.message).toContain("is not supported yet");
+    expect(raised[0]!.message).not.toMatch(/M-T\d/);
+    expect(readFileSync("docs/decisions/D-FOR-IN-DOMAIN.md", "utf8")).toContain("M-T5.30");
     expect(raised[0]!.message).not.toContain("permanent placement rule");
   });
 

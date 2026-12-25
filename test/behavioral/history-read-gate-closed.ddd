@@ -7,9 +7,9 @@ system HistoryReadGateClosed {
 
   subdomain Vaults {
     context Vault has handlers {
-      aggregate Box is changeAudited has crud { label: string }
+      aggregate Box is changeAudited, optimisticallyConcurrent has crud { label: string }
       query BoxTrail { box: Box id }
-      queryHandler BoxTrailHandler(query: BoxTrail): AuditEntry[] {
+      queryHandler BoxTrailHandler(query: BoxTrail): AuditEntry paged {
         let h = Box.history(query.box)
         return h
       }

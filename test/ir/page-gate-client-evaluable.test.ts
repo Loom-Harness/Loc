@@ -29,6 +29,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
 import { firstNonUiGateNode } from "../../src/ir/util/ui-gate.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
 const CODE = "loom.page-gate-not-client-evaluable";
@@ -51,7 +52,7 @@ function system(opts: {
       body: Stack { Text { "hi" } }
     }`
     : "";
-  return `
+  return bindUiApis(`
 system Shop {
   roles { staff admin }
   user { id: string role: string permissions: string[] }
@@ -84,18 +85,18 @@ system Shop {
     port: 8080
   }
   ui WebApp has scaffold(subdomains: [Warehouse], api: [StockApi]) {
-    api Warehouse: StockApi${page}
+    ${page}
   }
   deployable webApp {
     platform: web
     design: mantine
     targets: api
     auth: ui
-    ui: WebApp { Warehouse: api }
+    ui: WebApp
     port: 3001
   }
 }
-`;
+`);
 }
 
 type SystemOpts = Parameters<typeof system>[0];

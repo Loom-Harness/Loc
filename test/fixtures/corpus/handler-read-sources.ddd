@@ -1,0 +1,128 @@
+// A query handler that answers what another part of the model already answers: a
+// sent query's result, a projection's row, a workflow's instance.  Answered
+// whole, such a value goes out as its own read shows it, a masked field still
+// masked for the caller.  Read field by field, it is computed on as a domain
+// value and encoded once, on the way out; a field left out answers null.
+system HandlerReadSources {
+  roles { manager clerk }
+  user { id: string  role: string }
+  subdomain Shop {
+    context Catalog has handlers {
+      valueObject Price { amount: money  since: datetime }
+      aggregate Product has crud {
+        name: string
+        price: Price
+        cost: money mask unless currentUser.role == manager
+        operation sell() { emit Sold { product: id, total: price.amount, at: price.since, rate: 0.5 } }
+      }
+      event Sold { product: Product id, total: money, at: datetime, rate: decimal }
+      channel Sales { carries: Sold  delivery: broadcast  retention: ephemeral }
+      projection Takings keyed by product {
+        product: Product id
+        total: money
+        rate: decimal
+        at: datetime?
+        on(s: Sold) { total := total + s.total  rate := s.rate  at := s.at }
+      }
+      workflow Payout {
+        product: Product id
+        due: money
+        create(s: Sold) by s.product { product := s.product  due := s.total }
+      }
+
+      payload Tag { name: string, price: Price, cost: money?, note: string? }
+      payload Sum { total: money, twice: money, rate: decimal, at: datetime? }
+
+      query Full { product: Product id }
+      queryHandler FullHandler(q: Full): ProductResponse { let p = Product.get(q.product)  return p }
+      query FullAgain { product: Product id }
+      queryHandler FullAgainHandler(q: FullAgain): ProductResponse { let p = send Full { product: q.product }  return p }
+      query TagOf { product: Product id }
+      queryHandler TagOfHandler(q: TagOf): Tag {
+        let p = send Full { product: q.product }
+        return Tag { name: p.name, price: p.price, cost: p.cost }
+      }
+      query TakingsOf { product: Product id }
+      queryHandler TakingsOfHandler(q: TakingsOf): Sum {
+        let r = Takings.get(q.product)
+        return Sum { total: r.total, twice: r.total + r.total, rate: r.rate, at: r.at }
+      }
+      query TotalOf { product: Product id }
+      queryHandler TotalOfHandler(q: TotalOf): money { let r = Takings.get(q.product)  return r.total }
+      query TotalAgain { product: Product id }
+      queryHandler TotalAgainHandler(q: TotalAgain): money { let t = send TotalOf { product: q.product }  return t }
+      query DueOf { product: Product id }
+      queryHandler DueOfHandler(q: DueOf): money { let i = Payout.instance(q.product)  return i.due + i.due }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route GET "/catalog/full/{product}" -> Catalog.FullHandler
+    route GET "/catalog/full-again/{product}" -> Catalog.FullAgainHandler
+    route GET "/catalog/tag/{product}" -> Catalog.TagOfHandler
+    route GET "/catalog/takings/{product}" -> Catalog.TakingsOfHandler
+    route GET "/catalog/total/{product}" -> Catalog.TotalOfHandler
+    route GET "/catalog/total-again/{product}" -> Catalog.TotalAgainHandler
+    route GET "/catalog/due/{product}" -> Catalog.DueOfHandler
+  }
+  storage primary { type: postgres }
+  resource catalogState { for: Catalog, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Catalog]
+    dataSources: [catalogState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a sent query's answer goes on masked for the caller, whole or read" against d {
+    as { id: "m", role: "manager" }
+    let p = api.products.create({ name: "Tea", price: { amount: "4.5", since: "2026-01-02T03:04:05Z" }, cost: "3" })
+    let full = api.catalog.fullAgainHandler({ product: p.id })
+    expect(full.cost).toBe("3.0000")
+    expect(full.price.amount).toBe("4.5000")
+    let tag = api.catalog.tagOfHandler({ product: p.id })
+    expect(tag.price.amount).toBe("4.5000")
+    expect(tag.price.since).toBe("2026-01-02T03:04:05Z")
+    expect(tag.cost).toBe("3.0000")
+    expect(tag.note).toBe(null)
+    as { id: "c", role: "clerk" }
+    expect(api.catalog.fullHandler({ product: p.id }).cost).toBe(null)
+    expect(api.catalog.fullAgainHandler({ product: p.id }).cost).toBe(null)
+    let seen = api.catalog.tagOfHandler({ product: p.id })
+    expect(seen.name).toBe("Tea")
+    expect(seen.cost).toBe(null)
+  }
+
+  test e2e "a projection's row and a workflow's instance are computed on as amounts" against d {
+    as { id: "m", role: "manager" }
+    let p = api.products.create({ name: "Mug", price: { amount: "4.5", since: "2026-01-02T03:04:05Z" }, cost: "3" })
+    api.products.sell(p)
+    api.products.sell(p)
+    let sum = api.catalog.takingsOfHandler({ product: p.id })
+    expect(sum.total).toBe("9.0000")
+    expect(sum.twice).toBe("18.0000")
+    expect(sum.rate).toBe(0.5)
+    expect(sum.at).toBe("2026-01-02T03:04:05Z")
+    expect(api.catalog.totalOfHandler({ product: p.id })).toBe("9.0000")
+    expect(api.catalog.totalAgainHandler({ product: p.id })).toBe("9.0000")
+    expect(api.catalog.dueOfHandler({ product: p.id })).toBe("9.0000")
+  }
+
+  test e2e "the reads a handler answers from show the same values" against d {
+    as { id: "m", role: "manager" }
+    let p = api.products.create({ name: "Pot", price: { amount: "4.5", since: "2026-01-02T03:04:05Z" }, cost: "1" })
+    api.products.update(p, { name: "Teapot" })
+    api.products.sell(p)
+    expect(api.products.getById(p).price.amount).toBe("4.5000")
+    expect(api.takings.byKey(p).total).toBe("4.5000")
+    expect(api.takings.list().first().rate).toBe(0.5)
+    expect(api.payout.instance(p).due).toBe("4.5000")
+    expect(api.payout.instances().first().due).toBe("4.5000")
+    let q = api.products.create({ name: "Spare", price: { amount: "1", since: "2026-01-02T03:04:05Z" }, cost: "1" })
+    api.products.destroy(q)
+    expect(api.products.all().total).toBeGreaterThanOrEqual(1)
+  }
+}
+
+language Domain { term Product { plural: Products }  term Payout { plural: Payouts } }

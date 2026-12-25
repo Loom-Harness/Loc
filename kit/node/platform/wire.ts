@@ -68,6 +68,37 @@ export function answerEmpty<S extends 201 | 202 | 204>(c: AnswerContext, status:
   return sender(c).body(null, status);
 }
 
+/** A stored object: its bytes, and the media type recorded when it was uploaded. */
+export interface StoredObject {
+  readonly body: Uint8Array;
+  readonly contentType: string;
+}
+
+const MEDIA_TYPE = /^[\w!#$&^.+-]+\/[\w!#$&^.+-]+(?:\s*;[\x20-\x7e]*)?$/;
+/** What a browser shows as it is. */
+const SHOWN = /^(?:image\/(?!svg)[^;]+|audio\/[^;]+|video\/[^;]+|application\/pdf|text\/plain)\s*(?:;|$)/i;
+
+/** Answer a stored object.  Every header a file needs is decided here:
+ *
+ *   - its type is the recorded one, and no browser guesses another;
+ *   - what a browser shows as it is opens in place, anything else is a download;
+ *   - nothing keeps a copy: who may read a file changes with the row that holds it.
+ *
+ *  No recorded answer holds these headers.  The `answer:` checks of
+ *  `test/behavioral/file-access.mjs` do, and for `nosniff`, which the app sets on
+ *  every response as well, `test/kit/node-wire.test.ts`. */
+export function answerBytes(c: AnswerContext, file: StoredObject): Response {
+  const contentType = MEDIA_TYPE.test(file.contentType)
+    ? file.contentType
+    : "application/octet-stream";
+  return sender(c).body(file.body as Uint8Array<ArrayBuffer>, 200, {
+    "content-type": contentType,
+    "content-disposition": SHOWN.test(contentType) ? "inline" : "attachment",
+    "x-content-type-options": "nosniff",
+    "cache-control": "private, no-store",
+  });
+}
+
 /** A list of serialized rows, or of scalars. */
 export function wireList<B>(rows: readonly B[] & Door<B>): Wire<B[]> {
   return rows as unknown as Wire<B[]>;
@@ -99,6 +130,17 @@ export function wireUnit<const K extends string>(type: K): Wire<{ type: K }> {
   return wire({ type });
 }
 
+/** What a create answers: the new row's id. */
+export function wireId(id: string): Wire<{ id: string }> {
+  return wire({ id });
+}
+
+/** Refuse to serialize a row that holds no value where the answer declares one:
+ *  the response has no way to say so, and a guess would be a wrong answer. */
+export function noValue(member: string): never {
+  throw new Error(`cannot answer '${member}': it is required, and the stored row holds no value`);
+}
+
 /** What a problem body may carry: scalars, and plain records and lists of them.
  *  A class instance (an aggregate, a `Decimal`, a `Date`) is none of these. */
 export type ProblemValue =
@@ -109,7 +151,7 @@ export type ProblemValue =
 
 export type ProblemParams = { readonly [name: string]: ProblemValue };
 
-export interface Problem {
+export interface Problem<F extends ProblemParams = ProblemParams> {
   /** The problem type; `about:blank` when the refusal declares none. */
   readonly type?: string;
   readonly title: string;
@@ -118,7 +160,7 @@ export interface Problem {
   /** The values the refusal's message names. */
   readonly params?: ProblemParams | undefined;
   /** A declared error's own fields, sent beside the standard members. */
-  readonly fields?: ProblemParams;
+  readonly fields?: F;
   readonly errors?: readonly {
     readonly pointer: string;
     readonly message: string;
@@ -127,14 +169,25 @@ export interface Problem {
   }[];
 }
 
+/** The members every problem body carries, as a route's schema declares them. */
+interface ProblemMembers {
+  type: string;
+  title: string;
+  status: number;
+  detail: string;
+  instance: string;
+  code: string;
+}
+
 /** Answer a refusal as `application/problem+json` (RFC 9457).  A standard member
- *  wins over a declared field of the same name. */
-export function answerProblem<S extends ContentfulStatusCode>(
+ *  wins over a declared field of the same name.  The response keeps the declared
+ *  fields' types, so hono checks them against the schema the route declares. */
+export function answerProblem<S extends ContentfulStatusCode, F extends ProblemParams = {}>(
   c: AnswerContext,
   status: S,
-  problem: Problem,
+  problem: Problem<F>,
   headers: Readonly<Record<string, string>> = {},
-) {
+): Response & TypedResponse<Omit<F, keyof ProblemMembers> & ProblemMembers, S, "json"> {
   const { type = "about:blank", title, detail, code, params, fields, errors } = problem;
   const body = {
     ...fields,
@@ -147,5 +200,52 @@ export function answerProblem<S extends ContentfulStatusCode>(
     ...(params ? { params } : {}),
     ...(errors ? { errors } : {}),
   };
-  return sender(c).json(body, status, { ...headers, "content-type": "application/problem+json" });
+  return sender(c).json(body, status, {
+    ...headers,
+    "content-type": "application/problem+json",
+  }) as never;
+}
+
+/** Send the caller to another address. */
+export function answerRedirect(c: AnswerContext, location: string) {
+  return sender(c).redirect(location);
+}
+
+/** Refuse a sign-in step: the OAuth error body (RFC 6749 §5.2), not a problem. */
+export function answerAuthError<S extends 400 | 401>(
+  c: AnswerContext,
+  body: { readonly error: string; readonly error_description?: string },
+  status: S,
+) {
+  return sender(c).json(body, status);
+}
+
+/** Refuse a probe or a test hook: `{ status }` with a sentence, not a problem.
+ *  The sentence is `detail` from a test hook and `error` from `/ready`: the wire
+ *  serves both. */
+export function answerProbeRefusal<S extends 400 | 403 | 503>(
+  c: AnswerContext,
+  body: {
+    readonly status: "forbidden" | "bad-request" | "not_ready";
+    readonly detail?: string;
+    readonly error?: string;
+  },
+  status: S,
+) {
+  return sender(c).json(body, status);
+}
+
+/** Answer text in the given media type: the metrics exposition. */
+export function answerText(c: AnswerContext, text: string, contentType: string) {
+  if (/json/i.test(contentType)) throw new Error("JSON is answered through answer()");
+  return sender(c).text(text, 200, { "Content-Type": contentType });
+}
+
+/** Push one serialized value onto a server-sent event stream. */
+export function sseEvent(
+  stream: { writeSSE(message: { data: string; event: string }): Promise<void> },
+  event: string,
+  data: Wire<object>,
+): Promise<void> {
+  return stream.writeSSE({ data: JSON.stringify(data), event });
 }

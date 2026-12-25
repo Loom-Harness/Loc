@@ -65,7 +65,7 @@ const GATE: Record<Backend, { gate: string[]; offLog: string }> = {
       'static final boolean ENABLED = "1".equals(System.getenv("DEV_AUTH"));',
       "if (!ENABLED) return null;",
     ],
-    offLog: 'CatalogLog.event("auth_dev_stub_disabled", "error"',
+    offLog: 'StructuredLog.event("auth_dev_stub_disabled", "error"',
   },
   python: {
     gate: [

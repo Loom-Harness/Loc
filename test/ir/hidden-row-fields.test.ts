@@ -16,7 +16,7 @@ import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 import { theSystem } from "../_helpers/system-view.js";
 
-const model = (context: string, system = "", sources = "") => `system S {
+const model = (context: string, system = "", sources = "", routes = "", stores = "") => `system S {
   user { id: guid  role: string }
   subdomain Core { context Work has handlers {
     event Rung { note: Note id  text: string  tone: string secret  volume: int internal }
@@ -24,15 +24,15 @@ const model = (context: string, system = "", sources = "") => `system S {
       operation ring(tone: string) { emit Rung { note: id, text: text, tone: tone, volume: 1 } } }
     ${context}
   } }
-  api WorkApi has routes(of: Core)
+  api WorkApi has routes(of: Core) ${routes}
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }
   ${system}
-  deployable d { platform: node contexts: [Work] dataSources: [state] ${sources} serves: WorkApi port: 4000 auth: required }
+  deployable d { platform: node contexts: [Work] dataSources: [state${stores}] ${sources} serves: WorkApi port: 4000 auth: required }
 }`;
 
-async function load(context: string, system?: string, sources?: string) {
-  const { model: ast, errors } = await parseString(model(context, system, sources));
+async function load(...parts: Parameters<typeof model>) {
+  const { model: ast, errors } = await parseString(model(...parts));
   expect(errors).toEqual([]);
   return toLoomModel(ast);
 }
@@ -64,14 +64,37 @@ describe("a field no read answers", () => {
     ],
     ["a record's field", "response Slip { t: string secret }", "loom.mask-row-field Work/Slip.t"],
     [
-      "a state field read off an instance",
-      `${WATCH} queryHandler Q(note: Note id): int { let w = Watch.instance(note)  return w.weight }`,
-      "loom.mask-row-field Work/Q",
+      "a `secret` state field answered off an instance",
+      `workflow Watch { noteId: Note id  heard: string secret
+        create(r: Rung) by r.note { heard := r.tone } }
+      queryHandler Q(note: Note id): string { let w = Watch.instance(note)  return w.heard }`,
+      "loom.mask-flow Work/Q",
     ],
   ])("cannot be %s", async (_, context, at) => {
     const hits = await refused(context);
     expect(hits.length).toBeGreaterThan(0);
     for (const hit of hits) expect(hit.startsWith(at)).toBe(true);
+  });
+
+  // `has handlers` declares the record itself, so the author's own stands alone here.
+  it("cannot be named by the record an instance is answered as", async () => {
+    const context = `workflow Watch { noteId: Note id  heard: string secret  loud: int internal
+        create(r: Rung) by r.note { heard := r.tone  loud := 1 } }
+      response NoteResponse { text: string }
+      response WatchInstance { noteId: Note id  heard: string  loud: int }
+      queryHandler Q(note: Note id): WatchInstance { let w = Watch.instance(note)  return w }`;
+    const { model: ast, errors } = await parseString(
+      model(context, "", "", '{ route GET "/q/{note}" -> Work.Q }')
+        .replace("Work has handlers", "Work")
+        .replace(" has crud", "")
+        .replace("has routes(of: Core) ", ""),
+    );
+    expect(errors).toEqual([]);
+    const hits = validateLoomModel(await toLoomModel(ast)).filter((d) => d.severity === "error");
+    expect(hits.map((d) => `${d.code} ${d.source}`)).toEqual([
+      "loom.mask-row-field Work/WatchInstance.heard",
+      "loom.mask-row-field Work/WatchInstance.loud",
+    ]);
   });
 
   it.each([
@@ -81,8 +104,8 @@ describe("a field no read answers", () => {
       "projection P keyed by note { note: Note id  n: int internal  on(r: Rung) { n := r.volume } }",
     ],
     [
-      "another state field, read off an instance",
-      `${WATCH} queryHandler Q(note: Note id): int { let w = Watch.instance(note)  return w.seen }`,
+      "an `internal` state field, read off an instance",
+      `${WATCH} queryHandler Q(note: Note id): int { let w = Watch.instance(note)  return w.weight }`,
     ],
   ])("may be %s", async (_, context) => {
     expect(await refused(context)).toEqual([]);
@@ -138,6 +161,75 @@ describe("a field no read answers", () => {
       eventFrame: ["note", "text"],
       projectionRows: ["note"],
       workflowInstance: ["noteId", "seen"],
+    });
+  });
+
+  it("is in nothing an entry serves of a stored event", async () => {
+    const loom = await load(
+      `event Sealed { box: Box id, label: string, code: string secret, weight: int internal }
+      event Opened { box: Box id }
+      aggregate Box persistedAs: eventLog {
+        label: string
+        create seal(label: string, code: string) {
+          emit Sealed { box: id, label: label, code: code, weight: 3 } }
+        apply(e: Sealed) { label := e.label }
+      }
+      channel Seals { carries: Sealed  delivery: queue  retention: work }
+      channel Openings { carries: Opened  delivery: broadcast  retention: ephemeral }
+      workflow Ship { boxId: Box id  n: int  create(s: Sealed) by s.box { n := 1 } }
+      response Slip { body: json }
+      response Tries { n: int }
+      queryHandler Stuck(): DeadLetter paged { let r = DeadLetter.all()  return r }
+      queryHandler Raw(id: DeadLetter id): json { let r = DeadLetter.get(id)  return r.payload }
+      queryHandler Copied(id: DeadLetter id): Slip {
+        let r = DeadLetter.get(id)
+        return Slip { body: r.payload } }
+      queryHandler Counted(id: DeadLetter id): Tries {
+        let r = DeadLetter.get(id)
+        return Tries { n: r.attempts } }
+      commandHandler Redrive(id: DeadLetter id) {
+        let r = DeadLetter.get(id)
+        let p = r.payload
+        r.retry() }`,
+      "resource log { for: Work, kind: eventLog, use: pg }",
+      "",
+      `{ route GET "/stuck" -> Work.Stuck  route GET "/raw/{id}" -> Work.Raw
+         route GET "/copied/{id}" -> Work.Copied  route GET "/counted/{id}" -> Work.Counted
+         route POST "/redrive/{id}" -> Work.Redrive }`,
+      ", log",
+    );
+    const sys = theSystem(loom);
+    const contexts = sys.subdomains[0]!.contexts;
+    const ctx = contexts[0]!;
+    const shown = (event: string): string[] => {
+      const hidden = eventHiddenFields(ctx).find((h) => h.event === event)?.fields ?? [];
+      const fields = ctx.events.find((e) => e.name === event)!.fields.map((f) => f.name);
+      return fields.filter((f) => !hidden.includes(f));
+    };
+    const served = new Map<string, string[]>();
+    for (const e of entrySurface({ deployable: sys.deployables[0]!, contexts, sys }).entries) {
+      for (const p of e.maskPoints) {
+        const events =
+          p.kind === "deadLetter"
+            ? [p.event]
+            : p.kind === "eventStream"
+              ? ctx.aggregates.find((a) => a.name === p.aggregate)!.appliers!.map((a) => a.event)
+              : [];
+        for (const event of events) {
+          served.set(`${p.kind} ${e.owner.handler} ${event}`, shown(event));
+        }
+      }
+    }
+    // Neither the handler that reads another column nor the one that answers
+    // nothing serves the payload, and no dead letter holds an event the outbox
+    // does not deliver.
+    expect(Object.fromEntries(served)).toEqual({
+      "deadLetter Copied Sealed": ["box", "label"],
+      "deadLetter GetDeadLetterById Sealed": ["box", "label"],
+      "deadLetter ListDeadLetters Sealed": ["box", "label"],
+      "deadLetter Raw Sealed": ["box", "label"],
+      "deadLetter Stuck Sealed": ["box", "label"],
+      "eventStream BoxEvents Sealed": ["box", "label"],
     });
   });
 

@@ -42,11 +42,10 @@ import type {
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { hasTenantRegistry } from "../../ir/util/tenant-stance.js";
 import { wireFixedDetail } from "../../ir/util/wire-policy.js";
-import { plural } from "../../util/naming.js";
 import { escapeTargetFieldMember } from "../../util/target-identifiers.js";
 import { jsGlobal } from "../_imports/ts.js";
 import { PG_FOREIGN_KEY_VIOLATION } from "../_persistence/pg-sqlstate.js";
-import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { tsTableConst } from "../_symbols/plan.js";
 import { joinRowClassOf, partRowClassOf, rowClassOf } from "./emit/mikroorm-entities.js";
 import { rowRef } from "./emit/mikroorm-shared.js";
 import {
@@ -56,6 +55,7 @@ import {
   repositoryClass,
 } from "./emit/read-port.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { openRepository } from "./open-repository.js";
 import { renderTsExpr } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import {
@@ -123,7 +123,7 @@ export function refAdmissionHelper(
     " *  or one the caller could not read.  It carries the foreign-key violation",
     " *  SQLSTATE, so it is answered exactly as a reference to a row that does",
     " *  not exist. */",
-    `function ${REFUSE}(): Error {`,
+    `function ${REFUSE}(): ${jsGlobal("Error")} {`,
     `  return Object.assign(new Error(${JSON.stringify(wireFixedDetail("dangling-reference"))}), { code: ${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)} });`,
     "}",
     "",
@@ -234,13 +234,13 @@ function drizzleHeldLines(
     return out;
   }
   if (r.via.length === 0) {
-    const own = `schema.${DOMAIN_NAMES.ts.stem(plural(tableOwnerName(agg, ctx.aggregates)))}`;
+    const own = `schema.${tsTableConst(tableOwnerName(agg, ctx.aggregates))}`;
     out.push(
       `${pad}const ${held} = ${set}((await ${db}.select({ ref: ${own}.${r.field} }).from(${own}).where(eq(${own}.id, aggregate.id as string))).map((row) => row.ref as string));`,
     );
     return out;
   }
-  const chain = partChain(r, agg).map((p) => `schema.${DOMAIN_NAMES.ts.stem(plural(p.name))}`);
+  const chain = partChain(r, agg).map((p) => `schema.${tsTableConst(p.name)}`);
   let parents = "[aggregate.id as string]";
   chain.slice(0, -1).forEach((table, depth) => {
     const ids = `__parentIds__${depth}`;
@@ -365,7 +365,7 @@ function repositoryProbe(
     `${pad}  if (${fresh}.length > 0) {`,
     ...gate,
     `${pad}    const wanted = [...new ${set}(${fresh})].map((id) => ${T.Ids}.${target.name}Id(id));`,
-    `${pad}    const found = await new ${repositoryClass(target.name)}(${handle}, ${T.NoopDomainEventDispatcher}).findManyByIds(wanted);`,
+    `${pad}    const found = await ${openRepository(repositoryClass(target.name), handle, T.NoopDomainEventDispatcher)}.findManyByIds(wanted);`,
     `${pad}    if (found.length !== wanted.length) throw ${REFUSE}();`,
     `${pad}  }`,
     `${pad}}`,
