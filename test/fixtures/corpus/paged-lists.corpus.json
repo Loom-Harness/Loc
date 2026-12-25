@@ -206,6 +206,16 @@
           "unauthorized": 403,
           "authorized": 404
         }
+      },
+      {
+        "label": "a count over a workflow's instances",
+        "method": "GET",
+        "path": "/api/projections/shipping_totals"
+      },
+      {
+        "label": "a handler that reads that count",
+        "method": "GET",
+        "path": "/api/shipped-worth"
       }
     ],
     "arms": {

@@ -57,29 +57,9 @@ system AnswerShapes {
       queryHandler PartOne(id: Note id, t: string, pick: bool): LineResponse { let n = Note.get(id)  let r = n.lines  return r.first }
       queryHandler PartCondOne(id: Note id, t: string, pick: bool): LineResponse { let n = Note.get(id)  let r = n.lines  return pick ? r.first : r.first }
       queryHandler CodesList(t: string, pick: bool): Codes paged { let r = Codes.all()  return r }
-      queryHandler CodesSome(t: string, pick: bool): Codes[] { let r = Codes.all()  return r.where(x => x.batch > 0) }
-      queryHandler CodesFew(t: string, pick: bool): Codes[] { let r = Codes.all()  return r.take(2) }
-      queryHandler CodesCond(t: string, pick: bool): Codes[] { let r = Codes.all()  return pick ? r : r.take(1) }
-      queryHandler CodesCondLast(t: string, pick: bool): Codes[] { let r = Codes.all()  return pick ? r.take(1) : r }
-      queryHandler CodesNested(t: string, pick: bool): Codes[] { let r = Codes.all()  return pick ? r : (t == "" ? r.take(1) : r) }
-      queryHandler CodesMatch(t: string, pick: bool): Codes[] { let r = Codes.all()  return match { pick => r  else => r.take(1) } }
-      queryHandler CodesMaybe(t: string, pick: bool): Codes[]? { let r = Codes.all()  return pick ? r : null }
-      queryHandler CodesFirst(t: string, pick: bool): Codes? { let r = Codes.all()  return r.firstOrNull }
-      queryHandler CodesCondFirst(t: string, pick: bool): Codes? { let r = Codes.all()  return pick ? r.firstOrNull : null }
-      queryHandler CodesOne(t: string, pick: bool): Codes { let r = Codes.all()  return r.first }
-      queryHandler CodesCondOne(t: string, pick: bool): Codes { let r = Codes.all()  return pick ? r.first : r.first }
       queryHandler RunList(t: string, pick: bool): RunInstance paged { let r = Run.instances()  return r }
-      queryHandler RunSome(t: string, pick: bool): RunInstance[] { let r = Run.instances()  return r.where(x => x.steps >= 0) }
-      queryHandler RunFew(t: string, pick: bool): RunInstance[] { let r = Run.instances()  return r.take(2) }
-      queryHandler RunCond(t: string, pick: bool): RunInstance[] { let r = Run.instances()  return pick ? r : r.take(1) }
-      queryHandler RunCondLast(t: string, pick: bool): RunInstance[] { let r = Run.instances()  return pick ? r.take(1) : r }
-      queryHandler RunNested(t: string, pick: bool): RunInstance[] { let r = Run.instances()  return pick ? r : (t == "" ? r.take(1) : r) }
-      queryHandler RunMatch(t: string, pick: bool): RunInstance[] { let r = Run.instances()  return match { pick => r  else => r.take(1) } }
-      queryHandler RunMaybe(t: string, pick: bool): RunInstance[]? { let r = Run.instances()  return pick ? r : null }
-      queryHandler RunFirst(t: string, pick: bool): RunInstance? { let r = Run.instances()  return r.firstOrNull }
-      queryHandler RunCondFirst(t: string, pick: bool): RunInstance? { let r = Run.instances()  return pick ? r.firstOrNull : null }
-      queryHandler RunOne(t: string, pick: bool): RunInstance { let r = Run.instances()  return r.first }
-      queryHandler RunCondOne(t: string, pick: bool): RunInstance { let r = Run.instances()  return pick ? r.first : r.first }
+      queryHandler CodesOne(id: Note id): Codes { let r = Codes.get(id)  return r }
+      queryHandler RunOne(id: Note id): RunInstance { let r = Run.instance(id)  return r }
     }
   }
   api DeskApi has routes(of: Ops) {
@@ -108,29 +88,9 @@ system AnswerShapes {
     route GET "/part-one/{id}" -> Desk.PartOne
     route GET "/part-condone/{id}" -> Desk.PartCondOne
     route GET "/codes-list" -> Desk.CodesList
-    route GET "/codes-some" -> Desk.CodesSome
-    route GET "/codes-few" -> Desk.CodesFew
-    route GET "/codes-cond" -> Desk.CodesCond
-    route GET "/codes-condlast" -> Desk.CodesCondLast
-    route GET "/codes-nested" -> Desk.CodesNested
-    route GET "/codes-match" -> Desk.CodesMatch
-    route GET "/codes-maybe" -> Desk.CodesMaybe
-    route GET "/codes-first" -> Desk.CodesFirst
-    route GET "/codes-condfirst" -> Desk.CodesCondFirst
-    route GET "/codes-one" -> Desk.CodesOne
-    route GET "/codes-condone" -> Desk.CodesCondOne
     route GET "/run-list" -> Desk.RunList
-    route GET "/run-some" -> Desk.RunSome
-    route GET "/run-few" -> Desk.RunFew
-    route GET "/run-cond" -> Desk.RunCond
-    route GET "/run-condlast" -> Desk.RunCondLast
-    route GET "/run-nested" -> Desk.RunNested
-    route GET "/run-match" -> Desk.RunMatch
-    route GET "/run-maybe" -> Desk.RunMaybe
-    route GET "/run-first" -> Desk.RunFirst
-    route GET "/run-condfirst" -> Desk.RunCondFirst
-    route GET "/run-one" -> Desk.RunOne
-    route GET "/run-condone" -> Desk.RunCondOne
+    route GET "/codes-one/{id}" -> Desk.CodesOne
+    route GET "/run-one/{id}" -> Desk.RunOne
   }
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }

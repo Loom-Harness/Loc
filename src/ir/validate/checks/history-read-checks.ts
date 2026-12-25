@@ -105,40 +105,59 @@ function projectionReadMisfit(
   return undefined;
 }
 
-/** The refusal of a handler that answers a whole growing list, or undefined
- *  when `h` answers something else. */
-function unpagedList(h: QueryHandlerIR): Pick<LoomDiagnostic, "code" | "message"> | undefined {
-  if (h.returnType?.kind !== "array") return undefined;
+type Refusal = Pick<LoomDiagnostic, "code" | "message" | "origin">;
+
+/** The refusals of a handler that reads a whole growing list for anything but
+ *  the page it answers: it answers the list, or computes from it. */
+function unpagedLists(h: QueryHandlerIR, ctx: BoundedContextIR): Refusal[] {
+  const rt = h.returnType;
+  // `loom.paged-query-handler-shape` keeps a paged handler to its one read.
+  if (rt && pagedReturn(rt)) return [];
   // The caller's own memberships: one row per org they belong to, which the
   // org switch reads whole.
-  if (h.name === MEMBERSHIP_FEED_HANDLER) return undefined;
-  const element = h.returnType.element;
-  if (element.kind === "primitive" && element.name === "AuditEntry")
-    return {
-      code: "loom.history-read-unpaged",
-      message: diagMessage("loom.history-read-unpaged", { handler: h.name }),
-    };
-  const read = returnedListRead(h);
-  const row = element.kind === "entity" ? element.name : "<Row>";
-  if (read?.kind === "instance-let")
-    return {
-      code: "loom.instance-read-unpaged",
-      message: diagMessage("loom.instance-read-unpaged", {
-        handler: h.name,
-        workflow: read.workflowName,
-        row,
-      }),
-    };
-  if (read?.kind === "projection-let")
-    return {
-      code: "loom.projection-read-unpaged",
-      message: diagMessage("loom.projection-read-unpaged", {
-        handler: h.name,
-        projection: read.projectionName,
-        row,
-      }),
-    };
-  return undefined;
+  if (h.name === MEMBERSHIP_FEED_HANDLER) return [];
+  const element = rt?.kind === "array" ? rt.element : undefined;
+  if (element?.kind === "primitive" && element.name === "AuditEntry")
+    return [
+      {
+        code: "loom.history-read-unpaged",
+        message: diagMessage("loom.history-read-unpaged", { handler: h.name }),
+      },
+    ];
+  const returned = element && returnedListRead(h);
+  const row = element?.kind === "entity" ? element.name : "<Row>";
+  const out: Refusal[] = [];
+  const visit = (s: WorkflowStmtIR): void => {
+    if (s.kind === "instance-let" && s.read.op === "all") {
+      const p = { handler: h.name, workflow: s.workflowName, row };
+      out.push({
+        code: "loom.instance-read-unpaged",
+        message:
+          s === returned
+            ? diagMessage("loom.instance-read-unpaged", p)
+            : diagMessage("loom.instance-read-unpaged#computed", p),
+        origin: s.origin,
+      });
+    }
+    if (s.kind === "projection-let" && s.read.op === "all" && !s.single) {
+      const p = { handler: h.name, projection: s.projectionName, row };
+      out.push({
+        code: "loom.projection-read-unpaged",
+        message:
+          s === returned
+            ? diagMessage("loom.projection-read-unpaged", p)
+            : diagMessage("loom.projection-read-unpaged#computed", {
+                ...p,
+                folded: (ctx.projections ?? []).some(
+                  (x) => x.name === s.projectionName && isMaterializedProjection(x),
+                ),
+              }),
+        origin: s.origin,
+      });
+    }
+  };
+  for (const top of h.statements) walkWorkflowStmtsDeep(top, visit);
+  return out;
 }
 
 /** `loom.history-read-unpaged`, `loom.instance-read-unpaged` and
@@ -149,10 +168,9 @@ function unpagedList(h: QueryHandlerIR): Pick<LoomDiagnostic, "code" | "message"
  *  frozen with (`servedByLiveTargets`, which the `handlers` macro asks too). */
 export function validateUnpagedListReads(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
-    const lists = (ctx.queryHandlers ?? []).flatMap((h) => {
-      const found = h.extern ? undefined : unpagedList(h);
-      return found ? [{ h, found }] : [];
-    });
+    const lists = (ctx.queryHandlers ?? []).flatMap((h) =>
+      h.extern ? [] : unpagedLists(h, ctx).map((found) => ({ h, found })),
+    );
     if (lists.length === 0) continue;
     const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx.name));
     const backends = hosts.filter((d) => backendPlatformNames().includes(d.platform));
@@ -176,7 +194,7 @@ export function validateUnpagedListReads(sys: DeclaredSystemIR, diags: LoomDiagn
         code: found.code,
         message: found.message,
         source: `${ctx.name}/${h.name}`,
-        origin: ctx.origin,
+        origin: found.origin ?? ctx.origin,
       });
   }
 }
