@@ -101,10 +101,41 @@ export class TypeChecker {
   private readonly parsed = new Map<string, TS.SourceFile>();
   private readonly clean = new Set<string>();
   private readonly scanned = new Map<string, readonly string[]>();
+  /** What a package resolves to.  An install has one `node_modules`, so it is the
+   *  same from every generated file. */
+  private readonly packages = new Map<string, TS.ResolvedModuleWithFailedLookupLocations>();
+  /** The compiler's own cache of the libraries' resolutions, and of the
+   *  `package.json` files behind them. */
+  private resolutions: TS.ModuleResolutionCache | undefined;
+  /** Package → version of the install. */
+  installed: Readonly<Record<string, string>> = {};
   /** The ambient files of the first project checked; every other must match. */
   private ambient: string | undefined;
 
-  constructor(private readonly kind: ProjectKind) {}
+  constructor(readonly kind: ProjectKind) {}
+
+  /** Whether the install has every package of `projects`, in their versions. */
+  covers(projects: readonly Project[]): boolean {
+    return projects.every((p) =>
+      Object.entries(depsOf(p)).every(([name, version]) => this.installed[name] === version),
+    );
+  }
+
+  /** Forget the generated modules, for the next sweep on this install.  The
+   *  libraries stay parsed. */
+  reset(): void {
+    this.newWorld();
+    this.scanned.clear();
+    for (const f of this.parsed.keys()) if (this.isGenerated(f)) this.parsed.delete(f);
+  }
+
+  private get modules(): string {
+    return `${this.base}/modules/`;
+  }
+
+  private isGenerated(file: string): boolean {
+    return file.startsWith(this.modules);
+  }
 
   /** Install the union of `projects`' dependencies.  Two projects of one kind
    *  asking for different versions of a package is a harness error: the
@@ -125,6 +156,7 @@ export class TypeChecker {
       JSON.stringify({ name: "sweep-deps", private: true, type: "module", dependencies: deps }),
     );
     installGeneratedProject(this.root, { timeout: 300_000 });
+    this.installed = deps;
     this.resolveFrom(this.root);
   }
 
@@ -199,15 +231,21 @@ export class TypeChecker {
     };
   }
 
+  /** Remove the install, and the compiler loaded from it: `require` would keep
+   *  one compiler per sweep for as long as the process runs. */
   dispose(): void {
-    if (this.root) fs.rmSync(this.root, { recursive: true, force: true });
+    if (!this.root) return;
+    const { cache } = createRequire(path.join(this.root, "package.json"));
+    const inside = `${fs.realpathSync(this.root)}${path.sep}`;
+    for (const file of Object.keys(cache)) if (file.startsWith(inside)) delete cache[file];
+    fs.rmSync(this.root, { recursive: true, force: true });
   }
 
   /** Every diagnostic of every project, as strict `tsc --noEmit` reports it. */
   check(projects: readonly Project[]): TypeError_[] {
     const { ts, base: root } = this;
     if (root === undefined) throw new Error("install() first");
-    const base = `${root}/modules/`;
+    const base = this.modules;
     // One module per distinct closure: `owners` are the projects it stands for.
     const modules = new Map<string, Module>();
     for (const p of projects) {
@@ -245,13 +283,17 @@ export class TypeChecker {
         this.parsed.set(f, sf);
       return sf;
     };
+    this.resolutions ??= ts.createModuleResolutionCache(root, (f) => f, options);
+    const resolutions = this.resolutions;
     // What each file reaches, packages included, for `checkAmbient`.
     const reaches = new Map<string, string[]>();
     host.resolveModuleNameLiterals = (literals, from, _r, opts) =>
       literals.map((l) => {
         const m = modules.get(from);
         if (!m || !isLocal(l.text)) {
-          const found = ts.resolveModuleName(l.text, from, opts, host);
+          const known = m && this.packages.get(l.text);
+          const found = known ?? ts.resolveModuleName(l.text, from, opts, host, resolutions);
+          if (m) this.packages.set(l.text, found);
           const to = found.resolvedModule?.resolvedFileName;
           if (to) reaches.set(from, [...(reaches.get(from) ?? []), to]);
           return found;
