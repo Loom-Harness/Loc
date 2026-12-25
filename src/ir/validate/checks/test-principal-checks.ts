@@ -48,13 +48,17 @@ function principalClaimShape(f: FieldIR): "string" | "uuid" | "stringList" | "bo
   return undefined;
 }
 
+/** `carrier`: how the claims reach the code under test.  `code`: a context
+ *  integration test spells them in the target's language; `header` and `token`
+ *  carry a `test e2e` principal. */
 function checkClaims(
   principal: TestPrincipalIR,
   user: UserIR | undefined,
   source: string,
   diags: LoomDiagnostic[],
-  e2e: boolean,
+  carrier: "code" | "header" | "token",
 ): void {
+  const e2e = carrier !== "code";
   if (!user) {
     diags.push({
       severity: "error",
@@ -91,7 +95,7 @@ function checkClaims(
           : shape === "uuid"
             ? isText && UUID.test(claim.value as string)
             : shape === "bool"
-              ? // A bool claim travels as JSON in a `test e2e`; a context
+              ? // A `test e2e` sends a bool claim as JSON; a context
                 // integration test spells its principal per target.
                 e2e && typeof claim.value === "boolean"
               : false;
@@ -108,7 +112,7 @@ function checkClaims(
       continue;
     }
     // The node dev stub carries a `bool` claim too (`nodeDevClaimKind`).
-    if (e2e && shape !== "bool" && devClaimKind(field) === undefined) {
+    if (carrier === "header" && shape !== "bool" && devClaimKind(field) === undefined) {
       diags.push({
         severity: "error",
         code: "loom.e2e-principal-claim-not-carried",
@@ -129,7 +133,7 @@ export function validateTestPrincipals(loom: LoomModel, diags: LoomDiagnostic[])
   for (const c of allContexts(loom)) {
     for (const t of c.tests) {
       for (const p of e2ePrincipalsOfTest(t)) {
-        checkClaims(p, userOf.get(c.name), `${c.name}/${t.name}`, diags, false);
+        checkClaims(p, userOf.get(c.name), `${c.name}/${t.name}`, diags, "code");
       }
     }
   }
@@ -158,6 +162,7 @@ function validateE2EPrincipals(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): 
     seen.add(source);
     // Under sign-in the claims travel in a minted token, not the dev-stub
     // header, so the header's claim kinds do not limit them.
-    for (const p of principals) checkClaims(p, sys.user, source, diags, !sys.auth);
+    const carrier = sys.auth ? "token" : "header";
+    for (const p of principals) checkClaims(p, sys.user, source, diags, carrier);
   }
 }

@@ -2464,9 +2464,21 @@ contract classes those variables as `boot`, so compose and the k8s chart must
 wire them.
 <!-- gate: `test/e2e/lifecycle-e2e.test.ts` -->
 
+The one-line block binds all three to their canonical variables:
+
 ```ddd
-auth { oidc { issuer: env("OIDC_ISSUER") clientId: "gate" audience: env("OIDC_AUDIENCE") } }
+user { id: string  role: string }
+auth { provider: keycloak }
 ```
+
+| Variable | What it is |
+| -------- | ---------- |
+| `OIDC_ISSUER` | the provider's issuer URL, as it stands in a token's `iss` |
+| `OIDC_CLIENT_ID` | the client this system signs in as |
+| `OIDC_AUDIENCE` | the audience a token must name (`aud`) |
+
+The generated `docker-compose.yml` sets them for the bundled dev Keycloak.
+Without one the server does not start:
 
 ```json
 {"ts":"2026-11-13T05:30:00.000Z","level":"error","event":"config_missing","setting":"issuer","vars":"OIDC_ISSUER"}
