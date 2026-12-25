@@ -58,7 +58,7 @@ async function mapOn(platform: Backend): Promise<{ map: SourceMap; read: () => s
 }
 
 // Every variant shares HEAD, so offsets and lines inside it are the same in each.
-const SOURCE = HEAD;
+const SOURCE = asRoot(HEAD);
 
 // The line `aggregate Order {` lands on, 1-based — every backend's
 // source-kind region for `Order` chains back to this declaration.

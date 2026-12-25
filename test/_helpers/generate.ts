@@ -428,6 +428,9 @@ export async function generateBackendFiles(
   platform: "node" | "dotnet",
   options: GenerateSystemOptions = {},
 ): Promise<Map<string, string>> {
+  // The contexts are spliced into a system, so a fixture file's own `version`
+  // line goes; its line stays, blank.
+  contexts = contexts.replace(/^version \d+[ \t]*$/m, "");
   // A leading `user { … }` block is the system's principal: hoisted out of
   // the subdomain the contexts are spliced into.
   const userBlock = /^\s*user\s*\{[^{}]*\}/.exec(contexts)?.[0];
