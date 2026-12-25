@@ -6,12 +6,6 @@
     "java"
   ],
   "note": "A `numeric` column reaches some drivers as text, so the read has to convert it: node typed the row as the response without converting.",
-  "apiCaller": {
-    "unattributed": [
-      "api.openReviews.list (no such aggregate)",
-      "api.recentRatings.list (no such aggregate)"
-    ]
-  },
   "behavioural": {
     "xfail": {
       "dotnet": {

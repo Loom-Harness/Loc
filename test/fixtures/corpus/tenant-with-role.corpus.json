@@ -13,6 +13,7 @@
   "apiCaller": {
     "//": "The fixture's subject is the role inside a `with` block, driven through its three handlers.  The CRUD and membership surface around it is driven by the tenancy fixtures.",
     "uncalled": {
+      "route:GET /api/projections/my_org": "autoFindAll",
       "route:GET /api/orgs/{id}": "tenantRegistryRow",
       "route:POST /api/orgs": "tenantRegistryRow",
       "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
@@ -81,6 +82,7 @@
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
     "explicitHandler GET /api/notes": "sharedTenancyIdentity",
     "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "explicitHandler GET /api/projections/my_org": "signedInGate",
     "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity"
   },
   "typing": {

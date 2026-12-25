@@ -180,14 +180,7 @@
       "route:GET /api/leases": "autoFindAll",
       "route:GET /api/organizations/{id}": "noCreateRoute",
       "route:GET /api/organizations": "autoFindAll"
-    },
-    "unattributed": [
-      "api.allCrew.list (no such aggregate)",
-      "api.allUnits.list (no such aggregate)",
-      "api.dearUnits.list (no such aggregate)",
-      "api.leaseUnits.list (no such aggregate)",
-      "api.unitsEver.list (no such aggregate)"
-    ]
+    }
   },
   "authzGate": {
     "//": "Every gate is the tenant floor; the cross-tenant statements are the projection rungs of the ladder below.",

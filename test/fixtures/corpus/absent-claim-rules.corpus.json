@@ -86,8 +86,7 @@
       "route:POST /api/visits/{id}/update": "crudishUpdate"
     },
     "unattributed": [
-      "api.filing.run (no such aggregate)",
-      "api.leadNames.list (no such aggregate)"
+      "api.filing.run (no such aggregate)"
     ]
   },
   "authzGate": {
