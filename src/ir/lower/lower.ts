@@ -190,7 +190,7 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { DEFAULT_SOURCE_LOCALE, lit } from "../types/loom-ir.js";
-import type { LoweredAggregateIR } from "../types/lowered.js";
+import type { LoweredAggregateIR, LoweredEventIR } from "../types/lowered.js";
 import { macroNameOf } from "../types/origin.js";
 import {
   type ApiOperationIR,
@@ -1938,7 +1938,7 @@ function eventCapabilities(e: EventDecl): string[] {
   return [...new Set(names)].sort();
 }
 
-function lowerEvent(e: EventDecl, env: Env): EventIR {
+function lowerEvent(e: EventDecl, env: Env): LoweredEventIR {
   return {
     name: e.name,
     // A field lowers in the context env: its default is what a stored payload

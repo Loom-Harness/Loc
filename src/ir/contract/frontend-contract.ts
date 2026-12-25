@@ -40,7 +40,6 @@ import type {
   EnrichedLoomModel,
   EnrichedSystemIR,
   EnumIR,
-  EventIR,
   ExprIR,
   MessageIR,
   PayloadIR,
@@ -51,7 +50,7 @@ import type {
   ValueObjectIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection } from "../types/loom-ir.js";
-import type { LoweredFieldIR } from "../types/lowered.js";
+import type { LoweredEventIR, LoweredFieldIR } from "../types/lowered.js";
 import {
   type ApiOperationIR,
   type ApiOperationParamIR,
@@ -501,7 +500,7 @@ const payloadRule = record<PayloadIR>("PayloadIR", {
   }),
 });
 
-const eventRule = record<EventIR>("EventIR", {
+const eventRule = record<LoweredEventIR>("EventIR", {
   name: keep,
   fields: list(fieldIR),
   origin: drop,

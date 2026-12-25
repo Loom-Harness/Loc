@@ -52,9 +52,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // whole level), a row rule's `crossTenant` mark (absent = a share), an event's
   // `crossTenant` mark (absent = a tenant event), a channel's key, a
   // union payload's variants, a monomorphized payload's carrier, a domain
-  // service op's return and its `origin` (absent on a synthesised op), a retrieval's criterion, the `declaredPublished`
-  // mark on an event, enum, value object and record (absent = internal to its
-  // context), the shared `Bypassing`
+  // service op's return and its `origin` (absent on a synthesised op), a retrieval's criterion,
+  // the shared `Bypassing`
   // stance, `readsDefaultDenied`, `readsBeforeWrites` (absent on a frozen
   // backend's view of the context), and the enrichment-derived maps and sibling
   // pools (absent on a loose, single-context lowering), a seed row's
@@ -64,7 +63,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `joinsTenancy` with its registry (absent on a context that writes no
   // `has multitenancy`, or names none), and a context's own `readObservers`
   // (absent when it declares none).
-  "context.ts": 35,
+  "context.ts": 30,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -101,7 +100,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `OperationIR.rateLimit`: present only under a `rateLimited(…)` clause.
   "members.ts": 16,
   // `Masked.maskUnless`: absent on every field that declares no `mask unless`.
-  "lowered.ts": 1,
+  // An event's `capabilities` is absent when it carries none, and the
+  // `declaredPublished` mark on an event, enum, value object and record when
+  // the declaration is internal to its context.
+  "lowered.ts": 3,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's

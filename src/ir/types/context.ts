@@ -48,11 +48,6 @@ export interface ValueObjectIR extends Sourced {
 export interface EventIR extends Sourced {
   name: string;
   fields: FieldIR[];
-  /** The capabilities the event carries: its own `is <Cap>` items and every
-   *  capability applied to its context (`has multitenancy` applies
-   *  `tenantOwned`).  Under `tenancy by`, `tenantOwned` gives the event a tenant
-   *  (`eventOrg`). */
-  capabilities?: string[];
   /** `published` on the declaration: other contexts may use it.  Absent on
    *  a declaration internal to its context.  Read only through
    *  `src/ir/plan/published-part.ts`. */
