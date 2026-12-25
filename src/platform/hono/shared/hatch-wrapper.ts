@@ -10,7 +10,7 @@
 // arguments and result, which the generated contract modules declare.
 
 import { CLOSE, OPEN } from "../../../generator/_imports/symbol.js";
-import { refType, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js";
+import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
@@ -20,10 +20,13 @@ import {
   authModule,
   barrel,
   contextModules,
-  repositoryModule,
   resourceModule,
 } from "../../../generator/typescript/layout.js";
-import { openRepository } from "../../../generator/typescript/open-repository.js";
+import {
+  openRepository,
+  repositoryRef,
+  repositorySymbol,
+} from "../../../generator/typescript/open-repository.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
@@ -50,6 +53,16 @@ export const hatchCtxName = (h: Handler): string => `${h.name}Ctx`;
 export const hatchRequestName = (h: Handler): string => `${h.name}Request`;
 export const hatchResultName = (h: Handler): string => `${h.name}Result`;
 
+/** The serialized `__result`, and the lines ahead of it. */
+export interface HatchAnswer {
+  readonly pre: readonly string[];
+  readonly value: string;
+  /** The one answer serialized before the commit: a recorded one, so that its entries
+   *  commit or roll back with the command.  What stands ahead of the transaction, and
+   *  its last statements. */
+  readonly inTx?: { readonly before: readonly string[]; readonly last: readonly string[] };
+}
+
 export interface HatchWrapperEnv {
   /** The user's impl function (`placeOrderImpl`). */
   readonly implFn: string;
@@ -63,12 +76,10 @@ export interface HatchWrapperEnv {
   /** The declared result, absent on a handler that returns nothing: the contract
    *  type the body's value has, and the serialized `__result` with the lines
    *  ahead of it. */
-  readonly result?: {
+  readonly result?: HatchAnswer & {
     readonly type: string;
     /** The declared type as the model writes it, where the body must return a value. */
     readonly promised?: string;
-    readonly pre: readonly string[];
-    readonly value: string;
   };
   /** The route's exit for a serialized value, or for no result. */
   readonly exit: (value: string | undefined) => readonly string[];
@@ -112,8 +123,8 @@ export function renderHatchWrapper(
       case "unit-of-work": {
         inTx = step.transaction.holdsTransaction;
         txOpts = transactionOpts(step.transaction.level, env.usingMikro);
-        out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
-        if (inTx) out.push(`    const __deferred = deferredDispatcher(events);`);
+        out.push(`    const workflowEvents: ${TT.Events}.DomainEvent[] = [];`);
+        if (inTx) out.push(`    const __deferred = ${T.deferredDispatcher}(events);`);
         break;
       }
       case "call": {
@@ -121,6 +132,9 @@ export function renderHatchWrapper(
         const failing = declaredErrors.length > 0;
         // `!`: assigned in a callback TypeScript's flow analysis cannot see into.
         if (env.result) out.push(`    let __result!: ${env.result.type};`);
+        if (env.result?.inTx) out.push(...env.result.inTx.before);
+        const recorded = (pad: string): string[] =>
+          (env.result?.inTx?.last ?? []).map((l) => `${pad}${l}`);
         if (inTx && failing) {
           // A declared error keeps nothing: the transaction is abandoned with
           // a sentinel the wrapper catches, so the body's writes roll back.
@@ -129,6 +143,7 @@ export function renderHatchWrapper(
           out.push(`      await ${txWrapperCall(env.usingMikro)}`);
           out.push(...callLines(hatch, env, "        ", "tx", "__deferred"));
           out.push(`        if (${errorTest(declaredErrors)}) throw __rollback;`);
+          out.push(...recorded("        "));
           out.push(`      }${txOpts});`);
           out.push(`    } catch (err) {`);
           out.push(`      if (err !== __rollback) throw err;`);
@@ -136,6 +151,7 @@ export function renderHatchWrapper(
         } else if (inTx) {
           out.push(`    await ${txWrapperCall(env.usingMikro)}`);
           out.push(...callLines(hatch, env, "      ", "tx", "__deferred"));
+          out.push(...recorded("      "));
           out.push(`    }${txOpts});`);
         } else {
           out.push(...callLines(hatch, env, "    ", "db", "events"));
@@ -222,7 +238,7 @@ function callLines(
   const owner = JSON.stringify(hatch.owner);
   const repos = hatch.ctx.repositories.map(
     (r) =>
-      `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${openRepository(`${r.aggName}Repository`, handle, dispatcher)}`,
+      `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${openRepository(repositoryRef(r.aggName), handle, dispatcher)}`,
   );
   // Typed locals rather than literals in the call: a body that declares its
   // own, narrower type for either argument still accepts a member the model
@@ -273,8 +289,7 @@ export function renderHatchContract(
 ): { decl: string; requestType: string } {
   const hasUser = hatch.ctx.principal;
   const repos = hatch.ctx.repositories.map(
-    (r) =>
-      `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${refType(tsNamed(`${repositoryModule(r.aggName)}`, `${r.aggName}Repository`))}`,
+    (r) => `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${refType(repositorySymbol(r.aggName))}`,
   );
   const decl = [
     `/** What the hand-written body reaches: this context's repositories (inside the`,
@@ -283,9 +298,7 @@ export function renderHatchContract(
     repos.length > 0
       ? `  repositories: { ${repos.join("; ")} };`
       : `  repositories: Record<string, never>;`,
-    ...(hatch.ctx.emit
-      ? [`  emit(event: ${refType(tsNamespace(barrel("events"), "Events"))}.DomainEvent): void;`]
-      : []),
+    ...(hatch.ctx.emit ? [`  emit(event: ${TT.Events}.DomainEvent): void;`] : []),
     ...(hasUser ? [`  currentUser?: ${refType(tsNamed(authModule("user-types"), "User"))};`] : []),
     ...portLines(hatch, ctx),
     `}`,

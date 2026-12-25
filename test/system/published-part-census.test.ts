@@ -4,9 +4,10 @@
 // marked `published` — is answered by the plan fact `isPublishedDecl`
 // (`src/ir/plan/published-part.ts`).  The layout a backend generates, the
 // import census over generated code and every boundary check read that one
-// answer.  So the IR flag it reads, `declaredPublished`, is read nowhere else
-// under `src/`: a second reader could answer differently from the model the
-// author wrote.  The files listed here declare, stamp or classify the flag;
+// answer.  So the IR flag it reads, `declaredPublished`, is read nowhere else:
+// a second reader could answer differently from the model the author wrote.
+// Outside `src/ir/`, `tsc` refuses the read (`src/ir/types/lowered.ts`); this
+// scans `src/ir/`.  The files listed here declare, stamp or classify the flag;
 // none decides with it.
 
 import * as fs from "node:fs";
@@ -20,7 +21,7 @@ const FLAG = /\bdeclaredPublished\b/;
 /** `file` → why it may name the flag. */
 const ALLOWED: Readonly<Record<string, string>> = {
   "src/ir/plan/published-part.ts": "the fact itself",
-  "src/ir/types/context.ts": "declares the field",
+  "src/ir/types/lowered.ts": "declares the field",
   "src/ir/lower/lower.ts": "stamps the source keyword onto the IR",
   "src/ir/contract/frontend-contract.ts": "classifies the field off the Frontend Contract",
 };
@@ -37,11 +38,11 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe("published-part census", () => {
-  const files = sourceFiles("src");
+  const files = sourceFiles("src/ir");
   const naming = files.filter((f) => FLAG.test(fs.readFileSync(path.join(ROOT, f), "utf8")));
 
   it("reaches the source tree", () => {
-    expectReach("source files", files.length, 1500);
+    expectReach("source files", files.length, 450);
   });
 
   it("reads `declaredPublished` only through the plan fact", () => {

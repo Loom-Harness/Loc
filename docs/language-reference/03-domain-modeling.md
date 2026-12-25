@@ -1150,7 +1150,7 @@ context Orders {
 == node
 ```ts
 // http/ordersApi-routes.ts — one createRoute per `route`, body inlined
-app.openapi(
+serve(app,
   createRoute({
     method: "post", path: "/orders/close", tags: ["OrdersApi"], operationId: "ordersCloseOrder",
     request: { body: { content: { "application/json": { schema: z.object({ orderId: z.string().uuid() }) } } } },
@@ -1163,7 +1163,7 @@ app.openapi(
     const o = await orders.getById(cmd.orderId);
     o.close();
     await orders.save(o);
-    return c.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
+    return answer(c, orderWire(o), 200);
   },
 );
 ```

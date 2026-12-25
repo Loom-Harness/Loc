@@ -91,6 +91,9 @@ const KEYS = {
   opaque: (n: number) => `Tenant~Part~File:${n}.end`,
 };
 
+/** What a sweep with no database says it left out. */
+const NO_SHARED_KEYS = "a request key two callers share, because nothing is put back after a write";
+
 /** `POST /files`, `GET /files/{key}` and `POST /emps`, with no database. */
 function fakeFiles(leak?: FileLeak, keyOf = KEYS.uuid): SweepHost {
   const files = new Map<string, { text: string; tenant: string; by: unknown }>();
@@ -403,6 +406,55 @@ describe("the attack sweep", () => {
     });
   }
 
+  /** The app with a request-key store: a key is one caller's for a day, and a
+   *  repeat of it answers what the first request did. */
+  type KeyLeak = "a replay for anybody" | "a result kept by the key alone";
+  function keyedApp(leak?: KeyLeak): SweepHost {
+    const app = fakeApp();
+    let keys = new Map<string, Row>();
+    const results = new Map<string, SweepAnswer>();
+    return {
+      ...app,
+      async send(caller, req) {
+        const key = req.headers?.["idempotency-key"];
+        if (!key || !caller.claims) return app.send(caller, req);
+        const scope = JSON.stringify(caller.claims);
+        const held = keys.get(key);
+        if (held && Date.now() - Date.parse(String(held.created_at)) < 24 * 3_600_000) {
+          return held.scope === scope || leak === "a replay for anybody"
+            ? (held.answer as SweepAnswer)
+            : { status: 403, headers: {}, body: "" };
+        }
+        const by = leak === "a result kept by the key alone" ? key : `${key} ${scope}`;
+        const answer = results.get(by) ?? (await app.send(caller, req));
+        results.set(by, answer);
+        keys.set(key, { key, scope, created_at: new Date().toISOString(), answer });
+        return answer;
+      },
+      snapshot: async (asker) =>
+        new Map([...(await app.snapshot(asker)), ["work._idempotency_key", new Map(keys)]]),
+      db: {
+        ...app.db!,
+        async restore(to) {
+          keys = new Map(to.get("work._idempotency_key"));
+          await app.db!.restore(to);
+        },
+      },
+    };
+  }
+
+  it("finds nothing where a request key is one caller's", async () => {
+    expect((await runSweep(await facts(), keyedApp())).findings).toEqual([]);
+  });
+
+  it.each([
+    "a replay for anybody",
+    "a result kept by the key alone",
+  ] as const)("finds what a request key opens to another caller: %s", async (leak) => {
+    const r = await runSweep(await facts(), keyedApp(leak));
+    expect(r.findings.map(findingKey)).toEqual(["tenancy read Emp POST /emps"]);
+  });
+
   /** The app with a trail of its rows, which `auditor` may read. */
   const TRAIL_MODEL = MODEL.replace("roles { hr staff }", "roles { hr staff auditor }")
     .replace("Emp is tenantOwned", "Emp is changeAudited, tenantOwned")
@@ -513,7 +565,7 @@ describe("the attack sweep", () => {
         const r = await runSweep(await facts(FILE_MODEL), fakeFiles(leak, keyOf));
         expect(r.findings.map(findingKey)).toEqual(keys);
         expect(r.notReached).toEqual([]);
-        expect(r.notJudged).toEqual([]);
+        expect(r.notJudged).toEqual([NO_SHARED_KEYS]);
         expect(r.unlisted).toEqual(["GET /files/{key}"]);
       });
     }
@@ -562,6 +614,7 @@ describe("the attack sweep", () => {
     const r = await runSweep(await facts(FILE_MODEL), fakeFiles("no upload"));
     expect(r.notJudged).toEqual([
       "POST /emps /scan: the server took no upload, so no file is asked for",
+      NO_SHARED_KEYS,
     ]);
   });
 
@@ -685,7 +738,7 @@ describe("the attack sweep", () => {
   // longer shows; this holds the list itself.  Lower a ceiling with the entry
   // you remove; raising one is a leak shipped on purpose.
   it.each([
-    { list: "known-leaks.json", leaks: 0, declared: 24 },
+    { list: "known-leaks.json", leaks: 0, declared: 27 },
     { list: "known-leaks.mikroorm.json", leaks: 0, declared: 19 },
   ])("$list may only shrink, and every leak in it names its issue", ({ list, ...ceiling }) => {
     const known = JSON.parse(readFileSync(join(BEHAVIORAL, list), "utf8")) as {

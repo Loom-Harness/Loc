@@ -7,10 +7,11 @@
 // keeps the key global, the rare case (a value no two tenants may share).  A key
 // that already names `tenantId` gets no second one.  Every index renderer (the
 // migration chain, the ORM schemas, a backend's constraint name) reads its
-// columns here; `test/system/unique-key-census.test.ts` refuses a renderer that
-// reads the key as written.
+// columns here: `UniqueKeyIR` does not name the key as written
+// (`types/lowered.ts`).
 
 import type { AggregateIR, UniqueKeyIR } from "../types/loom-ir.js";
+import { loweredUniqueKey } from "../types/lowered.js";
 import {
   hasTenantOwned,
   TENANT_OWNED_CAPABILITY,
@@ -27,11 +28,8 @@ function uniqueKeyPerOrg(
 }
 
 /** The aggregate fields the index of `uk` covers, in index order. */
-export function uniqueKeyFields(
-  agg: Pick<AggregateIR, "capabilities">,
-  uk: Pick<UniqueKeyIR, "columns" | "ignoring">,
-): string[] {
-  const fields = [...uk.columns];
+export function uniqueKeyFields(agg: Pick<AggregateIR, "capabilities">, uk: UniqueKeyIR): string[] {
+  const fields = [...loweredUniqueKey(uk).columns];
   if (uniqueKeyPerOrg(agg, uk) && !fields.includes(TENANT_OWNED_TENANT_ID_FIELD)) {
     fields.unshift(TENANT_OWNED_TENANT_ID_FIELD);
   }

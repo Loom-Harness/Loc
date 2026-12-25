@@ -14,17 +14,38 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
 import { instanceWireName } from "../../../generator/typescript/instance-wire.js";
 import { contextModules, NODE_MODULES } from "../../../generator/typescript/layout.js";
-import { absent, present, recordWireName } from "../../../generator/typescript/record-wire.js";
+import {
+  recordsState,
+  servedArg,
+  servedParam,
+  servedStateLines,
+} from "../../../generator/typescript/read-record.js";
+import {
+  absent,
+  present,
+  recordWireName,
+  type ServedLines,
+} from "../../../generator/typescript/record-wire.js";
 import { domainTypeRef } from "../../../generator/typescript/render-module-expr.js";
 import {
   hydrateFieldExpr,
   storedUnlikeDomain,
 } from "../../../generator/typescript/repository-find-hydrate.js";
+import { T } from "../../../generator/typescript/ts-symbols.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
-import type { BoundedContextIR, FieldIR, TypeIR, WorkflowIR } from "../../../ir/types/loom-ir.js";
+import { workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
+import type {
+  BoundedContextIR,
+  EnrichedBoundedContextIR,
+  FieldIR,
+  TypeIR,
+  WorkflowIR,
+} from "../../../ir/types/loom-ir.js";
+import { declarerIn } from "../../../ir/util/merge-contexts.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { instanceRecordName } from "../../../util/instance-record.js";
 import { snake } from "../../../util/naming.js";
+import { tenantOfUser } from "./workflow/state.js";
 
 /** Which of `wf`'s two instance reads the deployable serves by themselves: an api
  *  covers the context and no explicit route owns the slot. */
@@ -55,7 +76,23 @@ export function instanceRecord(wf: WorkflowIR, ctx: BoundedContextIR): TypeIR | 
  *  form, and its ids and enums as the columns' text. */
 export function instanceInBody(row: string, wf: WorkflowIR, ctx: BoundedContextIR): string {
   if (wf.eventSourced) return row;
-  const fields = (wf.stateFields ?? []).flatMap((f) => {
+  return converted(row, ctx, wf.stateFields ?? []);
+}
+
+/** The instance `row` as its record's serializer takes it: the state the record names,
+ *  as a body holds it. */
+export function instanceOnRecord(row: string, wf: WorkflowIR, ctx: BoundedContextIR): string {
+  if (wf.eventSourced) return row;
+  const named = new Set(wf.instanceWireShape?.map((f) => f.name));
+  return converted(
+    row,
+    ctx,
+    (wf.stateFields ?? []).filter((f) => named.has(f.name)),
+  );
+}
+
+function converted(row: string, ctx: BoundedContextIR, state: readonly FieldIR[]): string {
+  const fields = state.flatMap((f) => {
     if (storedUnlikeDomain(f.type, ctx)) return [];
     const value = hydrateFieldExpr(f, row, ctx, false, domainTypeRef);
     return value === `${row}.${f.name}` ? [] : [`${f.name}: ${value}`];
@@ -63,15 +100,61 @@ export function instanceInBody(row: string, wf: WorkflowIR, ctx: BoundedContextI
   return fields.length === 0 ? row : `{ ...${row}, ${fields.join(", ")} }`;
 }
 
+/** Whether an answered instance of `wf` is recorded. */
+const recordsInstances = (wf: { readonly name: string }, ctx: EnrichedBoundedContextIR): boolean =>
+  recordsState({ kind: "workflow", name: wf.name }, declarerIn(ctx, "workflows", wf));
+
+/** How the serializer of `wf`'s instances names the one it answers, showing `fields`;
+ *  undefined where nobody records them, which is the only place a record may leave the
+ *  key out (`loom.disclosure-unnamed`).  Another tenant's instance is never read, so
+ *  the entry belongs to the tenant the reader works in; one no tenant started is
+ *  recorded there too. */
+export function servedInstance(
+  wf: WorkflowIR,
+  ctx: EnrichedBoundedContextIR,
+  fields: readonly { readonly name: string }[],
+  tenantMember: string | undefined,
+): ServedLines | undefined {
+  const key = wf.correlationField;
+  if (!recordsInstances(wf, ctx) || !key) return undefined;
+  const names = fields.map((f) => f.name);
+  if (!names.includes(key)) return undefined;
+  return {
+    param: servedParam(),
+    lines: servedStateLines({ kind: "workflow", name: wf.name }, declarerIn(ctx, "workflows", wf), {
+      row: "r",
+      key,
+      tenant: workflowInstanceRowScope(wf)
+        ? tenantOfUser(wf, `${T.requireCurrentUser}()`, tenantMember)
+        : undefined,
+      fields: names,
+      passes: () => undefined,
+      nullable: () => true,
+      inDomain: true,
+    }),
+  };
+}
+
+/** The workflow whose instances the record `name` answers, with the record's fields. */
+export function instanceRecordOf(
+  name: string,
+  ctx: EnrichedBoundedContextIR,
+): { readonly wf: WorkflowIR; readonly fields: readonly FieldIR[] } | undefined {
+  const wf = ctx.workflows.find((w) => instanceRecordName(w.name) === name);
+  const record = ctx.payloads.find((p) => p.name === name && p.kind === "response");
+  return wf && record ? { wf, fields: record.fields } : undefined;
+}
+
 /** The serialized form of `row`, an instance of `wf` as its store answers it.  `home`
  *  is the context that declares `wf`, where `ctx` pools several. */
 export function instanceAnswer(
   row: string,
   wf: WorkflowIR,
-  ctx: BoundedContextIR,
+  ctx: EnrichedBoundedContextIR,
   home: string,
 ): string {
+  const served = recordsInstances(wf, ctx) ? servedArg : "";
   return instanceRecord(wf, ctx)
-    ? `${ref(tsNamed(contextModules(home).recordWires, recordWireName(instanceRecordName(wf.name))))}(${instanceInBody(row, wf, ctx)})`
-    : `${ref(tsNamed(NODE_MODULES.workflowWires, instanceWireName(wf)))}(${row})`;
+    ? `${ref(tsNamed(contextModules(home).recordWires, recordWireName(instanceRecordName(wf.name))))}(${instanceOnRecord(row, wf, ctx)}${served})`
+    : `${ref(tsNamed(NODE_MODULES.workflowWires, instanceWireName(wf)))}(${row}${served})`;
 }

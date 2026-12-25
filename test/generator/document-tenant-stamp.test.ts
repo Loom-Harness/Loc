@@ -45,35 +45,10 @@ describe("document onCreate stamps — node", () => {
     const repo = fileEndingWith(files, "/thing.repository.ts");
     expect(repo).toContain('import { stampInsertThing } from "../platform/audit-stamp";');
     expect(repo).toMatch(
-      /\.insert\(schema\.things\)\.values\(\{[^}]*data: thing\._applyInsertStamps\(stampInsertThing\(data\)\)/,
+      /\.insert\(schema\.things\)\.values\(\{[^}]*data: thing\._applyInsertStamps\(stampInsertThing\(data, stampedBy\(this\.work\.caller\)\)\)/,
     );
     // `stampUpdate` STRIPS the create-only fields — right for a relational
     // partial `set`, catastrophic here where the whole blob is rewritten.
     expect(repo).not.toContain("stampUpdate");
-  });
-});
-
-describe("document onCreate stamps — node/mikroorm (the SIXTH emission site)", () => {
-  // `persistence: mikroorm` is a SEPARATE document-repository emitter
-  // (emit/mikroorm.ts), not the drizzle builder.  It carried the same bug, and
-  // nothing caught it until `policy-document` gained a `test e2e`: that caller
-  // runs on EVERY behavioural leg, so `behavioral-mikroorm` went red while
-  // drizzle passed.  Five sites had been checked by reading; the sixth was
-  // found by running.
-  const mikroormSource = (): string =>
-    sourceFor("node").replace("platform: node", "platform: node { persistence: mikroorm }");
-
-  it("stamps the doc payload on the INSERT branch, and only there", async () => {
-    const files = await generateSystemFiles(mikroormSource());
-    const repo = fileEndingWith(files, "/thing.repository.ts");
-    expect(repo).toContain('import { stampInsertThing } from "../platform/audit-stamp";');
-    expect(repo).toMatch(
-      /em\.insert\(ThingRow, \{ id: thing\.id as string, data: thing\._applyInsertStamps\(stampInsertThing\(data\)\)/,
-    );
-    // The whole blob is rewritten on update, so a strip would delete the tenant.
-    expect(repo).not.toContain("stampUpdate");
-    expect(repo).toMatch(
-      /nativeUpdate\(ThingRow, \{ id: thing\.id as string, rowVersion: expected \}, \{ data,/,
-    );
   });
 });

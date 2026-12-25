@@ -22,23 +22,28 @@
 // `test/system/disclosure-census.test.ts` keeps every other module from
 // deriving any of this again.
 
-import { labelOf } from "../enrich/mask-flow.js";
+import { DEAD_LETTER } from "../../util/builtin-type-names.js";
+import { type FlowScope, labelOf } from "../enrich/mask-flow.js";
 import type {
   AggregateIR,
   BoundedContextIR,
+  EntityPartIR,
   ExprIR,
   FieldIR,
   ProjectionIR,
   TypeIR,
 } from "../types/loom-ir.js";
-import { aggregateArg } from "../types/projection.js";
+import { aggregateArg, isQueryTimeProjection } from "../types/projection.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { projectionSourceContext } from "../util/projection-source.js";
 import { responseWireFor } from "../util/response-wire.js";
-import { ENTRY_KINDS, type Entry } from "./entry-surface.js";
-import { gatheredRead } from "./gathered-read.js";
+import { walkExprChildren } from "../util/walk.js";
+import { auditRowTenant } from "./audit-snapshot.js";
+import { answersAcrossTenants } from "./cross-tenant-writes.js";
+import { ENTRY_KINDS, type Entry, entryCommand } from "./entry-surface.js";
+import { gatheredRead, type JoinedMember } from "./gathered-read.js";
 import { labelledAnswers } from "./mask-answers.js";
-import type { MaskPoint } from "./mask-points.js";
+import { type MaskPoint, readMasks } from "./mask-points.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
 import { readObserversAt, type ServedShape } from "./read-observers.js";
 import { sensitivePaths } from "./sensitive-paths.js";
@@ -177,6 +182,17 @@ function insideValue(f: FieldIR, ctx: BoundedContextIR, seen = new Set<string>()
   });
 }
 
+/** The one field of `owner` whose value object holds tagged field `key`.  None
+ *  when several do: nothing then says which of them a computed value read. */
+function valueHolder(
+  key: string,
+  owner: { readonly fields: readonly FieldIR[] },
+  ctx: BoundedContextIR,
+): FieldIR | undefined {
+  const holders = owner.fields.filter((f) => insideValue(f, ctx).includes(key));
+  return holders.length === 1 ? holders[0] : undefined;
+}
+
 /** One served member of `owner`: what it carries itself, and what a value
  *  object it holds carries. */
 function carryMember(
@@ -186,13 +202,23 @@ function carryMember(
   as: string,
   ctx: BoundedContextIR,
 ): void {
-  for (const key of tagScope(ctx).memberLabel(owner.name, member).keys()) carry(out, key, as, {});
+  for (const key of tagScope(ctx).memberLabel(owner.name, member).keys()) {
+    const via = valueHolder(key, owner, ctx);
+    carry(out, key, as, via ? { via } : {});
+  }
   const field = owner.fields.find((f) => f.name === member);
   if (field) for (const key of insideValue(field, ctx)) carry(out, key, as, { via: field });
 }
 
 /** What the response rows of `agg` carry, its contained parts' included. */
-function carriedByRow(agg: AggregateIR, ctx: BoundedContextIR): Carried {
+const carriedByRow = (agg: AggregateIR, ctx: BoundedContextIR): Carried =>
+  carriedByEntity(agg, agg, ctx);
+
+function carriedByEntity(
+  root: AggregateIR | EntityPartIR,
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+): Carried {
   const out: Carried = new Map();
   const visit = (
     ent: AggregateIR | AggregateIR["parts"][number],
@@ -211,7 +237,7 @@ function carriedByRow(agg: AggregateIR, ctx: BoundedContextIR): Carried {
       else carryMember(out, ent, row.name, as, ctx);
     }
   };
-  visit(agg, "", new Set());
+  visit(root, "", new Set());
   return out;
 }
 
@@ -226,6 +252,19 @@ function carriedByFields(
     if (f.access !== "internal" && f.access !== "secret")
       carryMember(out, owner, f.name, f.name, ctx);
   return out;
+}
+
+/** A shape whose rows are kept state: a folded projection, or a workflow. */
+export interface StateShape {
+  readonly kind: "projection" | "workflow";
+  readonly name: string;
+}
+
+function carriedByState({ kind, name }: StateShape, ctx: BoundedContextIR): Carried {
+  const row = (kind === "projection" ? ctx.projections : ctx.workflows).find(
+    (x) => x.name === name,
+  );
+  return row ? carriedByFields({ name, fields: row.stateFields ?? [] }, ctx) : new Map();
 }
 
 /** Whether each row of `p` sums up many rows of its source: it groups them, or
@@ -243,7 +282,7 @@ function carriedBySelects(
   contexts: readonly BoundedContextIR[],
 ): Carried {
   const q = p.query!;
-  const sources = gatheredRead(p, host, { contexts });
+  const sources = rowSources(p, host, contexts);
   const home = projectionSourceContext(p, host, contexts) ?? host;
   if (!q.selects) {
     const from = sources.find((s) => s.role === "from")?.aggregate;
@@ -251,30 +290,300 @@ function carriedBySelects(
     const fold = home.projections.find((x) => x.name === q.source);
     return fold ? carriedByFields({ name: fold.name, fields: fold.stateFields }, home) : new Map();
   }
-  const contextOf = (owner: string): BoundedContextIR => {
-    const read = sources.find(
-      (s) => s.aggregate.name === owner || s.aggregate.parts.some((x) => x.name === owner),
-    );
-    return contexts.find((c) => c.name === read?.context) ?? home;
-  };
-  const scope = {
-    unwaived: true as const,
-    memberLabel: (owner: string | undefined, member: string) => {
-      const name = owner ?? q.source ?? p.name;
-      return tagScope(contextOf(name)).memberLabel(name, member);
-    },
-    functionOf: (owner: string | undefined, name: string) => {
-      const of = owner ?? q.source ?? p.name;
-      return tagScope(contextOf(of)).functionOf(of, name);
-    },
-  };
+  const contextOf = sourceContexts(p, host, contexts, sources);
+  const scope = selectScope(p, host, contexts, sources);
   const out: Carried = new Map();
   const many = summarises(p) ? { manyRows: true as const } : {};
   for (const s of q.selects) {
-    const read = labelOf(aggregateArg(s.aggregate) ?? s.expr, scope);
-    for (const key of read.keys()) carry(out, key, s.field, many);
+    const e = aggregateArg(s.aggregate) ?? s.expr;
+    const reads = readsOf(e, sources, q.sourceAlias);
+    // A key no read explains is computed from its row by a function.
+    for (const key of labelOf(e, scope).keys()) carry(out, key, s.field, many);
+    for (const read of reads)
+      for (const [key, via] of readCarries(read, scope, contextOf(read.source.declares.name)))
+        carry(out, key, s.field, { ...many, ...(via ? { via } : {}) });
   }
   return out;
+}
+
+/** The context declaring each entity the selects of `p` read. */
+function sourceContexts(
+  p: ProjectionIR,
+  host: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+  sources: readonly RowSource[],
+): (owner: string) => BoundedContextIR {
+  const home = projectionSourceContext(p, host, contexts) ?? host;
+  return (owner) => {
+    const read = sources.find(
+      (s) => s.declares.name === owner || s.aggregate?.parts.some((x) => x.name === owner),
+    );
+    return contexts.find((c) => c.name === read?.context) ?? home;
+  };
+}
+
+/** What the names in a select of `p` carry. */
+function selectScope(
+  p: ProjectionIR,
+  host: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+  sources: readonly RowSource[],
+): FlowScope {
+  const contextOf = sourceContexts(p, host, contexts, sources);
+  const self = p.query?.source ?? p.name;
+  return {
+    unwaived: true,
+    memberLabel: (owner, member) =>
+      tagScope(contextOf(owner ?? self)).memberLabel(owner ?? self, member),
+    functionOf: (owner, name) => tagScope(contextOf(owner ?? self)).functionOf(owner ?? self, name),
+  };
+}
+
+/** The rows a select reads, by who declares them: an aggregate, or the folded
+ *  projection or workflow a projection is read `from`. */
+interface RowSource {
+  readonly role: "from" | "join";
+  readonly alias?: string;
+  /** The context declaring them. */
+  readonly context: string;
+  readonly shape: ServedShape;
+  readonly declares: { readonly name: string; readonly fields: readonly FieldIR[] };
+  readonly aggregate?: AggregateIR;
+  /** The member that names a row. */
+  readonly key: string;
+}
+
+function rowSources(
+  p: ProjectionIR,
+  host: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): RowSource[] {
+  const gathered = gatheredRead(p, host, { contexts }).map(
+    (s): RowSource => ({
+      role: s.role,
+      ...(s.alias === undefined ? {} : { alias: s.alias }),
+      context: s.context,
+      shape: { kind: "aggregate", name: s.aggregate.name },
+      declares: s.aggregate,
+      aggregate: s.aggregate,
+      key: "id",
+    }),
+  );
+  const kind = p.query?.sourceKind;
+  if (kind !== "projection" && kind !== "workflow") return gathered;
+  const home = projectionSourceContext(p, host, contexts) ?? host;
+  const state = (kind === "projection" ? home.projections : home.workflows).find(
+    (x) => x.name === p.query?.source,
+  );
+  if (!state?.correlationField) return gathered;
+  return [
+    {
+      role: "from",
+      context: home.name,
+      shape: { kind, name: state.name },
+      declares: { name: state.name, fields: state.stateFields ?? [] },
+      key: state.correlationField,
+    },
+    ...gathered,
+  ];
+}
+
+/** One member a `select` reads off a row of `source`. */
+interface SourceRead {
+  readonly source: RowSource;
+  readonly member: JoinedMember;
+  /** The member, with what is read out of its value (`p.home.street`). */
+  readonly expr: ExprIR;
+}
+
+/** The tagged fields the value `read` takes off its row carries, each with the
+ *  field holding the value object it sits in. */
+function readCarries(
+  { source: { declares, aggregate }, member, expr }: SourceRead,
+  scope: FlowScope,
+  ctx: BoundedContextIR,
+): [key: string, via: FieldIR | undefined][] {
+  const field = member.call ? undefined : declares.fields.find((f) => f.name === member.name);
+  const type = expr.kind === "member" ? expr.memberType : field?.type;
+  // A value object taken whole takes what it holds along.
+  const inside = type
+    ? insideValue({ name: member.name, type, optional: false } as FieldIR, ctx)
+    : [];
+  // An argument read off another row is that row's.
+  const own = new Set([
+    declares.name,
+    ...(aggregate?.parts ?? []).map((x) => x.name),
+    ...ctx.valueObjects.map((v) => v.name),
+  ]);
+  return [...new Set([...labelOf(expr, scope).keys(), ...inside])]
+    .filter((key) => own.has(key.split(".")[0]!))
+    .map((key) => [
+      key,
+      field && insideValue(field, ctx).includes(key) ? field : valueHolder(key, declares, ctx),
+    ]);
+}
+
+/** Every member `e` reads off the rows a projection gathers. */
+function readsOf(
+  e: ExprIR,
+  sources: readonly RowSource[],
+  sourceAlias: string | undefined,
+): SourceRead[] {
+  const out: SourceRead[] = [];
+  const from = sources.find((s) => s.role === "from");
+  const rowOf = (x: ExprIR): RowSource | undefined => {
+    if (x.kind === "this") return from;
+    if (x.kind !== "ref") return undefined;
+    return (
+      sources.find((s) => s.role === "join" && s.alias === x.name) ??
+      (x.name === sourceAlias ? from : undefined)
+    );
+  };
+  const visit = (x: ExprIR, expr: ExprIR): void => {
+    if (x.kind === "id" && from) {
+      out.push({ source: from, member: { name: from.key, call: false }, expr });
+      return;
+    }
+    if (x.kind === "ref" && x.refKind === "this-prop" && from) {
+      out.push({ source: from, member: { name: x.name, call: false }, expr });
+      return;
+    }
+    if (x.kind === "member" || x.kind === "method-call") {
+      const source = rowOf(x.receiver);
+      const call = x.kind === "method-call";
+      if (source) out.push({ source, member: { name: x.member, call }, expr });
+      else visit(x.receiver, expr);
+      if (call) for (const a of x.args) visit(a, a);
+      return;
+    }
+    walkExprChildren(x, { expr: (c) => visit(c, c) });
+  };
+  visit(e, e);
+  return out;
+}
+
+// ── A row gathered from several ──────────────────────────────────────────────
+
+/** One source row a query-time projection's row is made of, as its record
+ *  names it. */
+export interface GatheredRow {
+  /** The join it is read through; undefined for the `from` row. */
+  readonly alias?: string;
+  readonly shape: ServedShape;
+  /** The context whose observers see the aggregate's rows. */
+  readonly context: BoundedContextIR;
+  /** The members naming the row and, for a row of a tenant, the tenant. */
+  readonly key: string;
+  readonly tenant?: string | undefined;
+  /** Whether `member` of the row can be empty. */
+  readonly nullable: (member: string) => boolean;
+  /** What the selects read off it. */
+  readonly members: readonly JoinedMember[];
+  /** What those members can disclose; `members` of each names them
+   *  (`memberKey`). */
+  readonly fields: readonly DisclosedField[];
+  /** Whether the aggregate's own observers record it. */
+  readonly recorded: boolean;
+}
+
+/** What one row of a query-time projection leaves in the trail. */
+export interface GatheredRecord {
+  /** Whether the observers of the projection's own context record its row. */
+  readonly row: boolean;
+  /** Each row it is made of that a record names or takes a disclosure from. */
+  readonly sources: readonly GatheredRow[];
+  /** What the select of each column reads: a hidden member hides the column. */
+  readonly columns: readonly {
+    readonly name: string;
+    readonly reads: readonly { readonly alias?: string; readonly member: JoinedMember }[];
+  }[];
+}
+
+/** The name a gathered row's member is listed under. */
+export const memberKey = (m: JoinedMember): string => (m.call ? `${m.name}()` : m.name);
+
+/** What a row of the query-time projection `p` of `host` records.  Undefined
+ *  when nobody records it, when it sums up many rows, and when `p` answers its
+ *  source's own rows (`select` left out): the aggregate's serializer names
+ *  those. */
+export function gatheredRecord(
+  p: ProjectionIR,
+  host: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): GatheredRecord | undefined {
+  const selects = p.query?.selects;
+  if (!selects || summarises(p)) return undefined;
+  const all = rowSources(p, host, contexts);
+  const scope = selectScope(p, host, contexts, all);
+  const reads = selects.map((s) => ({
+    name: s.field,
+    reads: readsOf(s.expr, all, p.query?.sourceAlias),
+  }));
+  const seesOwn = (e: "read" | "disclose") =>
+    readObserversAt(host, { kind: "projection", name: p.name }, e);
+  const sources = all.map((source): GatheredRow => {
+    const context = contexts.find((c) => c.name === source.context) ?? host;
+    const { declares, aggregate } = source;
+    const mine = reads.flatMap((c) => c.reads).filter((r) => r.source === source);
+    const members = [...new Map(mine.map((r) => [memberKey(r.member), r.member])).values()];
+    const carried: Carried = new Map();
+    for (const read of mine)
+      for (const [key, via] of readCarries(read, scope, context))
+        carry(carried, key, memberKey(read.member), via ? { via } : {});
+    const fields = disclosed(carried, [context]);
+    const at = source.shape;
+    const tenant = aggregate && auditRowTenant(aggregate);
+    return {
+      ...(source.role === "join" ? { alias: source.alias } : {}),
+      shape: at,
+      context,
+      key: source.key,
+      tenant: tenant?.kind === "self" ? source.key : tenant?.field,
+      nullable: (member) => {
+        if (member === source.key) return false;
+        const f = declares.fields.find((x) => x.name === member);
+        // Another database's read port empties what a mask hides.
+        const masked = aggregate && readMasks(aggregate).some((m) => m.name === member);
+        return at.kind === "projection" || f?.optional === true || masked === true;
+      },
+      members,
+      fields,
+      recorded:
+        at.kind === "aggregate" &&
+        members.length > 0 &&
+        (readObserversAt(context, at, "read").length > 0 ||
+          (fields.length > 0 && readObserversAt(context, at, "disclose").length > 0)),
+    };
+  });
+  const row =
+    seesOwn("read").length > 0 ||
+    (seesOwn("disclose").length > 0 && sources.some((s) => s.fields.length > 0));
+  if (!row && !sources.some((s) => s.recorded)) return undefined;
+  return {
+    row,
+    sources,
+    columns: reads.map((c) => ({
+      name: c.name,
+      reads: c.reads.map((r) => ({
+        ...(r.source.role === "join" ? { alias: r.source.alias } : {}),
+        member: r.member,
+      })),
+    })),
+  };
+}
+
+/** The members of a joined row its record needs beside what the selects read:
+ *  which row it is, whose, and whom the disclosed fields are about. */
+export function recordMembers(row: GatheredRow): string[] {
+  return [
+    ...new Set([
+      row.key,
+      ...(row.tenant === undefined ? [] : [row.tenant]),
+      ...row.fields.flatMap((f) =>
+        f.subject?.kind === "field" ? [f.subject.through ?? f.subject.field] : [],
+      ),
+    ]),
+  ];
 }
 
 // ── The fact ─────────────────────────────────────────────────────────────────
@@ -306,6 +615,7 @@ function declared(
     }
     const vo = ctx.valueObjects.find((v) => v.name === owner);
     const inner = vo && at(vo.fields);
+    if (inner && !via) return { field: inner, subject: undefined };
     if (inner && via) {
       const holder = [
         ...ctx.aggregates,
@@ -339,12 +649,25 @@ function disclosed(carried: Carried, contexts: readonly BoundedContextIR[]): Dis
 
 /** The concrete aggregates a row of `agg` can be: itself, or for an abstract
  *  base every aggregate that extends it, whose own response each row takes. */
-function concretes(agg: AggregateIR, ctx: BoundedContextIR): AggregateIR[] {
+export function concretes(agg: AggregateIR, ctx: BoundedContextIR): AggregateIR[] {
   if (!agg.isAbstract) return [agg];
   return ctx.aggregates
     .filter((a) => a.extendsAggregate === agg.name)
     .flatMap((a) => concretes(a, ctx));
 }
+
+/** What the stored events of `agg`'s stream can disclose. */
+const streamDisclosures = (agg: AggregateIR, ctx: BoundedContextIR): DisclosedField[] =>
+  (agg.appliers ?? []).flatMap((a) => {
+    const event = ctx.events.find((e) => e.name === a.event);
+    return (event?.fields ?? []).filter(isTagged).map((f) => ({
+      owner: a.event,
+      field: f.name,
+      tags: f.sensitivity ?? [],
+      members: [f.name],
+      subject: dataSubject(f, { fields: event!.fields }),
+    }));
+  });
 
 /** The shapes the rows at `point` are served as. */
 function servedAt(point: MaskPoint, contexts: readonly BoundedContextIR[]): ServedDisclosures[] {
@@ -385,40 +708,19 @@ function servedAt(point: MaskPoint, contexts: readonly BoundedContextIR[]): Serv
     }
     case "eventStream": {
       const agg = ctx.aggregates.find((a) => a.name === point.aggregate);
-      const fields = (agg?.appliers ?? []).flatMap((a) => {
-        const event = ctx.events.find((e) => e.name === a.event);
-        return (event?.fields ?? []).filter(isTagged).map((f) => ({
-          owner: a.event,
-          field: f.name,
-          tags: f.sensitivity ?? [],
-          members: [f.name],
-          subject: dataSubject(f, { fields: event!.fields }),
-        }));
-      });
+      const fields = agg ? streamDisclosures(agg, ctx) : [];
       return [{ context: ctx.name, shape: { kind: "aggregate", name: point.aggregate }, fields }];
     }
     case "projectionRows": {
-      const row = ctx.projections.find((x) => x.name === point.projection);
-      const fields = row ? carriedByFields({ name: row.name, fields: row.stateFields }, ctx) : null;
+      const shape = { kind: "projection", name: point.projection } as const;
       return [
-        {
-          context: ctx.name,
-          shape: { kind: "projection", name: point.projection },
-          fields: fields ? disclosed(fields, contexts) : [],
-        },
+        { context: ctx.name, shape, fields: disclosed(carriedByState(shape, ctx), contexts) },
       ];
     }
     case "workflowInstance": {
-      const wf = ctx.workflows.find((w) => w.name === point.workflow);
-      const fields = wf
-        ? carriedByFields({ name: wf.name, fields: wf.stateFields ?? [] }, ctx)
-        : null;
+      const shape = { kind: "workflow", name: point.workflow } as const;
       return [
-        {
-          context: ctx.name,
-          shape: { kind: "workflow", name: point.workflow },
-          fields: fields ? disclosed(fields, contexts) : [],
-        },
+        { context: ctx.name, shape, fields: disclosed(carriedByState(shape, ctx), contexts) },
       ];
     }
     // A push fires no read join point (`ENTRY_KINDS.realtimeEvents`).
@@ -438,15 +740,125 @@ function servedAt(point: MaskPoint, contexts: readonly BoundedContextIR[]): Serv
   }
 }
 
+/** What an observed row can disclose to the observers that see it. */
+export interface RecordedRow {
+  readonly fields: readonly DisclosedField[];
+}
+
 /** What a row of `agg` can disclose wherever it is served, and to whom it
  *  matters: undefined when no observer of its context records it. */
-export function recordedRow(
+export const recordedRow = (agg: AggregateIR, ctx: BoundedContextIR): RecordedRow | undefined =>
+  recorded({ kind: "aggregate", name: agg.name }, carriedByRow(agg, ctx), ctx);
+
+/** What a contained part of `agg` can disclose when a body answers it by itself:
+ *  `row`, recorded as the aggregate's row it belongs to.  Undefined when nobody
+ *  records the aggregate's rows.
+ *
+ *  `unnamed` says what a record could not name from the part alone: the
+ *  aggregate's row, for a part inside another part, or whom a field is about,
+ *  where that is a reference of the aggregate (`loom.disclosure-unnamed`). */
+export function recordedPart(
+  part: EntityPartIR,
   agg: AggregateIR,
   ctx: BoundedContextIR,
-): { readonly fields: readonly DisclosedField[] } | undefined {
-  const shape = { kind: "aggregate", name: agg.name } as const;
+): { readonly row: RecordedRow; readonly unnamed?: "row" | DisclosedField } | undefined {
+  const row = recorded({ kind: "aggregate", name: agg.name }, carriedByEntity(part, agg, ctx), ctx);
+  if (!row) return undefined;
+  if (!agg.contains.some((c) => c.partName === part.name)) return { row, unnamed: "row" };
+  const unnamed = row.fields.find((f) => {
+    const s = f.subject;
+    return (
+      f.members.some((m) => m.includes(".")) ||
+      s === undefined ||
+      (s.kind === "field" && !part.fields.some((x) => x.name === (s.through ?? s.field)))
+    );
+  });
+  return { row, ...(unnamed ? { unnamed } : {}) };
+}
+
+/** The entities the declared result of `h` names, a hand-written one's only when
+ *  `written`. */
+function answeredNames(
+  h: BoundedContextIR["queryHandlers"][number] | BoundedContextIR["commandHandlers"][number],
+  written = false,
+): ReadonlySet<string> {
+  const named = new Set<string>();
+  const visit = (t: TypeIR): void => {
+    if (t.kind === "optional") visit(t.inner);
+    else if (t.kind === "array") visit(t.element);
+    else if (t.kind === "genericInstance") visit(t.arg);
+    else if (t.kind === "union") t.variants.forEach(visit);
+    else if (t.kind === "entity") named.add(t.name);
+  };
+  if (h.returnType && !!h.extern === written) visit(h.returnType);
+  return named;
+}
+
+/** Each query-time projection whose rows are recorded that a hand-written handler of
+ *  `ctx` answers: a row it builds names no source row. */
+export function writtenGatheredAnswers(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): { readonly handler: string; readonly projection: string }[] {
+  const recordedRows = (p: ProjectionIR): boolean => {
+    if (gatheredRecord(p, ctx, contexts)) return true;
+    if (recordedState({ kind: "projection", name: p.name }, ctx)) return true;
+    const source = ctx.aggregates.find((a) => a.name === p.query?.source);
+    return !p.query?.selects?.length && !!source && recordedRow(source, ctx) !== undefined;
+  };
+  return [...ctx.queryHandlers, ...ctx.commandHandlers].flatMap((h) => {
+    const named = answeredNames(h, true);
+    return ctx.projections
+      .filter((p) => isQueryTimeProjection(p) && named.has(p.name) && recordedRows(p))
+      .map((p) => ({ handler: h.name, projection: p.name }));
+  });
+}
+
+/** Each contained part a handler of `ctx` answers by itself. */
+export function partAnswers(ctx: BoundedContextIR): {
+  readonly handler: string;
+  readonly part: EntityPartIR;
+  readonly root: AggregateIR;
+  /** The handler read the aggregate across tenants, and the part does not say
+   *  whose it is. */
+  readonly acrossTenants: boolean;
+}[] {
+  return [...ctx.queryHandlers, ...ctx.commandHandlers].flatMap((h) => {
+    const named = answeredNames(h);
+    const acrossTenants = answersAcrossTenants(h, ctx);
+    return ctx.aggregates.flatMap((root) =>
+      root.parts
+        .filter(
+          (p) =>
+            named.has(p.name) || named.has(declaredResponseFor(ctx.payloads, p)?.name ?? p.name),
+        )
+        .map((part) => ({ handler: h.name, part, root, acrossTenants })),
+    );
+  });
+}
+
+/** The same of a folded projection's row or a workflow's instance. */
+export const recordedState = (shape: StateShape, ctx: BoundedContextIR): RecordedRow | undefined =>
+  recorded(shape, carriedByState(shape, ctx), ctx);
+
+/** The same of `agg`'s stored events, each `owner` an event: they are recorded
+ *  as the row whose stream they are. */
+export const recordedStream = (agg: AggregateIR, ctx: BoundedContextIR): RecordedRow | undefined =>
+  recordedFields({ kind: "aggregate", name: agg.name }, streamDisclosures(agg, ctx), ctx);
+
+const recorded = (
+  shape: ServedShape,
+  carried: Carried,
+  ctx: BoundedContextIR,
+): RecordedRow | undefined => recordedFields(shape, disclosed(carried, [ctx]), ctx);
+
+function recordedFields(
+  shape: ServedShape,
+  all: readonly DisclosedField[],
+  ctx: BoundedContextIR,
+): RecordedRow | undefined {
   const onDisclose = readObserversAt(ctx, shape, "disclose");
-  const fields = disclosed(carriedByRow(agg, ctx), [ctx]).filter((f) =>
+  const fields = all.filter((f) =>
     onDisclose.some((o) => !o.tags || o.tags.some((t) => f.tags.includes(t))),
   );
   return fields.length > 0 || readObserversAt(ctx, shape, "read").length > 0
@@ -459,6 +871,21 @@ export function firesReads(entry: Pick<Entry, "kind" | "principal">): boolean {
   const { reads } = ENTRY_KINDS[entry.kind];
   // The system principal discloses nothing to anyone.
   return entry.principal !== "system" && (reads === "body" || Array.isArray(reads));
+}
+
+/** What `command.name` is to a read observer of `entry`, or undefined when the
+ *  entry runs none: the handler its route names, else the projection or
+ *  workflow it reads, else the aggregate read (`Visit.history`).  A command
+ *  that answers rows keeps its own name (`entryCommand`). */
+export function entryReadName(
+  entry: Pick<Entry, "kind" | "owner" | "trigger">,
+): string | undefined {
+  const { reads } = ENTRY_KINDS[entry.kind];
+  if (reads !== "body" && !Array.isArray(reads)) return undefined;
+  const command = entryCommand(entry);
+  if (command) return command.name;
+  const { handler, projection, workflow, aggregate } = entry.owner;
+  return handler ?? projection ?? workflow ?? (aggregate && `${aggregate}.${entry.kind}`);
 }
 
 /** Every shape `entry` answers rows of, each once, with the tagged fields its
@@ -479,6 +906,25 @@ export function entryDisclosures(
     }
   }
   return [...out.values()];
+}
+
+/** The tagged fields of the stored events whose dead letters `entry` answers.
+ *  Nobody reads one until a `read DeadLetter` line opens them.
+ *  The runtime's own rows run no read observer (`readObserversAt`), so none of
+ *  them is recorded (`loom.disclosure-dead-letter-unsupported`). */
+export function deadLetterDisclosures(
+  entry: Pick<Entry, "kind" | "principal" | "maskPoints">,
+  contexts: readonly BoundedContextIR[],
+): { readonly context: BoundedContextIR; readonly event: string; readonly field: FieldIR }[] {
+  if (!firesReads(entry)) return [];
+  return entry.maskPoints.flatMap((point) => {
+    if (point.kind !== "deadLetter") return [];
+    const context = contexts.find((c) => c.name === point.context);
+    const event = context?.events.find((e) => e.name === point.event);
+    const open = context?.policyReadGates.some((g) => g.aggregate === DEAD_LETTER);
+    if (!context || !event || !open) return [];
+    return event.fields.filter(isTagged).map((field) => ({ context, event: event.name, field }));
+  });
 }
 
 /** A tagged field a routed body answers as a value of its own, outside the row

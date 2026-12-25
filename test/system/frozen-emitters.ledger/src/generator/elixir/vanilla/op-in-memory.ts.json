@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does. On top: audited is read through commandAudited: the member left OperationIR, each read is a one-for-one swap",
   "reviewUntil": "2027-01-23",
-  "hash": "e13ed32dc1fb35b58ebf5ba34bd9b5141ec58e9b2429f553f101e41ca6530cec"
+  "hash": "50624cc706960b34e6cc136b04323809c80ca681435657800758b20649c9f29f"
 }

@@ -15,11 +15,11 @@ import type {
   CommandHandlerIR,
   ExprIR,
   FieldIR,
-  OperationIR,
   PayloadIR,
   StmtIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import type { LoweredOperationIR } from "../types/lowered.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 
 const operationName = (record: string): string => `patch${upperFirst(record)}`;
@@ -95,7 +95,7 @@ export function addPatchOperations(
           const field = chainField(aggregates, agg, f.name);
           return field && !namesTheRow(f, agg.name) ? [{ name: f.name, type: field.type }] : [];
         });
-        const operation: OperationIR = {
+        const operation: LoweredOperationIR = {
           name: st.op,
           kind: "mutate",
           canonical: false,
