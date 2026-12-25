@@ -36,6 +36,7 @@ import {
   type PyPredicate,
   SQLALCHEMY_INTRINSIC_SQL,
 } from "./find-predicate.js";
+import { instanceVar } from "./instance-names.js";
 import { authModule, PYM, vRepo, vRow } from "./layout.js";
 import { PY_NUMERIC } from "./numeric-codec.js";
 import { rowClassName } from "./py-columns.js";
@@ -46,7 +47,7 @@ import { wireValue } from "./repository-builder.js";
 import { pyWireToDomain } from "./routes-builder.js";
 
 // ---------------------------------------------------------------------------
-// Query-time projection routes — `app/host/query_projections_routes.py`,
+// Query-time projection routes — `app/host/query_projection_routes.py`,
 // mounted at `/projections` (read-path-architecture.md rev.13).
 //
 // A QUERY-TIME projection (`from <Agg> where … join … select …`, no folds) is
@@ -297,36 +298,44 @@ function projectionRoute(
     `    rows = await repo.${N.op(proj.name)}(${projArgs})`,
   ].filter((l): l is string => l != null);
   // join alias → { mapVar, idRow } and the bulk-load lines (dependency order).
-  const aliasMap = new Map<string, { mapVar: string; idRow: string }>();
+  const self = instanceVar({ name: source });
+  const aliasMap = new Map<string, JoinedRows>();
   const joins = proj.query!.joins;
   const auxes = proj.query!.auxiliaries;
   for (let i = 0; i < auxes.length; i++) {
     const aux = auxes[i]!;
     const join = joins[i];
     const mapVar = N.binding(aux.mapVar);
+    const rowVar = instanceVar({ name: aux.aggName });
     const repoVar = `${N.stem(aux.aggName)}_repo`;
     out.push(`    ${repoVar} = ${repoClass(aux.aggName)}(session, ${dispatcherExpr})`);
     // First hop reads the source aggregate rows (proper id types); later hops
     // read hydrated aggregates from the prior map.
     const idsSource =
       aux.path.length === 1
-        ? `[r.${N.prop(aux.path[0]!)} for r in rows]`
+        ? `[${self}.${N.prop(aux.path[0]!)} for ${self} in rows]`
         : (() => {
             const prev = aliasMap.get(joins[i - 1]?.alias ?? "");
             const finalField = N.prop(aux.path[aux.path.length - 1]!);
-            return prev ? `[a.${finalField} for a in ${prev.mapVar}.values()]` : "[]";
+            return prev
+              ? `[${prev.rowVar}.${finalField} for ${prev.rowVar} in ${prev.mapVar}.values()]`
+              : "[]";
           })();
     out.push(
-      `    ${mapVar} = {str(a.id): a for a in await ${repoVar}.find_many_by_ids(${idsSource})}`,
+      `    ${mapVar} = {str(${rowVar}.id): ${rowVar} for ${rowVar} in await ${repoVar}.find_many_by_ids(${idsSource})}`,
     );
     if (join)
-      aliasMap.set(join.alias, { mapVar, idRow: renderPyExpr(join.idRef, { thisName: "r" }) });
+      aliasMap.set(join.alias, {
+        mapVar,
+        rowVar,
+        idRow: renderPyExpr(join.idRef, { thisName: self }),
+      });
   }
   if (isShorthand) {
     // No declared fields / no `select`: each row is the source aggregate's own
     // domain→wire serialization, which equals `<Proj>Row` (same field
     // names/order/types, since `wireShape` was enriched to the aggregate's).
-    out.push("    return [repo.to_wire(r) for r in rows]");
+    out.push(`    return [repo.to_wire(${self}) for ${self} in rows]`);
     return out.join("\n");
   }
   // The row's DECLARED wire types, by field name.  A `select` reads DOMAIN
@@ -364,18 +373,18 @@ function projectionRoute(
       // transform (`iso(...)`/`money_str(...)`/…) sits INSIDE the guard, so
       // it never runs on the absent row (`.isoformat()` on `None` would
       // AttributeError right where the guard exists to prevent exactly that).
-      const tmp = `__j${joinTmp++}`;
+      const tmp = `__joined_${joinTmp++}`;
       const raw = `${tmp}.${N.prop(joined.member)}`;
       const wired = t ? wireValue(raw, t, ctx, false) : raw;
       valueExpr = `(${wired} if (${tmp} := ${joined.mapVar}.get(str(${joined.idRow}))) is not None else None)`;
     } else {
-      const rendered = renderPyExpr(s.expr, { thisName: "r" });
+      const rendered = renderPyExpr(s.expr, { thisName: self });
       valueExpr = t ? wireValue(rendered, t, ctx, false) : rendered;
     }
     out.push(`            "${s.field}": ${valueExpr},`);
   }
   out.push("        }");
-  out.push("        for r in rows");
+  out.push(`        for ${self} in rows`);
   out.push("    ]");
   return out.join("\n");
 }
@@ -555,12 +564,12 @@ function groupedProjectionRoute(
     "    ).all()",
     "    return [",
     "        {",
-    ...grouped.keys.map((k, i) => `            "${k.field}": ${pyKeyCoerce(k, `r[${i}]`)},`),
+    ...grouped.keys.map((k, i) => `            "${k.field}": ${pyKeyCoerce(k, `__row[${i}]`)},`),
     ...grouped.aggregates.map(
-      (s, i) => `            "${s.field}": ${pyCoerce(s, `r[${grouped.keys.length + i}]`)},`,
+      (s, i) => `            "${s.field}": ${pyCoerce(s, `__row[${grouped.keys.length + i}]`)},`,
     ),
     "        }",
-    "        for r in result",
+    "        for __row in result",
     "    ]",
   ].filter((l): l is string => l != null);
   return out.join("\n");
@@ -606,7 +615,7 @@ function pyKeyCoerce(k: GroupKeySelect, expr: string): string {
  *  projection: read the source's persisted row table (`<Wf>Row` saga-state, or a
  *  folded projection's `<Proj>Row` read-model) directly — neither source has a
  *  repository — with the `where` pushed to SQL, then project each row's fields
- *  through `select` (the candidate alias → the row var `r`).  A validated
+ *  through `select` (the candidate alias → the row).  A validated
  *  workflow/projection source carries no `join`/`ignoring`, so there is no
  *  bulk-load / alias-map step. */
 function rowSourcedProjectionRoute(
@@ -644,17 +653,27 @@ function rowSourcedProjectionRoute(
     "    return [",
     "        {",
     ...(proj.query!.selects ?? []).map(
-      (s) => `            "${s.field}": ${renderPyExpr(s.expr, { thisName: "r" })},`,
+      (s) => `            "${s.field}": ${renderPyExpr(s.expr, { thisName: "__row" })},`,
     ),
     "        }",
-    "        for r in rows",
+    "        for __row in rows",
     "    ]",
   ].filter((l): l is string => l != null);
   return out.join("\n");
 }
 
+/** One join's bulk-loaded rows. */
+interface JoinedRows {
+  /** The dict of loaded aggregates by id. */
+  mapVar: string;
+  /** What a comprehension over them calls one. */
+  rowVar: string;
+  /** The joined id, read off the source row. */
+  idRow: string;
+}
+
 /** Detect a `select` expression that reads a JOIN alias (`c.name`) rather
- *  than the source candidate (`o.id`, a bare field — those render off `r`).
+ *  than the source candidate (`o.id`, a bare field — those render off the source row).
  *  The caller (G2667-D3) turns this into a TOTAL lookup instead of the direct
  *  `<mapVar>[str(<idRow>)].<member>` index this used to render unconditionally
  *  — the joined aggregate's own capability filters can leave the id genuinely
@@ -664,8 +683,8 @@ function rowSourcedProjectionRoute(
  *  (query-projection-emit.ts), the sibling arm of the same row. */
 function joinAliasRead(
   expr: ExprIR,
-  aliasMap: Map<string, { mapVar: string; idRow: string }>,
-): { mapVar: string; idRow: string; member: string } | undefined {
+  aliasMap: Map<string, JoinedRows>,
+): (JoinedRows & { member: string }) | undefined {
   if (expr.kind === "member" && expr.receiver.kind === "ref") {
     const alias = aliasMap.get(expr.receiver.name);
     if (alias) return { ...alias, member: expr.member };

@@ -46,6 +46,7 @@ import {
   reposNeeded,
   writesAudited,
 } from "../../ir/plan/index.js";
+import { pageMethodName } from "../../ir/plan/query-method.js";
 import {
   handlerMergePatchRecords,
   requestSlotOf,
@@ -104,6 +105,7 @@ import {
   createRequestFieldsOf,
   operationCommandArgs,
 } from "./cqrs/controller.js";
+import { renameCsBindings } from "./cs-names.js";
 import { DotnetOutputMap } from "./cs-output.js";
 import { CS_NAME, sortedCsUsings } from "./cs-symbols.js";
 import {
@@ -325,11 +327,11 @@ function recordBinding(
   const handlerName = `${DOMAIN_NAMES.csharp.type(h.name)}Handler`;
   const iface = kind === "Command" ? "ICommandHandler" : "IQueryHandler";
   return `
-file static class ${recName}Binding
+file static class ${recName}HandlerCheck
 {
-    private static void Handler<THandler>() where THandler : ${iface}<${recName}, ${retCs ?? "Unit"}> { }
+    private static void Requires<THandler>() where THandler : ${iface}<${recName}, ${retCs ?? "Unit"}> { }
 
-    private static void Check() => Handler<${handlerName}>();
+    private static void Check() => Requires<${handlerName}>();
 }
 `;
 }
@@ -389,7 +391,7 @@ function renderHandlerClass(
   // resolves the actor through the injected accessor, as the workflow and
   // paged-run handlers do.
   const usesUser = handlerNeedsCurrentUser(h, ctx);
-  // An `emit` collects onto `_workflowEvents`, dispatched through the injected
+  // An `emit` collects onto `__newEvents`, dispatched through the injected
   // dispatcher once the body (and any transaction) has succeeded — the
   // workflow handler's event sink.
   const hasEmit = workflowEmits(h.statements).length > 0;
@@ -420,7 +422,7 @@ function renderHandlerClass(
     ...(audits ? ["    private readonly IAuditWriter _audit;"] : []),
     ...(logs ? [`    private readonly ILogger<${handlerName}> _log;`] : []),
     ...(needsUow
-      ? [`    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork _uow;`]
+      ? [`    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork _unitOfWork;`]
       : []),
     ...(hasEmit ? ["    private readonly IDomainEventDispatcher _events;"] : []),
     ...(readsHistory ? ["    private readonly IMediator _mediator;"] : []),
@@ -434,7 +436,7 @@ function renderHandlerClass(
     ...(usesUser ? ["ICurrentUserAccessor currentUser"] : []),
     ...(audits ? ["IAuditWriter audit"] : []),
     ...(logs ? [`ILogger<${handlerName}> log`] : []),
-    ...(needsUow ? [`global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork uow`] : []),
+    ...(needsUow ? [`global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork unitOfWork`] : []),
     ...(hasEmit ? ["IDomainEventDispatcher events"] : []),
     ...(readsHistory ? ["IMediator mediator"] : []),
     ...(readsInstances ? [`${instanceDb} readDb`] : []),
@@ -447,7 +449,7 @@ function renderHandlerClass(
     ...(usesUser ? ["_currentUser = currentUser"] : []),
     ...(audits ? ["_audit = audit"] : []),
     ...(logs ? ["_log = log"] : []),
-    ...(needsUow ? ["_uow = uow"] : []),
+    ...(needsUow ? ["_unitOfWork = unitOfWork"] : []),
     ...(hasEmit ? ["_events = events"] : []),
     ...(readsHistory ? ["_mediator = mediator"] : []),
     ...(readsInstances ? ["_readDb = readDb"] : []),
@@ -543,11 +545,11 @@ function renderHandlerClass(
         : "        return Unit.Value;";
   const userLines = [
     ...(usesUser ? ["        var currentUser = _currentUser.User;"] : []),
-    ...(hasEmit ? ["        var _workflowEvents = new List<IDomainEvent>();"] : []),
+    ...(hasEmit ? ["        var __newEvents = new List<IDomainEvent>();"] : []),
   ];
   const dispatchLines = hasEmit
     ? [
-        "        foreach (var ev in _workflowEvents)",
+        "        foreach (var ev in __newEvents)",
         "            await _events.DispatchAsync(ev, cancellationToken);",
       ]
     : [];
@@ -557,7 +559,7 @@ function renderHandlerClass(
           ...userLines,
           `        ${ret} handlerResult = default!;`,
           "        using var __deferral = DomainEventDeferral.Begin();",
-          "        await using var tx = await _uow.BeginTransactionAsync(cancellationToken);",
+          "        await using var tx = await _unitOfWork.BeginTransactionAsync(cancellationToken);",
           "        try",
           "        {",
           ...[
@@ -600,7 +602,7 @@ function renderHandlerClass(
             // the transaction — and returned after the commit and the drain.
             ...(h.returnValue ? [`        ${ret} handlerResult = default!;`] : []),
             "        using var __deferral = DomainEventDeferral.Begin();",
-            "        await using var tx = await _uow.BeginTransactionAsync(cancellationToken);",
+            "        await using var tx = await _unitOfWork.BeginTransactionAsync(cancellationToken);",
             "        try",
             "        {",
             ...[
@@ -664,7 +666,7 @@ function renderHandlerClass(
     ? `\nusing System.Collections.Generic;\nusing ${ns}.${ROLE_ROOT.Domain}.Events;`
     : "";
 
-  return `// Auto-generated.
+  const source = `// Auto-generated.
 using System.Threading;
 using System.Threading.Tasks;
 using Mediator;
@@ -686,6 +688,7 @@ ${body}
     }
 }
 `;
+  return kind === "Query" ? renameCsBindings(source, { command: "__query" }) : source;
 }
 
 /** Recover the synthesized `repo-run` statement of a paged-run queryHandler
@@ -815,8 +818,8 @@ ${ctor}
 
     public async ValueTask<Paged<${agg}Response>> Handle(${DOMAIN_NAMES.csharp.type(h.name)}Query query, CancellationToken cancellationToken)
     {
-${gateLines.map((l) => `${l}\n`).join("")}        var domain = await ${field}.${csFindMethodName(pagedRunFindName(run))}(${callArgs}, cancellationToken);
-        return new Paged<${agg}Response>(domain.Items.Select(d => ${projectEntityExpr("d", aggIR, ctx)}).ToList(), domain.Page, domain.PageSize, domain.Total, domain.TotalPages);
+${gateLines.map((l) => `${l}\n`).join("")}        var __page = await ${field}.${csFindMethodName(pageMethodName(ctx, agg, pagedRunFindName(run)))}(${callArgs}, cancellationToken);
+        return new Paged<${agg}Response>(__page.Items.Select(d => ${projectEntityExpr("d", aggIR, ctx)}).ToList(), __page.Page, __page.PageSize, __page.Total, __page.TotalPages);
     }
 }
 `;

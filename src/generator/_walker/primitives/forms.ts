@@ -314,7 +314,7 @@ export function emitWorkflowForm(
  *  This used to sit inline in `emitFormOfOperation` only, so the by-name shape
  *  (`OperationForm(of:, op:)`) still emitted a component referencing
  *  un-imported `modals`/`notifications`/`Button`/`Group` — a Svelte page that
- *  called `createForm` / declared `LoomForm<…>` / called `toast.*` with none of
+ *  called `createForm` / declared `AppForm<…>` / called `toast.*` with none of
  *  the three imported.  A no-op for packs that ship no `primitive-modal` key;
  *  idempotent when a Modal registers it too. */
 function registerOperationFormChrome(ctx: WalkContext): void {
@@ -367,7 +367,7 @@ function routeIdExpr(ctx: WalkContext): string {
  *  authored trigger; so returning the default trigger here reaches only the
  *  un-wrapped shape, which previously returned `""` and rendered NOTHING — the
  *  page-shell emitted the opener + form component and no call site ever reached
- *  them (React), or `{@render <op>OpModal(<op>Form)}` was never emitted at all
+ *  them (React), or `{@render <op>Modal(<op>Form)}` was never emitted at all
  *  (Svelte).  Label/emphasis are the same defaults the state carries. */
 function renderBareOperationFormTrigger(
   ctx: WalkContext,

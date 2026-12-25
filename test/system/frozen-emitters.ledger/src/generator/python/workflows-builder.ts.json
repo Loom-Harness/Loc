@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "the mutating tier of a domainService is refused (loom.domain-service-changes-aggregate), so the frozen emitters lose its rendering; the live-let fact counts the workflow's own answer, so python keeps a returned send bound",
-  "reviewUntil": "2027-01-22",
-  "hash": "76b3635c451ca691507ba33d40daa41f9f806011fed555473b6ae64725a5e590"
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
+  "reviewUntil": "2027-01-23",
+  "hash": "765f4119f4f0b264a8cf5a0aaf1f2e7102b02056308abb4277dda70facd61ee8"
 }

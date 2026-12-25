@@ -31,7 +31,7 @@ import {
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import type { ServerInitSeed } from "../../../ir/util/server-init-seed.js";
 import { lines } from "../../../util/code-builder.js";
-import { factoryLocal, plural, upperFirst } from "../../../util/naming.js";
+import { plural, upperFirst } from "../../../util/naming.js";
 import { isServerSourcedDefault } from "../../_frontend/server-default.js";
 import { HOOK_CONTRACT_NOTE } from "../../_hatch-note.js";
 import { domainFloorCode, domainFloorPointer } from "../../_i18n/domain-floor.js";
@@ -40,6 +40,7 @@ import type { UnionMember } from "../../_payload/union-wire.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { constructionSeededFields, serverSeededFields } from "../../construction-default.js";
 import { csMemberScope, csParamIdent, csProjectType, typeMemberNames } from "../bcl-collision.js";
+import { reservedLocal } from "../cs-names.js";
 import { CS_NAME, sortedCsUsings } from "../cs-symbols.js";
 import { ROLE_ROOT } from "../layout.js";
 import { collectCsExprUsings, csNewIdValue, renderCsExpr, renderCsType } from "../render-expr.js";
@@ -258,6 +259,13 @@ function invariantHelperName(entity: EnrichedAggregateIR | EnrichedEntityPartIR)
   while (taken.has(name)) name += "_";
   return name;
 }
+
+/** The local a factory of `entity` builds the instance in. */
+const instanceLocal = (entity: string): string =>
+  reservedLocal(DOMAIN_NAMES.csharp.stem(entity), "instance");
+
+/** The parameter `_Create` reads the stored state from. */
+const STATE_LOCAL = reservedLocal("state", "stored");
 
 export function renderEntity(
   entity: EnrichedAggregateIR | EnrichedEntityPartIR,
@@ -745,19 +753,22 @@ export function renderEntity(
         "",
       );
     }
+    const folded = instanceLocal(entity.name);
     applierLines.push(
       `    public static ${entity.name} _FromEvents(${entity.name}Id id, IReadOnlyList<IDomainEvent> events)`,
     );
     applierLines.push("    {");
-    applierLines.push(`        var e = new ${entity.name}();`);
-    applierLines.push("        e.Id = id;");
-    applierLines.push("        foreach (var ev in events) e._Apply(ev);");
+    applierLines.push(`        var ${folded} = new ${entity.name}();`);
+    applierLines.push(`        ${folded}.Id = id;`);
+    applierLines.push(`        foreach (var ev in events) ${folded}._Apply(ev);`);
     // A stream is gap-free from 1, so the folded count IS its head version.
-    applierLines.push("        e._StreamVersion = events.Count;");
+    applierLines.push(`        ${folded}._StreamVersion = events.Count;`);
     applierLines.push(
-      emitTrace ? `        e.${assertName}("<init>");` : `        e.${assertName}();`,
+      emitTrace
+        ? `        ${folded}.${assertName}("<init>");`
+        : `        ${folded}.${assertName}();`,
     );
-    applierLines.push("        return e;");
+    applierLines.push(`        return ${folded};`);
     applierLines.push("    }");
     applierLines.push("");
   }
@@ -767,7 +778,7 @@ export function renderEntity(
   // where each `emit` records-and-folds the creation event.  Input is the
   // create action's params (the command shape).  Replaces the state-writing
   // public factory for event-sourced aggregates.
-  const esLocal = factoryLocal((esCreate?.params ?? []).map((p) => p.name));
+  const esLocal = instanceLocal(entity.name);
   const esCreateFactoryLines: string[] =
     isRoot && eventSourced && esCreate
       ? [
@@ -797,7 +808,7 @@ export function renderEntity(
       : [];
 
   // Per-invariant body.  Trace-off: the one-liner if-throw.  Trace-on:
-  // bind the boolean to `__inv_<i>_ok` so BOTH pass and fail outcomes
+  // bind the boolean to `__invariantHolds_<i>` so BOTH pass and fail outcomes
   // log (invariant_evaluated) before the conditional throw fires off
   // the same temp.  A GUARDED invariant logs ONLY when its guard
   // applies — the wrap sits inside `if (guard) { … }` so an
@@ -819,7 +830,7 @@ export function renderEntity(
         : `if (!(${renderCsExpr(inv.expr, renderCtx)}))`;
       return [`        ${check} ${thrown};`];
     }
-    const ok = `__inv_${i}_ok`;
+    const ok = `__invariantHolds_${i}`;
     const traceCall = `${csDomainLog(renderCtx)}.LogTrace("{Event} aggregate={Aggregate} op={Op} expr={Expr} passed={Passed}", "invariant_evaluated", "${entity.name}", __op, ${JSON.stringify(inv.source)}, ${ok});`;
     if (inv.guard) {
       return [
@@ -875,19 +886,24 @@ export function renderEntity(
   }
   stateLines.push("    }");
 
+  const instance = instanceLocal(entity.name);
   const createInternalLines: string[] = [];
-  createInternalLines.push(`    public static ${entity.name} _Create(${CS_STATE_HOLDER} s)`);
+  createInternalLines.push(
+    `    public static ${entity.name} _Create(${CS_STATE_HOLDER} ${STATE_LOCAL})`,
+  );
   createInternalLines.push("    {");
-  createInternalLines.push(`        var e = new ${entity.name}();`);
-  createInternalLines.push("        e.Id = s.Id;");
-  if (!isRoot) createInternalLines.push("        e.ParentId = s.ParentId;");
+  createInternalLines.push(`        var ${instance} = new ${entity.name}();`);
+  createInternalLines.push(`        ${instance}.Id = ${STATE_LOCAL}.Id;`);
+  if (!isRoot) createInternalLines.push(`        ${instance}.ParentId = ${STATE_LOCAL}.ParentId;`);
   for (const f of entity.fields) {
-    createInternalLines.push(`        e.${upperFirst(f.name)} = s.${upperFirst(f.name)};`);
+    createInternalLines.push(
+      `        ${instance}.${upperFirst(f.name)} = ${STATE_LOCAL}.${upperFirst(f.name)};`,
+    );
   }
   // Rehydrate the co-located provenance lineage (see the State slot above).
   for (const f of provFields) {
     createInternalLines.push(
-      `        e.${upperFirst(f.name)}Provenance = s.${upperFirst(f.name)}Provenance;`,
+      `        ${instance}.${upperFirst(f.name)}Provenance = ${STATE_LOCAL}.${upperFirst(f.name)}Provenance;`,
     );
   }
   // Seed containment children supplied at construction into the owned
@@ -897,17 +913,19 @@ export function renderEntity(
   for (const c of entity.contains) {
     createInternalLines.push(
       c.collection
-        ? `        if (s.${upperFirst(c.name)} != null) e._${c.name}.AddRange(s.${upperFirst(c.name)});`
-        : `        if (s.${upperFirst(c.name)} != null) e.${upperFirst(c.name)} = s.${upperFirst(c.name)};`,
+        ? `        if (${STATE_LOCAL}.${upperFirst(c.name)} != null) ${instance}._${c.name}.AddRange(${STATE_LOCAL}.${upperFirst(c.name)});`
+        : `        if (${STATE_LOCAL}.${upperFirst(c.name)} != null) ${instance}.${upperFirst(c.name)} = ${STATE_LOCAL}.${upperFirst(c.name)};`,
     );
   }
   // Hydration path — repository's _Create.  Under --trace, label as
   // `"<init>"` so the invariant_evaluated lines for ctor / hydration
   // runs are distinguishable from in-operation evaluations.
   createInternalLines.push(
-    emitTrace ? `        e.${assertName}("<init>");` : `        e.${assertName}();`,
+    emitTrace
+      ? `        ${instance}.${assertName}("<init>");`
+      : `        ${instance}.${assertName}();`,
   );
-  createInternalLines.push("        return e;");
+  createInternalLines.push(`        return ${instance};`);
   createInternalLines.push("    }");
 
   // Public `Create(...)` factory gated on constructibility — a
@@ -932,9 +950,7 @@ export function renderEntity(
     if (omission.kind === "empty-collection") return "[]";
     return undefined; // plain optional — already nullable
   };
-  // The factory's instance local must not shadow one of its own parameters
-  // (CS0136) — a create-input field may well be named `e`.
-  const pubLocal = factoryLocal(createInputFieldList.map((f) => f.name));
+  const pubLocal = instanceLocal(entity.name);
   const createAssignments = createInputFieldList.map((f) => {
     const dflt = csFactoryDefault(f);
     // `??`, not a truthiness test: an explicit 0/""/false must survive.
@@ -1118,29 +1134,33 @@ export function renderEntity(
       "        };",
       "    }",
       "",
-      `    internal static ${entity.name} FromSnapshot(${entity.name}Snapshot s)`,
+      `    internal static ${entity.name} FromSnapshot(${entity.name}Snapshot snapshot)`,
       "    {",
-      `        var e = new ${entity.name}();`,
-      "        e.Id = s.Id;",
+      `        var ${instance} = new ${entity.name}();`,
+      `        ${instance}.Id = snapshot.Id;`,
     );
-    if (!isRoot) snapshotLines.push("        e.ParentId = s.ParentId;");
+    if (!isRoot) snapshotLines.push(`        ${instance}.ParentId = snapshot.ParentId;`);
     for (const f of entity.fields) {
-      snapshotLines.push(`        e.${upperFirst(f.name)} = s.${upperFirst(f.name)};`);
+      snapshotLines.push(
+        `        ${instance}.${upperFirst(f.name)} = snapshot.${upperFirst(f.name)};`,
+      );
     }
     for (const c of entity.contains) {
       if (c.collection) {
         snapshotLines.push(
-          `        foreach (var __it in s.${upperFirst(c.name)}) e._${c.name}.Add(${c.partName}.FromSnapshot(__it));`,
+          `        foreach (var __it in snapshot.${upperFirst(c.name)}) ${instance}._${c.name}.Add(${c.partName}.FromSnapshot(__it));`,
         );
       } else {
         snapshotLines.push(
-          `        e.${upperFirst(c.name)} = ${c.partName}.FromSnapshot(s.${upperFirst(c.name)});`,
+          `        ${instance}.${upperFirst(c.name)} = ${c.partName}.FromSnapshot(snapshot.${upperFirst(c.name)});`,
         );
       }
     }
     snapshotLines.push(
-      emitTrace ? `        e.${assertName}("<init>");` : `        e.${assertName}();`,
-      "        return e;",
+      emitTrace
+        ? `        ${instance}.${assertName}("<init>");`
+        : `        ${instance}.${assertName}();`,
+      `        return ${instance};`,
       "    }",
     );
   }

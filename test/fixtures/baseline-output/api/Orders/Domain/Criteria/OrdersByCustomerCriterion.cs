@@ -12,13 +12,13 @@ namespace Api.Orders.Domain.Criteria;
 
 public sealed class OrdersByCustomerCriterion : Criterion<Order>
 {
-    private readonly string customerId;
+    private readonly string _customerId;
     public OrdersByCustomerCriterion(string customerId)
     {
-        this.customerId = customerId;
+        _customerId = customerId;
     }
 
-    public override bool IsSatisfiedBy(Order candidate) => candidate.CustomerId == customerId;
+    public override bool IsSatisfiedBy(Order candidate) => candidate.CustomerId == _customerId;
 
-    public Expression<Func<Order, bool>> ToExpression() => candidate => candidate.CustomerId == customerId;
+    public Expression<Func<Order, bool>> ToExpression() => candidate => candidate.CustomerId == _customerId;
 }

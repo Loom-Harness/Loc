@@ -78,43 +78,43 @@ describe("node dispatch<Record> (wiring)", () => {
   });
 });
 
-describe("python dispatch_<record> (wiring)", () => {
-  it("exports the record class and dispatch_<record>, which the route calls", async () => {
+describe("python handle_<record> (wiring)", () => {
+  it("exports the record class and handle_<record>, which the route calls", async () => {
     const files = await generateSystemFiles(SOURCE.replace("platform: node", "platform: python"));
     const get = (suffix: string) => [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
     const handler = get("app/application/ship_order_handler.py");
     expect(handler, "no ship_order_handler.py emitted").toBeDefined();
     expect(handler).toContain("class ShipOrder:");
     expect(handler).toContain(
-      "async def dispatch_ship_order(session: AsyncSession, record: ShipOrder, expected_version: int | None = None) -> None:",
+      "async def handle_ship_order(session: AsyncSession, command: ShipOrder, expected_version: int | None = None) -> None:",
     );
     expect(handler).toContain(
-      "    await ship_order_handler(session, record.id, record.carrier, expected_version=expected_version)",
+      "    await ship_order_handler(session, command.id, command.carrier, expected_version=expected_version)",
     );
     const routes = get("app/http/sales_api_routes.py");
     expect(routes).toContain(
-      "await dispatch_ship_order(session, ShipOrder(id=OrderId(id), carrier=body.carrier), expected_version=_expected)",
+      "await handle_ship_order(session, ShipOrder(id=OrderId(id), carrier=body.carrier), expected_version=expected)",
     );
   });
 });
 
-describe("java <Ctx>Dispatch (wiring)", () => {
-  it("emits the record, the dispatch bean, and the route calls the bean", async () => {
+describe("java <Ctx>MessageRouter (wiring)", () => {
+  it("emits the record, the router bean, and the route calls the bean", async () => {
     const files = await generateSystemFiles(SOURCE.replace("platform: node", "platform: java"));
     const get = (suffix: string) => [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
     expect(get("/ShipOrder.java")).toContain(
       "public record ShipOrder(OrderId id, String carrier) implements OrderingRequest {}",
     );
-    const bean = get("/OrderingDispatch.java");
-    expect(bean, "no OrderingDispatch.java emitted").toBeDefined();
-    expect(bean).toContain("    public void shipOrder(ShipOrder record) {");
+    const bean = get("/OrderingMessageRouter.java");
+    expect(bean, "no OrderingMessageRouter.java emitted").toBeDefined();
+    expect(bean).toContain("    public void dispatch(ShipOrder command) {");
     expect(bean).toContain(
-      "        shipOrderHandlerHandler.handle(record.id(), record.carrier());",
+      "        shipOrderHandlerHandler.handle(command.id(), command.carrier());",
     );
-    expect(bean).toContain("    public String getOrderCarrier(GetOrderCarrier record) {");
+    expect(bean).toContain("    public String dispatch(GetOrderCarrier query) {");
     const ctrl = get("/SalesApiRoutesController.java");
     expect(ctrl).toContain(
-      "orderingDispatch.shipOrder(new ShipOrder(new OrderId(id), body.carrier()), IfMatch.expectedVersion(ifMatch));",
+      "orderingMessageRouter.dispatch(new ShipOrder(new OrderId(id), body.carrier()), IfMatch.expectedVersion(ifMatch));",
     );
   });
 });

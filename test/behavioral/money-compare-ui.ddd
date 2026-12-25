@@ -11,7 +11,7 @@
 //                             a `decimal option`: comparing it with a `decimal`
 //                             is a type error, and option ORDER puts `None` below
 //                             every value (`absent < x` held).
-//   flutter                   the wire's digit STRING: `LoomMoney.compare` read an
+//   flutter                   the wire's digit STRING: `Money.compare` read an
 //                             absent value as zero (`absent < 10` held).
 //
 // The page renders one `name=yes|no` token per comparison; the behavioural UI

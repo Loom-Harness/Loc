@@ -74,8 +74,8 @@ describe("`when` gate — the predicate's own imports/usings are collected (A17)
     const files = await generated;
     const service = javaFile(files, `${JAVA}/OrderService.java`)!;
     // Both the gate at `lock()` and the `canLock` companion render the predicate.
-    expect(service).toContain('Objects.equals(aggregate.owner(), "system")');
-    expect(service).toContain('Pattern.compile("^sys").matcher(aggregate.code()).find()');
+    expect(service).toContain('Objects.equals(order.owner(), "system")');
+    expect(service).toContain('Pattern.compile("^sys").matcher(order.code()).find()');
     expect(service).toContain("import java.util.Objects;");
     expect(service).toContain("import java.util.regex.Pattern;");
   });

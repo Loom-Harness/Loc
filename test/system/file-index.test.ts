@@ -13,7 +13,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const vault = (o: { doc?: string; extra?: string; shape?: string; platform?: string }) => `
 system Vault {
   subdomain Core {
-    context Work {
+    context Work has handlers {
       valueObject Attach { note: string  file: File }
       aggregate Doc has crud { title: string  ${o.doc ?? "body: File?"} }
       ${o.extra ?? ""}

@@ -113,7 +113,7 @@ for (const [label, persistence] of [
       );
       // The comparator table is the whitelist: `id` + declared scalars, with
       // money ordered numerically rather than as text.
-      expect(doc).toContain("kb == null ? -1 : Number(ka) - Number(kb))(a.total, b.total)");
+      expect(doc).toContain("keyB == null ? -1 : Number(keyA) - Number(keyB))(a.total, b.total)");
       expect(doc).not.toContain('"lines":');
     });
   });

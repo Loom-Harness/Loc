@@ -52,7 +52,12 @@ import { type ElixirChannelsCfg, opEmitsDurableEvent } from "../channels-emit.js
 import { contextHasDispatcher } from "../dispatch-emit.js";
 import { opBodyStmtsDeep, opUsesCurrentUser, stmtUsesParam } from "../domain/predicates.js";
 import { renderReadingServiceContextFns } from "../domain-service-emit.js";
-import { elixirFindFacadeFn } from "../find-facade-name.js";
+import {
+  contextFindFn,
+  contextQueryFn,
+  queryModuleName,
+  repositoryReadFn,
+} from "../find-facade-name.js";
 import { areaNamespace, contextModuleFile, platformModule } from "../layout.js";
 import { createIsGuarded, destroyIsGuarded, unguardedName } from "../lifecycle-seam.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
@@ -385,7 +390,7 @@ function coerceOpParam(varName: string, type: TypeIR | undefined): string {
     t.element.kind === "primitive" &&
     (t.element.name === "money" || t.element.name === "decimal")
   ) {
-    return `(if is_list(${varName}), do: Enum.map(${varName}, fn loom_el -> ${coerceOpParam("loom_el", t.element)} end), else: ${varName})`;
+    return `(if is_list(${varName}), do: Enum.map(${varName}, fn __item -> ${coerceOpParam("__item", t.element)} end), else: ${varName})`;
   }
   if (t?.kind !== "primitive") return varName;
   switch (t.name) {
@@ -599,7 +604,7 @@ function renderContextModule(
     // Event-sourced aggregates expose create/get/list + per-op command
     // runners (emit→append→fold) instead of the CRUD defdelegates.
     if (isEventSourced(agg)) {
-      return renderEsContextBlock(appModule, ctxModule, agg, customFindsOfAgg(ctx, agg));
+      return renderEsContextBlock(appModule, ctxModule, ctx, agg, customFindsOfAgg(ctx, agg));
     }
     const aggPascal = upperFirst(agg.name);
     const aggSnake = snake(agg.name);
@@ -823,7 +828,6 @@ ${auditedWrite("    ")}
     // lowering (for a non-getById method) calls through this seam.
     const repo = (ctx.repositories ?? []).find((r) => r.aggregateName === agg.name);
     const findLines = customFindsOf(repo).map((f) => {
-      const findSnake = snake(f.name);
       const baseArgs = f.params.map((p) => elixirLocal(p.name));
       // A `paged` find carries the same `page`/`page_size` + `sort`/`dir` arity
       // (with defaults) the repository fn declares, so the defdelegate matches
@@ -844,7 +848,7 @@ ${auditedWrite("    ")}
         ...pageArgs,
         ...(principal || findUsesPrincipal(f) ? ["current_user \\\\ nil"] : []),
       ].join(", ");
-      return `  defdelegate ${elixirFindFacadeFn(f.name, agg.name)}(${findArgs}), to: ${repoMod}, as: :${findSnake}`;
+      return `  defdelegate ${contextFindFn(ctx, f.name, agg.name)}(${findArgs}), to: ${repoMod}, as: :${repositoryReadFn(ctx, agg.name, f.name)}`;
     });
     const findBlock = findLines.length > 0 ? `\n${findLines.join("\n")}\n` : "";
     // `change_<agg>/2` — a blank-or-seeded Ecto changeset facade the Phoenix
@@ -858,12 +862,12 @@ ${auditedWrite("    ")}
     const changeFacade = isDoc
       ? `\n
   @doc "Blank-or-seeded Ecto changeset over the ${aggPascal} document's embedded data, for the create/update forms."
-  def change_${aggSnake}(record_or_struct \\\\ %${facadeMod}.${aggPascal}{}, attrs \\\\ %{}),
-    do: ${facadeMod}.${aggPascal}.Data.changeset(record_or_struct.data || %${facadeMod}.${aggPascal}.Data{}, attrs)`
+  def change_${aggSnake}(record \\\\ %${facadeMod}.${aggPascal}{}, attrs \\\\ %{}),
+    do: ${facadeMod}.${aggPascal}.Data.changeset(record.data || %${facadeMod}.${aggPascal}.Data{}, attrs)`
       : `\n
   @doc "Blank-or-seeded Ecto changeset for the ${aggPascal} create/operation forms."
-  def change_${aggSnake}(record_or_struct \\\\ %${facadeMod}.${aggPascal}{}, attrs \\\\ %{}),
-    do: ${changesetMod}.base_changeset(record_or_struct, attrs)`;
+  def change_${aggSnake}(record \\\\ %${facadeMod}.${aggPascal}{}, attrs \\\\ %{}),
+    do: ${changesetMod}.base_changeset(record, attrs)`;
     // A `destroy` action (e.g. from `with crud`) lets a detail page host a
     // `DestroyForm(of: <Agg>)`, whose hoisted `handle_event` calls
     // `<Ctx>.destroy_<agg>!(id)` directly (a `byId` ActionBinding — see
@@ -1114,7 +1118,7 @@ ${body}
           channels,
         )
       : { bind: [], dispatch: [], broadcast: [] };
-    const durableVars = body.filter((st) => st.kind === "emit").map((_, i) => `loom_event_${i}`);
+    const durableVars = body.filter((st) => st.kind === "emit").map((_, i) => `__event_${i}`);
     const createDo = !bodyEmits
       ? `      ${insertCall}`
       : durableCreateEmit
@@ -1239,7 +1243,7 @@ ${updateSeam}${deleteDelegate}${updatePreGate}${deletePreGate}${changeFacade}${d
 ${findBlock}${opBlocks.length > 0 ? `\n${opBlocks.join("\n\n")}\n` : ""}${privateOpHelpers.length > 0 ? `${privateOpHelpers.join("\n")}\n` : ""}${functionBlock}`;
   });
 
-  // Retrieval defdelegates — `run_<retrieval>_<agg>(args..., opts \\ [])`
+  // Retrieval defdelegates — `find_<collection>_…(args..., opts \\ [])`
   // routes to the per-retrieval Ecto query module under
   // `Retrievals.<Name>`.  Workflow `repo-run` lowerings (follow-up
   // slice) call through this seam.
@@ -1247,14 +1251,12 @@ ${findBlock}${opBlocks.length > 0 ? `\n${opBlocks.join("\n\n")}\n` : ""}${privat
     .filter((r) => emitsRetrievalModule(r))
     .map((r) => {
       const aggName = (r.targetType as { kind: "entity"; name: string }).name;
-      const retSnake = snake(r.name);
-      const aggSnake = snake(aggName);
-      const retMod = `${areaNamespace(facadeMod, "retrievals")}.${upperFirst(r.name)}`;
+      const retMod = `${areaNamespace(facadeMod, "retrievals")}.${queryModuleName(ctx, r)}`;
       // `defdelegate` carries the function arity through to the target.
       // `\\\\ []` is the default for the trailing `opts` arg.
       const args = r.params.map((p) => elixirLocal(p.name));
       const argList = args.length > 0 ? `${args.join(", ")}, opts \\\\ []` : "opts \\\\ []";
-      return `  defdelegate run_${retSnake}_${aggSnake}(${argList}), to: ${retMod}, as: :run`;
+      return `  defdelegate ${contextQueryFn(ctx, r.name, aggName)}(${argList}), to: ${retMod}, as: :run`;
     });
   const retrievalBlock =
     retrievalLines.length > 0 ? `\n  # Retrievals\n${retrievalLines.join("\n")}\n` : "";
@@ -1642,7 +1644,7 @@ ${partValueFields.map(([mod, f]) => `  defp __put_assoc_field(${mod}, :${f}, v),
  *  not supported") — every such operation answered 500 (M-T6.94).  A value
  *  object has no identity, so every element becomes a NEW row (no id), stamped
  *  with its list position the way the create/update `prepare_vc_attrs` does;
- *  `put_assoc` over the struct AS LOADED (`record_before`) then deletes every
+ *  `put_assoc` over the struct AS LOADED (`__original`) then deletes every
  *  old row through the schema's `on_replace: :delete` — the dropped element's
  *  row included. */
 function renderPutValueRowsHelper(): string {
@@ -1810,7 +1812,7 @@ ${paramBinds}    with ${withClauses.join(",\n         ")} do
   end`;
 }
 
-/** `__save_<agg>(record, inserted \\ false)` — the one write of a row a
+/** `__save_<agg>(record, new? \\ false)` — the one write of a row a
  *  workflow body changed in memory through `ops`' apply steps
  *  (`save-plan.ts`).  It persists every column those ops assign, as each op's
  *  own tail does, then re-asserts the invariants; the lock filters on the
@@ -1866,11 +1868,11 @@ function renderSaveFunction(
     ...(bodyVo ? [`${changesetMod}.validate_body_value_objects()`] : []),
     ...(versioned
       ? [
-          `Ecto.Changeset.optimistic_lock(:${ROW_VERSION_COLUMN}, fn v -> if inserted, do: v, else: v + 1 end)`,
+          `Ecto.Changeset.optimistic_lock(:${ROW_VERSION_COLUMN}, fn version -> if new?, do: version, else: version + 1 end)`,
         ]
       : []),
   ];
-  const insertedArg = `${versioned ? "inserted" : "_inserted"} \\\\ false`;
+  const insertedArg = `${versioned ? "new?" : "_new?"} \\\\ false`;
   const appModule = facadeMod.split(".")[0]!;
   if (fromStored) {
     // The stored row as the read path loads it, at the version the handle
@@ -1895,7 +1897,7 @@ function renderSaveFunction(
     return `  @doc "The one write of the \`${aggPascal}\` a workflow body changed in memory — one version bump${staged ? " — and the work its apply steps staged, in one transaction" : ""}.  Its relations diff against the stored row."
   @spec ${fn}(${aggModule}.t(), boolean()${staged ? `, [(${aggModule}.t() -> term())]` : ""}) ::
           {:ok, ${aggModule}.t()} | {:error, Ecto.Changeset.t() | term()}
-  def ${fn}(%${aggModule}{} = record, ${insertedArg}${staged ? ", staged \\\\ []" : ""}) do
+  def ${fn}(%${aggModule}{} = record, ${insertedArg}${staged ? ", callbacks \\\\ []" : ""}) do
     case ${platformModule(appModule, "RepoRecords")}.get(${aggModule}, record.id) do
       nil ->
         {:error, :conflict}
@@ -1920,7 +1922,7 @@ ${pipes.map((p) => `    |> ${p}`).join("\n")}${opPersistInvariantPipes(agg, ctx,
   return `  @doc "The one write of the \`${aggPascal}\` a workflow body changed in memory — one version bump — and the work its apply steps staged, in one transaction; their events wait for its commit."
   @spec ${fn}(${aggModule}.t(), boolean(), [(${aggModule}.t() -> term())]) ::
           {:ok, ${aggModule}.t()} | {:error, Ecto.Changeset.t() | term()}
-  def ${fn}(%${aggModule}{} = record, ${insertedArg}, staged \\\\ []) do
+  def ${fn}(%${aggModule}{} = record, ${insertedArg}, callbacks \\\\ []) do
     changeset =
       record
 ${pipes.map((p) => `      |> ${p}`).join("\n")}${opPersistInvariantPipes(agg, ctx, changesetMod, 6)}
@@ -2024,13 +2026,13 @@ function renderNamedOpFunction(
   // is empty: an embed write is dropped outright (B5), and a relational removal
   // (`lines -= l`) issues no DELETE — the op answers 2xx and the child row stays
   // (M-T6.94).  Build the persist changeset off the ORIGINAL (pre-mutation)
-  // struct `record_before` so the relation diff sees the real before/after;
+  // struct `__original` so the relation diff sees the real before/after;
   // scalar columns still `force_change` regardless of the base.  See
   // `opRewritesRelation`.  Byte-identical for every other op.
   const rewritesRelation = opPaths(op).some((p) => opRewritesRelation(p, agg));
-  const persistBase = rewritesRelation ? "record_before" : "record";
+  const persistBase = rewritesRelation ? "__original" : "record";
   // An apply step writes nothing: its save diffs against the stored row.
-  const captureBase = rewritesRelation && mode === "persist" ? "    record_before = record\n" : "";
+  const captureBase = rewritesRelation && mode === "persist" ? "    __original = record\n" : "";
 
   // One linear body + its persist tail.  For a body that branches per path
   // (`op-tree.ts`) this runs once per leaf, over that path as its own linear
@@ -2072,7 +2074,7 @@ function renderNamedOpFunction(
           )
         : [];
     // Durable emit: the phases straddle the transaction — event binds ahead of it
-    // (keeping `loom_event_<i>` in scope on both sides), the `_outbox`
+    // (keeping `__event_<i>` in scope on both sides), the `_outbox`
     // INSERT inside it, the PubSub broadcast only after it commits.  Broadcasting
     // inside the tx let SSE / LiveView subscribers observe an event whose write
     // then rolled back.
@@ -2374,7 +2376,7 @@ ${dispatchBlock}
     mode === "apply"
       ? `Operation \`${op.name}\` on \`${aggPascal}\` over the struct, unsaved — a workflow body saves it once through \`${saveFnName(agg.name)}\`${staging ? ", which runs what this step stages" : ""}.`
       : `Named operation \`${op.name}\` on \`${aggPascal}\` — runs the body, persists the assigned fields.`;
-  const stagedArg = staging ? ", staged" : "";
+  const stagedArg = staging ? ", __callbacks" : "";
   const okSpec = staging
     ? `{:ok, ${aggModule}.t(), [(${aggModule}.t() -> term())]}`
     : `{:ok, ${aggModule}.t()}`;

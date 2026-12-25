@@ -5,7 +5,7 @@
 // (`dart-model-emit.ts`) are plain classes with no `operator ==`, so Dart's
 // `==` on two of them is `identical` — two parcels shipped to the same address
 // compare unequal.  A page-body `==` / `!=` between value objects therefore
-// renders `loomValueEquals(a, b)` (`flutter-target.ts`), and this helper
+// renders `valueEquals(a, b)` (`flutter-target.ts`), and this helper
 // compares the models' JSON encodings: every model's `toJson()` writes its
 // fields in declaration order, nested models and lists included, so two values
 // of one type encode identically exactly when their fields agree.  Money rides
@@ -27,7 +27,7 @@ export function renderFlutterValueEqualsRuntime(): string {
     "/// Loom value equality — value objects compare by their fields, not by",
     "/// identity.  The generated models encode their fields in declaration",
     "/// order, so equal values have equal JSON encodings.",
-    "bool loomValueEquals(Object? a, Object? b) =>",
+    "bool __valueEquals(Object? a, Object? b) =>",
     "    identical(a, b) || jsonEncode(a) == jsonEncode(b);",
   )}\n`;
 }

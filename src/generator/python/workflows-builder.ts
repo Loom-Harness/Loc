@@ -17,6 +17,7 @@ import {
   workflowRouteErrorStatuses,
   workflowRunsInTransaction,
 } from "../../ir/plan/index.js";
+import { queryMethodName } from "../../ir/plan/query-method.js";
 import { mergePatchArgs } from "../../ir/plan/request-slot.js";
 import { isScalarVariant, variantTag } from "../../ir/stdlib/unions.js";
 import {
@@ -71,6 +72,7 @@ import { pyHistoryReaderModule, pyHistoryReaderName } from "./emit/audit-history
 import { responsePyType } from "./emit/http-models.js";
 import { withFieldConstraint } from "./emit/wire-constraints.js";
 import { entryErrorPyLines, entryResultPyLines } from "./entry-result-emit.js";
+import { localNamed } from "./instance-names.js";
 import { PYM, vEvent, vRow } from "./layout.js";
 import { PY_NUMERIC } from "./numeric-codec.js";
 import { pyResponsesKwarg } from "./openapi-responses-py.js";
@@ -108,7 +110,7 @@ import {
 } from "./workflow-send-emit.js";
 
 // ---------------------------------------------------------------------------
-// Workflow routes — `app/host/workflows_routes.py`, mounted at
+// Workflow routes — `app/host/workflow_routes.py`, mounted at
 // `/workflows`.  One `POST /workflows/<snake(wf)>` per command-surfaced
 // workflow (parity with the Hono workflow builder): params coerce to
 // domain locals, the body's WorkflowStmtIR sequence executes over the
@@ -163,7 +165,7 @@ export function buildPyWorkflowsFile(
   sys?: SystemIR,
   /** Source-map (workflow-body statement regions) — allocated by
    *  the caller (`src/generator/python/index.ts`) ONLY when a recorder is
-   *  present.  `app/host/workflows_routes.py` pools every command workflow,
+   *  present.  `app/host/workflow_routes.py` pools every command workflow,
    *  so it never gets a `sourcemap.file(...)` whole-file region (mirrors the
    *  Elixir pooled-file precedent) — these fragment-only statement regions
    *  are the only mapping this file gets.  Reactor / event-`create` starter
@@ -253,7 +255,7 @@ export function buildPyWorkflowsFile(
   const helpersBlock = helperDefs ? `${helperDefs}\n\n\n` : "";
   // F58 — the saga-row loader for every command route that load-or-allocates
   // its correlation row.  Structurally identical to `dispatch-builder.ts`'s
-  // `stateHelpers`, emitted locally so `workflows_routes.py` stays
+  // `stateHelpers`, emitted locally so `workflow_routes.py` stays
   // self-contained (a channel-less project has no `app/host/dispatch.py` loaders at
   // all).  Empty for stateless / event-sourced / key-less workflows.
   const sagaLoaders = wfs
@@ -571,7 +573,7 @@ function workflowRoute(
   // that owns the recorder + this file's final content (source-map).
   // No re-indent transform sits between here and the final
   // file (unlike the .NET transactional path), so the chunk texts collected
-  // here are already the exact text that lands in `workflows_routes.py` —
+  // here are already the exact text that lands in `workflow_routes.py` —
   // which is why the `try:` above passes its deeper pad IN rather than
   // re-indenting the rendered lines afterwards.
   const stmtChunks = renderWorkflowStmtChunks(
@@ -584,6 +586,7 @@ function workflowRoute(
       {
         thisName: corrParam ? "state" : "self",
         readRepoArgs: pyReadRepoResolver(ctx),
+        queryMethod: (retrieval: string) => queryMethodName(ctx, retrieval),
       },
       ctx,
       liveLetNames(wf.statements, wf.savesAtExit, [commandCreateResult(wf)?.value]),
@@ -612,6 +615,7 @@ function workflowRoute(
   const resultCtx = {
     thisName: corrParam ? "state" : "self",
     readRepoArgs: pyReadRepoResolver(ctx),
+    queryMethod: (retrieval: string) => queryMethodName(ctx, retrieval),
   };
   // The steps after the body, in the plan's order (`workflowPostBody`).  The
   // request's session is committed by `TransactionMiddleware` once the route
@@ -663,8 +667,8 @@ function workflowRoute(
       er ? entryErrorPyLines(er, ctx, "workflow_result", H.JSONResponse, "        ") : [],
     emitDispatch: () => [
       `        dispatcher = ${dispatcherExpr}`,
-      "        for ev in workflow_events:",
-      "            await dispatcher.dispatch(ev)",
+      "        for __event in workflow_events:",
+      "            await dispatcher.dispatch(__event)",
     ],
   };
   out.push(...renderPostBody(workflowPostBody(wf, ctx), leaves));
@@ -772,10 +776,10 @@ function instanceRoutes(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): string {
         "",
         "",
         `async def ${pyInstanceReader(wf)}(session: ${H.AsyncSession}, id: str) -> ${rowType} | None:`,
-        `    __stream = await ${dispatchFn(fns.load)}(session, id)`,
-        "    if not __stream:",
+        `    __history = await ${dispatchFn(fns.load)}(session, id)`,
+        "    if not __history:",
         "        return None",
-        `    return ${dispatchFn(fns.fold)}(id, __stream)`,
+        `    return ${dispatchFn(fns.fold)}(id, __history)`,
       )
     : lines(
         `async def ${pyInstancesReader(wf)}(session: ${H.AsyncSession}) -> list[${rowType}]:`,
@@ -805,7 +809,7 @@ function instanceRoutes(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): string {
 }
 
 /** `read_<wf>_instances` — the module-scope instance list reader in
- *  `app/host/workflows_routes.py`. */
+ *  `app/host/workflow_routes.py`. */
 function pyInstancesReader(wf: { name: string }): string {
   return `read_${DOMAIN_NAMES.python.stem(wf.name)}_instances`;
 }
@@ -862,7 +866,7 @@ function precondParams(st: { expr: ExprIR; message?: unknown }, rctx: PyRenderCo
 
 export function pyWorkflowStmtTarget(
   rctx: PyRenderContext,
-  ctx: EnrichedBoundedContextIR | undefined,
+  ctx: EnrichedBoundedContextIR,
   usedLets: ReadonlySet<string> | undefined,
   saveLines: PySaveLines,
   /** The body's write-scope requirement — present on a command body (a
@@ -875,8 +879,10 @@ export function pyWorkflowStmtTarget(
   /** The awaited criterion retrieval run capped at one row — the
    *  single-result read behind `Repo.find(<Criterion>)` in a `let` and an
    *  `if let`. */
+  const queryMethod = (retrieval: string): string =>
+    DOMAIN_NAMES.python.op(queryMethodName(ctx, retrieval));
   const runFirstRow = (repoName: string, retrievalName: string, args: readonly ExprIR[]): string =>
-    `await ${DOMAIN_NAMES.python.binding(repoName)}.run_${DOMAIN_NAMES.python.stem(retrievalName)}(${[...args.map((a) => renderPyExpr(a, rctx)), "limit=1"].join(", ")})`;
+    `await ${DOMAIN_NAMES.python.binding(repoName)}.${queryMethod(retrievalName)}(${[...args.map((a) => renderPyExpr(a, rctx)), "limit=1"].join(", ")})`;
   return {
     ...(sends
       ? pySendLeaf(
@@ -915,12 +921,12 @@ export function pyWorkflowStmtTarget(
     // A workflow's instance rows through the module-scope instance readers the
     // instance routes call.  The read gate is a leading `requires`.
     // A folded projection's rows through the readers its read routes call
-    // (`app/host/projections_routes.py`).  The read gate is a leading
+    // (`app/host/projection_routes.py`).  The read gate is a leading
     // `requires`; a tenant-scoped fold's readers take the actor.
     projectionLet: (st, i) => {
       const v = DOMAIN_NAMES.python.binding(st.name);
       const p = { name: st.projectionName };
-      const scoped = (ctx?.projections ?? []).some(
+      const scoped = (ctx.projections ?? []).some(
         (x) => x.name === st.projectionName && foldTenancyFor(x) !== undefined,
       );
       const user = scoped ? ", current_user" : "";
@@ -957,7 +963,7 @@ export function pyWorkflowStmtTarget(
         const run = runFirstRow(st.repoName, st.retrievalName, st.args);
         if (usedLets && !usedLets.has(st.name)) return [`${i}${run}`];
         const v = DOMAIN_NAMES.python.binding(st.name);
-        const hits = `__${v}_hits`;
+        const hits = localNamed(`${v}_matches`);
         return [`${i}${hits} = ${run}`, `${i}${v} = ${hits}[0] if ${hits} else None`];
       }
       const args = st.args.map((a) => renderPyExpr(a, rctx)).join(", ");
@@ -975,7 +981,7 @@ export function pyWorkflowStmtTarget(
         ...(st.page?.offset ? [`offset=${renderPyExpr(st.page.offset, rctx)}`] : []),
         ...(st.page?.limit ? [`limit=${renderPyExpr(st.page.limit, rctx)}`] : []),
       ].join(", ");
-      const call = `await ${DOMAIN_NAMES.python.binding(st.repoName)}.run_${DOMAIN_NAMES.python.stem(st.retrievalName)}(${args})`;
+      const call = `await ${DOMAIN_NAMES.python.binding(st.repoName)}.${queryMethod(st.retrievalName)}(${args})`;
       // A `run` retrieval is a read (no exit-save), so a binding never read is
       // dead — keep the (still-awaited) call but drop the assignment, or ruff
       // rejects the unused local (F841).  Mirrors the `exprLet` arm.
@@ -1072,7 +1078,7 @@ export function pyWorkflowStmtTarget(
       // `find_all_by_<criterion>` retrieval with `limit=1`, take the first row
       // (or `None`), and branch.  Each branch's dirty bindings save inside it.
       const v = DOMAIN_NAMES.python.binding(st.var);
-      const hits = `__${v}_hits`;
+      const hits = localNamed(`${v}_matches`);
       const inner = `${i}    `;
       const thenSaves = st.savesInThen.flatMap((s) => saveLines(s, inner));
       const elseSaves = st.savesInElse.flatMap((s) => saveLines(s, inner));

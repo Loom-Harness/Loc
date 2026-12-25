@@ -10,9 +10,9 @@ namespace Api.Orders.Application.Orders.Commands;
 
 public sealed record AddLineOrderCommand(OrderId Id, ProductId ProductId, int Qty) : ICommand;
 
-file static class AddLineOrderCommandBinding
+file static class AddLineOrderCommandHandlerCheck
 {
-    private static void Handler<THandler>() where THandler : ICommandHandler<AddLineOrderCommand, Unit> { }
+    private static void Requires<THandler>() where THandler : ICommandHandler<AddLineOrderCommand, Unit> { }
 
-    private static void Check() => Handler<AddLineOrderHandler>();
+    private static void Check() => Requires<AddLineOrderHandler>();
 }

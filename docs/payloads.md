@@ -193,7 +193,7 @@ qualifiers the emitters write in full:
 |---|---|---|
 | node / Hono | `root.amount.toFixed(4, Decimal.ROUND_HALF_EVEN)` | `root.taxRate` (already a JS `number`) |
 | .NET | `global::System.Math.Round(found.Amount, 4, global::System.MidpointRounding.ToEven).ToString("F4", CultureInfo.InvariantCulture)` | `double.Parse(found.TaxRate.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)` |
-| Phoenix | `__money_round(record.amount)` → `Decimal.round(dec, 4, :half_even)` | `__decimal_num(record.tax_rate)` → `Decimal.to_float(dec)` |
+| Phoenix | `round_money(record.amount)` → `Decimal.round(dec, 4, :half_even)` | `decimal_to_number(record.tax_rate)` → `Decimal.to_float(dec)` |
 | Python | `money_str(root.amount)` → `format(amount.quantize(Decimal("1e-4"), rounding="ROUND_HALF_EVEN"), "f")` | `root.tax_rate` (already a `float`) |
 | Java | `value.amount().setScale(4, RoundingMode.HALF_EVEN).toPlainString()` | `value.taxRate().doubleValue()` |
 
@@ -578,12 +578,12 @@ const q = Pricing.quote(code);
 switch (q.type) {
   case "Receipt": {
     const rc = q;
-    await dispatchTouchOrderCommand(tx, __deferred, { id: orderId });
+    await dispatchTouchOrderCommand(tx, deferredEvents, { id: orderId });
     break;
   }
   case "Rejected": {
     const e = q;
-    await dispatchTouchOrderCommand(tx, __deferred, { id: orderId });
+    await dispatchTouchOrderCommand(tx, deferredEvents, { id: orderId });
     break;
   }
 }
