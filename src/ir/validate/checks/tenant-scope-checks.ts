@@ -30,12 +30,7 @@ import {
 import type { BoundedContextIR, StmtIR, SystemIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { registryContextName } from "../../util/current-tenant.js";
 import { fieldMask } from "../../util/mask-of.js";
-import {
-  classifyTenantStance,
-  eventOrg,
-  hasTenantOwned,
-  TENANT_OWNED_CAPABILITY,
-} from "../../util/tenant-stance.js";
+import { classifyTenantStance, eventOrg, hasTenantOwned } from "../../util/tenant-stance.js";
 import { walkStmtsDeep, walkWorkflowStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
