@@ -29,6 +29,7 @@
     "explicitHandler DELETE /api/orders/{id}": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
     "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "explicitHandler GET /api/projections/my_org": "signedInGate",
     "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity",
     "explicitHandler GET /api/members/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
@@ -60,6 +61,7 @@
   "apiCaller": {
     "//": "The fixture's subject is which permissions a member holds; the registry's crud surface, the list reads and the member operations the scenarios do not need are driven by `tenant-membership`.",
     "uncalled": {
+      "route:GET /api/projections/my_org": "autoFindAll",
       "route:GET /api/orgs/search": "declaredFind",
       "route:GET /api/member_erasures/{id}": "getById",
       "route:GET /api/member_erasures": "autoFindAll",

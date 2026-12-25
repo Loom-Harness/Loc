@@ -178,20 +178,26 @@
       "method": "GET",
       "path": "/api/projections/job_readers",
       "status": 200,
-      "body": [
-        {
-          "reader": "admin",
-          "title": "Boiler"
-        },
-        {
-          "reader": "admin",
-          "title": "Pump"
-        },
-        {
-          "reader": "admin",
-          "title": "Boiler"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "reader": "admin",
+            "title": "Boiler"
+          },
+          {
+            "reader": "admin",
+            "title": "Pump"
+          },
+          {
+            "reader": "admin",
+            "title": "Boiler"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
     },
     {
       "seq": 10,

@@ -536,11 +536,17 @@
       "method": "GET",
       "path": "/api/projections/lead_names",
       "status": 200,
-      "body": [
-        {
-          "title": "Ben"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "title": "Ben"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 48,

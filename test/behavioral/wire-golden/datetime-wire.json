@@ -154,26 +154,32 @@
       "method": "GET",
       "path": "/api/projections/slot_board",
       "status": 200,
-      "body": [
-        {
-          "label": "A",
-          "slotId": "<volatile:key>",
-          "startsAt": "<timestamp>",
-          "venueCapacity": 40,
-          "venueFee": 2.5,
-          "venueName": "Hall",
-          "venueOpenedAt": "<timestamp>"
-        },
-        {
-          "label": "B",
-          "slotId": "<volatile:key>",
-          "startsAt": "<timestamp>",
-          "venueCapacity": null,
-          "venueFee": null,
-          "venueName": null,
-          "venueOpenedAt": null
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "label": "A",
+            "slotId": "<volatile:key>",
+            "startsAt": "<timestamp>",
+            "venueCapacity": 40,
+            "venueFee": 2.5,
+            "venueName": "Hall",
+            "venueOpenedAt": "<timestamp>"
+          },
+          {
+            "label": "B",
+            "slotId": "<volatile:key>",
+            "startsAt": "<timestamp>",
+            "venueCapacity": null,
+            "venueFee": null,
+            "venueName": null,
+            "venueOpenedAt": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 13,

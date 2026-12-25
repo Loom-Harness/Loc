@@ -75,11 +75,17 @@
       "method": "GET",
       "path": "/api/projections/live_order_codes",
       "status": 200,
-      "body": [
-        {
-          "code": "O-2"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "O-2"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,
@@ -215,18 +221,30 @@
       "method": "GET",
       "path": "/api/projections/order_codes_including_deleted",
       "status": 200,
-      "body": [
-        {
-          "code": "O-2"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "O-2"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 17,
       "method": "GET",
       "path": "/api/projections/live_order_codes",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 18,
