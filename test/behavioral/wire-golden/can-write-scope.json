@@ -1,0 +1,248 @@
+{
+  "case": "can-write-scope",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/cases",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/cases/{id}/can_remark",
+      "status": 200,
+      "body": {
+        "allowed": true
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/doors/{id}",
+      "status": 200,
+      "body": {
+        "close": true,
+        "remark": true
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/doors/{id}",
+      "status": 200,
+      "body": {
+        "close": true,
+        "remark": true
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/cases/{id}",
+      "status": 200,
+      "body": {
+        "closed": false,
+        "id": "<volatile:key>",
+        "title": "Leak"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/cases/{id}/can_remark",
+      "status": 200,
+      "body": {
+        "allowed": false
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/doors/{id}",
+      "status": 200,
+      "body": {
+        "close": false,
+        "remark": false
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/doors/{id}",
+      "status": 200,
+      "body": {
+        "close": false,
+        "remark": false
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/cases/{id}/remark",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Case {id} not found",
+        "instance": "/api/cases/{id}/remark",
+        "params": {
+          "type": "Cases.Case"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/cases/{id}/close",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/cases/{id}/can_remark",
+      "status": 200,
+      "body": {
+        "allowed": false
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/doors/{id}",
+      "status": 200,
+      "body": {
+        "close": true,
+        "remark": false
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/cases/{id}/can_remark",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Case {id} not found",
+        "instance": "/api/cases/{id}/can_remark",
+        "params": {
+          "type": "Cases.Case"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "PATCH",
+      "path": "/api/cases",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/cases",
+        "instance": "/api/cases",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/cases",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/cases",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin",
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/cases/{id}/close",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Case {id} not found",
+        "instance": "/api/cases/{id}/close",
+        "params": {
+          "type": "Cases.Case"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/cases/{id}/close",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Case {id} not found",
+        "instance": "/api/cases/{id}/close",
+        "params": {
+          "type": "Cases.Case"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/cases/{id}/close",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Case {id} not found",
+        "instance": "/api/cases/{id}/close",
+        "params": {
+          "type": "Cases.Case"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

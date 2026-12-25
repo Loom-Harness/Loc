@@ -1,0 +1,5 @@
+{
+  "title": "a permission query answers no for a row the caller may read but not write",
+  "doc": "auth",
+  "backends": "ALL"
+}

@@ -132,6 +132,10 @@ export interface TsRenderContext {
    *  module whose imports are derived spells it as a symbol (`domainTypeRef`);
    *  unset, the bare name the file imports by hand. */
   typeName?: (type: string) => string;
+  /** The test that the caller may write the row a permission query asks about, or
+   *  undefined where every row it reads is one it may write.  Set in the bodies
+   *  that hold repositories, which are asynchronous. */
+  mayWrite?: (row: { aggName: string; row?: string }) => string | undefined;
 }
 
 const typeName = (ctx: TsRenderContext, type: string): string => ctx.typeName?.(type) ?? type;
@@ -139,6 +143,11 @@ const typeName = (ctx: TsRenderContext, type: string): string => ctx.typeName?.(
 const DEFAULT: TsRenderContext = { thisName: "this" };
 
 const TS_TARGET: LiveExprTarget<TsRenderContext> = {
+  // `can o.op()`: the operation's gates, then the write scope its load applies.
+  intercept: (e, ctx) => {
+    const probe = e.kind === "paren" && e.can ? ctx.mayWrite?.(e.can) : undefined;
+    return e.kind === "paren" && probe ? `(${renderTsExpr(e.inner, ctx)} && ${probe})` : undefined;
+  },
   // TS double-quoted string literals don't interpolate — JSON's escaping
   // (`"`, `\`, control chars) is already correct TS syntax (_expr/target.ts).
   escapeStringLiteral: (value) => JSON.stringify(value),

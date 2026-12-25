@@ -313,6 +313,11 @@ export const messages = {
     `'can …${p.op}(…)' leaves out '${p.param}', which a gate of '${p.aggregate}.${p.op}' reads.  ` +
     `Pass the arguments in order up to '${p.param}': a permission query may leave out only ` +
     `trailing parameters no gate reads.`,
+  "loom.can-write-scope": (p: { aggregate: unknown; op: unknown }) =>
+    `'can …${p.op}(…)' cannot be asked here: a policy lets a caller read '${p.aggregate}' rows it ` +
+    `may not write, so the answer reads the database, and a lambda or a synchronous body cannot ` +
+    `wait for that.  Ask it in the handler's or workflow's own statements: load the row with ` +
+    `'let o = ${p.aggregate}.get(id)', or loop with 'for', then 'can o.${p.op}(…)'.`,
 
   "loom.fail-not-error": (p: { actual: unknown }) =>
     `'fail' answers a declared error, and this value is '${p.actual}'.  Answer a success with ` +

@@ -2591,8 +2591,13 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
     if (isDerivedProp(m)) derived.set(m.name, lowerExpr(m.expr, opEnv));
   }
   const parts = ordered.map((p) => rebindThis(p, receiver, receiverType, derived));
-  if (parts.length === 0) return lit("bool", "true");
-  const can = { aggName: agg.name, op: op.name };
+  if (receiver.kind !== "ref") return unresolved;
+  const can = {
+    aggName: agg.name,
+    op: op.name,
+    ...(receiver.refKind === "lambda" ? {} : { row: receiver.name }),
+  };
+  if (parts.length === 0) return { kind: "paren", inner: lit("bool", "true"), can };
   const joined = parts
     .map((p): ExprIR => ({ kind: "paren", inner: p }))
     .reduce(

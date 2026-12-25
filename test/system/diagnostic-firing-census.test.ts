@@ -1167,6 +1167,26 @@ system S {
     queryHandler Q(id: Order id): bool { let o = Order.get(id)  let k = 1  return can k.close(1) }
   } }
 }`,
+  // A permission query inside a lambda, over rows a caller may read but not write.
+  "loom.can-write-scope": `
+system S {
+  roles { admin auditor }
+  user { id: string  tenantId: string  role: string }
+  subdomain D {
+    tenancy using Org
+    context Orders has handlers, multitenancy {
+      aggregate Org has crud { name: string }
+      aggregate Order has crud { total: int  operation close() when total > 0 { total := 0 } }
+      criterion Big(n: int) of Order = total > n
+      policy {
+        allow local on Order when currentUser.role == auditor
+        allow local on Order when currentUser.role == admin
+        allow write local on Order when currentUser.role == admin
+      }
+      queryHandler Q(n: int): bool { let os = Order.all(Big(n))  return os.any(o => can o.close()) }
+    }
+  }
+}`,
   "loom.capability-host-invalid": uiWith("timestamped", "is"),
   "loom.capability-shadowed-by-macro": `
 capability crud { note: string }
