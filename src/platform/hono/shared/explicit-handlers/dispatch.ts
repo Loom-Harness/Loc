@@ -39,6 +39,7 @@ import {
   inTransaction,
   onDatabaseLine,
   raiseCollected,
+  sentHandlerLevel,
   WORK,
   withoutUnread,
 } from "../body-frame.js";
@@ -331,7 +332,7 @@ export function entryHandlerBody(
       pad: "    ",
       head: "const handlerResult = ",
       body: inTx,
-      level: bodyIsolation(scope, ctx, sys).level,
+      level: sentHandlerLevel(h, bodyIsolation(scope, ctx, sys).level),
       tail: ".catch((err: unknown) => {",
     }),
     `      if (err !== __rollback || !${REFUSED}) throw err;`,

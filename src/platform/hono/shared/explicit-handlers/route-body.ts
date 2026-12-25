@@ -30,7 +30,7 @@ import { writeScopeContext } from "../../../../ir/util/write-scope-guards.js";
 import { FIND_ABSENT_DETAIL } from "../../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
 import { bodyActs } from "../body-acts.js";
-import { inTransaction, raiseCollected, WORK } from "../body-frame.js";
+import { inTransaction, raiseCollected, sentHandlerLevel, WORK } from "../body-frame.js";
 import {
   answerEmptyLine,
   answered,
@@ -307,7 +307,7 @@ export function routeBody(at: {
         pad: "    ",
         ...(value === undefined ? {} : { head: "const __response = " }),
         body: out.map((l) => (l === "" ? l : `  ${l}`)),
-        level: isolation.level,
+        level: sentHandlerLevel(h, isolation.level),
       }),
     );
     if (value !== undefined) value = "__response";

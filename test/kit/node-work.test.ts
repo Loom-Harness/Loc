@@ -19,15 +19,15 @@ const tick = () => new Promise((r) => setTimeout(r, 1));
 type Fake = Db & { sql(text: string): Promise<void> };
 
 /** A database that logs `begin`, `commit`, `rollback` and each statement, with the
- *  depth it ran at: 0 is outside every transaction. */
+ *  depth it ran at: 0 is outside every transaction, and the isolation level asked for. */
 function fake(log: string[], name = ""): Db {
   const at = (depth: number): Fake => ({
     async sql(text: string) {
       await tick();
       log.push(`${name}${depth}:${text}`);
     },
-    async transaction(body: (tx: Db) => Promise<unknown>) {
-      log.push(`${name}${depth + 1}:begin`);
+    async transaction(body: (tx: Db) => Promise<unknown>, how?: { isolationLevel: string }) {
+      log.push(`${name}${depth + 1}:begin${how ? ` ${how.isolationLevel}` : ""}`);
       try {
         const answer = await body(at(depth + 1));
         log.push(`${name}${depth + 1}:commit`);
@@ -108,6 +108,23 @@ describe("a transaction", () => {
         work.transaction((work) => work.transaction(async () => {}, "serializable")),
       ),
     ).rejects.toThrow(/cannot open inside one at the default level/);
+  });
+
+  it("prefers a level only while no transaction is open", async () => {
+    const log: string[] = [];
+    const at = { unlessOpen: "repeatable read" };
+    await withWork(fake(log), ann, quiet, async (work) => {
+      await work.transaction(async () => {}, at);
+      await work.transaction((work) => work.transaction(async () => {}, at));
+    });
+    expect(log).toEqual([
+      "1:begin repeatable read",
+      "1:commit",
+      "1:begin",
+      "2:begin",
+      "2:commit",
+      "1:commit",
+    ]);
   });
 
   const inside = {

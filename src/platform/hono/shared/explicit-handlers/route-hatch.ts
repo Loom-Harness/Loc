@@ -72,6 +72,7 @@ export function hatchBody(at: {
     };
   };
   const wrapper = renderHatchWrapper(hatch, ctx, {
+    handler: h,
     implFn: externImplRef(ctx.name, h.name),
     ctxType: contractType(hatchCtxName(h)),
     requestType: contractType(hatchRequestName(h)),

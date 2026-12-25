@@ -131,15 +131,21 @@ class Work<out Caller> extends Handed<Caller> {
 
   /** Run `body` in one transaction, or in a savepoint of the one already open.
    *  What it raises goes out once the outermost one has committed, and never
-   *  after a rollback.  A nested one cannot change the isolation level.
+   *  after a rollback.  A nested one cannot change the isolation level: one that
+   *  names another is refused, and one that only prefers a level (`unlessOpen`, the
+   *  data source's) runs at that of the transaction already open.
    *
    *  The events go out before this returns, so what a store does after it, such as
    *  giving the saved object its new version, comes after them.  When delivering
    *  throws, the caller has that error and an object behind its stored row: saving it
    *  again is a version conflict. */
-  async transaction<T>(body: (work: Work<Caller>) => Promise<T>, level?: string): Promise<T> {
+  async transaction<T>(
+    body: (work: Work<Caller>) => Promise<T>,
+    at?: string | { readonly unlessOpen: string },
+  ): Promise<T> {
     const outer = this.#unit;
     const nested = outer.level !== undefined;
+    const level = typeof at !== "object" ? at : nested ? undefined : at.unlessOpen;
     if (nested && level !== undefined && level !== outer.level)
       throw new Error(`a transaction at ${level} cannot open inside one at ${outer.level ?? "the default level"}`);
     const inner = unit(outer.database, nested ? outer.level : (level ?? null), outer.beside);
@@ -385,9 +391,9 @@ class Unbounded<out Caller> extends Work<Caller> {
 
   override transaction<T>(
     body: (work: Work<Caller>) => Promise<T>,
-    level?: string,
+    at?: string | { readonly unlessOpen: string },
   ): Promise<T> {
-    return this.#open(this.#caller()).transaction(body, level);
+    return this.#open(this.#caller()).transaction(body, at);
   }
 
   override raise(raised: readonly Raised[]): Promise<void> {

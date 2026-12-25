@@ -35,7 +35,6 @@ import { byIdLoadScope } from "../../../ir/plan/load-scope.js";
 import type {
   BoundedContextIR,
   CommandHandlerIR,
-  IsolationLevel,
   QueryHandlerIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
@@ -43,7 +42,13 @@ import type { EntryResult } from "../../../ir/util/entry-result.js";
 import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { gateActs } from "./body-acts.js";
-import { inTransaction, raiseCollected, WORK } from "./body-frame.js";
+import {
+  inTransaction,
+  type OpenedAt,
+  raiseCollected,
+  sentHandlerLevel,
+  WORK,
+} from "./body-frame.js";
 import { refusalAnswers } from "./handler-answer.js";
 import { hatchResultTs } from "./hatch-result.js";
 import { honoWorkflowStmtTarget } from "./workflow-builder.js";
@@ -56,6 +61,7 @@ export const hatchRequestName = (h: Handler): string => `${h.name}Request`;
 export const hatchResultName = (h: Handler): string => `${h.name}Result`;
 
 export interface HatchWrapperEnv {
+  readonly handler: Handler;
   /** The user's impl function (`placeOrderImpl`). */
   readonly implFn: string;
   /** References to the generated `ctx` and request types (the contract
@@ -94,7 +100,7 @@ export function renderHatchWrapper(
 ): string[] {
   const out: string[] = [];
   let inTx = false;
-  let level: IsolationLevel | undefined;
+  let level: OpenedAt;
   const raised = (pad: string): string[] => (hatch.ctx.emit ? [raiseCollected(pad)] : []);
   for (const step of hatch.steps) {
     switch (step.kind) {
@@ -125,7 +131,7 @@ export function renderHatchWrapper(
       }
       case "unit-of-work": {
         inTx = step.transaction.holdsTransaction;
-        level = step.transaction.level;
+        level = sentHandlerLevel(env.handler, step.transaction.level);
         if (hatch.ctx.emit) out.push(`    const workflowEvents: ${TT.Events}.DomainEvent[] = [];`);
         break;
       }

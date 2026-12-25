@@ -9,7 +9,11 @@
 import { openOnWork, repositoryRef } from "../../../generator/typescript/open-repository.js";
 import { handedRepoRef } from "../../../generator/typescript/repository-port-builder.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
-import type { IsolationLevel } from "../../../ir/types/loom-ir.js";
+import type {
+  CommandHandlerIR,
+  IsolationLevel,
+  QueryHandlerIR,
+} from "../../../ir/types/loom-ir.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { pgIsolationLevel } from "./command-entry.js";
 
@@ -32,6 +36,26 @@ export const onDatabaseLine = (
 ): string[] =>
   database === undefined ? [] : [`${pad}const ${WORK} = ${given}.on(${JSON.stringify(database)});`];
 
+/** A body's isolation level: one it names, or one its data source gives a body that
+ *  names none, which a transaction already open overrides. */
+export type OpenedAt = IsolationLevel | { readonly unlessOpen: IsolationLevel } | undefined;
+
+/** The level of a handler that can be sent from inside a transaction. */
+export const sentHandlerLevel = (
+  handler: CommandHandlerIR | QueryHandlerIR,
+  level: IsolationLevel | undefined,
+): OpenedAt =>
+  level === undefined || ("isolation" in handler && handler.isolation !== undefined)
+    ? level
+    : { unlessOpen: level };
+
+const openedAt = (level: OpenedAt): string => {
+  if (level === undefined) return "";
+  return typeof level === "object"
+    ? `, { unlessOpen: ${JSON.stringify(pgIsolationLevel(level.unlessOpen))} }`
+    : `, ${JSON.stringify(pgIsolationLevel(level))}`;
+};
+
 type Repos = readonly { readonly aggName: string; readonly repoName: string }[];
 
 /** The repositories of a body. */
@@ -41,12 +65,17 @@ export interface BodyStores {
   reopen(lines: readonly string[], pad: string): string[];
 }
 
-export function bodyStores(handleOf: (repoName: string) => string): BodyStores {
+/** `handed`: the body passes its repositories to hand-written code and answers rows of
+ *  the type that code sees. */
+export function bodyStores(
+  handleOf: (repoName: string) => string,
+  { handed = false }: { readonly handed?: boolean } = {},
+): BodyStores {
   const opened: Repos[number][] = [];
   const opens = (repos: Repos, pad: string): string[] =>
     repos.map(
       (r) =>
-        `${pad}const ${handleOf(r.repoName)}: ${handedRepoRef(r.aggName)} = ${openOnWork(repositoryRef(r.aggName), WORK)};`,
+        `${pad}const ${handleOf(r.repoName)}${handed ? `: ${handedRepoRef(r.aggName)}` : ""} = ${openOnWork(repositoryRef(r.aggName), WORK)};`,
     );
   return {
     open(repos, pad) {
@@ -61,7 +90,7 @@ export function bodyStores(handleOf: (repoName: string) => string): BodyStores {
   };
 }
 
-const OPENED = /^(\s*)const (\w+): \S+ = new \S+\(__work\);$/;
+const OPENED = /^(\s*)const (\w+)(?:: \S+)? = new \S+\(__work\);$/;
 
 /** `lines` without the repositories nobody reads in their scope: a `with` block and a
  *  transaction open those they use themselves. */
@@ -88,12 +117,8 @@ export function withoutUnread(text: readonly string[]): string[] {
 /** The line that opens a transaction of the body's `work`, and the one that closes it. */
 export const openTransaction = (pad: string, head = ""): string =>
   `${pad}${head}await ${WORK}.transaction(async (${WORK}) => {`;
-export const closeTransaction = (
-  pad: string,
-  level: IsolationLevel | undefined,
-  tail = ";",
-): string =>
-  `${pad}}${level === undefined ? "" : `, ${JSON.stringify(pgIsolationLevel(level))}`})${tail}`;
+export const closeTransaction = (pad: string, level: OpenedAt, tail = ";"): string =>
+  `${pad}}${openedAt(level)})${tail}`;
 
 /** `body`, one level inside a statement at `pad`, in a transaction of the body's `work`.
  *  `head` stands before the call, `tail` after it. */
@@ -101,7 +126,7 @@ export const inTransaction = (at: {
   readonly pad: string;
   readonly head?: string;
   readonly body: readonly string[];
-  readonly level: IsolationLevel | undefined;
+  readonly level: OpenedAt;
   readonly tail?: string;
 }): string[] => [
   openTransaction(at.pad, at.head),

@@ -102,7 +102,7 @@ export function bodyActs(env: ActEnv): BodyActs {
     return n;
   };
   const work = WORK;
-  const stores = bodyStores(env.handleOf);
+  const stores = bodyStores(env.handleOf, { handed: true });
 
   const aggregate = (name: string) => {
     const agg = ctx.aggregates.find((a) => a.name === name);
