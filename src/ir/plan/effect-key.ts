@@ -289,7 +289,12 @@ export interface RemoteCallRetry {
 }
 
 /** The failures of an api-call step tried again: network errors, 5xx and
- *  429 (row 787). */
+ *  429 (row 787).
+ *
+ *  409 `problem.concurrent-write` (`refused-commit.ts`) is final, not retried: the callee
+ *  stored nothing, but an outside effect of it may have happened, and no refused commit
+ *  is repeated automatically, between deployables either.  A request's caller decides;
+ *  a reaction is delivered again by its own rule. */
 export function remoteCallRetry(): RemoteCallRetry {
   return { networkErrors: true, serverErrors: true, statuses: [429] };
 }

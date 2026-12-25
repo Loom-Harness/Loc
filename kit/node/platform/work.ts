@@ -198,6 +198,38 @@ class Work<out Caller> extends Handed<Caller> {
     return value;
   }
 
+  /** Store `rows` with `save`, one at a time in the order of their ids, in one
+   *  transaction.  What each raises goes out in the order the rows are given: ids are
+   *  random, so events sent in id order would leave in a different order each time.  An
+   *  `undefined` is skipped. */
+  async inIdOrder<Row extends { readonly id: unknown }>(
+    rows: readonly (Row | undefined)[],
+    save: (work: Work<Caller>, row: Row) => Promise<void>,
+  ): Promise<void> {
+    const given = rows.filter((row) => row !== undefined);
+    const byId = given
+      .map((row) => ({ row, id: String(row.id) }))
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    await this.transaction(async (work) => {
+      const raised = new Map<Row, readonly Raised[]>();
+      for (const { row } of byId) {
+        const held: Raised[] = [];
+        const holding: Delivery = {
+          record: async (some) => {
+            held.push(...some);
+            return [];
+          },
+          deliver: (one) => work.#delivery.deliver(one),
+          failed: (one, error) => work.#delivery.failed(one, error),
+          unwritten: (caller, error) => work.#delivery.unwritten(caller, error),
+        };
+        await save(new Work(work.#connections, work.#db, work.caller, holding, work.#unit), row);
+        raised.set(row, held);
+      }
+      for (const row of given) await work.raise(raised.get(row)!);
+    });
+  }
+
   /** Raise events: the durable ones are written now, in the open transaction. */
   async raise(raised: readonly Raised[]): Promise<void> {
     if (raised.length === 0) return;

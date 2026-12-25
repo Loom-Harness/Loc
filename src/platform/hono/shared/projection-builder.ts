@@ -9,7 +9,7 @@ import {
   opProjectionList,
   SCHEMA_NAMES,
 } from "../../../generator/_symbols/plan.js";
-import { databaseUnavailableArmLines } from "../../../generator/typescript/database-unavailable-arm.js";
+import { databaseArmLines } from "../../../generator/typescript/database-arms.js";
 import { storedWire } from "../../../generator/typescript/instance-wire.js";
 import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { PAGE_PARAMS, wirePageCall } from "../../../generator/typescript/list-page.js";
@@ -839,7 +839,7 @@ function emitProjectionRoutes(
   // this one was serving a 404 as a 500 on node alone (java/python/dotnet/elixir
   // all answer 404), and adding the 403 arm meant adding the handler regardless.
   out.push(`  app.onError((err, c) => {`);
-  out.push(...databaseUnavailableArmLines());
+  out.push(...databaseArmLines());
   out.push(`    const traceId = c.get("requestId") ?? "";`);
   out.push(
     `    const problem = (status: ${[...new Set(anyGate ? [forbiddenStatus, notFoundStatus, wireStatus("internal")] : [notFoundStatus, wireStatus("internal")])].sort((a, b) => a - b).join(" | ")}, title: string, detail: string, code: string, params?: Parameters<typeof problemParams>[2]) => ${TS.answerProblem}(c, status, { title, detail, code, ...problemParams(code, c.req.path, params) }, { "x-request-id": traceId });`,

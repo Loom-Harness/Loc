@@ -319,6 +319,7 @@ function routeHead(r: RouteFacts): string[] {
       { kind: "workflowStart", owner: { workflow: wf.name } },
       "    ",
       r.level,
+      { statements: wf.statements, returnValue: result?.value },
     ),
   );
   out.push(`    request: {`);

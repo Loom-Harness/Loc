@@ -225,6 +225,7 @@ export function routeRegistration(at: {
       handlerEntryKey(h, ctx),
       "    ",
       bodyIsolation(handlerScope(h, routeRole), ctx, tenancyHost).level,
+      h,
     ),
   );
   const reqParts: string[] = [];
