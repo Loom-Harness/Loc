@@ -284,11 +284,30 @@ const SCHEMA_MODULE_NAMES: ReadonlySet<string> = new Set([
 /** The constant a context's `schema.ts` declares for the table of `owner` (an
  *  aggregate, part, workflow or projection), which every query reads as
  *  `schema.<const>`: its plural, escaped where that is a reserved word
- *  (`New` → `new_`) or a name the module calls (`Text` → `text_`).  The
- *  database table keeps its name. */
+ *  (`New` → `new_`), a name the module calls (`Text` → `text_`) or the form of
+ *  a `tsPgSchemaConst` (`SalesSchema` → `salesSchema_`).  The database table
+ *  keeps its name. */
 export function tsTableConst(owner: string): string {
   const name = lowerFirst(plural(owner));
-  return SCHEMA_MODULE_NAMES.has(name) ? `${name}_` : escapeTsIdent(name);
+  return SCHEMA_MODULE_NAMES.has(name) || name.endsWith(PG_SCHEMA_SUFFIX)
+    ? `${name}_`
+    : escapeTsIdent(name);
+}
+
+const PG_SCHEMA_SUFFIX = "Schema";
+
+/** The constant `schema.ts` declares for the Postgres schema `schemaName`
+ *  (`sales_eu` → `salesEuSchema`).  No table constant ends in the suffix, so a
+ *  context `Orders` and its aggregate `Order` keep two names. */
+export function tsPgSchemaConst(schemaName: string): string {
+  const camel = lowerFirst(
+    schemaName
+      .split(/[^a-zA-Z0-9]/)
+      .filter(Boolean)
+      .map((part, i) => (i === 0 ? part : part[0]!.toUpperCase() + part.slice(1)))
+      .join(""),
+  );
+  return `${camel}${PG_SCHEMA_SUFFIX}`;
 }
 
 /** The members every node repository class holds beside its finds. */

@@ -94,27 +94,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
       /(?:routes|dispatch|services)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2554|7006|7022) /,
     cells: ["lowered/plural.{Db,Events,Query,R,Result,Tx,V}"],
   },
-  {
-    issue: "#8294",
-    what: "a table's constant is the context's `pgSchema` constant",
-    error:
-      /(?:c\/(?:schema|read-scopes|\w+\.repository)|host\/(?:projections(?:\.store)?|workflows))\.ts:\d+ TS(?:2339|2345|2448|2451|2454|7006|7022) /,
-    cells: [
-      "lowered/{aggregate,base,document,embedded,foldedProjection,part,plural,workflow}.CSchema",
-    ],
-  },
-  {
-    issue: "#8294",
-    what: "the same, in the workflow store",
-    error: /host\/workflows\.store\.ts:\d+ TS(?:2339|2345) .*PgSchema<"c">/s,
-    cells: ["lowered/workflow.CSchema"],
-  },
-  {
-    issue: "#8294",
-    what: "an adapter's factory is imported beside a function of its name",
-    error: /platform\/resources\/ports\.ts:\d+ TS2(?:440|554|741) /,
-    cells: ["lowered/adapter.CallPort"],
-  },
 
   // ── Node: a type name the modules it lands in already hold ──────────────
   {

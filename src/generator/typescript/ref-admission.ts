@@ -123,7 +123,7 @@ export function refAdmissionHelper(
     " *  or one the caller could not read.  It carries the foreign-key violation",
     " *  SQLSTATE, so it is answered exactly as a reference to a row that does",
     " *  not exist. */",
-    `function ${REFUSE}(): Error {`,
+    `function ${REFUSE}(): ${jsGlobal("Error")} {`,
     `  return Object.assign(new Error(${JSON.stringify(wireFixedDetail("dangling-reference"))}), { code: ${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)} });`,
     "}",
     "",
