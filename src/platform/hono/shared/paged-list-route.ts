@@ -5,7 +5,7 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
-import { DOMAIN_NAMES, SCHEMA_NAMES } from "../../../generator/_symbols/plan.js";
+import { SCHEMA_NAMES } from "../../../generator/_symbols/plan.js";
 import { NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import {
@@ -55,7 +55,7 @@ export function pagedListSchema(
         ? tsNamed(NODE_MODULES.queryProjections, queryProjectionRowSchemaName(p))
         : tsNamed(NODE_MODULES.projections, projectionRowSchemaName(p)),
     );
-    return `${pageOf(row)}.openapi("${DOMAIN_NAMES.ts.type(p.name)}Paged")`;
+    return `${pageOf(row)}.openapi("${SCHEMA_NAMES.paged(p.name)}")`;
   }
   const whole = ref(
     tsNamed(NODE_MODULES.workflows, SCHEMA_NAMES.instanceResponse(read.workflowName)),

@@ -652,12 +652,12 @@ export function projectionRowsReaderName(p: { name: string }): string {
   return `read${N.type(p.name)}Rows`;
 }
 
-/** `read<P>Page` — one page of the rows, by key, serialized for the caller. */
 /** The zod schema of one row of a folded projection. */
 export function projectionRowSchemaName(p: { name: string }): string {
   return `${N.type(p.name)}Response`;
 }
 
+/** `read<P>Page` — one page of the rows, by key, serialized for the caller. */
 export function projectionPageReaderName(p: { name: string }): string {
   return `read${N.type(p.name)}Page`;
 }
