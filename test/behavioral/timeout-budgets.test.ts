@@ -41,7 +41,7 @@ const repo = path.resolve(here, "../..");
  */
 const BUDGETS: ReadonlyArray<readonly [workflow: string, minutes: number]> = [
   ["behavioral-e2e.yml", 60],
-  ["behavioral-e2e-python.yml", 40],
+  ["behavioral-e2e-python.yml", 60],
   ["behavioral-e2e-java.yml", 80],
   ["behavioral-e2e-dotnet.yml", 90],
   ["behavioral-e2e-dapper.yml", 90],
@@ -71,11 +71,14 @@ const MEASURED_P95_SECONDS: Readonly<Record<string, number>> = {
  * 826): the project-per-context build is slower than the single-project one the
  * measured p95 was taken on, so they carry a fixed 90 until a fresh measurement
  * replaces them.  Node: the leg runs as four shards with no measured shard p95
- * yet, so each shard carries the owner's 60.  A leg listed here skips
+ * yet, so each shard carries the owner's 60.  Python: its 40-minute cap cut runs
+ * off, which censors the p95, so it carries the owner's 60 until enough runs
+ * finish to measure one.  A leg listed here skips
  * the rule check below.
  */
 const OWNER_SET: ReadonlySet<string> = new Set([
   "behavioral-e2e.yml",
+  "behavioral-e2e-python.yml",
   "behavioral-e2e-dotnet.yml",
   "behavioral-e2e-dapper.yml",
 ]);

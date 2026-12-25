@@ -14,6 +14,7 @@ import {
   scaffoldWorkflowForm,
   scalarColumnsForAggregate,
 } from "../../src/macros/stdlib/scaffold/_body-builders.js";
+import type { SiteLinks } from "../../src/macros/stdlib/scaffold/_links.js";
 import { setDeclaredPlurals } from "../../src/util/naming.js";
 import { parseRawResult } from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";
@@ -27,6 +28,12 @@ const text = (name: string): ScaffoldColumn => ({
   kind: { tag: "text" },
   serverSortable: true,
 });
+
+/** The links of a host that keeps paths: `scaffold-links.test.ts` has the typed ones. */
+const links: SiteLinks = {
+  to: (_path, value) => ({ name: "to", value }),
+  home: (value) => ({ name: "to", value }),
+};
 
 /** Collapse the printer's wrapped argument lists back to their one-line form.
  *  These assertions are about WHAT a builder emits, not where the line happened
@@ -78,7 +85,7 @@ describe("scaffold body-builders — AST → printable source", () => {
   );
 
   it("scaffoldNewForm scaffolds the create-page body", () => {
-    const src = printExpr(scaffoldNewForm("Order"));
+    const src = printExpr(scaffoldNewForm("Order", links));
     expect(src).toContain("Stack(");
     expect(src).toContain(
       'Breadcrumbs(Anchor("Home", to: "/"), Anchor(plural(Order), to: "/orders"), Text("New"))',
@@ -94,7 +101,7 @@ describe("scaffold body-builders — AST → printable source", () => {
   });
 
   it("scaffoldList scaffolds a list: toolbar + QueryView over a column table", () => {
-    const src = printExpr(scaffoldList("Order", [text("reference"), text("status")]));
+    const src = printExpr(scaffoldList("Order", [text("reference"), text("status")], links));
     // breadcrumb + toolbar with a "New order" button
     expect(src).toContain('Breadcrumbs(Anchor("Home", to: "/"), Text(plural(Order)))');
     expect(src).toContain("Heading(plural(Order), level: 2)");
@@ -159,7 +166,7 @@ describe("scaffold body-builders — AST → printable source", () => {
       { name: "note", kind: { tag: "text" }, serverSortable: true },
       { name: "blob", kind: { tag: "file" } },
     ];
-    const src = printExpr(scaffoldList("Order", cols));
+    const src = printExpr(scaffoldList("Order", cols, links));
     expect(flat(src)).toContain("Column(label(Order.ref), row => IdLink(row.ref, of: Customer))");
     expect(flat(src)).toContain(
       'Column(label(Order.createdAt), row => DateDisplay(row.createdAt), sortable: true, field: "createdAt")',
@@ -187,12 +194,12 @@ describe("scaffold body-builders — AST → printable source", () => {
   });
 
   it("routes the list query through the api handle when the aggregate is served over one", () => {
-    const src = printExpr(scaffoldList("Order", [text("reference")], { apiHandle: "api" }));
+    const src = printExpr(scaffoldList("Order", [text("reference")], links, { apiHandle: "api" }));
     expect(src).toContain("of: api.Order.all(pageNum, 10, sortKey, sortDir),");
   });
 
   it("uses the aggregate's own pluralisation/casing", () => {
-    const src = printExpr(scaffoldNewForm("Category"));
+    const src = printExpr(scaffoldNewForm("Category", links));
     expect(src).toContain('Anchor(plural(Category), to: "/categories")');
     expect(src).toContain('Heading("Create category", level: 2)');
     expect(src).toContain('CreateForm(of: Category, testid: "categories-new")');
@@ -224,7 +231,7 @@ function findNode(root: unknown, type: string, name: string): any {
 
 describe("scaffoldWorkflowForm — workflow command page body", () => {
   it("scaffolds Breadcrumbs/Heading/Card(WorkflowForm)", () => {
-    const src = printExpr(scaffoldWorkflowForm("placeOrder"));
+    const src = printExpr(scaffoldWorkflowForm("placeOrder", links));
     expect(flat(src)).toContain(
       'Breadcrumbs(Anchor("Home", to: "/"), Anchor("Workflows", to: "/workflows"), Text(label(placeOrder)))',
     );
@@ -394,7 +401,7 @@ describe("scaffold list/detail — internal & secret fields stay off the page", 
     const { model, errors } = await parseString(withPlurals(withAccessFields));
     expect(errors).toEqual([]);
     const widget = findNode(model, "Aggregate", "Widget");
-    const src = printExpr(scaffoldDetails(widget));
+    const src = printExpr(scaffoldDetails(widget, links));
     expect(src).toContain("KeyValueRow(label(Widget.name)");
     expect(flat(src)).toContain("KeyValueRow(label(Widget.deletedAt)");
     expect(src).not.toContain("tenantId");
@@ -426,7 +433,7 @@ describe("scaffold list/detail — the optimistic-concurrency counter stays off 
     expect(task.members.some((m) => m.$type === "Property" && m.name === "rowVersion")).toBe(true);
     // …but not on the page
     expect(scalarColumnsForAggregate(task).map((c) => c.name)).toEqual(["title"]);
-    const details = printExpr(scaffoldDetails(task));
+    const details = printExpr(scaffoldDetails(task, links));
     expect(details).toContain("KeyValueRow(label(Task.title)");
     expect(details).not.toContain("RowVersion");
     expect(details).not.toContain("rowVersion");
@@ -437,7 +444,9 @@ describe("scaffold list/detail — the optimistic-concurrency counter stays off 
     expect(errors).toEqual([]);
     const release = findNode(model, "Aggregate", "Release");
     expect(scalarColumnsForAggregate(release).map((c) => c.name)).toEqual(["name", "version"]);
-    expect(printExpr(scaffoldDetails(release))).toContain("KeyValueRow(label(Release.version)");
+    expect(printExpr(scaffoldDetails(release, links))).toContain(
+      "KeyValueRow(label(Release.version)",
+    );
   });
 });
 
@@ -463,7 +472,7 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
     );
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
-    const src = printExpr(scaffoldDetails(order));
+    const src = printExpr(scaffoldDetails(order, links));
     // shell: breadcrumbs / heading / by-id query
     expect(src).toContain(
       'Breadcrumbs(Anchor("Home", to: "/"), Anchor(plural(Order), to: "/orders"), Text("Detail"))',
@@ -506,7 +515,7 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
     );
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
-    const src = printExpr(scaffoldDetails(order));
+    const src = printExpr(scaffoldDetails(order, links));
     // The provenanced field wraps value + a "?" disclosure in a Group.  The
     // FIGURE reads the wire carrier's `value` member (M-T6.12) — a bare
     // `data.total` would render the whole `{ value, lineage }` object.
@@ -532,7 +541,7 @@ describe("scaffold instance builders — observable workflow pages", () => {
     const { model, errors } = await parseString(withPlurals(observable));
     expect(errors).toEqual([]);
     const wf = findNode(model, "Workflow", "Fulfillment");
-    const src = printExpr(scaffoldInstanceList(wf));
+    const src = printExpr(scaffoldInstanceList(wf, links));
     expect(flat(src)).toContain(
       'Column(label(Fulfillment.orderId), i => Anchor(i.orderId, to: "/workflows/fulfillment/instances/" + i.orderId))',
     );
@@ -551,7 +560,7 @@ describe("scaffold instance builders — observable workflow pages", () => {
   it("scaffoldInstanceDetails: KeyValueRows over the instance shape, queried by id", async () => {
     const { model } = await parseString(withPlurals(observable));
     const wf = findNode(model, "Workflow", "Fulfillment");
-    const src = printExpr(scaffoldInstanceDetails(wf));
+    const src = printExpr(scaffoldInstanceDetails(wf, links));
     expect(src).toContain(
       "KeyValueRow(label(Fulfillment.orderId), IdLink(data.orderId, of: Order))",
     );
@@ -591,10 +600,12 @@ describe("a page that reads through an api", () => {
     const order = findNode((await parseString(model)).model, "Aggregate", "Order") as Aggregate;
     const list = listShapeForAggregate(order, true).columns;
     expect(list.map((c) => c.name)).toEqual(["total", "discount"]);
-    const src = flat(printExpr(scaffoldList("Order", list, { api: "SalesApi", paged: false })));
+    const src = flat(
+      printExpr(scaffoldList("Order", list, links, { api: "SalesApi", paged: false })),
+    );
     // No header sorts by it: the row holds an amount and a currency.
     expect(src).toContain("Column(label(Order.total), row => Money(row.total))");
-    const details = flat(printExpr(scaffoldDetails(order, { api: "SalesApi" })));
+    const details = flat(printExpr(scaffoldDetails(order, links, { api: "SalesApi" })));
     for (const read of ["data.total", "data.discount", "data.twice", "row", "row.price"]) {
       expect(details).toContain(`Money(${read})`);
     }
@@ -604,7 +615,7 @@ describe("a page that reads through an api", () => {
   it("keeps the flattened rows on a page with no api, which a frozen ui renders", async () => {
     const order = findNode((await parseString(model)).model, "Aggregate", "Order") as Aggregate;
     expect(listShapeForAggregate(order).columns).toEqual([]);
-    const details = flat(printExpr(scaffoldDetails(order)));
+    const details = flat(printExpr(scaffoldDetails(order, links)));
     expect(details).toContain("data.total.currency");
     expect(details).not.toContain("Money(data.total)");
   });
@@ -612,7 +623,9 @@ describe("a page that reads through an api", () => {
   it("shows a workflow instance through InstanceView", async () => {
     const { model: m } = await parseString(withPlurals(observable));
     const src = flat(
-      printExpr(scaffoldInstanceDetails(findNode(m, "Workflow", "Fulfillment"), "OrdersApi")),
+      printExpr(
+        scaffoldInstanceDetails(findNode(m, "Workflow", "Fulfillment"), links, "OrdersApi"),
+      ),
     );
     expect(src).toContain("InstanceView(of: OrdersApi.getFulfillmentInstance(id: id))");
     expect(src).not.toContain("QueryView");
@@ -681,7 +694,7 @@ describe("scaffoldHome", () => {
   };
 
   it("renders one launcher card per sidebar entry, linking its route", () => {
-    const body = flat(printExpr(scaffoldHome({ aggregates: 2, workflows: 1 }, [], nav)));
+    const body = flat(printExpr(scaffoldHome({ aggregates: 2, workflows: 1 }, links, [], nav)));
     // The sidebar's own labels + routes — not "2 aggregates".
     expect(body).toContain(
       'Card(Heading(plural(Issue), level: 4), Anchor("Open issues →", to: "/issues"))',
@@ -694,7 +707,7 @@ describe("scaffoldHome", () => {
   });
 
   it("never speaks the metamodel's vocabulary at the user", () => {
-    const body = printExpr(scaffoldHome({ aggregates: 2, workflows: 1 }, [], nav));
+    const body = printExpr(scaffoldHome({ aggregates: 2, workflows: 1 }, links, [], nav));
     // "2 aggregates" / "1 workflow" named nothing a user of the app can look
     // for; `aggregate` is a word from the modelling language, not the product.
     expect(body).not.toMatch(/\d+ aggregates?/);
@@ -702,7 +715,7 @@ describe("scaffoldHome", () => {
   });
 
   it("drops the 'jump straight in below' promise when there is nothing below", () => {
-    const body = printExpr(scaffoldHome({ aggregates: 0, workflows: 0 }, [], {}));
+    const body = printExpr(scaffoldHome({ aggregates: 0, workflows: 0 }, links, [], {}));
     expect(body).toContain('"Pick a section from the sidebar to start."');
     expect(body).not.toContain("jump straight in below");
   });

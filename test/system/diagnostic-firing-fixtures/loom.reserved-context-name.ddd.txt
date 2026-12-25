@@ -1,0 +1,13 @@
+version 0
+system S {
+  subdomain D {
+    context Host has handlers {
+      aggregate Order has crud { code: string }
+    }
+  }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: Host, kind: state, use: pg }
+  deployable d { platform: node contexts: [Host] dataSources: [st] serves: A port: 4000  }
+}
+language Domain { term Order { plural: Orders } term Org { plural: Orgs } }

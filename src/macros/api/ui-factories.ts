@@ -29,6 +29,7 @@ import type {
   Page,
   PageMenuMeta,
   PageProp,
+  Parameter,
   PostfixChain,
   RequiresProp,
   RouteProp,
@@ -444,6 +445,8 @@ function pageAction(name: string, stmts: Statement[]): ActionDecl {
 export function page(opts: {
   name: string;
   route: string;
+  /** What a link to the page passes, one per `:placeholder` of the route. */
+  params?: Parameter[];
   body: Expression;
   /** The page's `requires` gate.  Pass the gate of whatever the page READS —
    *  see `requiresProp`.  Must already be a clone (`cloneExpr`) when it comes
@@ -466,11 +469,14 @@ export function page(opts: {
     mkPage({
       $type: "Page",
       name: opts.name,
-      params: [],
+      params: opts.params ?? [],
       props,
     }),
     origin,
   );
+  p.params.forEach((q, i) => {
+    _setContainer(q, p, "params", i);
+  });
   props.forEach((prop, i) => {
     _setContainer(prop, p, "props", i);
   });

@@ -27,7 +27,7 @@
 system StampsPrincipal {
   user { id: string  role: string }
   capability owned {
-    createdAt: datetime, createdBy: string
+    createdAt: datetime  createdBy: string
     stamp onCreate {
       createdAt := now()
       createdBy := currentUser.id

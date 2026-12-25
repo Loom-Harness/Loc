@@ -1490,7 +1490,7 @@ export function emitModal(
       break;
     }
   }
-  // A trigger that states its own `disabled:` (`!can SalesApi.shipOrder(id)`)
+  // A trigger that states its own `disabled:` (`!can SalesApi.shipOrder(id: id)`)
   // is gated by it, in place of the op's own probe.
   const disabledArg = namedArgValue(triggerArg, "disabled");
   const triggerDisabled =

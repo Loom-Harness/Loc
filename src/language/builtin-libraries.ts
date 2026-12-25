@@ -43,6 +43,7 @@ import {
   RESERVED_BUILTIN_NAMES,
   SHARE_GRANTEE_KIND,
   SHARE_GRANTEE_KINDS,
+  SHAREABLE_CAPABILITY,
 } from "../util/builtin-type-names.js";
 import { recordsAccess } from "./builtin-access-records.js";
 import { auditStoreMembers, usesAuditStore } from "./builtin-audit-entries.js";
@@ -77,8 +78,9 @@ interface LibrarySpec {
 const builtinDocument = (path: string): LangiumDocument =>
   ({ uri: URI.parse(`builtin:///loom/${path}`) }) as LangiumDocument;
 
-/** The `sharing` macro's name, as a context's aggregates spell it. */
-const SHARING = "sharing";
+/** The header items of an aggregate with shares: the macro, and the capability
+ *  it leaves on its host once it is unfolded. */
+const SHARING: ReadonlySet<string> = new Set(["sharing", SHAREABLE_CAPABILITY]);
 
 const SPECS: readonly LibrarySpec[] = [
   {
@@ -93,7 +95,7 @@ const SPECS: readonly LibrarySpec[] = [
     members: () => [enumDecl(SHARE_GRANTEE_KIND, SHARE_GRANTEE_KINDS)],
     usedBy: (ctx) =>
       (ctx.members ?? []).some(
-        (m) => isAggregate(m) && headerCalls(m.header).some((c) => c.name === SHARING),
+        (m) => isAggregate(m) && headerCalls(m.header).some((c) => SHARING.has(c.name)),
       ),
   },
   {

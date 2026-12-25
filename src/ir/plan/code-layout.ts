@@ -52,7 +52,9 @@ export function isKernelDecl(d: { readonly name: string; readonly systemLevel: b
   return d.systemLevel || isBuiltinShared(d.name);
 }
 
-export type SharedUnit = "host" | "platform" | "kernel";
+/** The folders of a generated project that hold what no context owns. */
+export const SHARED_UNITS = ["host", "platform", "kernel"] as const;
+export type SharedUnit = (typeof SHARED_UNITS)[number];
 
 /** Where a piece of code lives: a shared unit, or one hosted context.  Inside
  *  a context the folder a role lands in is the target's own idiom; what every

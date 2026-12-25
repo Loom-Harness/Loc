@@ -143,7 +143,7 @@ its gate as the api's probe:
 Modal(
   OperationForm(SalesApi.shipOrder, testid: "orders-op-ship"),
   title: label(Order.ship),
-  trigger: Button(label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: !can SalesApi.shipOrder(id))
+  trigger: Button(label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: !can SalesApi.shipOrder(id: id))
 )
 ```
 
@@ -198,7 +198,7 @@ policy { read Ticket requires currentUser.role == agent }
   columns follow in declaration order.  Detail still shows every field.
 
   ```ddd
-  Column("Ticket", o => Anchor(o.display, to: "/tickets/" + o.id)),
+  Column("Ticket", o => Anchor(o.display, to: Tickets.Detail(o.id))),
   Column("Status", o => EnumBadge(o.status), sortable: true, field: "status"),
   Column("Customer", o => IdLink(o.customer, of: Customer), sortable: true, field: "customer"),
   Column("Created At", o => DateDisplay(o.createdAt), sortable: true, field: "createdAt")
@@ -1000,7 +1000,7 @@ context Sales has softDelete(requires: RecordsManager) { … }
 ## `sharing` — row sharing, emitted beside the aggregate
 
 `has sharing` on a `tenantOwned` aggregate X emits its share surface as
-**siblings** of X, into X's context, and tags X `shareable` (what
+**siblings** of X, into X's context, and writes `is shareable` on X (what
 `allow share on X` names). Every emitted name carries X. A plain share names
 one person of the row's tenant; `sharing(partners: P)` adds a tenant grantee,
 typed by the stdlib's grantee-kind enum `ShareGranteeKind`
@@ -1029,8 +1029,9 @@ policy CategorySharedWithMe(x: Category): bool =
   exists CategoryShare as s where s.category == x.id && CategoryGranteeIsMe(s)
 ```
 
-`unfold` keeps the `has sharing` (the tag stays) and prints only what the
-context does not already declare. The semantics are in
+`unfold` replaces the `has sharing` with `is shareable`
+(`aggregate Category is tenantOwned, optimisticallyConcurrent, shareable`) and
+prints only what the context does not already declare. The semantics are in
 [`auth.md`](auth.md#sharing--shareable).
 
 ## Authoring a macro

@@ -53,6 +53,8 @@ export const EmployeeResponse = z.object({
 }).openapi("EmployeeResponse");
 ```
 
+A record value is assignable to another record with exactly the same field names, so a handler declared to return `B` may return an `A` of the same shape. A [named union](#named-union--payload-foo--a-or-b) slot stays nominal: it takes only its listed variants.
+
 ### Where a record resolves as a type
 
 A payload or event is admitted as a **type** only at a *transport boundary*: a workflow `create` parameter or result, a `commandHandler` / `queryHandler` parameter or return, or a variant of an inline `or` union. Anywhere else — an aggregate field, a payload field (other than the `<Part>Response` of a containment, above), an `operation` parameter or return, a carrier argument (`Address paged`) — it is refused with `loom.transport-type-position`, which names the record and the position:
