@@ -11,7 +11,7 @@
 // ---------------------------------------------------------------------------
 
 import type { TypeIR } from "../../ir/types/loom-ir.js";
-import { modelTextKey } from "../../util/model-text-key.js";
+import { modelTextKey, pickerLabel, pickerLabelFacet } from "../../util/model-text-key.js";
 import { humanize } from "../../util/naming.js";
 import {
   idTargetHookVar,
@@ -46,19 +46,33 @@ export function prepareFormFieldVM(
    *  workflow), for its identity-keyed label; absent when the input names no
    *  model fact.  Nested value-object fields key under the value object. */
   labelOwner?: string,
-  /** Enum inputs, nested ones included, start with nothing chosen. */
-  blankEnums = false,
+  /** The reference frontend and pack: enum inputs, nested ones included, start
+   *  with nothing chosen, and a picker's label names the record, not its id. */
+  live = false,
 ): FormFieldVM {
-  const vm = prepareFormFieldVMInner(path, t, ctx, testId, aggregatesByName, model, blankEnums);
+  const vm = prepareFormFieldVMInner(path, t, ctx, testId, aggregatesByName, model, live);
   if (labelOwner === undefined) return vm;
   const leaf = path.split(".").pop()!;
   const labelKey = modelTextKey({
     ctx: model.modelTextOwner(labelOwner, ctx),
     type: labelOwner,
-    facet: "field",
+    facet: live && vm.template === PICKER_TEMPLATE ? pickerLabelFacet(leaf) : "field",
     member: leaf,
   });
   return { ...vm, labelKey };
+}
+
+/** The template of a reference field shown as a picker over the target's records. */
+const PICKER_TEMPLATE = "field-input-id-select";
+
+/** True when a form shows `field` as a picker over the target's records. */
+export function showsPicker(
+  field: { name: string; type: TypeIR },
+  home: WalkerHome,
+  model: WalkerModel,
+): boolean {
+  const spec = formFieldSpec(field, model.formSpecEnv(home), field.name);
+  return (spec.kind === "ref" || spec.kind === "optionalRef") && spec.picker?.hasDisplay === true;
 }
 
 /** The identity key of every value of enum `name`, in declaration order. */
@@ -79,7 +93,7 @@ function prepareFormFieldVMInner(
   testId: string,
   aggregatesByName: ReadonlyMap<string, PickerTarget>,
   model: WalkerModel,
-  blankEnums: boolean,
+  live: boolean,
 ): FormFieldVM {
   // Label = humanised leaf segment so nested VO fields render as
   // "Amount" / "Currency" rather than "price.amount" / etc.
@@ -93,7 +107,7 @@ function prepareFormFieldVMInner(
     ctx,
     aggregatesByName,
     model,
-    blankEnums,
+    live,
   });
 }
 
@@ -105,7 +119,7 @@ interface JsxArmCtx {
   ctx: WalkerHome;
   aggregatesByName: ReadonlyMap<string, PickerTarget>;
   model: WalkerModel;
-  blankEnums: boolean;
+  live: boolean;
 }
 
 /** The VM fields every arm shares; each arm names its `template` literally
@@ -142,6 +156,7 @@ function refVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
   const hookVar = idTargetHookVar(target);
   return {
     ...base(c),
+    ...(c.live ? { label: pickerLabel(c.path.split(".").pop()!) } : {}),
     template: "field-input-id-select",
     ...clearableOf(f),
     hookVar,
@@ -160,7 +175,7 @@ function valueObjectVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
       c.aggregatesByName,
       c.model,
       groupLabelOwner(f),
-      c.blankEnums,
+      c.live,
     ),
   );
   return { ...base(c), template: "field-input-valueobject", children };
@@ -212,7 +227,7 @@ export const JSX_FORM_FIELD_ARMS: FormFieldArms<FormFieldVM, JsxArmCtx> = {
         c.ctx,
         false,
         c.model.formSpecEnv(c.ctx).payloadFields,
-        c.blankEnums,
+        c.live,
       ),
     },
   }),
@@ -272,7 +287,7 @@ function objectArrayVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
       c.aggregatesByName,
       c.model,
       groupLabelOwner(f),
-      c.blankEnums,
+      c.live,
     );
     // The row's own error access: the sub-field VM's `errorExpr` was built
     // from its BARE path (`errors.voyage?.message`) and points at nothing,
@@ -283,7 +298,7 @@ function objectArrayVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
     return NUMERIC.has(vm.template) ? { ...withRowError, valueAsNumber: true } : withRowError;
   });
   // A fresh-row default for `append(...)` — zero value per sub-field kind.
-  const defaultRowJson = defaultObjectValue(rowFields, c.blankEnums);
+  const defaultRowJson = defaultObjectValue(rowFields, c.live);
   return {
     ...base(c),
     template: "field-input-array",
@@ -296,28 +311,26 @@ function objectArrayVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
 
 /** The object literal a freshly-appended row (or a group inside it) starts
  *  from, keyed by each sub-field's own name. */
-function defaultObjectValue(fields: readonly FormFieldVM[], blankEnums: boolean): string {
-  const entries = fields.map(
-    (f) => `${f.path.split(".").pop()}: ${defaultRowValue(f, blankEnums)}`,
-  );
+function defaultObjectValue(fields: readonly FormFieldVM[], live: boolean): string {
+  const entries = fields.map((f) => `${f.path.split(".").pop()}: ${defaultRowValue(f, live)}`);
   return `{ ${entries.join(", ")} }`;
 }
 
 /** The value a freshly-appended dynamic row seeds one sub-field with.  A
  *  number or money cell holds the typed text, so it starts on its zero as text
  *  (`"0"`), parsed on submit by the form text rule like any other. */
-function defaultRowValue(f: FormFieldVM, blankEnums: boolean): string {
+function defaultRowValue(f: FormFieldVM, live: boolean): string {
   // A value object is a nested object; an optional one is absent until its
   // presence box is ticked.
   if (f.template === "field-input-valueobject") {
-    return f.optionalGroup ? "null" : defaultObjectValue(f.children ?? [], blankEnums);
+    return f.optionalGroup ? "null" : defaultObjectValue(f.children ?? [], live);
   }
   if (f.template === "field-input-array") return "[]";
   if (f.template === "field-input-money") return '"0"';
   if (f.template === "field-input-bool") return "false";
   // An enum row starts on its first value, the option its select shows.
   if (f.template === "field-input-enum-select" && f.enumValuesJson) {
-    if (blankEnums) return UNCHOSEN;
+    if (live) return UNCHOSEN;
     const first = (JSON.parse(f.enumValuesJson) as string[])[0];
     if (first !== undefined) return JSON.stringify(first);
   }

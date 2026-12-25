@@ -64,7 +64,7 @@ const BACKENDS = [
     name: "node",
     file: "orders/dispatch.ts",
     region: (out: string): string =>
-      sliceFrom(out, "export async function dispatchGetOrderByIdQuery(", "\n}\n"),
+      sliceFrom(out, "export async function dispatchGetOrderById(", "\n}\n"),
     guard:
       'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError("Forbidden: find byId");',
     read: "orders.findById(",
@@ -75,7 +75,7 @@ const BACKENDS = [
     region: (out: string): string => out,
     guard:
       'if (!(currentUser.Role == "admin")) throw new ForbiddenException("Forbidden: find byId");',
-    read: "_repo.GetByIdAsync(",
+    read: "_orders.GetByIdAsync(",
   },
   {
     name: "java",

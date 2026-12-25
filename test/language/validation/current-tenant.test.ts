@@ -118,8 +118,7 @@ describe("currentTenant — gate preconditions (loom.tenant-context-gate-unmet)"
   });
 
   it("needs no registry tree — a flat registry admits the read", async () => {
-    const flat = on("node").replace("        implements tenantRegistry\n", "");
-    expect(await codes(flat)).not.toContain("loom.tenant-context-gate-unmet");
+    expect(await codes(on("node"))).not.toContain("loom.tenant-context-gate-unmet");
   });
 
   for (const platform of ["dotnet", "java", "python", "elixir"]) {

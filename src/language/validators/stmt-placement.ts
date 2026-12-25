@@ -37,8 +37,8 @@
 //     of a repository read; a domain body reaches its own state through
 //     `this`, and cross-aggregate reads from inside an aggregate are already
 //     refused (`loom.infra-call-from-aggregate`).
-//   - `for` outside a workflow — an honest GAP with a named successor mission
-//     (M-T5.30).  Nothing about a loop is workflow-specific; only the
+//   - `for` outside a workflow — an honest GAP (the decision record names its
+//     successor).  Nothing about a loop is workflow-specific; only the
 //     per-iteration save the workflow lowering owns is.  The message says so,
 //     so the refusal does not read as a design rule it is not.
 //
@@ -63,9 +63,9 @@
 //     statement outright, and on the other four backends it is dead code.
 
 import type { AstNode, ValidationAcceptor } from "langium";
-import { AstUtils } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { REMOVED_ORG_CONTEXT_PROVIDER } from "../../util/principal.js";
+import { projectSystemMembers } from "../composed-roots.js";
 import {
   type Expression,
   isActionDecl,
@@ -95,7 +95,6 @@ import {
   isServicePrincipal,
   isStepStmt,
   isStore,
-  isSystem,
   isUi,
   isWithStmt,
   isWorkflowCreateDecl,
@@ -328,7 +327,7 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
       });
       continue;
     }
-    // `for … in …` — workflow / handler bodies only TODAY (M-T5.30).
+    // `for … in …` — workflow / handler bodies only, a gap (D-FOR-IN-DOMAIN).
     if (isForStmt(node)) {
       if (zoneOf(node) === "workflow") continue;
       accept("error", diagMessage("loom.for-placement", { owner: describeOwner(node) }), {
@@ -363,8 +362,7 @@ function inAggregateOperation(node: AstNode): boolean {
  *  the body reacts to. */
 const WITH_CAUSE = "cause";
 
-/** Whether the enclosing system declares service principal `user <name>`. */
+/** Whether the project's system declares service principal `user <name>`. */
 function servicePrincipalNamed(node: AstNode, name: string): boolean {
-  const sys = AstUtils.getContainerOfType(node, isSystem);
-  return sys?.members.some((m) => isServicePrincipal(m) && m.name === name) ?? false;
+  return projectSystemMembers(node).some((m) => isServicePrincipal(m) && m.name === name);
 }

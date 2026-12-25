@@ -21,7 +21,7 @@ import { parseString } from "../_helpers/parse.js";
 const sys = (body: string) => `
 system X {
   subdomain S {
-    context C {
+    context C has handlers {
 ${body}
     }
   }

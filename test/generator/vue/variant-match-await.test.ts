@@ -33,12 +33,11 @@ const STAGE2 = `
     resource orderingState { for: Ordering, kind: state, use: primarySql }
     ui Web {
       framework: vue
-      api Sales: SalesApi
       page OrderDetail {
         route: "/orders/:id"
         state { message: string = "" }
         action submit() {
-          match await Sales.Order.placeOrder() {
+          match await SalesApi.Order.placeOrder() {
             Order o => { message := o.code }
             Failed f => { message := f.reason }
           }
@@ -57,7 +56,7 @@ const STAGE2 = `
       platform: web
       design: vuetify
       targets: api
-      ui: Web { Sales: api }
+      ui: Web { SalesApi: api }
       port: 3001
     }
   }
@@ -66,14 +65,14 @@ const STAGE2 = `
 describe("Vue variant-`match await` (MVU Stage 2)", () => {
   it("emits an async submit handler that awaits, reifies the error, and switches on result.type", async () => {
     const files = await generateSystemFiles(STAGE2);
-    const sfc = files.get("web/src/pages/order_detail.vue")!;
+    const sfc = files.get("web/src/pages/order-detail.vue")!;
     expect(sfc).toBeDefined();
 
     // The handler is async so it can `await`.
     expect(sfc).toContain("const submit = async () =>");
     // The mutation composable is hoisted off the route id and awaited.
-    expect(sfc).toContain('const orderPlaceOrder = reactive(usePlaceOrderOrder(id ?? ""));');
-    expect(sfc).toContain("result = await orderPlaceOrder.mutateAsync({});");
+    expect(sfc).toContain('const placeOrder = reactive(usePlaceOrderOrder(id ?? ""));');
+    expect(sfc).toContain("result = await placeOrder.mutateAsync({});");
     // A caught ApiError is reified into the error variant (its `type` re-stamped
     // to the statically-known error tag — the backend overwrote it with the URI).
     expect(sfc).toContain("if (e instanceof ApiError) {");

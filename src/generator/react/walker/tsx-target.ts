@@ -23,7 +23,6 @@
 
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { requireFrontendAxes } from "../../../util/frontend-axes.js";
-import { plural } from "../../../util/naming.js";
 import { optionalChainedMemberRead } from "../../_frontend/optional-member.js";
 import { routeHookName } from "../../_frontend/routes-module.js";
 import { escapeHtmlAttr } from "../../_walker/a11y-emit.js";
@@ -33,9 +32,9 @@ import {
   defaultInitForJs,
   escapeJsFamilyText,
   hookFnName,
-  hookVarName,
   jsRichTranslateCall,
   lowerFirstName,
+  queryLocal,
   referencesIdent,
   renderJsMatch,
   renderJsNavigate,
@@ -52,34 +51,14 @@ import type {
   StateRef,
   VariantMatchSpec,
 } from "../../_walker/target.js";
+import {
+  admitsBothAbsences,
+  isJson,
+  readsCell,
+  readsEmptyCell,
+  startsEmpty,
+} from "../state-type.js";
 import { renderReactDataGridChild } from "./data-grid-child.js";
-
-/** What a criterion read returns, as a noun: `findAllByOrdersByTotal` →
- *  `ordersByTotal`, `findAllByEmail` → `customersByEmail`. */
-function matchedLocal(aggregate: string, criterion: string): string {
-  const collection = plural(upperFirstName(aggregate));
-  if (criterion.includes(collection)) return lowerFirstName(criterion);
-  const link = /^(?:By|For|From|In|Of|With|Without)[A-Z]/.test(criterion) ? "" : "By";
-  return `${lowerFirstName(collection)}${link}${criterion}`;
-}
-
-/** The local a page hoists a query or mutation hook into: `orders`, `order`,
- *  `createOrder`, `ordersByTotal`, `orderHistory`.  Reserved spelling, settled
- *  by `spellLocals`: a page's own state may already be called `order`. */
-function queryLocal(aggregate: string, op: string): string {
-  const word = (): string => {
-    if (op === "all") return lowerFirstName(plural(upperFirstName(aggregate)));
-    if (op === "byId") return lowerFirstName(aggregate);
-    if (op === "history" || /^by[A-Z]/.test(op)) return hookVarName(aggregate, op);
-    const criterion = /^findAllBy([A-Z]\w*)$/.exec(op)?.[1];
-    if (criterion) return matchedLocal(aggregate, criterion);
-    // `placeOrder` on Order already names it.
-    return (
-      lowerFirstName(op) + (op.endsWith(upperFirstName(aggregate)) ? "" : upperFirstName(aggregate))
-    );
-  };
-  return `__${word()}__0`;
-}
 
 /** TSX-flavoured `WalkerTarget`.  Stateless and pure — no walker
  *  context is captured; every method takes the data it needs.  Consumed
@@ -480,7 +459,32 @@ export const tsxTarget: LiveWalkerTarget = {
    *  `TypeError` on every record without one — invisible here until #2749 made
    *  the generated `build` script type-check the pages it bundles.
    *  Non-optional receivers fall through to the walker's verbatim emit. */
-  renderMemberRead: optionalChainedMemberRead,
+  /** A cell with no value to start from reads as nothing until it is set, so a
+   *  read off it is null-safe like one off an optional.  The `!` keeps the
+   *  field's declared type, which the model reads it as. */
+  renderMemberRead(spec) {
+    const chained = optionalChainedMemberRead(spec);
+    if (!readsEmptyCell(spec.receiverExpr, spec.ctx)) return chained;
+    const hop = spec.receiverExpr?.kind === "ref" ? "?." : ".";
+    const read = chained ?? `${spec.receiver}${hop}${spec.member}`;
+    return spec.memberType?.kind === "optional" ? read : `${read}!`;
+  },
+
+  /** An empty cell is `undefined`, a cleared one `null`, and a component's
+   *  optional prop either: `!= null` is false for both. */
+  exprNullTest(left, right, e, ctx) {
+    return admitsBothAbsences(e.left, ctx) || admitsBothAbsences(e.right, ctx)
+      ? `(${left} ${e.op} ${right})`
+      : null;
+  },
+
+  /** The callee declares the value; the model hands it a cell that may be
+   *  empty still, or cleared (`null`) where the callee admits only `undefined`. */
+  renderArgument(value, e, ctx) {
+    if (e.kind !== "ref" || !e.type || !readsCell(e, ctx)) return value;
+    if (e.type.kind === "optional" && !isJson(e.type.inner)) return `${value} ?? undefined`;
+    return startsEmpty(e.type) ? `${value}!` : value;
+  },
 
   // --- Type-default seam --------------------------------------------------
 
@@ -521,6 +525,10 @@ export const tsxTarget: LiveWalkerTarget = {
   /** JSX child-position interpolation — the brace wrap. */
   renderInterpolation(jsExpr: string): string {
     return `{${jsExpr}}`;
+  },
+
+  renderJsonText(jsExpr: string): string {
+    return `JSON.stringify(${jsExpr} ?? undefined)`;
   },
 
   /** A rich-text sentence: the runtime's escaped HTML as inner HTML. */

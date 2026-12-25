@@ -3,8 +3,6 @@
       subdomain S { context C has handlers { aggregate Customer is optimisticallyConcurrent { name: string } } }
       api CApi has routes(of: S)
       ui Web {
-        api C: CApi
-        
       component Counter() {
         state { n: int = 0 }
         action bump() { n := n + 1 }
@@ -22,7 +20,7 @@
         contexts: [C]
         dataSources: [cState]
         serves: CApi
-        ui: Web { C: phoenixApp }
+        ui: Web
         port: 4000
       }
     }

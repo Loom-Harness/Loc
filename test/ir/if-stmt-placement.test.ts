@@ -26,7 +26,7 @@ async function codes(src: string): Promise<string[]> {
 
 /** A one-context system whose only operation body is `body`, on `platform`. */
 const backendSys = (platform: string, body: string): string => `system S {
-  subdomain M { context C {
+  subdomain M { context C has handlers {
     enum Status { Open, Done }
     aggregate Task {
       title: string
@@ -51,7 +51,7 @@ const IF_BODY = `        if n > 0 {
 /** A RETURNING operation body with an early `return` from a branch — `return`
  *  only parses with a value, so it needs its own one-context system. */
 const returningSys = (platform: string): string => `system S {
-  subdomain M { context C {
+  subdomain M { context C has handlers {
     aggregate Task {
       title: string
       count: int
@@ -103,7 +103,7 @@ const hostFor = (framework: string): string =>
   framework === "feliz" || framework === "flutter" ? framework : "web";
 
 const uiSys = (framework: string, webPlatform: string, action: string): string => `system S {
-  subdomain M { context C {
+  subdomain M { context C has handlers {
     aggregate Task { title: string }
   } }
   storage primary { type: postgres }
@@ -141,7 +141,7 @@ describe("loom.if-stmt-page-body-unsupported", () => {
   // `targets:`), so it is spelled out rather than folded into the loop above.
   it("errors on a phoenixLiveView page action too", async () => {
     const src = `system S {
-  subdomain M { context C {
+  subdomain M { context C has handlers {
     aggregate Task is optimisticallyConcurrent { title: string }
   } }
   storage primary { type: postgres }
@@ -179,7 +179,7 @@ describe("loom.if-stmt-page-body-unsupported", () => {
 
   it("reaches an `if` inside a store action too", async () => {
     const src = `system S {
-  subdomain M { context C {
+  subdomain M { context C has handlers {
     aggregate Task is optimisticallyConcurrent { title: string }
   } }
   storage primary { type: postgres }

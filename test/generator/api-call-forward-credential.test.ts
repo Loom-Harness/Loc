@@ -6,6 +6,7 @@
 // request principal to forward is refused in phase ⑦.
 
 import { describe, expect, it } from "vitest";
+import { UNSUPPORTED_REGISTER } from "../../src/diagnostics/unsupported-register.js";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -30,7 +31,7 @@ system S {
     event Poked { org: Orgs.Org id, at: datetime }
     workflow record { create(org: Orgs.Org id, label: string) {
       let o = orgs.getOrgById(org)
-      send CreateSaleCommand { label: o.name + ":" + label } } }
+      send CreateSale { label: o.name + ":" + label } } }
     ${opts.reactor ? "workflow onPoke { org: Orgs.Org id  create(p: Poked) by p.org { let o = orgs.getOrgById(p.org) } }" : ""}
   } }
   api NetApi has routes(of: Net)
@@ -118,7 +119,11 @@ describe("typed api call — a caller with no principal to forward is refused", 
     );
     expect(diags).toHaveLength(1);
     expect(diags[0]).toMatch(/onPoke/);
-    expect(diags[0]).toMatch(/#4804/);
+    expect(diags[0]).toMatch(/service credential for reactor callers is not supported yet/);
+    expect(diags[0]).not.toMatch(/#\d/);
+    expect(
+      UNSUPPORTED_REGISTER.find((r) => r.code === "loom.api-call-principal-unsupported")?.mission,
+    ).toBe("#4804");
   });
 
   it("refuses binding an auth-required callee from a deployable that authenticates no one", async () => {

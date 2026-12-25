@@ -37,7 +37,7 @@ system Soft {
     }
   }
   api WorkApi has routes(of: Work)
-  ui WebApp has scaffold(subdomains: [Work], api: [WorkApi]) { api Work: WorkApi }
+  ui WebApp has scaffold(subdomains: [Work], api: [WorkApi]) { }
   storage primary { type: postgres }
   resource wState { for: W, kind: state, use: primary }
   deployable api {
@@ -51,7 +51,7 @@ system Soft {
     platform: web
     design: mantine
     targets: api
-    ui: WebApp { Work: api }
+    ui: WebApp { WorkApi: api }
     port: 4502
   }
 }

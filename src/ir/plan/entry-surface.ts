@@ -104,6 +104,7 @@ import {
 } from "./route-scope.js";
 import { usesTestClock } from "./test-clock.js";
 import { usesSendFaults, usesSettle } from "./test-delivery.js";
+import { recordsUploads } from "./upload-records.js";
 import { sentHandlers } from "./workflow-route-status.js";
 
 /** Which surface an entry belongs to.
@@ -502,6 +503,15 @@ export const ENTRY_KINDS = {
     reads: "none",
   },
   inboxPurge: {
+    role: "internal",
+    via: "boot",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+    reads: "none",
+  },
+  uploadCleanup: {
     role: "internal",
     via: "boot",
     rows: "none",
@@ -942,9 +952,17 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (action) {
         const agg = action.aggregate;
         const ref = actionRef(action, ctx);
+        // A permission probe's body evaluates the read gate enrichment put in
+        // front of it, so a `requires true` operation alone does not open it.
+        const probeReadGates =
+          action.kind === "gateProbe"
+            ? handler.statements.flatMap((s) =>
+                s.kind === "requires" && s.readGateOf ? [s.expr] : [],
+              )
+            : [];
         http(action.kind, method, path, {
           tenancy: tenancyOn ? classifyTenantStance(agg, sys) : "none",
-          gates: operationEntryGates(ref, agg, ctx),
+          gates: [...probeReadGates, ...operationEntryGates(ref, agg, ctx)],
           owner: {
             context: ctx.name,
             aggregate: agg.name,
@@ -1065,6 +1083,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   }
   if (plan.hasOutbox) internal("outboxRelay", { via: "boot" }, {}, "none");
   if (deployableNeedsInbox(contexts, plan)) internal("inboxPurge", { via: "boot" }, {}, "none");
+  if (recordsUploads(d, sys)) internal("uploadCleanup", { via: "boot" }, {}, "none");
 
   return { deployable: d.name, entries };
 }

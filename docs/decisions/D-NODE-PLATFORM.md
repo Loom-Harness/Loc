@@ -1,5 +1,7 @@
 # D-NODE-PLATFORM — `node` is the JS-runtime platform; `hono` is a `transport:` value
 
+**Reference:** [ch 02 § Backend platforms](../language-reference/02-systems-and-topology.md#backend-platforms)
+
 **Status:** PINNED — **amended by D-ELIXIR-PLATFORM** (this decision's body
 asserts *"`dotnet`/`phoenix` name the language-ecosystem"* — a rationalisation,
 since `phoenix` is a web framework, not a language-ecosystem; the actual

@@ -63,6 +63,7 @@ import {
   demoTenantClaim,
   hasOnlyLiveBackends,
 } from "../ir/util/demo-tenant.js";
+import { frozenContractOperations } from "../ir/util/derived-operations.js";
 import { gatewaysOf } from "../ir/util/gateway.js";
 import { catalogueRoleNames } from "../ir/util/role-names.js";
 import { deployableView, tenancyViews } from "../ir/util/tenancy-view.js";
@@ -76,7 +77,7 @@ import { AUTH_BASE_PATH } from "../util/api-base.js";
 import { DEV_AUTH_ENV } from "../util/dev-claims.js";
 import { type EmissionSink, emissionSink } from "../util/emission-sink.js";
 import { type HatchFile, splitHatches } from "../util/hatch.js";
-import { kebabFile } from "../util/naming.js";
+import { inLanguageOf, kebabFile } from "../util/naming.js";
 import {
   resourceEnvEndpointVar,
   resourceEnvUrlVar,
@@ -95,7 +96,12 @@ import { ARTIFACT_PATHS, messageCatalogPath, openApiPath } from "./artifact-path
 import { renderAsyncApi } from "./asyncapi.js";
 import { renderSystemBriefs } from "./briefs.js";
 import { renderDataSourcesMd } from "./datasources.js";
-import { contextForEmission, systemForEmission, systemForSchema } from "./deployable-view.js";
+import {
+  contextForEmission,
+  systemForEmission,
+  systemForSchema,
+  viewForEmission,
+} from "./deployable-view.js";
 import { type DevIdpTokenSource, type DevIdpUser, renderE2EFile } from "./e2e-render.js";
 import { signInFrontDoors } from "./front-doors.js";
 import { healthPath, renderGatewayProject } from "./gateway.js";
@@ -281,6 +287,13 @@ export function generateSystemsFromLoom(
   authored: EnrichedLoomModel,
   options: GenerateSystemOptions = {},
 ): SystemEmission {
+  return inLanguageOf(authored, () => generateSystemsFromLoomIn(authored, options));
+}
+
+function generateSystemsFromLoomIn(
+  authored: EnrichedLoomModel,
+  options: GenerateSystemOptions = {},
+): SystemEmission {
   if (options.verifyIr) assertLoomModelVerifies(authored, "generateSystemsFromLoom");
   // What only frozen backends host is composed from its lowered view
   // everywhere (schema, catalogs, docs), not in the backend's tree alone.
@@ -425,11 +438,30 @@ function emitSystem(
     }
   }
   // One contract per tenancy view that declares a ui, built when first asked for.
-  const contracts = new Map<EnrichedSystemIR, FrontendContract>();
-  const frontendContractOf = (view: EnrichedSystemIR): FrontendContract | undefined => {
+  // A frozen ui's client keeps the operation list its output is locked to.
+  const contractFor = (
+    view: EnrichedSystemIR,
+    frozen: boolean,
+    reads?: ReadonlySet<string>,
+  ): FrontendContract =>
+    buildFrontendContract(
+      loom,
+      view,
+      reads,
+      frozen ? (ctx) => frozenContractOperations(view, ctx) : undefined,
+    );
+  const contracts = new Map<boolean, Map<EnrichedSystemIR, FrontendContract>>([
+    [true, new Map()],
+    [false, new Map()],
+  ]);
+  const frontendContractOf = (
+    view: EnrichedSystemIR,
+    frozen: boolean,
+  ): FrontendContract | undefined => {
     if (view.uis.length === 0) return undefined;
-    const contract = contracts.get(view) ?? buildFrontendContract(loom, view);
-    contracts.set(view, contract);
+    const built = contracts.get(frozen)!;
+    const contract = built.get(view) ?? contractFor(view, frozen);
+    built.set(view, contract);
     return contract;
   };
 
@@ -440,7 +472,7 @@ function emitSystem(
   for (const [path, text] of renderSystemBriefs(sys, documents)) out.set(path, text);
   for (const d of sys.deployables) {
     // The project is rendered from the system as `d`'s tenancy sees it.
-    const view = deployableView(sys, d);
+    const view = viewForEmission(deployableView(sys, d), d);
     const dSys = systemForEmission(view, d);
     const hosted = collectContextsFor(d, view.subdomains, view.apis);
     const contexts = descriptorFor(d.platform).isFrontend
@@ -455,8 +487,8 @@ function emitSystem(
       // A client resolves the contract's entries by name, so one bound to a ui
       // gets the contract as the contexts it reads see it.
       frontendContract: d.uiName
-        ? buildFrontendContract(loom, view, new Set(d.contextNames))
-        : frontendContractOf(view),
+        ? contractFor(view, isFrozenUi(sys, d), new Set(d.contextNames))
+        : frontendContractOf(view, isFrozenUi(sys, d)),
       sourcemap: options.sourcemap,
       sourceTexts: options.sourceTexts,
       translations: options.translations,
@@ -576,16 +608,18 @@ function emitSystem(
   for (const d of sys.deployables) {
     if (!platformFor(d.platform).mountsUi) continue;
     if (!d.uiName) continue;
-    // A frozen target keeps the spelling its output is locked to.
-    const framework = sys.uis.find((u) => u.name === d.uiName)?.framework ?? d.uiFramework;
-    const frozen =
-      platformFor(d.platform).facts.frozen || frameworkFacts(framework)?.frozen === true;
+    // LiveView's spec, and a React ui's on a frozen platform, keep the
+    // spelling their output is locked to.
+    const facts = frameworkFacts(uiFrameworkOf(sys, d));
+    const frozen = facts?.frozen
+      ? facts.packFormat === "heex"
+      : platformFor(d.platform).facts.frozen;
     const uiSpec = renderUIE2EFile(
       sys,
       modulesByName,
       d,
       !frozen,
-      frameworkFacts(framework)?.dashedFiles ? kebabFile : (path) => path,
+      facts?.dashedFiles ? kebabFile : (path) => path,
     );
     if (uiSpec) {
       const slug = serviceSlug(d.name);
@@ -2357,4 +2391,17 @@ function keycloakJsonType(t: TypeIR): string {
     if (inner.name === "bool") return "boolean";
   }
   return "String";
+}
+
+/** The framework `d`'s ui is written for. */
+function uiFrameworkOf(sys: Pick<EnrichedSystemIR, "uis">, d: DeployableIR): string | undefined {
+  return sys.uis.find((u) => u.name === d.uiName)?.framework ?? d.uiFramework;
+}
+
+/** Whether a frozen generator renders `d`: its platform or its ui's framework
+ *  is frozen. */
+function isFrozenUi(sys: Pick<EnrichedSystemIR, "uis">, d: DeployableIR): boolean {
+  return (
+    platformFor(d.platform).facts.frozen || frameworkFacts(uiFrameworkOf(sys, d))?.frozen === true
+  );
 }

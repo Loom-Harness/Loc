@@ -127,10 +127,10 @@ system StorefrontPhoenix {
       workflow checkout transactional {
         create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
           precondition quantityMustBePositive: qty > 0
-          let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
-          send AddLineOrderCommand { id: order, productId: productId, unitPrice: unitPrice, qty: qty }
-          send ConfirmOrderCommand { id: order }
-          send DebitWalletCommand { id: walletId, amount: Money { amount: unitPrice.amount * qty, currency: unitPrice.currency } }
+          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
+          send AddLineOrder { id: order, productId: productId, unitPrice: unitPrice, qty: qty }
+          send ConfirmOrder { id: order }
+          send DebitWallet { id: walletId, amount: Money { amount: unitPrice.amount * qty, currency: unitPrice.currency } }
         }
       }
     }
@@ -150,7 +150,7 @@ system StorefrontPhoenix {
     contexts: [Storefront]
     dataSources: [storefrontState]
     serves: StorefrontApi
-    ui: WebApp
+    ui: WebApp { StorefrontApi: phoenixApp }
     port: 4000
   }
 }

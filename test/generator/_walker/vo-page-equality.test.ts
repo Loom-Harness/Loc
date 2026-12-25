@@ -13,6 +13,7 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { jsValueEqualsHelper } from "../../../src/generator/_frontend/value-equals.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -27,7 +28,7 @@ const source = (target: string, withVoCompare = true) => {
             Column { "C", o => Text { o.shipTo.equals(o.billTo) ? "eqyes" : "eqno" } },
             Column { "D", o => Text { o.alt == o.shipTo ? "altsame" : "altdiff" } },`
     : "";
-  return `
+  return bindUiApis(`
 system VoEq {
   subdomain Ops {
     context Ops has handlers {
@@ -46,16 +47,16 @@ system VoEq {
   api OpsApi has routes(of: Ops)
   ui Web {
     ${web ? `framework: ${target}` : ""}
-    api ops: OpsApi
     page Board {
       route: "/board"
       body: Stack {
         QueryView {
-          of: ops.Parcel.all,
+          of: OpsApi.Parcel.all,
+          paged: true,
           data: rows => Table {${voColumns}
             Column { "E", o => Text { o.shipTo.zip == o.billTo.zip ? "zipsame" : "zipdiff" } },
             Column { "F", o => Text { o.alt == null ? "noalt" : "hasalt" } },
-            rows: rows
+            rows: rows.items
           }
         }
       }
@@ -68,12 +69,12 @@ system VoEq {
     contexts: [Ops]
     dataSources: [opsState]
     serves: OpsApi
-    ${heex ? "ui: Web { ops: svc }" : ""}
+    ${heex ? "ui: Web" : ""}
     port: 4000
   }
-  ${heex ? "" : `deployable web { platform: ${web ? "web" : target}${designClauseFor(target)} targets: svc ui: Web { ops: svc } port: 3000 }`}
+  ${heex ? "" : `deployable web { platform: ${web ? "web" : target}${designClauseFor(target)} targets: svc ui: Web port: 3000 }`}
 }
-`;
+`);
 };
 
 async function boardFile(target: string, withVoCompare = true): Promise<string> {
@@ -83,42 +84,56 @@ async function boardFile(target: string, withVoCompare = true): Promise<string> 
   return hit![1];
 }
 
-const JS_TARGETS: ReadonlyArray<{ target: string; scope: RegExp }> = [
-  { target: "react", scope: /function loomValueEquals\(a: unknown, b: unknown\): boolean \{/ },
+const JS_TARGETS: ReadonlyArray<{
+  target: string;
+  helper: string;
+  scope: RegExp;
+}> = [
+  {
+    target: "react",
+    helper: "valueEquals",
+    scope: /function valueEquals\(a: unknown, b: unknown\): boolean \{/,
+  },
   // Inside the `<script setup>` block, which the template reads.
   {
     target: "vue",
-    scope: /<script setup lang="ts">[\s\S]*function loomValueEquals\([\s\S]*<\/script>/,
+    helper: "valueEquals",
+    scope: /<script setup lang="ts">[\s\S]*function valueEquals\([\s\S]*<\/script>/,
   },
   {
     target: "svelte",
-    scope: /<script lang="ts">[\s\S]*function loomValueEquals\([\s\S]*<\/script>/,
+    helper: "valueEquals",
+    scope: /<script lang="ts">[\s\S]*function valueEquals\([\s\S]*<\/script>/,
   },
-  { target: "angular", scope: /function loomValueEquals\(a: unknown, b: unknown\): boolean \{/ },
+  {
+    target: "angular",
+    helper: "valueEquals",
+    scope: /function valueEquals\(a: unknown, b: unknown\): boolean \{/,
+  },
 ];
 
 describe("value-object == in page expressions compares by value", () => {
-  for (const { target, scope } of JS_TARGETS) {
-    it(`${target}: renders loomValueEquals and defines it in scope`, async () => {
+  for (const { target, helper, scope } of JS_TARGETS) {
+    it(`${target}: renders the helper and defines it in scope`, async () => {
       const page = await boardFile(target);
-      expect(page).toContain(`loomValueEquals(row.shipTo, row.billTo) ? "same"`);
-      expect(page).toContain(`(!loomValueEquals(row.shipTo, row.billTo)) ? "moved"`);
+      expect(page).toContain(`${helper}(row.shipTo, row.billTo) ? "same"`);
+      expect(page).toContain(`(!${helper}(row.shipTo, row.billTo)) ? "moved"`);
       // `.equals` lowers to the same (parenthesised) node.
-      expect(page).toContain(`(loomValueEquals(row.shipTo, row.billTo)) ? "eqyes"`);
-      expect(page).toContain(`loomValueEquals(row.alt, row.shipTo) ? "altsame"`);
+      expect(page).toContain(`(${helper}(row.shipTo, row.billTo)) ? "eqyes"`);
+      expect(page).toContain(`${helper}(row.alt, row.shipTo) ? "altsame"`);
       expect(page).not.toMatch(/row\.shipTo !?== row\.billTo/);
       expect(page).toMatch(scope);
       // Scalar comparisons and the presence test keep the host operator.
       expect(page).toContain("(row.shipTo.zip === row.billTo.zip)");
       expect(page).toContain("(row.alt === null)");
       if (target === "angular") {
-        expect(page).toContain("protected readonly loomValueEquals = loomValueEquals;");
+        expect(page).toContain(`protected readonly ${helper} = ${helper};`);
       }
     });
 
     it(`${target}: a page with no value-object comparison carries no helper`, async () => {
       const page = await boardFile(target, false);
-      expect(page).not.toContain("loomValueEquals");
+      expect(page).not.toContain(`${helper}(`);
     });
   }
 });

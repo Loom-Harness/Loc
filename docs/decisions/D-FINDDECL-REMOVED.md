@@ -1,5 +1,7 @@
 # D-FINDDECL-REMOVED — a repository declares no reads of its own; `find` declarations are gone
 
+**Reference:** [ch 10 § Reads go through the aggregate](../language-reference/10-repositories-and-queries.md#reads-go-through-the-aggregate)
+
 **Status:** APPLIED (#3951 item 5, hard cutover per the #3608 ruling; slice 3
 of #3949).
 
@@ -12,8 +14,7 @@ return shapes and a dozen `loom.find-*` diagnostics.
 **Decision.**
 
 - `FindDecl` is out of the grammar. A repository is the aggregate's own read contract, with
-  no declaration. A `find` in a repository body is an ordinary parse
-  error at the `find`.
+  no declaration. A `find` in a body is a parse error at the `find`.
 - Every read is the repository contract (`src/util/repository-contract.ts`):
   `getById` / `findById`, `getBy` / `findBy` over a declared `unique (…)`
   tuple, `find(C)` (first match, `T?`), `findAll(C)` / `run(C | R)` over a

@@ -47,7 +47,6 @@ import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
 import { projectFieldEntries } from "../repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
-import { inRowTenant } from "../row-tenant.js";
 import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
@@ -66,7 +65,7 @@ import {
   stampUpdateCall,
   stampUpsertCall,
 } from "./audit-stamp.js";
-import { mikroSaveTxLines } from "./mikroorm-config.js";
+import { mikroSaveDispatchLines, mikroSaveTxLines } from "./mikroorm-config.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 import { AMBIENT_PRINCIPAL, mikroFilterOrRefuse, mikroGetByIdLines } from "./mikroorm-filter.js";
 import {
@@ -430,6 +429,7 @@ export function renderMikroEmbeddedRepository(
     ...attach,
     versioned && savedVersionDecl("    "),
     ...mikroSaveTxLines(
+      agg,
       guarded
         ? guardedSaveLines
         : versioned
@@ -448,10 +448,7 @@ export function renderMikroEmbeddedRepository(
     rowSaved("    "),
     `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     "",
-    `    for (const event of aggregate.pullEvents()) {`,
-    `      requestLog().info({ event: "event_dispatched", event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string });`,
-    `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
-    `    }`,
+    ...mikroSaveDispatchLines(agg),
     `  }`,
     deleteMethod ? "" : null,
     deleteMethod || null,

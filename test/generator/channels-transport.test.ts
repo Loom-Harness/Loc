@@ -20,7 +20,7 @@ import { nodeFile } from "../_helpers/node-layout.js";
 const FIXTURE = `
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent { customerId: string }
       published event OrderPlaced { orderId: Order id }
       channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
@@ -31,7 +31,7 @@ system Acme {
         }
       }
     }
-    context Shipping {
+    context Shipping has handlers {
       aggregate Shipment is optimisticallyConcurrent { orderRef: string }
       command CreateShipment { orderRef: string }
       commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
@@ -154,7 +154,7 @@ describe("redis broker transport (M-T4.4 slice 2)", () => {
     const bare = `
 system Bare {
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate Item is optimisticallyConcurrent, has crud { name: string }
     }
   }

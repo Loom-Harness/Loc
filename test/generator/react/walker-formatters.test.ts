@@ -16,12 +16,13 @@
 //      pluralized + snake-cased aggregate name.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const buildAndGenerate = generateSystemFiles;
 
 function pageWithBody(body: string): string {
-  return `
+  return bindUiApis(`
     system S {
       subdomain M { context C has handlers { } }
       ui WebApp {
@@ -43,7 +44,7 @@ function pageWithBody(body: string): string {
         port: 3001
       }
     }
-  `;
+  `);
 }
 
 async function emit(body: string): Promise<string> {
@@ -155,12 +156,11 @@ language Domain { term Customer { plural: Customers } }
         }
         api ShopApi has routes(of: Core)
         ui WebApp has scaffold(aggregates: [Invoice], api: [ShopApi]) {
-          api Shop: ShopApi
         }
         storage loomDb { type: postgres }
         resource shopState { for: Shop, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Shop: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp { ShopApi: api }, port: 3001 }
       }
     
 language Domain { term Invoice { plural: Invoices } }

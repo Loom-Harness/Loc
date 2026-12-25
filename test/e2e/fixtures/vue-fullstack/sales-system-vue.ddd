@@ -140,9 +140,9 @@ system SalesSystem {
         create(customerId: Customer id, productId: Product id, qty: int) {
           precondition qty > 0
           let product = Product.get(productId)
-          let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
-          send AddLineOrderCommand { id: order, productId: productId, qty: qty }
-          send ConfirmOrderCommand { id: order }
+          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
+          send AddLineOrder { id: order, productId: productId, qty: qty }
+          send ConfirmOrder { id: order }
         }
       }
     }
@@ -169,7 +169,7 @@ system SalesSystem {
     platform: web
     design: vuetify
     targets: api
-    ui: WebApp
+    ui: WebApp { SalesApi: api }
     port: 3001
   }
 

@@ -96,11 +96,11 @@ public void confirm() {
     if (!(this.isMutable())) throw new DomainException("Business rule violated");
     if (!(this.riskScore < 80)) throw new DomainException("Invalid value");
     OrderExtern.confirm(this);
-    this._assertInvariants();
+    this.assertInvariants();
 }
 ```
 ```java
-// orders/domain/OrderExtern.java — yours; same package → package-private fields + _raiseEvent
+// orders/domain/OrderExtern.java — yours; same package → package-private fields + raiseEvent
 final class OrderExtern {
     private OrderExtern() {}
     static void confirm(Order order) {
@@ -180,7 +180,7 @@ A workflow reaches an extern op like any other public operation, through the com
 ```ddd
 workflow confirmOrder {
   create(orderId: Order id) {
-    send ConfirmOrderCommand { id: orderId }   // confirm() is extern — the aggregate runs the dance
+    send ConfirmOrder { id: orderId }   // confirm() is extern — the aggregate runs the dance
   }
 }
 ```

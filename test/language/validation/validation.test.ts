@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isAdvisoryCode } from "../../../src/diagnostics/advisory.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { parseString } from "../../_helpers/index.js";
 
 const parse = (source: string) => parseString(source);
@@ -927,7 +928,8 @@ language Domain { term Order { plural: Orders } }
     // `design: mantine` — a tsx pack every other non-react framework rejects —
     // was accepted on a Flutter deployable and generated a byte-identical tree
     // to `design: shadcn` and to no `design:` at all.
-    const flutterSource = (designLine: string) => `
+    const flutterSource = (designLine: string) =>
+      bindUiApis(`
       system S {
         subdomain M { context T has handlers { aggregate Item has crud { name: string } } }
         ui WebApp has scaffold(subdomains: [M]) { }
@@ -944,7 +946,7 @@ language Domain { term Order { plural: Orders } }
       }
     
 language Domain { term Item { plural: Items } }
-`;
+`);
 
     it("warns that 'design:' on a Flutter deployable has no effect", async () => {
       const { errors, warnings } = await parse(flutterSource("design: mantine"));
@@ -1575,7 +1577,7 @@ language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLi
       diags.some(
         (d) =>
           d.severity === "error" &&
-          /where-clause is not queryable/.test(d.message) &&
+          /condition is not queryable/.test(d.message) &&
           /collection projection '\.count'/.test(d.message),
       ),
       JSON.stringify(diags),
@@ -1598,7 +1600,7 @@ language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLi
 `);
     const diags = validateLoomModel(loom);
     expect(
-      diags.some((d) => d.severity === "error" && /where-clause is not queryable/.test(d.message)),
+      diags.some((d) => d.severity === "error" && /condition is not queryable/.test(d.message)),
       JSON.stringify(diags),
     ).toBe(true);
   });
@@ -1729,7 +1731,7 @@ language Domain { term Order { plural: Orders } }
       diags.some(
         (d) =>
           d.severity === "error" &&
-          /'extern' bodies may only contain 'requires' and 'precondition' statements \(found 'assign'\)/.test(
+          /an 'extern' body may only contain 'precondition' statements \(found 'assign'\)/.test(
             d.message,
           ),
       ),
@@ -1742,7 +1744,7 @@ language Domain { term Order { plural: Orders } }
       system S {
         subdomain Customers { context C { aggregate Customer is optimisticallyConcurrent { name: string  derived display: string = name } } }
         subdomain Sales {
-          context T {
+          context T has handlers {
             aggregate Order is optimisticallyConcurrent {
               customerId: Customer id
             }
@@ -1760,7 +1762,9 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
       diags.some(
         (d) =>
           d.severity === "error" &&
-          /references Customer id, but 'Customer' is not mounted/.test(d.message),
+          /references Customer id, but 'Customer' is in no context this deployable reads/.test(
+            d.message,
+          ),
       ),
       JSON.stringify(diags),
     ).toBe(true);
@@ -2159,7 +2163,9 @@ language Domain { term Customer { plural: Customers } }
       diags.some(
         (d) =>
           d.severity === "error" &&
-          /returns an array; a 'let' over a repository read binds a single row/.test(d.message),
+          /reads the whole table, and a workflow reads a list only through a criterion/.test(
+            d.message,
+          ),
       ),
       JSON.stringify(diags),
     ).toBe(true);

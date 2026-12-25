@@ -41,7 +41,7 @@ The tools (`src/tools/catalog.ts`) come in three families. Every tool is a **pur
 | `loom_find_symbol` | `{ source, symbol, kind? }` | Locate a symbol by dotted name. Returns its canonical address, kind, name-token range, parent. Ambiguous/unknown → `{ error, candidates }` (never a silent pick). |
 | `loom_references` | `{ source, symbol }` | Every usage site (incl. the declaration and member accesses the cross-reference index can't see). Returns located ranges. |
 | `loom_hover` | `{ source, symbol }` | The hover bubble (markdown) — signature / type summary, exactly as the editor shows. |
-| `loom_rename` | `{ source, symbol, newName }` | The text edits to rename everywhere (declaration + every use site), **without applying them**. |
+| `loom_rename` | `{ source, symbol, newName }` | The text edits to rename everywhere (declaration + every use site), **without applying them**. A rename that would leave the model invalid — a site it cannot rewrite, or a taken name — is `{ error: "refused", message }` naming each site; `loom_apply_patch` refuses a `rename` the same way. |
 | `loom_quickfix` | `{ source, code, at? }` | The fix-hint edits for a diagnostic code (from `loom_validate`), **without applying them**. `at` disambiguates when several diagnostics share the code. |
 | `loom_unfold_macro` | `{ source, macro, on }` | Expand a `has <macro>(...)` item on a host into its source — the refactor edits, **without applying them**. |
 
@@ -64,6 +64,17 @@ The tools (`src/tools/catalog.ts`) come in three families. Every tool is a **pur
 
 Applying a recorded migration to a database is not a catalog tool: it has a side effect, so it belongs to a host. The playground's chat adds `loom_migration_apply` (see [playground.md](playground.md)); outside it, `ddd generate system` renders the chain and the generated backend applies it on boot.
 
+**Host tool: running the tests**
+
+| Tool | Input | What it does |
+|---|---|---|
+| `loom_run_tests` | `{ source, claims?, implementations? }` | Run the model's `test` blocks and its `test e2e` against the node backend as `ddd test` does ([`tools.md`](tools.md#test)): the generated node code in a process of its own, on an in-process Postgres. Returns `{ ok, summary, results, verification?, error?, diagnostics }`. Each result is `pass`, `fail` with `error`, or `skip` with the `reason` it did not run; `results` is what `ddd verify --results` reads, and `verification` is the verdict per requirement. `claims` are the development user's; `implementations` are your extern files, `{ path, content }` at the paths `loom_hatches` lists. |
+
+It is not in the catalog, because it starts a process and installs npm packages
+into the user's cache on first use.  The MCP server adds it with
+`withHostTools`; a host without a `TestRunner` (`src/api/run-tests.ts`) does not
+offer it.
+
 A symbol address uses the same dotted space as `loom_outline` and the diagnostic `node` fields — short form `Order.customerId` when unambiguous, fully qualified `Sales.Order.customerId` otherwise.
 
 ## Running the stdio server
@@ -80,7 +91,7 @@ The process speaks MCP over stdio and stays alive until the host closes it. Diag
 
 ### Wiring into an MCP client
 
-The server registers two handlers (`src/mcp/server.ts`): `tools/list` surfaces every catalog entry (`name` + `description` + `inputSchema`), and `tools/call` dispatches through the shared `callTool`. The result is returned as a single JSON text block (the MCP convention for structured output the host re-parses); a handler throw or unknown tool comes back as an MCP tool error (`isError: true`) the host can feed back to the model, not a protocol-level failure.
+The server registers two handlers (`src/mcp/server.ts`): `tools/list` surfaces every catalog entry and the host tool (`name` + `description` + `inputSchema`), and `tools/call` dispatches to its handler. The result is returned as a single JSON text block (the MCP convention for structured output the host re-parses); a handler throw or unknown tool comes back as an MCP tool error (`isError: true`) the host can feed back to the model, not a protocol-level failure.
 
 A host that spawns the server as a subprocess (e.g. Claude Code's `mcpServers` config) points at the bin:
 

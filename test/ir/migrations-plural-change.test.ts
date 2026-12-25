@@ -15,7 +15,7 @@ import { theSystem } from "../_helpers/system-view.js";
 const model = (terms: string, person = "Person", migration = ""): string => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate ${person} {
         name: string
         contains notes: Note[]

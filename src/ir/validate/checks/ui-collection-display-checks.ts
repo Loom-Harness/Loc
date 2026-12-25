@@ -252,18 +252,14 @@ function walkRenderedPrimitives(
 // `walkBody` core — all six declare the `renderFilteredRows` +
 // `renderFilterInput` seams — and, since wave C2 packet 2m, on HEEx too: the
 // table renderer (`elixir/heex-table.ts` `renderTable`) emits the bound
-// `<.input type="search">` plus `LoomTable.filter_rows/2` around the bound
+// `<.input type="search">` plus `DataTable.filter_rows/2` around the bound
 // rows.  So the per-framework arm below is now a LATENT seam for a new
 // frontend, and what still bites is the second clause:
 //
 //   * A SERVER-PAGED table's rows are one server window, so a client filter
 //     would narrow that page rather than the result set — `table.ts` gates it
-//     off (`!serverPaged`) and drops the arg.  This is the common case, not the
-//     exotic one: `auto-paged-table.ts` REWRITES the simplest hand-written
-//     `QueryView { of: X.all, data: rows => Table { rows: rows, filter: q } }`
-//     into the server-paged shape, so the natural spelling loses its filter
-//     with `ddd parse` reporting `0 error(s), 0 warning(s)` and the bound state
-//     field left as a dead `useState`.
+//     off (`!serverPaged`) and drops the arg.  A table over a paged read that
+//     declares no pager never reaches here: `loom.table-paged-read` refuses it.
 //
 // Rendering it is a real slice on both sides (a `filter` param threaded into
 // the generated `list/4` + a `handle_event` on LiveView; a server-side filter
@@ -296,7 +292,7 @@ function tableFilterRef(e: Extract<ExprIR, { kind: "call" }>): string | undefine
 }
 
 /** True when the call declares `serverPaged: true` — the flag `emitTable` reads
- *  and `auto-paged-table.ts` stamps on the rewritten hand-written table. */
+ *  and a server-paged table writes. */
 
 function tableIsServerPaged(e: Extract<ExprIR, { kind: "call" }>): boolean {
   const i = (e.argNames ?? []).indexOf("serverPaged");

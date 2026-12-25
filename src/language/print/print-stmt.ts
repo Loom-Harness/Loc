@@ -106,8 +106,6 @@ export function printStmt(node: Statement): string {
       if (node.hasUndo) return stmtBlock(`${head} undo`, node.undo);
       return head;
     }
-    case "AsTenantStmt":
-      return stmtBlock(`as tenant ${printExpr(node.row)}`, node.body);
     case "WithStmt":
       return stmtBlock(`with ${node.provider} = ${printExpr(node.value)}`, node.body);
     default: {

@@ -21,6 +21,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -28,7 +29,8 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
  *  its framework. */
 const isFeliz = (frontend: string): boolean => frontend === "feliz";
 
-const containmentSystem = (frontend: string): string => `
+const containmentSystem = (frontend: string): string =>
+  bindUiApis(`
   system Field {
     subdomain Ops {
       context Work has handlers {
@@ -59,7 +61,7 @@ const containmentSystem = (frontend: string): string => `
     }
     deployable web { platform: ${isFeliz(frontend) ? "feliz" : "web"}${designClauseFor(frontend)}, targets: api, hosts: Web }
   }
-`;
+`);
 
 async function generate(frontend: string): Promise<string> {
   const files = await generateSystemFiles(containmentSystem(frontend));

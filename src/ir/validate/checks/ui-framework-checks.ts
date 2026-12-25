@@ -186,6 +186,36 @@ export function mountedUis(sys: DeclaredSystemIR, d: DeployableIR): { ui: UiIR; 
   return out;
 }
 
+/** `loom.ui-several-frameworks`: a ui renders in one framework, so the
+ *  deployables that mount it agree on which.  Reported once per ui, on the first
+ *  deployable that differs. */
+export function validateUiOneFramework(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+  const first = new Map<string, { host: DeployableIR; fw: string }>();
+  const reported = new Set<string>();
+  for (const d of sys.deployables) {
+    for (const { ui, fw } of mountedUis(sys, d)) {
+      const seen = first.get(ui.name);
+      if (seen === undefined) first.set(ui.name, { host: d, fw });
+      else if (seen.fw !== fw && !reported.has(ui.name)) {
+        reported.add(ui.name);
+        diags.push({
+          severity: "error",
+          code: "loom.ui-several-frameworks",
+          message: diagMessage("loom.ui-several-frameworks", {
+            uiName: ui.name,
+            host: seen.host.name,
+            fw: seen.fw,
+            other: d.name,
+            otherFw: fw,
+          }),
+          source: `${sys.name}/${d.name}`,
+          origin: d.origin,
+        });
+      }
+    }
+  }
+}
+
 // Frontends whose generated client can READ a query-time projection
 // These ship a projections api module + the walker's
 // Pattern H; the remaining frontends have no client, so a page reading a

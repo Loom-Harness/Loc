@@ -6,12 +6,14 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModelUnchecked } from "../../_helpers/ir.js";
 
 const model = (
   opts: { rule?: boolean; toast?: string; projection?: string; platform?: string } = {},
-) => `
+) =>
+  bindUiApis(`
 system Shop {
   roles { customer }
   user { id: string  tenantId: string  role: string  customerId: string }
@@ -19,7 +21,7 @@ system Shop {
     tenancy using Org
     context Orgs has handlers {
       aggregate Org has crud { name: string }
-      policy { write Org requires true }
+      policy { write Org requires currentUser.isSystem == false }
     }
     context Sales has multitenancy, handlers {
       aggregate Quote is tenantOwned {
@@ -51,7 +53,7 @@ system Shop {
     auth: required
   }
   deployable web { platform: web design: shadcn  targets: api  ui: Web  port: 3001 }
-}`;
+}`);
 
 /** The frame the generated stream writes for `event`, run from the emitted
  *  `http/realtime.ts` (its SSE route cut off: the frame is the subject). */
@@ -138,8 +140,8 @@ describe("what the model may do with it", () => {
 const shared = (opts: { gated?: boolean; toast?: string } = {}) =>
   model({ rule: false })
     .replace(
-      "      policy { write Org requires true }\n    }",
-      `      policy { write Org requires true }
+      "      policy { write Org requires currentUser.isSystem == false }\n    }",
+      `      policy { write Org requires currentUser.isSystem == false }
     }
     context Catalog has handlers {
       aggregate Product {

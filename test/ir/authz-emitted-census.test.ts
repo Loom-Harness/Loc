@@ -771,7 +771,7 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
   dotnet: [
     {
       file: /Repositories\/SecretRepository\.cs$/,
-      after: " FindFirstSecretsEverythingIgnoringAll(",
+      after: " FindFirstSecretsEverythingIgnoringAllAsync(",
       from: 'IgnoreQueryFilters(["TenantIdFilter"])',
       to: "IgnoreQueryFilters()",
     },
@@ -779,7 +779,7 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
   dapper: [
     {
       file: /Repositories\/SecretRepository\.cs$/,
-      after: " FindFirstSecretsEverythingIgnoringAll(",
+      after: " FindFirstSecretsEverythingIgnoringAllAsync(",
       from: 'WHERE (code = @c) AND " + SecretScope.WhereIgnoringAll',
       to: 'WHERE (code = @c)"',
     },
@@ -803,8 +803,8 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
     {
       file: /app\/host\/read_scope\.py$/,
       after: "def _secret_scope(",
-      from: "    # policy deny\n    out.append(",
-      to: '    # policy deny\n    if not _bypassed("policy", ignoring):\n        out.append(',
+      from: "    # policy deny\n    criteria.append(",
+      to: '    # policy deny\n    if not _bypassed("policy", ignoring):\n        criteria.append(',
     },
   ],
   // The deny is `base_query/0`'s, which no `skip_filters:` reaches; seeded as
@@ -853,7 +853,7 @@ const LEAK_AGG: Record<VariantId, Edit[]> = {
   dapper: [
     {
       file: /OrderVolumeQpHandler\.cs$/,
-      from: " WHERE (tenant_id = @__cu_operatingTenant)",
+      from: " WHERE (tenant_id = @currentUserOperatingTenant)",
       to: "",
     },
   ],
@@ -868,7 +868,7 @@ const LEAK_AGG: Record<VariantId, Edit[]> = {
   // The tenant floor is a hook criterion; seeded as the read lifting it.
   python: [
     {
-      file: /query_projections_routes\.py$/,
+      file: /query_projection_routes\.py$/,
       after: "def order_volume_projection",
       from: "select(func.count()).select_from(OrderRow)",
       to: 'select(func.count()).select_from(OrderRow).execution_options(ignoring=frozenset({"*"}))',
@@ -894,7 +894,7 @@ const NOOP_GATE: Record<VariantId, Edit[]> = {
   node: [
     {
       file: /support\/dispatch\.ts$/,
-      after: "export async function dispatchCloseTicketCommand",
+      after: "export async function dispatchCloseTicket",
       from: CLOSE_GUARD,
       to: "",
       deleteLine: true,
@@ -903,7 +903,7 @@ const NOOP_GATE: Record<VariantId, Edit[]> = {
   mikroorm: [
     {
       file: /support\/dispatch\.ts$/,
-      after: "export async function dispatchCloseTicketCommand",
+      after: "export async function dispatchCloseTicket",
       from: CLOSE_GUARD,
       to: "",
       deleteLine: true,
@@ -1010,15 +1010,15 @@ const MASK_PART_LEAK: Record<VariantId, Edit[]> = {
   dotnet: [
     {
       file: /GetEmployeeByIdHandler\.cs$/,
-      from: '"people.unmask"))) ? (string?)(__e.Note)',
-      to: '"people.view"))) ? (string?)(__e.Note)',
+      from: '"people.unmask"))) ? (string?)(item.Note)',
+      to: '"people.view"))) ? (string?)(item.Note)',
     },
   ],
   dapper: [
     {
       file: /GetEmployeeByIdHandler\.cs$/,
-      from: '"people.unmask"))) ? (string?)(__e.Note)',
-      to: '"people.view"))) ? (string?)(__e.Note)',
+      from: '"people.unmask"))) ? (string?)(item.Note)',
+      to: '"people.view"))) ? (string?)(item.Note)',
     },
   ],
   java: [
@@ -1031,8 +1031,8 @@ const MASK_PART_LEAK: Record<VariantId, Edit[]> = {
   python: [
     {
       file: /employee_repository\.py$/,
-      from: '"people.unmask" in _mask_user.permissions)):\n                        _m0_e["note"]',
-      to: '"people.view" in _mask_user.permissions)):\n                        _m0_e["note"]',
+      from: '"people.unmask" in viewer.permissions)):\n                        reviews_item["note"]',
+      to: '"people.view" in viewer.permissions)):\n                        reviews_item["note"]',
     },
   ],
   elixir: [

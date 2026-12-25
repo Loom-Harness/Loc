@@ -57,7 +57,7 @@ async function emit(body: string): Promise<{
 const model = (criterionBody: string, platform = "dotnet"): string => `
   system Acme {
     subdomain Registry {
-      context Fleet {
+      context Fleet has handlers {
         criterion Live of Car = ${criterionBody}
         abstract aggregate Vehicle { name: string  retired: bool }
         aggregate Car extends Vehicle { doors: int  filter Live }
@@ -121,7 +121,7 @@ describe(".NET TPH × capability filter", () => {
     expect(cars).toContain(
       "_db.Vehicles.OfType<Car>().Where(new EveryCarCriterion().ToExpression()).OrderBy(x => x.Id).FirstOrDefaultAsync",
     );
-    expect(cars).toContain("var __q = _db.Vehicles.OfType<Car>().AsQueryable();");
+    expect(cars).toContain("var query = _db.Vehicles.OfType<Car>().AsQueryable();");
     expect(cars).not.toContain(".IgnoreQueryFilters()");
   });
 
@@ -129,7 +129,7 @@ describe(".NET TPH × capability filter", () => {
     const { files, diags } = await emit(`
       system Acme {
         subdomain Registry {
-          context Fleet {
+          context Fleet has handlers {
             abstract aggregate Vehicle is softDeletable, optimisticallyConcurrent { name: string }
             aggregate Car extends Vehicle is optimisticallyConcurrent, has crud { doors: int }
           }
@@ -157,7 +157,7 @@ describe(".NET TPH × capability filter", () => {
     const { files, diags } = await emit(`
       system Acme {
         subdomain Registry {
-          context Fleet {
+          context Fleet has handlers {
             abstract aggregate Vehicle is optimisticallyConcurrent { name: string }
             aggregate Car extends Vehicle is softDeletable, optimisticallyConcurrent has crud { doors: int }
             aggregate Truck extends Vehicle is optimisticallyConcurrent, has crud { payloadKg: int }
@@ -197,7 +197,7 @@ describe(".NET TPH × capability filter", () => {
       system Acme {
         user { id: guid  tenantId: string }
         subdomain Registry {
-          context Fleet {
+          context Fleet has handlers {
             abstract aggregate Vehicle is optimisticallyConcurrent { name: string  ownerId: string }
             aggregate Car extends Vehicle is optimisticallyConcurrent { doors: int  filter this.ownerId == currentUser.tenantId }
             aggregate Truck extends Vehicle is optimisticallyConcurrent { payloadKg: int  filter this.ownerId == currentUser.tenantId }
@@ -234,8 +234,8 @@ describe(".NET TPH × capability filter", () => {
         user { id: guid  tenantId: string }
         subdomain Registry {
           tenancy using Org
-          context Accounts { aggregate Org is optimisticallyConcurrent { title: string } }
-          context Fleet {
+          context Accounts has handlers { aggregate Org is optimisticallyConcurrent { title: string } }
+          context Fleet has handlers {
             abstract aggregate Vehicle is tenantOwned, optimisticallyConcurrent { name: string }
             aggregate Car extends Vehicle is tenantOwned, optimisticallyConcurrent { doors: int }
             aggregate Truck extends Vehicle is optimisticallyConcurrent { payloadKg: int }
@@ -280,7 +280,7 @@ describe(".NET TPH × capability filter", () => {
     const ctl = fileNamed(files, "Api/VehiclesController.cs");
     expect(ctl).toContain('[Route("api/vehicles")]');
     expect(ctl).toContain('[HttpGet("{id}")]');
-    expect(ctl).toContain('Car __c0 => Tagged("Car", new CarResponse(');
+    expect(ctl).toContain('Car car => Tagged("Car", new CarResponse(');
   });
 
   it("Dapper emits its own TPH reader over the shared table, routed like EF's", async () => {
@@ -298,7 +298,7 @@ describe(".NET TPH × capability filter", () => {
 //
 // Over every corpus fixture with an inheritance hierarchy, generated for .NET
 // EF: the AppDbContext declares no `DbSet<Concrete>` for a TPH concrete, and no
-// emitted file reads `_db.<Concretes>` / `__db.<Concretes>` / `Set<Concrete>()`.
+// emitted file reads `_db.<Concretes>` / `tracker.<Concretes>` / `Set<Concrete>()`.
 // Either would put a read where the root-hosted, type-guarded filters cannot
 // translate — the shape EF answers with a failed query, or (for the set) a
 // read that silently skips the restrictions a TPH filter carries.

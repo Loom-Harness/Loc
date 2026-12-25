@@ -31,10 +31,12 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-const propSystem = (framework: string): string => `
+const propSystem = (framework: string): string =>
+  bindUiApis(`
   system Props {
     subdomain Shop {
       context Shop has handlers {
@@ -54,7 +56,6 @@ const propSystem = (framework: string): string => `
     api ShopApi has routes(of: Shop)
     ui Web {
       framework: ${framework}
-      api Shop: ShopApi
       component PriceTag(amount: money) { body: Text { string(amount) } }
       component Brochure(doc: File) { body: Text { doc.url } }
       component ShipPanel(at: Address) { body: Text { at.street } }
@@ -71,9 +72,9 @@ const propSystem = (framework: string): string => `
       platform: node, contexts: [Shop], dataSources: [shopState, shopFiles],
       serves: ShopApi, port: 4500
     }
-    deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web { Shop: api } }
+    deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web }
   }
-`;
+`);
 
 const FILE_REF = "{ url: string; key: string; contentType: string; size: number }";
 
@@ -167,7 +168,6 @@ describe("a component parameter may be money / File / a value object", () => {
         }
         api ShopApi has routes(of: Shop)
         ui Web {
-          api Shop: ShopApi
           component PriceTag(amount: money) { body: Text { string(amount) } }
           page Home {
             route: "/"
@@ -180,7 +180,7 @@ describe("a component parameter may be money / File / a value object", () => {
           platform: node, contexts: [Shop], dataSources: [shopState],
           serves: ShopApi, port: 4501
         }
-        deployable web { platform: web design: mantine, targets: api, ui: Web { Shop: api } }
+        deployable web { platform: web design: mantine, targets: api, ui: Web }
       }
     `;
     const files = await generateSystemFiles(moneyPropOnly);

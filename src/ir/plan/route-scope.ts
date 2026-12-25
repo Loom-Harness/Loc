@@ -3,7 +3,7 @@
 //
 // Every entry on `entrySurface` carries these as `rowScopes`, and every entry
 // kind states in `ENTRY_KINDS` whether it always names one (`always`), names
-// the aggregates its body reaches (`body`), or reads no rows (`none`).  So an
+// the rows its body reaches (`body`), or reads no rows (`none`).  So an
 // entry kind cannot be added without a row-scope stance, and a reader of an
 // entry's rows takes the target from here instead of working it out from the
 // route: `test/system/route-scope-census.test.ts` holds both.
@@ -27,6 +27,7 @@ import { isMaterializedProjection, isQueryTimeProjection } from "../types/projec
 import { type FileHolderContext, holdsFiles } from "../util/file-field.js";
 import { projectionSourceAggregate, projectionSourceContext } from "../util/projection-source.js";
 import type { RowAccess } from "../util/row-scope.js";
+import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { declaringContext } from "./gathered-read.js";
 import { reposNeeded } from "./repos-needed.js";
 
@@ -57,6 +58,7 @@ export type RowScopeTarget =
 export type EntryRows = "always" | "body" | "none";
 
 type Ctx = Pick<BoundedContextIR, "name" | "aggregates">;
+type BodyCtx = Ctx & Pick<BoundedContextIR, "projections" | "workflows">;
 
 const aggregate = (
   context: string,
@@ -140,18 +142,45 @@ export function workflowInstanceRowScope(
   return wf.instanceTenancy ? { ...STREAM_TENANT_METADATA[0], ...wf.instanceTenancy } : undefined;
 }
 
-/** The aggregates a handler, workflow or reactor body reaches through a
- *  repository, in `reposNeeded` order. */
-export function bodyTargets<C extends Ctx>(
+/** The rows a handler, workflow or reactor body reaches: the aggregates it
+ *  reaches through a repository, in `reposNeeded` order, then the rows of every
+ *  projection and every workflow's instances it reads, in reading order. */
+export function bodyTargets<C extends BodyCtx>(
   host: C,
   contexts: readonly C[],
   bodies: readonly (readonly WorkflowStmtIR[])[],
   saves: readonly { repoName: string; aggName: string }[] = [],
 ): RowScopeTarget[] {
-  return reposNeeded(bodies, saves).flatMap((r) => {
+  const out = reposNeeded(bodies, saves).flatMap((r) => {
     const home = declaringContext(r.aggName, host, contexts);
     return home ? [aggregate(home.name, r.aggName, "read", "body")] : [];
   });
+  const hosts = [host, ...contexts.filter((c) => c !== host)];
+  const read = new Set<string>();
+  const once = (key: string, targets: () => RowScopeTarget[]): void => {
+    if (read.has(key)) return;
+    read.add(key);
+    out.push(...targets());
+  };
+  for (const top of bodies.flat()) {
+    walkWorkflowStmtsDeep(top, (s) => {
+      if (s.kind === "projection-let") {
+        once(`projection ${s.projectionName}`, () => {
+          for (const c of hosts) {
+            const p = (c.projections ?? []).find((x) => x.name === s.projectionName);
+            if (p) return projectionReadTargets(p, c, contexts);
+          }
+          return [];
+        });
+      } else if (s.kind === "instance-let") {
+        once(`workflow ${s.workflowName}`, () => {
+          const home = hosts.find((c) => c.workflows.some((w) => w.name === s.workflowName));
+          return home ? [workflowInstanceTarget(home.name, s.workflowName)] : [];
+        });
+      }
+    });
+  }
+  return out;
 }
 
 /** The aggregates a file download is read through: every hosted aggregate

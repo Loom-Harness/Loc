@@ -474,7 +474,7 @@ system S {
       workflow buildCart {
         create(base: int, qty: int) {
           let cart: Cart id = send CreateCart { label: "seed", discount: 0, total: 0 }
-          send ApplyTotalCartCommand { id: cart, base: base, qty: qty }
+          send ApplyTotalCart { id: cart, base: base, qty: qty }
         }
       }
     }
@@ -526,7 +526,7 @@ system S {
           emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          send RateShipmentCommand { id: s.shipment, base: 10 }
+          send RateShipment { id: s.shipment, base: 10 }
         }
       }
     }

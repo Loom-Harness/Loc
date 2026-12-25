@@ -20,7 +20,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 function sys(shape: string): string {
   return `
   system S {
-    subdomain D { context C {
+    subdomain D { context C has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         total: int
         tags: Tag id[]
@@ -119,18 +119,19 @@ describe.each([
   });
 });
 
-// The atomicity question #2667 register item 5 left open, answered the way the
-// drizzle sibling already answers it.  `createOutboxDispatcher`'s `dispatch`
-// arm inserts the outbox row on `em.fork({ keepTransactionContext: true })`,
-// which only JOINS an ambient transaction — and an ordinary mutation route
-// opens none (only the audited / provenanced routes do).  So with the save's
-// own transaction closed before the dispatch loop ran, the outbox row committed
-// SEPARATELY: a crash in that window left the aggregate written and the durable
-// event owed to nobody.  Drizzle has always captured it on the save
-// transaction's handle via `recordDurable(pendingEvents, tx)`.
-describe("mikroorm relational save — the durable outbox row commits WITH the state", () => {
+// A durable event's outbox row commits with the state that raised it, in every
+// storage shape: `dispatch` stores the row on a fork that only joins an ambient
+// transaction, and an ordinary route opens none, so a save that dispatched its
+// durable events after its own commit would lose them to a crash in between.
+// The save records them on its transaction's handle instead.  No booted tier
+// crashes between the two commits, so the order is read from the text.
+describe.each([
+  ["", "relational"],
+  ["embedded", "embedded"],
+  ["document", "document"],
+])("mikroorm save (%s → %s) — the durable outbox row commits WITH the state", (shape) => {
   it("drains the events before the tx and records the durable ones on its handle", async () => {
-    const body = await saveMethod("");
+    const body = await saveMethod(shape);
     const drain = body.indexOf("const pendingEvents = order.pullEvents();");
     const tx = body.indexOf(".transactional(");
     const record = body.indexOf("this.events.recordDurable?.(pendingEvents, em)");
@@ -145,7 +146,7 @@ describe("mikroorm relational save — the durable outbox row commits WITH the s
   });
 
   it("dispatches only what recordDurable hands back, after the commit", async () => {
-    const body = await saveMethod("");
+    const body = await saveMethod(shape);
     // A dispatcher with no durable channel has no hook, so `?? pendingEvents`
     // keeps every event on the after-commit path — behaviour unchanged there.
     expect(body).toContain("let dispatchAfterCommit = pendingEvents;");
@@ -157,7 +158,9 @@ describe("mikroorm relational save — the durable outbox row commits WITH the s
     const loop = body.slice(body.indexOf("for (const event of dispatchAfterCommit)"));
     expect(loop).not.toContain("pullEvents()");
   });
+});
 
+describe("mikroorm outbox dispatcher", () => {
   it("the mikro outbox dispatcher exposes the transactional capture hook", async () => {
     const files = await generateSystemFiles(DURABLE_CHANNEL_SYS);
     const k = [...files.keys()].find((key) => key.endsWith("host/workflows.ts"));

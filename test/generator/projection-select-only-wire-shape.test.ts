@@ -38,7 +38,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SRC = (platform: string) => `
 system P5 {
   subdomain S {
-    context C {
+    context C has handlers {
       enum St { Draft, Done }
       aggregate Bill {
         st: St
@@ -94,7 +94,7 @@ const ROWS = [
   },
   {
     platform: "python",
-    file: "app/http/query_projections_routes.py",
+    file: "app/http/query_projection_routes.py",
     anchor: "class ByStatusRow(BaseModel):",
     columns: ["st: St", "n: Int32", "tot: str"],
   },

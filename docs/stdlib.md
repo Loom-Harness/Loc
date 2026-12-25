@@ -186,7 +186,7 @@ defining property of a value object — and means exactly what `a == b` means
 on two value objects.  It lowers to that same comparison, so each backend
 renders its own value-equality idiom: python `==` (frozen-dataclass
 `__eq__`), Java `Objects.equals` (record `equals`), .NET record `==`, Elixir
-`Loom.ValueObject.equal?/2` (field-wise across the map, column and
+`<App>.ValueObject.equal?/2` (field-wise across the map, column and
 collection-element shapes a value object takes there), TypeScript the
 `equals()` method every value-object class emits.  The
 argument must be the same value object type and the receiver must be
@@ -220,7 +220,7 @@ valueObject Money { amount: money  currency: Currency }
 
 `Currency` declares the 156 active ISO 4217 alphabetic codes.  The
 operators over `Money` and the currency check are in
-[`language.md`](language.md#money-and-currency--an-amount-with-its-currency).
+[`language.md`](language-reference/05-expressions.md#money-and-currency--operators).
 
 ## Snapshots — `snapshot(x)`, `changes(a, b)` and `typeName(x)`
 

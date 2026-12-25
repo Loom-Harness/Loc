@@ -7,10 +7,12 @@
 // (`I18n.t "k" "d"` / `t('k', 'd')`).  Each fact reaches the translator once.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-const SYSTEM = (platform: string) => `
+const SYSTEM = (platform: string) =>
+  bindUiApis(`
 system Shop {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
@@ -24,7 +26,6 @@ system Shop {
   resource s { for: Cat, kind: state, use: db }
   ui WebApp {
     framework: ${platform}
-    api Shop: ShopApi
     page Home {
       route: "/"
       body: Stack {
@@ -36,15 +37,16 @@ system Shop {
       route: "/other"
       body: Stack {
         QueryView {
-          of: Shop.Product.all,
-          data: rows => Table { Column { label(Product.status), p => EnumBadge { p.status } }, rows: rows }
+          of: ShopApi.Product.all,
+          paged: true,
+          data: rows => Table { Column { label(Product.status), p => EnumBadge { p.status } }, rows: rows.items }
         }
       }
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
-  deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: WebApp { Shop: api } port: 3005 }
-}`;
+  deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: WebApp port: 3005 }
+}`);
 
 function fileEnding(files: Map<string, string>, suffix: string): string {
   const hit = [...files].find(([p]) => p.endsWith(suffix));

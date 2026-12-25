@@ -1,5 +1,7 @@
 # D-EF-TPH-ROOT-READS — .NET EF reads every TPH concrete from its root, under root-hosted, type-guarded named filters
 
+**Reference:** [ch 08 § Backend gating & validation](../language-reference/08-inheritance-and-polymorphism.md#backend-gating--validation)
+
 **Status:** applied (#3960, epic #3954).  Supersedes D-TPH-SUBTYPE-FILTER,
 which declared a TPH subtype's filter over a subtype-only column a v1 limit of
 the EF adapter (`loom.tph-filter-unsupported`), and the per-read `.Where`

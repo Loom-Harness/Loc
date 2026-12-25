@@ -28,7 +28,6 @@ export function moneyMembers(): AstNode[] {
     mkAst<ValueObject>({
       $type: "ValueObject",
       published: false,
-      legacySpelling: false,
       name: MONEY,
       members: [field("amount", primType("money")), field("currency", namedType(CURRENCY))],
     }),

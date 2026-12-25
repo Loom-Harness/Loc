@@ -9,12 +9,11 @@
         } }
         api CApi has routes(of: S)
         ui Web {
-          api C: CApi
           page Detail {
             route: "/orders/:id"
             state { message: string = "" }
             action submit() {
-              match await C.Order.confirm() {
+              match await CApi.Order.confirm() {
                 Order o    => { message := o.code }
                 Failed f   => { message := f.reason }
                 Declined d => { message := "declined" }
@@ -31,7 +30,7 @@
           contexts: [C]
           dataSources: [cState]
           serves: CApi
-          ui: Web { C: phoenixApp }
+          ui: Web { CApi: phoenixApp }
           port: 4000
         }
       }

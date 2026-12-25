@@ -165,7 +165,7 @@ describe("dotnet — a member spelled like a static receiver shadows it", () => 
   const model = (persistence: string) => `
 system S {
   subdomain Core {
-    context Probes {
+    context Probes has handlers {
       enum Level { Low, High }
       domainService Pricing {
         operation quote(x: int): int { return x + 1 }

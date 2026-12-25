@@ -16,6 +16,7 @@
 
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -29,7 +30,7 @@ const SHIM_EXT: Record<Framework, string> = {
 };
 
 function source(framework: Framework, from: string, fnFrom = "./helpers/fmt"): string {
-  return `
+  return bindUiApis(`
     system S {
       subdomain M { context C has handlers { aggregate Order { customerId: string } } }
       api SApi has routes(of: M)
@@ -47,7 +48,7 @@ function source(framework: Framework, from: string, fnFrom = "./helpers/fmt"): s
       deployable api { platform: node, contexts: [C], dataSources: [cState], serves: SApi, port: 3000 }
       deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: WebApp, port: 3001 }
     }
-  `;
+  `);
 }
 
 /** Every emitted path naming the module `web/src/<rel>` under any extension. */

@@ -34,11 +34,11 @@
 
 import { describe, expect, it } from "vitest";
 import type { BoundedContextIR, LoomModel } from "../../src/ir/types/loom-ir.js";
+import { apiSurfaceCoverage } from "../../src/ir/util/api-surface.js";
 import {
-  apiSurfaceCoverage,
   deriveAggregateOperations,
   deriveContextOperations,
-} from "../../src/ir/util/api-surface.js";
+} from "../../src/ir/util/derived-operations.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 

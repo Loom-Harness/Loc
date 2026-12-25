@@ -36,7 +36,7 @@ import { renderFlutterGate } from "./auth-gate.js";
 import { dartStringLit } from "./i18n.js";
 
 /** The widget every page's `Scaffold(drawer: …)` mounts. */
-const FLUTTER_NAV_DRAWER_WIDGET = "LoomNavDrawer";
+const FLUTTER_NAV_DRAWER_WIDGET = "__AppNavDrawer";
 
 /** The `Scaffold(...)` lines that mount the nav. */
 export function navScaffoldLines(hasNav: boolean): string[] {

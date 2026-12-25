@@ -12,7 +12,7 @@ import type { EnrichedLoomModel, LoomModel } from "../../../src/ir/types/loom-ir
 // is what lets the playground's API view describe the generated backend's HTTP
 // surface without parsing generated source or booting anything, and keeps the
 // view correct for a .NET / Java / Phoenix / Python deployable too.
-import { deriveContextOperations } from "../../../src/ir/util/api-surface.js";
+import { routedContextOperations } from "../../../src/ir/plan/repo-polymorphic.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 // `system/index` (multi-backend system generation) is NOT imported statically:
 // it pulls the generation registry → every backend generator (.NET / Java /
@@ -348,14 +348,14 @@ function systemEmission(
 }
 
 /** Platform-neutral operation + channel inventory for the API view.
- *  Reads `deriveContextOperations` — the derivation all five backend route
- *  builders render from — so this describes what the generated backend
- *  actually serves regardless of which platform emitted it. */
+ *  Reads the written routes, so it describes what a generated backend serves
+ *  whichever platform emitted it. */
 function deriveApiSurface(loom: EnrichedLoomModel): ApiSurfaceView {
   const operations: ApiOperationView[] = [];
   const channels: ChannelView[] = [];
+  const routes = loom.systems.flatMap((s) => s.apis.flatMap((a) => a.routes));
   for (const ctx of allContexts(loom)) {
-    for (const op of deriveContextOperations(ctx)) {
+    for (const op of routedContextOperations(routes, ctx)) {
       operations.push({
         context: ctx.name,
         aggregate: op.aggregate,

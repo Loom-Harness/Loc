@@ -31,6 +31,7 @@ import {
 import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import { TS_INTRINSIC_RENDERERS } from "../../../src/generator/typescript/render-expr.js";
 import { INTRINSIC_SIGNATURES, intrinsicKey } from "../../../src/util/intrinsics.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -57,7 +58,8 @@ async function genBoth(expr: string, framework = "react", backendDerived = false
   // (#2354) rather than asserting against error-recovered garbage, which is
   // what surfaced it.
   const derived = backendDerived ? `derived probe: string = ${expr}` : "";
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(
+    bindUiApis(`
     system S {
       subdomain Sales {
         context Orders has handlers {
@@ -73,7 +75,6 @@ async function genBoth(expr: string, framework = "react", backendDerived = false
       storage pg { type: postgres }
       ui WebApp {
         framework: ${framework}
-        api Sales: SalesApi
         page X {
           route: "/x"
           state { s: string = "hi"  n: int = 1  d: decimal = 1.5 }
@@ -82,9 +83,10 @@ async function genBoth(expr: string, framework = "react", backendDerived = false
       }
       resource ordersState { for: Orders, kind: state, use: pg }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-      deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+      deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: WebApp, port: 3001 }
     }
-  `);
+  `),
+  );
   let page = "";
   for (const [k, v] of files) if (k.includes(PAGE_OF[framework]!)) page = v;
   const backend = files.get("api/orders/customer.ts") ?? "";

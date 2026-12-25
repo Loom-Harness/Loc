@@ -92,14 +92,14 @@ export function jsCollectionRenderers(decimal: string): JsCollectionRenderers {
       const key = sortByKey(e);
       const cmp =
         key.cls === "money"
-          ? "ka.lt(kb) ? -1 : ka.gt(kb) ? 1 : 0"
+          ? "__keyA.lt(__keyB) ? -1 : __keyA.gt(__keyB) ? 1 : 0"
           : key.cls === "text" || key.cls === "enum"
-            ? JS_CODE_POINT_COMPARE
-            : "ka < kb ? -1 : ka > kb ? 1 : 0";
+            ? codePointCompare("__keyA", "__keyB")
+            : "__keyA < __keyB ? -1 : __keyA > __keyB ? 1 : 0";
       const ordered = key.optional
-        ? `ka == null || kb == null ? (ka == null ? (kb == null ? 0 : 1) : -1) : ${cmp}`
+        ? `__keyA == null || __keyB == null ? (__keyA == null ? (__keyB == null ? 0 : 1) : -1) : ${cmp}`
         : cmp;
-      return `[...${recv}].sort((__a, __b) => { const ka = (${args[0]})(__a), kb = (${args[0]})(__b); const c = ${ordered}; return ${desc ? "-c" : "c"}; })`;
+      return `[...${recv}].sort((__a, __b) => { const __keyA = (${args[0]})(__a); const __keyB = (${args[0]})(__b); const c = ${ordered}; return ${desc ? "-c" : "c"}; })`;
     },
     // `new Set` dedupes by SameValueZero — reference identity for objects — so a
     // `money[]` (decimal.js `Decimal` instances) or a value-object collection
@@ -135,12 +135,12 @@ export function jsCollectionRenderers(decimal: string): JsCollectionRenderers {
 export const JS_COLLECTION_RENDERERS: JsCollectionRenderers =
   jsCollectionRenderers(FRONTEND_DECIMAL);
 
-/** Code-point comparison of two strings `ka` / `kb` — spreading iterates by
+/** Code-point comparison of the strings `left` and `right` — spreading iterates by
  *  code point, so an astral character is one element.  Plain JS that also
  *  type-checks under strict indexed access (the generated apps'
  *  `noUncheckedIndexedAccess`), as it renders into TS, Vue and Svelte alike. */
-export const JS_CODE_POINT_COMPARE =
-  "(() => { const x = [...ka], y = [...kb]; for (let i = 0; i < x.length && i < y.length; i++) { const p = x[i]?.codePointAt(0) ?? 0, q = y[i]?.codePointAt(0) ?? 0; if (p !== q) return p - q; } return x.length - y.length; })()";
+export const codePointCompare = (left: string, right: string): string =>
+  `(() => { const x = [...${left}], y = [...${right}]; for (let i = 0; i < x.length && i < y.length; i++) { const p = x[i]?.codePointAt(0) ?? 0, q = y[i]?.codePointAt(0) ?? 0; if (p !== q) return p - q; } return x.length - y.length; })()`;
 
 /** How a `sortBy` call's projected key compares — the one sort order
  *  (`src/ir/plan/sort-order.ts`) — for every frontend's `sortBy` arm. */

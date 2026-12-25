@@ -180,13 +180,15 @@ async function run(mod, source) {
     form.set("file", new File(["bytes"], "a.txt", { type: "text/plain" }));
     const up = await json(await send("sam", GLOBEX, "POST", "/api/files", { form }));
     check("the admitted caller uploads a file", up.status === 201, up);
-    const down = await send("sam", GLOBEX, "GET", up.body?.url ?? "/api/files/none");
+    // The address names the tenant itself, under `path` as its first segment.
+    const at = source === "path" ? undefined : GLOBEX;
+    const down = await send("sam", at, "GET", up.body?.url ?? "/api/files/none");
     check(
       "the admitted caller downloads it",
       down.status === 200 && (await down.text()) === "bytes",
       down.status,
     );
-    const stranger = await send("ann", GLOBEX, "GET", up.body?.url ?? "/api/files/none");
+    const stranger = await send("ann", at, "GET", up.body?.url ?? "/api/files/none");
     check("a caller who only names the org does not", stranger.status === 403, stranger.status);
     void reader.cancel().catch(() => undefined);
   } catch (err) {
@@ -199,16 +201,20 @@ async function run(mod, source) {
   return checks;
 }
 
-/** Generate the model once per `tenant:` source, bundle, run; returns the checks. */
-export async function runTenantGateChecks() {
+/** The checks of `tenant-gate.ddd`. */
+export const runTenantGateChecks = () => runPerTenantSource("tenant-gate", SOURCES, run);
+
+/** Generate `<name>.ddd` once per `tenant:` source, bundle, `run` it; returns the
+ *  checks. */
+export async function runPerTenantSource(name, sources, run) {
   const checks = [];
-  const model = readFileSync(join(HERE, "tenant-gate.ddd"), "utf8");
-  if (!model.includes(SOURCES.header)) throw new Error("tenant-gate.ddd has no header source");
+  const model = readFileSync(join(HERE, `${name}.ddd`), "utf8");
+  if (!model.includes(SOURCES.header)) throw new Error(`${name}.ddd has no header source`);
   process.env.LOG_LEVEL ??= "silent";
   process.env.DEV_AUTH = "1";
-  for (const [source, clause] of Object.entries(SOURCES)) {
-    const genDir = mkdtempSync(join(tmpdir(), `loom-tenant-gate-${source}-`));
-    const workDir = join(HERE, ".work", `tenant-gate-${source}`);
+  for (const [source, clause] of Object.entries(sources)) {
+    const genDir = mkdtempSync(join(tmpdir(), `loom-${name}-${source}-`));
+    const workDir = join(HERE, ".work", `${name}-${source}`);
     mkdirSync(workDir, { recursive: true });
     const before = process.env.BOOKS_FILES_DIR;
     process.env.BOOKS_FILES_DIR = join(genDir, "files");

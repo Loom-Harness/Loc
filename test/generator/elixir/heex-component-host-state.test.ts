@@ -3,6 +3,7 @@ import {
   HEEX_HOST_STATE_PRIMITIVES,
   hostStatefulComponents,
 } from "../../../src/ir/util/heex-component-host-state.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
@@ -40,12 +41,12 @@ const CASES: Record<string, { body: string; host: string[] }> = {
   },
   QueryView: {
     body: 'QueryView { of: Customer.all, data: rows => Text { "rows" } }',
-    host: ["PhoenixApp.C.list_customers()", "assign(socket, :items, items)"],
+    host: ["PhoenixApp.C.list_customers()", "assign(socket, :customer_page, page)"],
   },
   Table: {
     body: 'QueryView { of: Customer.all, data: rows => Table { rows: rows, page: pg, Column { "Name", c => Text { c.name } } } }',
     // The page cursor is the component's own state: lifted under its namespaced assign.
-    host: ['handle_event("__page"', "assign(socket, :inner_pg, page_num)"],
+    host: ['handle_event("__page"', "assign(socket, :inner_pg, page)"],
   },
   FileUpload: {
     body: "FileUpload { bind: pic }",
@@ -58,12 +59,13 @@ const CASES: Record<string, { body: string; host: string[] }> = {
     ],
   },
   Chart: {
-    body: 'Chart { kind: "bar", of: C.ByName, x: r => r.name, y: r => r.n }',
+    body: 'Chart { kind: "bar", of: CApi.ByName, x: r => r.name, y: r => r.n }',
     host: ["assign(socket, :by_name, load_by_name(socket))"],
   },
 };
 
-const src = (componentBody: string, pageBody = "Inner()", stateful = true): string => `
+const src = (componentBody: string, pageBody = "Inner()", stateful = true): string =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -79,12 +81,11 @@ system Demo {
         group by c.name
         select name = c.name, n = count()
       }
-      workflow Signup { create(n: string) { send CreateCustomerCommand { name: n } } }
+      workflow Signup { create(n: string) { send CreateCustomer { name: n } } }
     }
   }
   api CApi has routes(of: S)
   ui Web {
-    api C: CApi
     component Inner() {
       ${stateful ? "state { shown: bool = false  pg: int = 1  pic: File }" : ""}
       body: ${componentBody}
@@ -98,10 +99,10 @@ system Demo {
   resource cBlobs { for: C, kind: objectStore, use: blobs }
   deployable phoenixApp {
     platform: elixir design: coreComponents contexts: [C] dataSources: [cState, cBlobs] serves: CApi
-    ui: Web { C: phoenixApp } port: 4000
+    ui: Web port: 4000
   }
 }
-`;
+`);
 
 async function gen(
   componentBody: string,
@@ -166,14 +167,13 @@ describe("a host-state primitive inside a HEEx component is hoisted to the host 
         subdomain S { context C has handlers { aggregate Customer is optimisticallyConcurrent, has crud { name: string } } }
         api CApi has routes(of: S)
         ui Web {
-          api C: CApi
           component Inner() { body: CreateForm { of: Customer } }
           page Home { route: "/" body: Inner() }
         }
         storage primary { type: postgres }
         resource cState { for: C, kind: state, use: primary }
         deployable api { platform: node contexts: [C] dataSources: [cState] serves: CApi port: 4000 }
-        deployable web { platform: web design: mantine targets: api ui: Web { C: api } port: 3000 }
+        deployable web { platform: web design: mantine targets: api ui: Web port: 3000 }
       }
     `);
     expect([...files.keys()].some((k) => k.endsWith("/pages/home.tsx"))).toBe(true);

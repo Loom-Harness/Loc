@@ -6,7 +6,7 @@
 // parameter per repository it reads, and the orchestrating workflow has to
 // CONSTRUCT that repository and pass the handle at the call site.  The Hono
 // collector that finds those calls (`serviceReadRepos`, in
-// `src/platform/hono/shared/workflow-builder.ts`) used to ride two HAND-ROLLED
+// `src/platform/hono/shared/workflow/shared.ts`) used to ride two HAND-ROLLED
 // child enumerations over `WorkflowStmtIR` / `ExprIR` instead of
 // `src/ir/util/walk.ts`, and both had holes:
 //
@@ -101,7 +101,7 @@ const SRC = `
           holder == "" => false
           else => Screening.notBlocked(holder)
         }
-        send CreateAccountCommand { holder: holder, archived: false }
+        send CreateAccount { holder: holder, archived: false }
       }
     }
 
@@ -109,7 +109,7 @@ const SRC = `
     workflow ListLiteral transactional {
       create(holder: string) {
         precondition [Screening.hasQuota(holder)].all(b => b)
-        send CreateAccountCommand { holder: holder, archived: false }
+        send CreateAccount { holder: holder, archived: false }
       }
     }
 
@@ -119,7 +119,7 @@ const SRC = `
       screened: bool
       create(accountId: Account id, holder: string) {
         screened := Screening.inRegion(holder)
-        send CreateAccountCommand { holder: holder, archived: false }
+        send CreateAccount { holder: holder, archived: false }
       }
     }
 
@@ -132,9 +132,9 @@ const SRC = `
       create(holder: string) {
         if let stale = Account.find(Archived) {
           precondition Screening.isReconciled(holder)
-          send UpdateAccountCommand { id: stale.id, holder: holder, archived: false }
+          send UpdateAccount { id: stale.id, holder: holder, archived: false }
         }
-        send CreateAccountCommand { holder: holder, archived: false }
+        send CreateAccount { holder: holder, archived: false }
       }
     }
     }

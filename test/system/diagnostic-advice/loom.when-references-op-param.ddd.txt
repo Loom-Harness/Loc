@@ -1,0 +1,11 @@
+// advice: into a 'precondition' in the body
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Order has crud {
+      total: int
+      operation addLine(qty: int) { precondition qty > 0
+ total := total + qty }
+    }
+   
+  } }
+}

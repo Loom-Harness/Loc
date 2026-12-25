@@ -52,9 +52,9 @@ system NodeDataSafety {
         create(a: Asked) by a.id2 {
           // Named after what the node emitter itself calls its database handle,
           // dispatcher, transaction and saga row.
-          let db: Batch id = send CreateBatchCommand { name: a.name }
+          let db: Batch id = send CreateBatch { name: a.name }
           let events = Seed.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
-          for tx in events { send CreateLineCommand { batch: db, label: tx.label } }
+          for tx in events { send CreateLine { batch: db, label: tx.label } }
         }
       }
       // --- projection-fold-reads-value-object ---

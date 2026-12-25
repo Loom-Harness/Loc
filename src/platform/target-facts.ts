@@ -120,7 +120,8 @@ export interface FrameworkFacts {
    *  data access that follows (`src/util/frontend-axes.ts`). */
   readonly axes: FrontendAxes;
   /** The framework spells its page, store and page-object files with dashes
-   *  (`place-order.tsx`); the others with underscores. */
+   *  (`place-order.tsx`); the others with underscores.  A SvelteKit route
+   *  folder is a URL and keeps the route's spelling. */
   readonly dashedFiles?: true;
   /** Frozen, as {@link TargetFacts.frozen}: a ui on this framework is rendered
    *  by a frozen generator whatever platform hosts it. */
@@ -251,6 +252,7 @@ const FRAMEWORK_FACTS: Readonly<Record<string, FrameworkFacts>> = {
     packFormat: "svelte",
     designSlot: "pack",
     axes: requireFrontendAxes("svelte"),
+    dashedFiles: true,
     frozen: true,
   },
   vue: {
@@ -258,6 +260,7 @@ const FRAMEWORK_FACTS: Readonly<Record<string, FrameworkFacts>> = {
     packFormat: "vue",
     designSlot: "pack",
     axes: requireFrontendAxes("vue"),
+    dashedFiles: true,
     frozen: true,
   },
   angular: {
@@ -266,6 +269,7 @@ const FRAMEWORK_FACTS: Readonly<Record<string, FrameworkFacts>> = {
     designSlot: "pack",
     handBuiltFormSentences: "rows",
     axes: requireFrontendAxes("angular"),
+    dashedFiles: true,
     frozen: true,
   },
   phoenixLiveView: {
@@ -278,6 +282,7 @@ const FRAMEWORK_FACTS: Readonly<Record<string, FrameworkFacts>> = {
     designSlot: "daisyui-theme",
     handBuiltFormSentences: "rows",
     axes: requireFrontendAxes("feliz"),
+    dashedFiles: true,
     frozen: true,
   },
   flutter: {

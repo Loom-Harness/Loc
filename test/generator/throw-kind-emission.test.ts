@@ -106,11 +106,11 @@ const PINS: Record<string, { precondition: string[]; invariant: string[] }> = {
   dotnet: {
     precondition: [
       "Assert.Throws<DomainException>",
-      "Assert.Equal(DomainErrorKind.Precondition, __thrown",
+      "Assert.Equal(DomainErrorKind.Precondition, exception.Kind",
     ],
     invariant: [
       "Assert.Throws<DomainException>",
-      "Assert.Equal(DomainErrorKind.Invariant, __thrown",
+      "Assert.Equal(DomainErrorKind.Invariant, exception.Kind",
     ],
   },
   // JUnit: same shape; the failure message is the thrown one, so a wrong rung
@@ -118,11 +118,11 @@ const PINS: Record<string, { precondition: string[]; invariant: string[] }> = {
   java: {
     precondition: [
       "assertThrows(DomainException.class",
-      "assertEquals(DomainException.Kind.PRECONDITION, __thrown",
+      "assertEquals(DomainException.Kind.PRECONDITION, thrown",
     ],
     invariant: [
       "assertThrows(DomainException.class",
-      "assertEquals(DomainException.Kind.INVARIANT, __thrown",
+      "assertEquals(DomainException.Kind.INVARIANT, thrown",
     ],
   },
   python: {
@@ -251,7 +251,7 @@ const BARE_PINS: Record<string, { must: string[]; mustNot: string[] }> = {
   java: {
     must: [
       "assertThrows(RuntimeException.class, () -> wo.complete());",
-      "instanceof DisallowedException || __thrown1 instanceof DomainException || __thrown1 instanceof ForbiddenException,",
+      "instanceof DisallowedException || thrown instanceof DomainException || thrown instanceof ForbiddenException,",
     ],
     mustNot: ["assertThrows(Exception.class", "assertThrows(DomainException.class, "],
   },

@@ -51,6 +51,7 @@ export const NODE_FILES = {
   requestTransaction: "platform/request-transaction.ts",
   projections: "host/projections.ts",
   projectionWires: "host/projections.wire.ts",
+  workflowWires: "host/workflows.wire.ts",
   projectionStore: "host/projections.store.ts",
   queryProjections: "host/query-projections.ts",
   queryProjectionWires: "host/query-projections.wire.ts",
@@ -72,6 +73,7 @@ export const NODE_FILES = {
   hostRepositoryPorts: "host/repository-ports.ts",
   hostReadScopes: "host/read-scopes.ts",
   problemDetails: "platform/problem-details.ts",
+  fileAddress: "platform/file-address.ts",
   wire: "platform/wire.ts",
   writeOnly: "platform/write-only.ts",
   probeWires: "platform/probes.wire.ts",
@@ -96,6 +98,8 @@ export const NODE_FILES = {
   platformEntities: "platform/entities.ts",
   inboxPurge: "platform/inbox-purge.ts",
   inboxStore: "platform/inbox.store.ts",
+  uploadStore: "platform/uploads.store.ts",
+  uploadCleanup: "host/upload-cleanup.ts",
   outboxStore: "platform/outbox.store.ts",
   effectKeys: "platform/effect-keys.ts",
   sendResultPurge: "platform/send-results-purge.ts",
@@ -206,6 +210,7 @@ export const contextModules = (context: string) => {
     aggregateExtern: (a: string) => mod(f.aggregateExtern(a)),
     repository: (a: string) => mod(f.repository(a)),
     aggregateWire: (a: string) => mod(f.aggregateWire(a)),
+    aggregateGates: (a: string) => mod(f.aggregateGates(a)),
     historyWire: (a: string) => mod(f.historyWire(a)),
     historyQuery: (a: string) => mod(f.historyQuery(a)),
     eventStreamWire: (a: string) => mod(f.eventStreamWire(a)),
@@ -375,6 +380,8 @@ export const aggregateExternModule = (name: string): string => `~@aggregate-exte
 /** The virtual module of aggregate `name`'s repository. */
 export const repositoryModule = (name: string): string => `~@repository/${name}`;
 export const aggregateWireModule = (name: string): string => `~@aggregate-wire/${name}`;
+/** The virtual module of aggregate `name`'s gated functions and row types. */
+export const aggregateGatesModule = (name: string): string => `~@aggregate-gates/${name}`;
 /** The virtual module of the serializer of aggregate `name`'s history. */
 export const historyWireModule = (name: string): string => `~@history-wire/${name}`;
 /** The virtual module of the reads of aggregate `name`'s history. */
@@ -457,6 +464,8 @@ export function nodeModuleResolver(
         return contextModules(owner(name!)).repository(name!);
       case "aggregate-wire":
         return contextModules(owner(name!)).aggregateWire(name!);
+      case "aggregate-gates":
+        return contextModules(owner(name!)).aggregateGates(name!);
       case "history-wire":
         return contextModules(owner(name!)).historyWire(name!);
       case "history-query":

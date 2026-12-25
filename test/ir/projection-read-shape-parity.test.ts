@@ -207,7 +207,7 @@ describe("projection read shape — the AST mirror agrees with the IR predicates
     // agreement assertion pass by having nothing to compare.
     expect(compared, "the corpus must still declare projections to compare").toBeGreaterThan(5);
     expect(disagreements).toEqual([]);
-  });
+  }, 120_000); // parses the whole corpus, so its time grows with it
 
   it("answers rows for a per-row select, one object for a whole-table aggregation", async () => {
     const shapeOf = async (flavor: string) => {

@@ -116,7 +116,7 @@ describe("workflowRouteErrorStatuses", () => {
           context First has handlers { aggregate A is optimisticallyConcurrent, has crud { n: int } }
           context Second has handlers {
             aggregate B is optimisticallyConcurrent, has crud { n: int  operation bump() { n := n + 1 } }
-            workflow Bump { create(b: B id) { send BumpBCommand { id: b } } }
+            workflow Bump { create(b: B id) { send BumpB { id: b } } }
           }
         }
       }`);

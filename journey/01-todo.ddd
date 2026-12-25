@@ -30,7 +30,7 @@ system Todo {
   deployable webApp {
     platform: web,
     targets: api,
-    ui: WebApp,
+    ui: WebApp { CoreApi: api },
     port: 3001,
     design: mantine
   }

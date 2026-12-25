@@ -2,7 +2,7 @@
 // The display primitives whose HEEx reads an assign the LiveView loads:
 // `IdLink` (the `@<agg>_labels` map), `FileLink`, `ProvenanceInfo`,
 // `Timeline`, `FileUpload` (`allow_upload/3`), `Chart` (a projection assign
-// plotted by `LoomChart`), and an `EnumBadge`'s label lookup.  `heexTarget`
+// plotted by `Chart`), and an `EnumBadge`'s label lookup.  `heexTarget`
 // reaches each through its whole-primitive seam.
 // ---------------------------------------------------------------------------
 
@@ -291,7 +291,7 @@ export function renderFileUpload(
 }
 
 /** `Chart { kind: "bar"|"line", of: <api>.<Projection>, x: r => …, y: r => … }`
- *  → a call into the generated `LoomChart.chart/1` function component.
+ *  → a call into the generated `Chart.chart/1` function component.
  *
  *  The JSX targets reach a charting LIBRARY through the design pack
  *  (`@mantine/charts`, recharts, `@mui/x-charts`).  LiveView has no such
@@ -304,7 +304,7 @@ export function renderFileUpload(
  *  the projection loader is a function: the scale/axis maths is Elixir, and
  *  HEEx is a markup template — computing a max and a per-bar rect in `<% %>`
  *  blocks inside the page body would be both unreadable and untestable.  The
- *  component is emitted once per deployable (`renderLoomChartComponent`,
+ *  component is emitted once per deployable (`renderChartComponent`,
  *  liveview-emit.ts) and invoked fully qualified, the same way a user
  *  `component` is.
  *
@@ -361,7 +361,7 @@ export function renderChart(expr: Extract<ExprIR, { kind: "call" }>, ctx: WalkCo
   const testid = testIdAttr(expr, ctx).replace(/^ data-testid=/, "");
   const testidAttr = testid ? ` testid=${testid}` : "";
   return (
-    `<${ctx.appModule}Web.Components.LoomChart.chart` +
+    `<${ctx.appModule}Web.Components.Chart.chart` +
     ` kind="${isLine ? "line" : "bar"}"` +
     ` rows={@${assign}}` +
     ` x={:${dataKey}}` +

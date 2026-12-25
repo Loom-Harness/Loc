@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { walkBodyToHeex } from "../../../src/generator/elixir/heex-walker-core.js";
 import type { ExprIR, PageIR, UiIR } from "../../../src/ir/types/loom-ir.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
@@ -25,7 +26,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 // ---------------------------------------------------------------------------
 
 async function landingHeex(uiBody: string, extra = ""): Promise<string> {
-  const src = `
+  const src = bindUiApis(`
     system Demo {
       subdomain M {
         context C has handlers {
@@ -47,7 +48,7 @@ async function landingHeex(uiBody: string, extra = ""): Promise<string> {
         platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi, ui: DemoUi, port: 4000
       }
     }
-  `;
+  `);
   const files = await generateSystemFiles(src);
   for (const [path, content] of files) {
     if (path.endsWith("/landing_live.ex")) return content;

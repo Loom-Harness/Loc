@@ -1,5 +1,7 @@
 # D-GENERATED-TESTS — a `.ddd` test means the same thing on every backend
 
+**Reference:** [ch 18 § `test "…"` — an in-process unit test](../language-reference/18-testing.md#test---an-in-process-unit-test), [ch 18 § Gates and the actor](../language-reference/18-testing.md#gates-and-the-actor)
+
 **Status:** PINNED (owner rulings 2026-11).
 
 **Question.** A `test` block is emitted to five test frameworks (vitest, xUnit +

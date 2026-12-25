@@ -1,7 +1,7 @@
 // A scaffolded create handler of an event-sourced aggregate's NAMED create
 // calls that create by its name:
 //
-//   commandHandler OpenAccount(cmd: OpenAccountCommand): Account id {
+//   commandHandler OpenAccount(cmd: OpenAccount): Account id {
 //     let o = Account.open(owner: cmd.owner, opening: cmd.opening)
 //     return o.id
 //   }

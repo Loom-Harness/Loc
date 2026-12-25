@@ -14,7 +14,7 @@ import { parseString } from "../../_helpers/parse.js";
 
 const wrap = (component: string) => `
   system S {
-    subdomain M { context C { aggregate Order { customerId: string } } }
+    subdomain M { context C has handlers { aggregate Order { customerId: string } } }
     ui WebApp {
       ${component}
       page Home { route: "/" body: Heading { "hi" } }

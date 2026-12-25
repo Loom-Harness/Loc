@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "one word, tenant (#7204): the header, log fields, OpenAPI text and comments a frozen backend spells follow the shared names; nothing else in the emitted code changes",
-  "reviewUntil": "2027-01-22",
-  "hash": "e149d1e24e9a195cd33d7b5082744451308a416b64148976e5ba9635347054d6"
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
+  "reviewUntil": "2027-01-24",
+  "hash": "802caf1ea88f60f7111c16b669a87b7b4365a70e42f5384f9bfe4674ecd805ab"
 }

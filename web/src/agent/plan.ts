@@ -71,7 +71,7 @@ export function splitAddress(address: string): { kind: string; name: string } {
 }
 
 /** Flatten an outline to `address → member addresses`.  Declarations with no
- *  addressable members (workflows, enums, events, repositories, deployables)
+ *  addressable members (workflows, enums, events, deployables)
  *  map to an empty list, so they still participate in add/remove detection. */
 export function declMap(outline: Outline): Map<string, string[]> {
   const out = new Map<string, string[]>();
@@ -88,7 +88,6 @@ export function declMap(outline: Outline): Map<string, string[]> {
     for (const a of c.workflows) putName(a);
     for (const a of c.enums) putName(a);
     for (const a of c.events) putName(a);
-    for (const a of c.repositories) putName(a);
   };
 
   for (const sys of outline.systems) {

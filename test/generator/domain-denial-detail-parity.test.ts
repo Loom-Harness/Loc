@@ -266,7 +266,7 @@ system Denials3 {
       workflow move {
         create(fromOrder: Order id, toOrder: Order id) {
           precondition moveSameOrder: fromOrder != toOrder
-          send BumpOrderCommand { id: fromOrder }
+          send BumpOrder { id: fromOrder }
         }
       }
 

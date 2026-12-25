@@ -50,6 +50,15 @@ export function validateWorkflowChanges(ctx: BoundedContextIR, diags: LoomDiagno
         for (const e of bodyEffects({ statements: [st], savesAtExit: [] }, resolveAggOp)) {
           // A nested body's effects belong to its own statements.
           if (e.scope.length > 0) continue;
+          // A name that is no operation of the aggregate, or a call on the
+          // aggregate's own name (`Item.get(k)`), changes nothing and is refused
+          // for what it is.  Another context's aggregate is not judged here.
+          if (e.kind === "mutate" && e.target.kind === "aggregate") {
+            const { name, aggName, op } = e.target;
+            const own = ctx.aggregates.some((a) => a.name === aggName);
+            if (own && !resolveAggOp(aggName, op)) continue;
+            if (ctx.repositories.some((r) => r.name === name)) continue;
+          }
           const change = changeOf(e);
           if (!change) continue;
           diags.push({

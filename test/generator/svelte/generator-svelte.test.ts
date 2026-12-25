@@ -48,7 +48,6 @@ system Shop {
     resource ordersState { for: Orders, kind: state, use: primarySql }
     ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
         framework: svelte
-        api Sales: SalesApi
         page Welcome {
             route: "/welcome"
             title: "Welcome"
@@ -71,7 +70,7 @@ system Shop {
         platform: web
         design: shadcnSvelte
         targets: api
-        ui: WebApp { Sales: api }
+        ui: WebApp { SalesApi: api }
         port: 3002
     }
 }
@@ -139,12 +138,12 @@ describe("svelte generator — project shape", () => {
     // svelte-query handle hoisted in <script>, consumed via {#if}/{#each}.
     // Server-paged (M-T2.6): the hook takes the page window + sort controls.
     expect(list).toContain(
-      "const customerList = useCustomerList(() => ({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir }));",
+      "const customers = useCustomerList(() => ({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir }));",
     );
-    expect(list).toContain("{#if customerList.isLoading}");
+    expect(list).toContain("{#if customers.isLoading}");
     // Since M-T2.6 the scaffold list is server-paged, so rows come straight off
     // the `Paged<T>` envelope's `.items`; the `(… ?? [])` guard still surrounds it.
-    expect(list).toContain("{#each (customerList.data.items ?? []) as row (row.id)}");
+    expect(list).toContain("{#each (customers.data.items ?? []) as row (row.id)}");
     expect(list).toContain('data-testid="customers-list"');
     // Explicit page: runes state + plain-assignment writes + $effect title.
     const welcome = out.get("web/src/routes/(app)/welcome/+page.svelte") ?? "";
@@ -171,8 +170,8 @@ describe("svelte generator — project shape", () => {
     const out = await files();
     const detail = out.get("web/src/routes/(app)/orders/[id]/+page.svelte") ?? "";
     expect(detail).toContain("const confirmForm = createForm(ConfirmOrderRequest,");
-    expect(detail).toContain("{@render confirmOpModal(confirmForm)}");
-    expect(detail).toContain("{#snippet confirmOpModal(form: LoomForm<ConfirmOrderRequest>)}");
+    expect(detail).toContain("{@render confirmModal(confirmForm)}");
+    expect(detail).toContain("{#snippet confirmModal(form: AppForm<ConfirmOrderRequest>)}");
     expect(detail).toContain('data-testid="orders-op-confirm-submit"');
     // a11y: the raw modal box is a labelled dialog (role/aria-modal +
     // aria-labelledby → the titled <h3>).  The lib packs (Radix/bits-ui) get
@@ -207,16 +206,15 @@ describe("svelte generator — project shape", () => {
         }
         ui WebApp {
           framework: svelte
-          api Sales: SalesApi
           page ItemDetail {
             route: "/items/:id"
-            body: QueryView { of: Sales.Item.byId(id), single: true, data: o => Text { o.name } }
+            body: QueryView { of: SalesApi.Item.byId(id), single: true, data: o => Text { o.name } }
           }
         }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: shadcnSvelte, targets: api, ui: WebApp { Sales: api }, port: 3002 }
+        deployable web { platform: web design: shadcnSvelte, targets: api, ui: WebApp { SalesApi: api }, port: 3002 }
       }
     
 language Domain { term Item { plural: Items } }
@@ -224,7 +222,7 @@ language Domain { term Item { plural: Items } }
     const detail = out.get("web/src/routes/(app)/items/[id]/+page.svelte") ?? "";
     expect(detail).not.toContain("unsupported expr: id");
     expect(detail).toContain('const id = $derived(page.params.id ?? "");');
-    expect(detail).toContain("const itemById = useItemById(() => (id));");
+    expect(detail).toContain("const item = useItemById(() => (id));");
   });
 
   it("emits the runes form/toast/format lib and no react artifacts", async () => {

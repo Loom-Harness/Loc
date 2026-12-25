@@ -49,6 +49,7 @@
 import type {
   BoundedContextIR,
   CommandHandlerIR,
+  CreateIR,
   IsolationLevel,
   QueryHandlerIR,
   SystemIR,
@@ -221,6 +222,8 @@ export interface TransactionBody {
   readonly label: string;
   /** True for a reaction (`on` reactor, event-triggered `create`). */
   readonly reaction: boolean;
+  /** The `create` declaring this body; unset on an `on` reactor. */
+  readonly create?: CreateIR;
   readonly statements: readonly WorkflowStmtIR[];
   /** The event and its binding, for an `on` reactor. */
   readonly on?: { readonly event: string; readonly param: string };
@@ -237,12 +240,14 @@ export function workflowTransactionBodies(wf: WorkflowIR): TransactionBody[] {
       out.push({
         label: `create(${c.eventRef ?? "event"})`,
         reaction: true,
+        create: c,
         statements: c.statements,
       });
     } else if (wf.transactional) {
       out.push({
         label: c.name ? `create ${c.name}` : "create",
         reaction: false,
+        create: c,
         statements: c.statements,
       });
     }

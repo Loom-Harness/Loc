@@ -27,6 +27,7 @@ import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
@@ -236,13 +237,13 @@ export const loaded = { ApiError, run };`;
       expect(app).toContain('Message = get.Required.Field "message" Decode.string');
       // The rejection also clears the form's in-flight flag.
       expect(app, "a rejected create must land on the Model").toMatch(
-        /\| TicketCreated \(Error e\) -> \{ model with TicketCreateFormServer = e;[^}]*\}, Cmd\.none/,
+        /\| TicketCreated \(Error e\) -> \{ model with CreateTicketFormErrors = e;[^}]*\}, Cmd\.none/,
       );
       expect(app, `the "${field}" field must render its server message`).toContain(
-        `(View.serverError model.TicketCreateFormServer "${field}" "tickets-new-server-error-${field}")`,
+        `(View.serverError model.CreateTicketFormErrors "${field}" "tickets-new-server-error-${field}")`,
       );
       expect(app, "what no field takes is the form-level message").toContain(
-        '(View.serverFormError model.TicketCreateFormServer [ "title"; "estimate" ] "tickets-new-error")',
+        '(View.serverFormError model.CreateTicketFormErrors [ "title"; "estimate" ] "tickets-new-error")',
       );
     },
   },
@@ -256,20 +257,22 @@ export const loaded = { ApiError, run };`;
     statically: (files, field) => {
       const forms = file(files, "web/lib/forms.dart");
       expect(forms, "the submit must decode a rejection, not print its status").toContain(
-        "final server = ServerErrors.fromResponse(res.statusCode, res.body);",
+        "final server = ServerErrors.fromResponse(response.statusCode, response.body);",
       );
-      expect(forms).not.toContain("'Request failed (${res.statusCode})'");
+      expect(forms).not.toContain("'Request failed (${response.statusCode})'");
       expect(forms, "the decoder must read the errors[] ARRAY").toContain(
         "final entries = decoded['errors'];\n      if (status == 422 && entries is List) {",
       );
       expect(forms).toContain("final message = entry['message'];");
       expect(forms).toContain("final pointer = entry['pointer'];");
-      expect(forms, "the form must keep the decoded rejection").toContain("_server = server;");
+      expect(forms, "the form must keep the decoded rejection").toContain(
+        "_serverErrors = server;",
+      );
       expect(forms, "what no field takes is the form-level message").toContain(
-        "_error = server.formLevel(_serverFields);",
+        "_formError = server.formLevel(_fieldNames);",
       );
       expect(forms, `the "${field}" field must render its server message`).toContain(
-        `child: Text(_server!.fields['${field}']!.text,`,
+        `child: Text(_serverErrors!.fields['${field}']!.text,`,
       );
     },
   },
@@ -359,11 +362,11 @@ function apiErrorOf(
   ) as never;
 }
 
-const system = (t: Target) => `
+const system = (t: Target) =>
+  bindUiApis(`
   system S {${DOMAIN}
     ui Web {
       ${t.framework ? `framework: ${t.framework}` : ""}
-      api Work: WorkApi
       page NewTicket { route: "/new" body: CreateForm { of: Ticket } }
     }
     storage db { type: postgres }
@@ -373,10 +376,10 @@ const system = (t: Target) => `
       platform: ${t.platform}
       ${t.design ? `design: ${t.design}` : designClauseFor(t.platform)}
       targets: api
-      ui: Web { Work: api }
+      ui: Web
       port: 3005
     }
-  }`;
+  }`);
 
 /** The wire pointer → the form's dot-path (`/price/amount` → `price.amount`). */
 const fieldOf = (pointer: string): string => pointer.replace(/^\//, "").replaceAll("/", ".");

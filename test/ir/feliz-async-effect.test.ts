@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { StmtIR } from "../../src/ir/types/loom-ir.js";
 import { classifyFelizAsyncEffect } from "../../src/ir/util/feliz-async-effect.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
 // Lower a source and pull the first `variant-match` statement out of the named
@@ -34,7 +35,8 @@ async function variantMatch(src: string, page: string, action: string) {
 
 // A system whose detail page hosts a `match await` we vary per test.  `op` is the
 // op signature+body, `armsAndElse` the match arms.
-const sys = (op: string, armsAndElse: string, subject = "C.Order.reserve()") => `
+const sys = (op: string, armsAndElse: string, subject = "A.Order.reserve()") =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -48,7 +50,6 @@ system Demo {
   }
   api A has routes(of: S)
   ui Web {
-    api C: A
     page Detail(id: Order id) {
       route: "/orders/:id"
       state { draftName: string = "" }
@@ -63,8 +64,8 @@ ${armsAndElse}
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: Web { C: api } port: 3001 }
-}`;
+  deployable web { platform: feliz design: corporate targets: api ui: Web port: 3001 }
+}`);
 
 const AGGS = new Set(["Order"]);
 const RESERVE =
@@ -113,7 +114,7 @@ describe("classifyFelizAsyncEffect (M-T6.15 + harder shapes)", () => {
       sys(
         "operation reserve(note: string): Order or OrderMissing { fail OrderMissing { missingRef: note } }",
         '          Order o => { draftName := o.customerId }\n          else    => { draftName := "x" }',
-        'C.Order.reserve("hi")',
+        'A.Order.reserve("hi")',
       ),
       "Detail",
       "reserveNow",

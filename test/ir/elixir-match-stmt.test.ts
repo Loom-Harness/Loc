@@ -86,7 +86,7 @@ describe("loom.elixir-match-stmt-unsupported — what renders", () => {
         create(orderId: Order id, code: string) {
           let q = Pricing.quote(code)
           match q {
-            Receipt rc => { send TouchOrderCommand { id: orderId } }
+            Receipt rc => { send TouchOrder { id: orderId } }
             Rejected e => { precondition e.reason.length > 0 }
           }
         }
