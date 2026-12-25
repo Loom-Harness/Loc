@@ -9,7 +9,7 @@
     }
     ui WebApp {
       framework: angular
-      page Home { route: "/" body: Stack { CreateForm { of: Item }, CreateForm { of: Item, testid: "second" } } }
+      page Home { route: "/" body: Heading { "WebApp", level: 1 } }
     }
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }

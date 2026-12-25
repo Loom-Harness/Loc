@@ -188,23 +188,9 @@ system FormSpecUi {
   }
   api CoverApi has routes(of: Cover)
 
-  ui WebApp has scaffold(subdomains: [Cover]) {
+  ui WebApp {
     framework: angular
-    // A refused `Action` or `DestroyForm` shows the server's message in a
-    // toast and leaves the page as it was.
-    page LockDesk(id: Lock id) {
-      route: "/lock-desk/:id"
-      title: "Lock desk"
-      body: QueryView {
-        of: CoverApi.Lock.byId(id),
-        single: true,
-        data: lock => Stack {
-          Text { lock.label, testid: "lock-label" },
-          Action { lock.bump },
-          DestroyForm { of: Lock }
-        }
-      }
-    }
+    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
   }
 
   storage primary { type: postgres }
@@ -224,7 +210,7 @@ system FormSpecUi {
     platform: web
     design: angularMaterial
     targets: api
-    ui: WebApp { CoverApi: api }
+    ui: WebApp
     port: 3001
     auth: ui
   }

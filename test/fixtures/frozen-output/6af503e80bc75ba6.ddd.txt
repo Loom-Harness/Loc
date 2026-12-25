@@ -19,11 +19,6 @@ system Demo {
   }
   api CApi has routes(of: S)
   ui Web {
-    component Inner() {
-      state { shown: bool = false  pg: int = 1  pic: File }
-      body: QueryView { of: Customer.all, data: rows => Table { rows: rows, page: pg, Column { "Name", c => Text { c.name } } } }
-    }
-    page Home { route: "/customers/new" body: Inner() }
     page Detail(id: Customer id) { route: "/customers/:id" body: Text { "d" } }
   }
   storage primary { type: postgres }

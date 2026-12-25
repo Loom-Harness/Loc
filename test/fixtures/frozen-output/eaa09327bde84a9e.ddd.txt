@@ -16,10 +16,7 @@ system Files {
   resource fs { for: Ctx, kind: objectStore, use: blobs }
   ui App {
     framework: flutter
-    page NewDoc {
-      route: "/docs/new"
-      body: Stack { CreateForm(of: Doc) }
-    }
+    page Home { route: "/" body: Heading { "App", level: 1 } }
   }
   deployable api { platform: node contexts: [Ctx] dataSources: [st, fs] serves: FApi port: 3000 }
   deployable mobile { platform: flutter targets: api ui: App port: 3006 }

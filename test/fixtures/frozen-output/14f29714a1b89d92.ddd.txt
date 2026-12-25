@@ -16,11 +16,12 @@ system Shop {
   resource st { for: Orders, kind: state, use: primary }
   api SalesApi has routes(of: Sales)
   deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [st] port: 8080 auth: required }
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp {
     framework: svelte
     component OrderActions(order: Order) {
       body: Toolbar { Action { order.confirm }, Action { order.cancel } }
     }
+    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
   }
   deployable web { platform: web design: shadcnSvelte targets: api ui: WebApp port: 3001 auth: ui }
 }

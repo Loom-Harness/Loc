@@ -24,7 +24,9 @@ system Sales {
       }
     }
   }
-  ui WebApp has scaffold(subdomains: [Sales]) { }
+  ui WebApp {
+    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
+  }
   storage db { type: postgres }
   resource st { for: Sales, kind: state, use: db }
   deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000 }

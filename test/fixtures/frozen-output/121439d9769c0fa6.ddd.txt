@@ -96,7 +96,7 @@ system HeexShowcase {
   resource shopState { for: Shop, kind: state, use: primary }
   resource shopBlobs { for: Shop, kind: objectStore, use: blobs }
 
-  ui Web has scaffold(subdomains: [Shop]) {
+  ui Web {
     store Basket {
       state {
         lines: string[]
@@ -112,25 +112,6 @@ system HeexShowcase {
       }
     }
 
-    // A stateful component whose own body holds a form, a query and an upload.
-    // Its state and bindings are hoisted into every host LiveView.
-    component OrderDesk(label: string) {
-      state { receipt: File }
-      action addOne() { Basket.add("SKU-1") }
-      body: Card {
-        Heading { label, level: 3 },
-        Text { Basket.count },
-        Button { "Add", onClick: addOne },
-        CreateForm { of: Customer },
-        FileUpload { "Receipt", bind: receipt },
-        QueryView {
-          of: ShopApi.Customer.all,
-          paged: true,
-          data: rows => Table { rows: rows.items, Column { "Name", o => Text { o.name } } }
-        },
-        Slot { }
-      }
-    }
 
     component OrderPanel(order: Order) {
       body: Stack {
@@ -144,133 +125,7 @@ system HeexShowcase {
     component Note(text: string) {
       body: Alert { text }
     }
-
-    // The stateful component once — `loom.heex-stateful-component-reused`
-    // refuses a second instance, because both would share the one set of
-    // host-LiveView assigns its state is lifted into.
-    page Desk {
-      route: "/desk"
-      title: "Desk"
-      body: Stack {
-        OrderDesk { label: "Only", Text { "inside the desk" } },
-        Note { text: "first" },
-        Note { text: "second" }
-      }
-    }
-
-    page Board(id: Customer id) {
-      route: "/board/:id"
-      title: "Board"
-      state {
-        q: string = ""
-        name: string = ""
-        level: int = 1
-        secret: string = ""
-        notes: string = ""
-        vis: string = "Draft"
-        editing: bool = false
-        attachment: File
-        result: string = ""
-      }
-      action reserveNow() {
-        match await ShopApi.Customer.reserve() {
-          Customer c => { result := c.name }
-          else    => { result := "unavailable" }
-        }
-      }
-      action discard() { Basket.clear() }
-      action toggle() { editing := !editing }
-      body: Container {
-        Sticky { top: "0", Heading { "HEEx showcase", level: 3 } },
-        Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Board" } },
-        Toolbar {
-          Heading { "Board", level: 2 },
-          Button { "Reserve", onClick: reserveNow },
-          Button { "Clear basket", onClick: discard },
-          Button { "Clear basket directly", onClick: Basket.clear },
-          Button {
-            "Save",
-            onClick: toggle,
-            icon: "check",
-            iconPosition: "left",
-            disabled: editing,
-            variant: "secondary",
-            label: "Save the board",
-            testid: "save",
-            loading: editing
-          },
-          Button { "Next", to: "/desk", icon: "arrow-right" }
-        },
-        Grid {
-          cols: [2, 1],
-          Group {
-            Avatar { src: "/avatar.png", alt: "Owner" },
-            Image { "/logo.png", alt: "Logo" },
-            Badge { "live" }
-          },
-          Tabs {
-            Card {
-              Stack {
-                Stat { "Basket", Basket.count },
-                Divider {},
-                Money { 1999, currency: "USD" },
-                KeyValueRow { "Result", Text { result } },
-                Loader {},
-                LocaleSwitcher {},
-                Apps {}
-              }
-            },
-            Card {
-              Stack {
-                Field { "Name", bind: name },
-                NumberField { "Level", bind: level },
-                PasswordField { "Secret", bind: secret },
-                MultilineField { "Notes", bind: notes },
-                SelectField { "Stage", bind: vis, options: ["Draft", "Placed"] },
-                Toggle { "Editing", bind: editing },
-                FileUpload { "Attachment", bind: attachment },
-                FileLink { attachment },
-                Button { "Toggle", onClick: toggle }
-              }
-            },
-            Tab { "Notes", Text { "Tab panel" } }
-          }
-        },
-        Section {
-          id: "inline",
-          Heading { "Inline", level: 3 },
-          Paper {
-            Bold { "bold" },
-            Italic { "italic" },
-            InlineCode { "code" },
-            CodeBlock { "x = 1" },
-            Icon { name: "arrow-right" }
-          }
-        },
-        Chart { kind: "bar", of: ShopApi.OrdersByStage, x: r => r.stage, y: r => r.n },
-        QueryView {
-          of: ShopApi.Order.all,
-          loading: Skeleton { count: 3 },
-          error: Alert { "Could not load orders" },
-          empty: Empty { "No orders." },
-          data: rows => Stack {
-            Table {
-              rows: rows,
-              serverPaged: false,
-              filter: q,
-              Column { "Code", o => IdLink { o.id, of: Order } },
-              Column { "Stage", o => EnumBadge { o.stage } },
-              Column { "Placed", o => DateDisplay { o.placedAt } }
-            },
-            For { each: rows, o => OrderPanel(order: o) }
-          }
-        },
-        OperationForm { of: Customer, op: rename },
-        WorkflowForm { runs: PlaceOrder },
-        DestroyForm { of: Customer },
-        Modal { Text { "Editing" }, open: editing, title: "Editing" }
-      }
-    }
+    page Home { route: "/" body: Heading { "Web", level: 1 } }
   }
 
   deployable shopApp {
@@ -279,7 +134,7 @@ system HeexShowcase {
     contexts: [Shop]
     dataSources: [shopState, shopBlobs]
     serves: ShopApi
-    ui: Web { ShopApi: shopApp }
+    ui: Web
     port: 4000
   }
 }

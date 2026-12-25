@@ -22,18 +22,9 @@ system Shop {
   deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: angular
-    page OrderConsole {
-      route: "/console/:id"
-      body: QueryView {
-        of: SalesApi.Order.byId(id),
-        single: true,
-        loading: Loader {},
-        empty: Empty { "Order not found" },
-        data: order => Toolbar { Action { order.confirm }, Action { order.cancel } }
-      }
-    }
+    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
   }
-  deployable web { platform: web design: angularMaterial targets: api ui: WebApp { SalesApi: api } port: 3004 auth: ui }
+  deployable web { platform: web design: angularMaterial targets: api ui: WebApp port: 3004 auth: ui }
 }
 
 language Domain {

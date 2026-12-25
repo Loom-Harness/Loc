@@ -502,162 +502,9 @@ system DevPlatform {
             body: Stack { head, Button { "Pick" } }
         }
 
-        // Project list — Stack / Breadcrumbs / Anchor / Text / Toolbar /
-        // Heading / Button / QueryView / Skeleton / Alert / Empty / Paper /
-        // Table / Column / IdLink / EnumBadge / DateDisplay.
-        page ProjectList {
-            route: "/projects"
-            title: "Projects"
-            requires currentUser.role == admin
-            state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
-            body: Stack {
-                Breadcrumbs {
-                    Anchor { "Home", to: "/" },
-                    Text { "Projects" }
-                },
-                Toolbar {
-                    Heading { "Projects", level: 2 },
-                    Button { "New project", to: "/projects/new", testid: "projects-create" }
-                },
-                QueryView {
-                    of: ProjectsApi.Project.all(pageNum, 20, sortKey, sortDir),
-                    paged: true,
-                    loading: Skeleton { count: 5 },
-                    error: Alert { "Couldn't load projects" },
-                    empty: Empty { "No projects yet." },
-                    data: rows => Paper {
-                        Table {
-                            rows: rows.items,
-                            page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
-                            striped: true,
-                            highlight: true,
-                            rowTestid: r => "projects-row-" + r.id,
-                            Column { "ID", o => IdLink { o.id, of: Project }, sortable: true, field: "id" },
-                            Column { "Name", o => Text { o.name }, sortable: true, field: "name" },
-                            Column { "Visibility", o => EnumBadge { o.visibility }, sortable: true, field: "visibility" },
-                            Column { "Created", o => DateDisplay { o.createdAt }, sortable: true, field: "createdAt" }
-                        },
-                        padding: "none"
-                    },
-                    testid: "projects-query"
-                },
-                testid: "projects-list"
-            }
-        }
 
-        // Project create — Form.
-        page ProjectNew {
-            route: "/projects/new"
-            title: "New project"
-            body: Stack {
-                Breadcrumbs {
-                    Anchor { "Home", to: "/" },
-                    Anchor { "Projects", to: "/projects" },
-                    Text { "New" }
-                },
-                Heading { "Create project", level: 2 },
-                Card { CreateForm { of: Project, testid: "projects-new" } },
-                testid: "projects-new-page"
-            }
-        }
 
-        // The MONEY-PRIMITIVE form witness (M-T1.23 / audit F18).  `Build.cost`
-        // is `money?`, so the crud update form on this page renders the
-        // pack's `field-input-money` template — the only shape in any
-        // build-matrix example that makes an emitted page bind `Decimal`.
-        // Without it, the pack's `{from: "decimal.js", named: ["Decimal"]}`
-        // declaration and the page shell's own `import Decimal from
-        // "decimal.js"` both landed in one file (TS2300) and every
-        // `generated-*-build` gate stayed green.
-        //
-        // The money field rides the UPDATE form, not the `CreateForm` beside
-        // it: `CreateForm` renders `createInputFields(agg).filter(f =>
-        // !f.optional)` (see `_walker/primitives/forms.ts`), so an OPTIONAL
-        // money field never reaches a create form.  Making `cost` required
-        // instead would change the wire and every `builds.create` literal in
-        // this file — a witness must not move the thing it witnesses.
-        page BuildDesk(id: Build id) {
-            route: "/builds/:id/edit"
-            title: "Edit build"
-            body: Stack {
-                Heading { "Create build", level: 2 },
-                Card { CreateForm { of: Build, testid: "builds-new" } },
-                Heading { "Edit build", level: 2 },
-                Text { id },
-                Modal {
-                    OperationForm { of: Build, op: update, testid: "builds-update" },
-                    title: "Update build",
-                    trigger: Button { "Update" }
-                },
-                testid: "builds-desk-page"
-            }
-        }
 
-        // Project detail — covers the remaining layout primitives:
-        // Group / Grid / Container / Tabs / Field / NumberField /
-        // PasswordField / Toggle / FileUpload / FileLink / Loader / Image / Avatar / Slot /
-        // Card / Stat / Badge / Divider / Money / KeyValueRow / Modal.
-        page ProjectDetail(id: Project id) {
-            route: "/projects/:id"
-            title: `Project {id}`
-            state {
-                editing: bool = false
-                draftName: string = ""
-                level: int = 1
-                attachment: File
-            }
-            // Named async action driving a `match await` over a union-returning
-            // remote op (Stage 2) — exercises AwaitExpr + MatchStmt +
-            // VariantStmtArm; each arm reduces the outcome to page state.
-            action reserveNow() {
-                match await ProjectsApi.Project.reserve() {
-                    Project p => { draftName := p.name }
-                    else      => { draftName := "unavailable" }
-                }
-            }
-            body: Container {
-                Grid {
-                    cols: [2, 1],
-                    Group {
-                        Avatar { src: "/avatar.png", alt: "Project owner" },
-                        Image { "/logo.png", alt: "Acme logo" },
-                        Heading { "Project detail", level: 2 }
-                    },
-                    Tabs {
-                        Card {
-                            Stack {
-                                Stat { "Pipelines", 3 },
-                                Badge { "active" },
-                                Divider {},
-                                Money { 1999, currency: "USD" },
-                                KeyValueRow { "Owner", Text { "platform-team" } },
-                                Loader {},
-                                LocaleSwitcher {}
-                            }
-                        },
-                        Card {
-                            Stack {
-                                Field { "Name", bind: draftName },
-                                NumberField { "Level", bind: level },
-                                PasswordField { "Token" },
-                                Toggle { "Editing", bind: editing },
-                                FileUpload { "Attachment", bind: attachment },
-                                FileLink { attachment },
-                                Anchor { "Docs", to: "/docs" },
-                                Button { "Save", to: "/projects" },
-                                Button { "Reserve", onClick: reserveNow }
-                            }
-                        }
-                    }
-                },
-                Modal {
-                    Text { "Confirm archive?" },
-                    open: editing,
-                    title: "Archive"
-                },
-                testid: "projects-detail"
-            }
-        }
 
         // A reusable component (covers Component + its state block).
         // `Slot {}` belongs in a component body (it emits `{children}`
@@ -669,57 +516,7 @@ system DevPlatform {
             }
             body: Stack { Badge { label }, Slot { } }
         }
-
-        // Projects browse page — a hand-written `QueryView` over the aggregate's
-        // `all` read gives the "browse projects via the console UI" e2e a real
-        // route + page-object to drive.
-        page ProjectsBrowse {
-            route: "/projects/browse"
-            title: "Browse projects"
-            state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
-            body: Stack { Heading { "Projects", level: 2 }, QueryView { of: ProjectsApi.Project.all(pageNum, 20, sortKey, sortDir), paged: true, loading: Skeleton { count: 5 }, error: Alert { "Couldn't load projects" }, empty: Empty { "No rows." }, data: rows => Paper { Table { Column { "Name", o => Text { o.name }, sortable: true, field: "name" }, Column { "Description", o => Text { o.description } }, Column { "Visibility", o => EnumBadge { o.visibility }, sortable: true, field: "visibility" }, Column { "Active", o => Text { o.active ? "Yes" : "No" } }, Column { "Sequence", o => Text { o.sequence }, sortable: true, field: "sequence" }, Column { "External Id", o => Text { o.externalId } }, Column { "Budget", o => Text { o.budget }, sortable: true, field: "budget" }, Column { "Created At", o => DateDisplay { o.createdAt }, sortable: true, field: "createdAt" }, rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, striped: true, highlight: true, sticky: true, keyExpr: "idx" } } }, testid: "projects-browse" }
-        }
-
-        // Kitchen-sink page — the remaining walker primitives + the page
-        // metadata props (description / ogImage / canonical) + Sticky.
-        page Kitchen {
-            route: "/kitchen"
-            title: "Kitchen sink"
-            description: "Every remaining primitive on one page"
-            ogImage: "/og-kitchen.png"
-            canonical: "https://console.example.com/kitchen"
-            state {
-                notes: string = ""
-                vis: string = "Private"
-            }
-            body: Stack {
-                Sticky { top: "0", Container { Heading { "DevPlatform", level: 3 } } },
-                Section {
-                    id: "inline",
-                    Heading { "Inline", level: 3 },
-                    Stack {
-                        Text { "Read the ", Bold { "terms" }, " first" },
-                        Bold { "bold" },
-                        Italic { "italic" },
-                        InlineCode { "code" },
-                        CodeBlock { "const x = 1" },
-                        Icon { name: "arrow-right" }
-                    }
-                },
-                MultilineField { "Notes", bind: notes },
-                SelectField { "Visibility", bind: vis, options: ["Private", "Public"] },
-                DestroyForm { of: Project },
-                WorkflowForm { runs: registerProject },
-                QueryView {
-                    of: ProjectsApi.Project.all,
-                    single: true,
-                    loading: Skeleton { count: 1 },
-                    error: Alert { "err" },
-                    empty: Empty { "none" },
-                    data: row => OperationForm { row.rename }
-                }
-            }
-        }
+      page Home { route: "/" body: Heading { "Console", level: 1 } }
     }
 
     // ----- UI 2: no api params.  A plain page body
@@ -741,6 +538,7 @@ system DevPlatform {
 
     // ----- UI 3: scaffold-only (sugar binding target, no api params) -----
     ui Admin has pages(of: [AccountsApi]), home {
+      page Home { route: "/" body: Heading { "Admin", level: 1 } }
     }
 
     // ----- DataSources: per-(context, kind) bindings to physical storages -----
@@ -776,7 +574,7 @@ system DevPlatform {
     deployable consoleWeb {
         platform: web
         targets: api
-        ui: Console { ProjectsApi: api }
+        ui: Console
         port: 3001
         auth: required
         design: mantine

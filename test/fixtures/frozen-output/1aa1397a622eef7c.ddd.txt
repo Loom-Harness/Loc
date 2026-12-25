@@ -9,18 +9,7 @@
         } }
         api CApi has routes(of: S)
         ui Web {
-          page Detail {
-            route: "/orders/:id"
-            state { message: string = "" }
-            action submit() {
-              match await CApi.Order.confirm() {
-                Order o    => { message := o.code }
-                Failed f   => { message := f.reason }
-                Declined d => { message := "declined" }
-              }
-            }
-            body: Stack { Button { "Go", onClick: submit } }
-          }
+          page Home { route: "/" body: Heading { "Web", level: 1 } }
         }
         storage primary { type: postgres }
         resource cState { for: C, kind: state, use: primary }
@@ -30,7 +19,7 @@
           contexts: [C]
           dataSources: [cState]
           serves: CApi
-          ui: Web { CApi: phoenixApp }
+          ui: Web
           port: 4000
         }
       }
