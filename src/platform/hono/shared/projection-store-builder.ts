@@ -12,7 +12,7 @@
 // tenant the caller works in; the caller names it once, in `openProjectionStore`.
 
 import { ref } from "../../../generator/_imports/symbol.js";
-import { refType, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES, tsTableConst } from "../../../generator/_symbols/plan.js";
 import { mikroProjectionRowClass } from "../../../generator/typescript/emit/mikroorm.js";
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
@@ -36,7 +36,7 @@ import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { lines } from "../../../util/code-builder.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../../../util/principal.js";
-import { foldRowProps, foldSeedLines } from "./projection-seed.js";
+import { foldRowProps, foldSeedLines } from "./fold-row-start.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -186,7 +186,7 @@ function renderSharedRead(
     `async function with${s.type}(conn: ${conn}, rows: readonly ${type}Own[]): Promise<${type}Row[]> {`,
     "  if (rows.length === 0) return [];",
     `  const found = ${read};`,
-    `  const shared = new Map(found.map((row) => [row.${key}, row] as const));`,
+    `  const shared = new ${jsGlobal("Map")}(found.map((row) => [row.${key}, row] as const));`,
     ...seeds.flatMap((sd) => sd.pre),
     `  const start = ${start};`,
     `  return rows.map((row) => ({ ...start, ...shared.get(row.${key}), ...row }) as ${type}Row);`,

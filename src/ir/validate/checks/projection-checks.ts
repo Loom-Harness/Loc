@@ -20,7 +20,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
-import { type FoldSplitProblem, foldSplitProblems } from "../../plan/fold-parts.js";
+import { foldSplitProblems } from "../../plan/fold-parts.js";
 import { assignsFoldKey, foldRowUnseeded } from "../../plan/index.js";
 import { isMoneyType } from "../../plan/money-ops.js";
 import { scopeTenant } from "../../plan/tenant-scope.js";
@@ -143,31 +143,48 @@ function validateSharedFields(
   proj: ProjectionIR,
   diags: LoomDiagnostic[],
 ): void {
-  const say = (p: FoldSplitProblem): string => {
-    const at = { name: proj.name, field: p.field };
+  const at = { source: `${ctx.name}/${proj.name}`, origin: proj.origin };
+  for (const p of foldSplitProblems(proj)) {
     switch (p.kind) {
       case "both":
-        return diagMessage("loom.projection-shared-field#both", at);
-      case "start":
-        return diagMessage("loom.projection-shared-field#start", at);
-      case "read":
-        return diagMessage("loom.projection-shared-field#read", {
+        diags.push({
+          severity: "error",
+          code: "loom.projection-shared-field",
+          message: diagMessage("loom.projection-shared-field#both", {
+            name: proj.name,
+            field: p.field,
+          }),
           ...at,
-          param: p.handler.param,
-          event: p.handler.event,
-          reader: p.readsShared ? "tenant" : "shared",
-          writer: p.readsShared ? "shared" : "tenant",
         });
+        break;
+      case "start":
+        diags.push({
+          severity: "error",
+          code: "loom.projection-shared-field",
+          message: diagMessage("loom.projection-shared-field#start", {
+            name: proj.name,
+            field: p.field,
+          }),
+          ...at,
+        });
+        break;
+      case "read":
+        diags.push({
+          severity: "error",
+          code: "loom.projection-shared-field",
+          message: diagMessage("loom.projection-shared-field#read", {
+            name: proj.name,
+            field: p.field,
+            param: p.handler.param,
+            event: p.handler.event,
+            reader: p.readsShared ? "tenant" : "shared",
+            writer: p.readsShared ? "shared" : "tenant",
+          }),
+          ...at,
+        });
+        break;
     }
-  };
-  for (const p of foldSplitProblems(proj))
-    diags.push({
-      severity: "error",
-      code: "loom.projection-shared-field",
-      message: say(p),
-      source: `${ctx.name}/${proj.name}`,
-      origin: proj.origin,
-    });
+  }
 }
 
 /** A `join <Agg> as x on <key>` loads rows by id, so the key is a stored field

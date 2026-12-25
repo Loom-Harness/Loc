@@ -66,7 +66,7 @@ import {
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { snake } from "../../../util/naming.js";
 import { noticeType } from "../../../util/read-model-notice.js";
-import { foldSeedLines, toColumn, unwrapOptional, voLeafValues } from "./projection-seed.js";
+import { foldSeedLines, toColumn, unwrapOptional, voLeafValues } from "./fold-row-start.js";
 import {
   foldIntoProjectionStore,
   openProjectionStore,

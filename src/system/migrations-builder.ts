@@ -2323,11 +2323,14 @@ function projectionColumnSteps(
         if (!computed) fromStart.push(field.name);
       }
       if (fromStart.length > 0) {
-        const what = { name: declared.name, fields: fromStart.join("', '") };
+        const fields = fromStart.join("', '");
         const message =
           proj.name === declared.name
-            ? diagMessage("loom.migration-projection-column-start", what)
-            : diagMessage("loom.migration-projection-column-start#shared", what);
+            ? diagMessage("loom.migration-projection-column-start", { name: declared.name, fields })
+            : diagMessage("loom.migration-projection-column-start#shared", {
+                name: declared.name,
+                fields,
+              });
         out.push({ op: "sqlComment", comment: message });
         options.warnings?.push({
           code: "loom.migration-projection-column-start",

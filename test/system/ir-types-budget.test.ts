@@ -124,7 +124,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // other forms.
   "model.ts": 11,
 
-  "projection.ts": 10,
+  // `foldSharedEvents` is absent on every fold without shared events.
+  "projection.ts": 11,
 
   "queries.ts": 0,
 

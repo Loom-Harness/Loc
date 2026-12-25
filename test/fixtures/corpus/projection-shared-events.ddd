@@ -30,6 +30,7 @@ system ProjectionSharedEvents {
           emit Priced { product: id, price: price, note: note }
         }
       }
+      seed default raw { Product { id: "00000000-0000-4000-8000-0000000000c1", title: "Oat" } }
       published event Priced { product: Product id  price: money  note: string? }
       policy { write Product requires currentUser.permissions.contains(catalogue) }
     }
@@ -102,6 +103,11 @@ system ProjectionSharedEvents {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: [] }
     expect(ShopApi.getStockBoard(key: tea.id).price).toBe("5.2500")
     expect(ShopApi.getStockBoard(key: tea.id).changes).toBe(3)
+    // Without the permission nobody changes the shared catalogue.
+    expect(ShopApi.repriceProduct(id: tea.id, price: "1.00")).toThrow(403)
+    expect(ShopApi.createProduct(title: "Oat")).toThrow(403)
+    expect(ShopApi.updateProduct(id: tea.id, title: "Oat")).toThrow(403)
+    expect(ShopApi.destroyProduct(id: tea.id)).toThrow(403)
     expect(ShopApi.getStockBoard(key: tea.id).units).toBe(5)
   }
 }

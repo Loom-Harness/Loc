@@ -1,6 +1,105 @@
 {
   "title": "a folded projection over tenant and shared events: the shared ones are stored once and read beside each tenant's row",
   "doc": "tenancy",
-  "backends": ["node"],
-  "frozenRefused": ["dotnet", "java", "python", "vanilla"]
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the board's own by-key read answers 404 to the tenant without a row.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/shelves": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/shelves/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/shelves/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/shelves": "sharedTenancyIdentity",
+    "explicitHandler GET /api/shelves/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/shelves/{id}/stock": "sharedTenancyIdentity",
+    "explicitHandler POST /api/shelves/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/shelves": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/shelves/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/shelves/{id}/stock": "sharedTenancyIdentity",
+    "operation POST /api/shelves/{id}/update": "sharedTenancyIdentity"
+  },
+  "apiCaller": {
+    "//": "The fixture's subject is the board; the CRUD surface around it is driven elsewhere.",
+    "uncalled": {
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/products": "autoFindAll",
+      "route:GET /api/products/{id}": "getById",
+      "route:GET /api/shelves": "autoFindAll",
+      "route:GET /api/shelves/{id}": "getById",
+      "route:POST /api/shelves/{id}/update": "crudishUpdate",
+      "route:DELETE /api/shelves/{id}": "destroy",
+      "route:POST /api/orgs": "tenantRegistryRow"
+    }
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 3,
+      "why": "the three seed rows (`Org`, `Product`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  },
+  "authzLadder": {
+    "//": "Neither harness principal carries `shop.catalogue`, so both are refused ahead of the row.  The admitted side is the fixture's own `test e2e`.",
+    "seed": {
+      "path": "/api/shelves",
+      "body": {
+        "product": "00000000-0000-4000-8000-0000000000c1"
+      }
+    },
+    "gated": [
+      {
+        "label": "product create",
+        "method": "POST",
+        "path": "/api/products",
+        "body": {
+          "title": "Oat"
+        }
+      },
+      {
+        "label": "product update",
+        "method": "POST",
+        "path": "/api/products/00000000-0000-4000-8000-0000000000c1/update",
+        "body": {
+          "title": "Oat"
+        }
+      },
+      {
+        "label": "the gate of `reprice`",
+        "method": "POST",
+        "path": "/api/products/00000000-0000-4000-8000-0000000000c1/reprice",
+        "body": {
+          "price": "1.00"
+        }
+      },
+      {
+        "label": "product destroy",
+        "method": "DELETE",
+        "path": "/api/products/00000000-0000-4000-8000-0000000000c1"
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 403
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
 }
