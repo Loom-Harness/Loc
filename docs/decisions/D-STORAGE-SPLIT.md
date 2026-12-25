@@ -1,5 +1,7 @@
 # D-STORAGE-SPLIT — split the overloaded `storage` keyword
 
+**Reference:** [ch 14 § `storage`](../language-reference/14-apis-storage-resources-channels.md#storage), [ch 14 § `resource`](../language-reference/14-apis-storage-resources-channels.md#resource)
+
 **Status:** PINNED.
 
 **Problem.** `storage-and-platform-config.md` §3.1/§3.2 use one

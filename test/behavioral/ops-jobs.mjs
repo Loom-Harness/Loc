@@ -190,9 +190,12 @@ async function runOn(persistence) {
     await as("ann", A1)("POST", "/api/drafts", { body: "holds the shared file too", scan: sharedScan });
     await as("ann", A1)("POST", "/api/listings", { tenantId: A1 });
     const orphan = await upload("ann", A1);
+    // One from before uploads were recorded.
+    const unrecorded = await upload("ann", A1);
 
     client = new pg.Client({ connectionString: owner });
     await client.connect();
+    await client.query("delete from d.__upload where key = $1", [unrecorded.key]);
     /** Per table, how many rows mention `tenant` anywhere. */
     const mentions = async (org) => {
       const { rows } = await client.query(
@@ -250,7 +253,7 @@ async function runOn(persistence) {
     const plan = job("purge-tenant", [A1.toUpperCase()]);
     const planned = plan.events.find((e) => e.event === "tenant_purge_planned");
     check("without --confirm the purge only counts",
-      plan.status === 0 && planned?.rows.length > 0 && planned.files === 1 && planned.files_kept === 1 && /--confirm/.test(plan.stderr) && same(before, await dump()) && existsSync(stored(scan1)), plan);
+      plan.status === 0 && planned?.rows.length > 0 && planned.files === 2 && planned.files_kept === 1 && /--confirm/.test(plan.stderr) && same(before, await dump()) && existsSync(stored(scan1)), plan);
 
     // A file that cannot be deleted: the job fails and the rows stay.
     renameSync(stored(scan1), `${stored(scan1)}.aside`);
@@ -267,7 +270,7 @@ async function runOn(persistence) {
     const line = purge.events.find((e) => e.event === "tenant_purged");
     const purged = byTable(line?.rows);
     const parts = ["people.line", "people.remark", "people.page_tags", "people.shelf_pinned"];
-    const expected = [...(twoRoles ? ["d.__outbox"] : []), "people.accounts", "people.drafts", "people.folders", "people.members", "people.pages", "people.partners", "people.provenance_records", "people.shelves", ...parts];
+    const expected = [...(twoRoles ? ["d.__outbox"] : []), "d.__upload", "people.accounts", "people.drafts", "people.folders", "people.members", "people.pages", "people.partners", "people.provenance_records", "people.shelves", ...parts];
     check("run again, it deletes what was planned, table by table",
       purge.status === 0 && expected.every((t) => purged[t] > 0) && same(line.rows, planned?.rows), { purge, planned });
     const after = await dump();
@@ -293,9 +296,9 @@ async function runOn(persistence) {
     check("lineage from before it named a tenant stays, and the job counts it",
       JSON.stringify(await lineage()) === JSON.stringify([`${A2} 12`, `${A2} 5`, "null 1"]) && byTable(line?.unattributed)["people.provenance_records"] === 1, { lineage: await lineage(), line });
     check("the tenant's file is gone; the other tenant's and the shared row's stay",
-      !existsSync(stored(scan1)) && existsSync(stored(scan2)) && existsSync(stored(sharedScan)) && line?.files === 1 && line.files_kept === 1, line);
-    check("an upload no row holds stays, and the job says so",
-      existsSync(stored(orphan)) && line?.not_covered.some((n) => /uploads no row holds/.test(n)), line?.not_covered);
+      !existsSync(stored(scan1)) && existsSync(stored(scan2)) && existsSync(stored(sharedScan)) && line?.files === 2 && line.files_kept === 1, line);
+    check("an upload no row holds is gone too; one from before the record stays, and the job says so",
+      !existsSync(stored(orphan)) && existsSync(stored(unrecorded)) && line?.not_covered.some((n) => /uploads from before they were recorded/.test(n)), line?.not_covered);
     const still = await as("ann", A1)("GET", "/api/accounts").then(() => 200, (e) => e.message);
     check("the tenant is still closed", /403/.test(String(still)), still);
     const again = job("purge-tenant", [A1, "--confirm"]);
