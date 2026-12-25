@@ -48,6 +48,7 @@ import { runBrowserBackplaneChecks } from "./browser-backplane.mjs";
 import { runRealtimeGateChecks } from "./realtime-gate.mjs";
 import { runRealtimeOrgChecks } from "./realtime-org.mjs";
 import { runTenantGateChecks } from "./tenant-gate.mjs";
+import { runTestMemberHookChecks } from "./test-member-hook.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runClosedOrgChecks } from "./closed-org.mjs";
 import { runHandlerHistoryChecks } from "./handler-history.mjs";
@@ -777,6 +778,18 @@ if (runsCheck("history-actors")) {
 if (runsCheck("membership-default-deny")) {
   process.stdout.write("\n▶ membership-default-deny\n");
   const checks = await runMembershipDefaultDenyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The member-seating test hook (test-member-hook.mjs): an app started as it
+// ships has no such route, which a suite that needs the hook cannot show.
+if (runsCheck("test-member-hook")) {
+  process.stdout.write("\n▶ test-member-hook\n");
+  const checks = await runTestMemberHookChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

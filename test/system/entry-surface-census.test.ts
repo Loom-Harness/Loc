@@ -248,7 +248,11 @@ describe("entry-surface census", () => {
       "history",
     ];
     const servedOn = (b: MountedBackend, k: EntryKind) =>
-      k === "info" || k === "testClock" || k === "testSettle" || k === "testFailSend"
+      k === "info" ||
+      k === "testClock" ||
+      k === "testSettle" ||
+      k === "testFailSend" ||
+      k === "testMember"
         ? factsFor(b)?.frozen === false
         : !(DERIVED_ON_FROZEN.includes(k) && factsFor(b)?.frozen === false);
     const missing = BACKENDS.flatMap((b) =>

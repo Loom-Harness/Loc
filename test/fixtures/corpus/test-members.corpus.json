@@ -1,6 +1,6 @@
 {
   "title": "`as { role: … }` in a `test e2e` seats the person as a member with that role",
-  "doc": "testing",
+  "doc": "tenancy",
   "backends": [
     "node"
   ],
