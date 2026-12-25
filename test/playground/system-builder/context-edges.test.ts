@@ -1,4 +1,4 @@
-// Context-level relations: repository→aggregate, aggregate→
+// Context-level relations: aggregate→
 // event (lifted from per-aggregate emits), workflow→aggregate/event.
 
 import { describe, expect, it } from "vitest";
@@ -23,17 +23,6 @@ function findContext(ast: Model, name: string): BoundedContext {
 const SET = (vs: string[]) => new Set(vs);
 
 describe("v2 — context-edges", () => {
-  it("repository.for resolves to its aggregate", () => {
-    const ast = parse(`context Sales {
-  aggregate Order {
-  }
-  repository Orders for Order { }
-  criterion OrdersById(id: int) of Order = this.id == id
-}`);
-    const rel = computeContextRelations(findContext(ast, "Sales"));
-    expect(rel.repoFor.get("Orders")).toBe("Order");
-  });
-
   it("aggregate→event lifts the emits set from each aggregate's operations", () => {
     const ast = parse(`context Sales {
   event Placed {
@@ -58,7 +47,7 @@ describe("v2 — context-edges", () => {
     expect(rel.emits.get("Order")).toEqual(SET(["Placed", "Cancelled"]));
   });
 
-  it("workflows record `usesRepo` for repository receivers anywhere in the body (let RHS, call args, …)", () => {
+  it("workflows record the aggregates named anywhere in the body (let RHS, call args, …)", () => {
     const ast = parse(`context Sales {
   aggregate Order {
     status: string
@@ -66,7 +55,6 @@ describe("v2 — context-edges", () => {
       status := "ok"
     }
   }
-  repository Orders for Order { }
   criterion OrdersById(id: int) of Order = this.id == id
   command ConfirmOrder { id: Order id }
   commandHandler ConfirmOrder(cmd: ConfirmOrder) {
@@ -76,13 +64,13 @@ describe("v2 — context-edges", () => {
 
   workflow place {
       create(x: int) {
-    let o = Orders.find(OrdersById(x))
+    let o = Order.find(OrdersById(x))
     send ConfirmOrder { id: o.id }
   }
     }
 }`);
     const rel = computeContextRelations(findContext(ast, "Sales"));
-    expect(rel.workflowUsesRepo.get("place")).toEqual(SET(["Orders"]));
+    expect(rel.workflowUses.get("place")).toEqual(SET(["Order"]));
   });
 
   it("workflows record uses + emits when bodies touch aggregates / events", () => {

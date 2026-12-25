@@ -18,28 +18,26 @@ system S {
   user { id: guid  tenantId: string }
   subdomain D {
     tenancy using Org
-    context Billing with handlers {
-      aggregate Invoice with tenantOwned, optimisticallyConcurrent, crud { number: string }
+    context Billing has handlers {
+      aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { number: string }
       event InvoiceIssued is tenantOwned { invoice: Invoice id }
-      repository Invoices for Invoice { }
     }
-    context Catalog with handlers {
+    context Catalog has handlers {
       valueObject Origin { invoice: Invoice id? }
-      aggregate Plan with crud, optimisticallyConcurrent {
+      aggregate Plan is optimisticallyConcurrent has crud {
         code: string
         lines: Invoice id[]
         origin: Origin?
         operation reprice() { emit PlanRepriced { plan: id } }
       }
       event PlanRepriced { plan: Plan id  cause: Invoice id? }
-      repository Plans for Plan { }
     }
-    context Directory with handlers {
-      aggregate Org with crud, optimisticallyConcurrent { name: string }
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent has crud { name: string }
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api Api with routes(of: D)
+  api Api has routes(of: D)
   storage pg { type: postgres }
   resource b { for: Billing, kind: state, use: pg }
   resource c { for: Catalog, kind: state, use: pg }

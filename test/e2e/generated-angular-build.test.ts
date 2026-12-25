@@ -281,6 +281,7 @@ const SHOWCASE: Case = {
         }
         page OrderList {
           route: "/"
+          state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
           body: Stack {
             Heading { "Orders" },
             TierBadge { label: "gold", level: 3 },
@@ -290,9 +291,10 @@ const SHOWCASE: Case = {
             QueryView {
               of: SalesApi.Order.all,
               data: rows => Table {
-                Column { "Customer", o => Text { o.customerId } },
-                Column { "Status", o => Text { o.status } },
-                rows: rows
+                Column { "Customer", o => Text { o.customerId }, sortable: true, field: "customerId" },
+                Column { "Status", o => Text { o.status }, sortable: true, field: "status" },
+                rows: rows.items,
+                page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages
               }
             },
             Anchor { "New order", to: "/orders/new" },

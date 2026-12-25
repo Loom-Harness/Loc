@@ -347,7 +347,8 @@ const PROBES: readonly Probe[] = [
     primitive: "Column",
     body: `QueryView {
       of: ShopApi.Product.all,
-      data: rows => Table { rows: rows, Column { "SlotColumnHeader", o => Text { o.name } } }
+      paged: true,
+      data: rows => Table { rows: rows.items, Column { "SlotColumnHeader", o => Text { o.name } } }
     }`,
     sentinels: { columnHeader: "SlotColumnHeader" },
   },

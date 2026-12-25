@@ -36,6 +36,7 @@ import {
   type Aggregate,
   isAggregate,
   isBoundedContext,
+  isBuilderCall,
   isDeployable,
   isMacroArgRefList,
   isMacroCall,
@@ -53,6 +54,7 @@ import {
   type Ui,
   type Workflow,
 } from "./generated/ast.js";
+import { applyPagedForm, pagedFormEdits, unpagedTable } from "./paged-table.js";
 import { addressOf, isAddressable } from "./print/outline.js";
 import { apisRouting, scaffoldedContexts } from "./scaffold-api.js";
 import { uiClauseFor } from "./ui-apis.js";
@@ -515,6 +517,18 @@ const PROVIDERS: Record<string, FixHintProvider> = {
     if (r.text.slice(r.start, r.end) !== "value") return undefined;
     const source = `${r.text.slice(0, r.start)}bind${r.text.slice(r.end)}`;
     return replaceNode(host, source, "Bind to page state — write 'bind:'.");
+  },
+
+  // `Table { rows: rows, … }` over a paged read → the paged form (page state,
+  // the read fed by it, the pager's props), written into the page or component.
+  "loom.table-paged-read": (_d, _doc, node) => {
+    const table = AstUtils.getContainerOfType(node, isBuilderCall);
+    const site = table && unpagedTable(table);
+    const edits = site && pagedFormEdits(site);
+    const host = enclosingMember(node);
+    if (!edits || !host?.$cstNode) return undefined;
+    const source = applyPagedForm(host.$cstNode.text, host.$cstNode.offset, edits);
+    return replaceNode(host, source, "Page the table: every row can be reached.");
   },
 
   // A bare name that resolves to nothing, where the validator already computed

@@ -189,7 +189,7 @@ describe("the rest of the e2e api client's surface", () => {
     sys(body)
       .replace(
         "aggregate Customer is optimisticallyConcurrent, has crud {",
-        "aggregate Customer is optimisticallyConcurrent, has crud, audited {",
+        "aggregate Customer is optimisticallyConcurrent, has crud, is changeAudited {",
       )
       .replace(
         "aggregate Order is optimisticallyConcurrent, has crud {",

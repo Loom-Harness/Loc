@@ -235,7 +235,7 @@ operation decide(kind: string): Repaired or Rejected {
 
 ## Named union — `payload Foo = A or B`
 
-The named form declares the variant set up front with identity **by name** (nominal — unlike the structural anonymous form). Use `=` and `|` (the `PayloadDecl` `'=' variants+=TypeAtom ('|' variants+=TypeAtom)*` arm):
+The named form declares the variant set up front with identity **by name** (nominal — unlike the structural anonymous form). Use `=` and `or` (the `PayloadDecl` `'=' variants+=TypeAtom ('or' variants+=TypeAtom)*` arm):
 
 ```ddd
 payload OrderEvent = OrderPlaced or OrderCancelled

@@ -69,8 +69,6 @@ Thirteen macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), regist
 
 `scaffoldView` is **gone** — it was removed with the `view` declaration (replaced by `projection`; see [Projections](10-repositories-and-queries.md#projection--the-read-model)).
 
-> **`auto-paged-table` is not a `has` macro.** [`stdlib/auto-paged-table.ts`](../../src/macros/stdlib/auto-paged-table.ts) is an **always-on** AST pass the expander runs after header expansion (`autoPagePagedTables(model)`, [`expander.ts`](../../src/macros/expander.ts)). It rewrites a hand-written `Table` over a paged read into the shape the scaffold emits — page `state`, `paged: true`, `serverPaged`, `totalPages` — because page state is a structural declaration the body walker cannot add. A `Table` that already carries `page:`/`serverPaged:`, a `QueryView` that already declares `paged:`, or a read that already passes arguments is left byte-identical.
-
 ## Macros vs. capabilities
 
 They share the declaration header and are easy to conflate, but they are different mechanisms:

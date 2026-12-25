@@ -158,7 +158,7 @@ export function areaForAggregate(agg: Aggregate, ui: Ui, api?: string): Area {
  *     (`extends`) aggregates keep the unbounded `T[]` (their read path can't be
  *     a plain SQL `LIMIT/OFFSET` page), so their scaffold list stays
  *     CLIENT-paged. */
-export function aggregateHasPagedFindAll(agg: Aggregate): boolean {
+function aggregateHasPagedFindAll(agg: Aggregate): boolean {
   return (
     agg.persistedAs !== "eventLog" &&
     (declaredShapeOf(agg) ?? "relational") === "relational" &&

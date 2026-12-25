@@ -115,7 +115,6 @@ loom.duplicate-api
 loom.duplicate-derived
 loom.duplicate-entity-part
 loom.duplicate-let
-loom.duplicate-repository
 loom.duplicate-resource
 loom.duplicate-storage
 loom.duplicate-theme-block
@@ -390,6 +389,7 @@ loom.removed-string-permission
 loom.removed-string-role
 loom.removed-tenancy-by
 loom.removed-ui-api-param
+loom.removed-timer-clause
 loom.removed-ui-channel
 loom.removed-union-bar
 loom.removed-valueobject
@@ -498,6 +498,7 @@ loom.store-lifetime-target-unsupported
 loom.string-dollar-placeholder
 loom.sub-primitive-misplaced
 loom.table-filter-server-paged
+loom.table-paged-read
 loom.target-unsupported
 loom.targets-misplaced
 loom.tenancy-block-duplicate

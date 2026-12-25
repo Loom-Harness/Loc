@@ -68,9 +68,10 @@ system Shop {
     }
     page Orders {
       route: "/orders"
-      body: QueryView { of: SalesApi.Order.all, data: rows => Table {
-        Column { "Code", o => o.code },
-        rows: rows
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
+      body: QueryView { of: SalesApi.Order.all(pageNum, 20, sortKey, sortDir), paged: true, data: rows => Table {
+        Column { "Code", o => o.code, sortable: true, field: "code" },
+        rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages
       } }
     }
   }

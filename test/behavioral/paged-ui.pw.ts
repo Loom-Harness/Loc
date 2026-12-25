@@ -1,4 +1,4 @@
-// Runtime acceptance for the auto-paged hand-written table.
+// Runtime acceptance for the hand-written paged table.
 //
 // Copied into the GENERATED frontend's `e2e/` dir by `paged-ui.mjs` (as
 // `paged-ui.spec.ts`) and run by the emitted Playwright config against the
@@ -11,8 +11,8 @@
 //
 // What it proves, on data rather than on emitted text:
 //   - the first window is one PAGE, not the whole table;
-//   - `Next` fetches rows the first window never contained (the actual
-//     defect: rows 21+ were unreachable);
+//   - `Next` fetches rows the first window never contained (the
+//     point of the pager: rows 21+ are reachable);
 //   - the pager's page count comes from the server's `totalPages`;
 //   - the sort a column header writes reaches the server as a FIELD and a
 //     DIRECTION, not as a client-side reshuffle of the rows in hand.

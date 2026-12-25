@@ -60,7 +60,6 @@ const KIND_COLOR: Record<NodeKind, string> = {
   aggregate: "var(--mantine-color-teal-7)",
   valueobject: "var(--mantine-color-cyan-8)",
   event: "var(--mantine-color-grape-7)",
-  repository: "var(--mantine-color-indigo-7)",
   workflow: "var(--mantine-color-orange-8)",
   deployable: "var(--mantine-color-red-8)",
   api: "var(--mantine-color-pink-7)",
@@ -198,7 +197,6 @@ const STEP_KIND: Record<NodeKind, ViewKind> = {
   aggregate: "aggregate",
   valueobject: "valueobject",
   event: "event",
-  repository: "repository",
   workflow: "workflow",
   deployable: "deployable",
   api: "api",
@@ -213,7 +211,6 @@ const HAS_VIEW: ReadonlySet<NodeKind> = new Set<NodeKind>([
   "subdomain",
   "context",
   "aggregate",
-  "repository",
   "workflow",
 ]);
 

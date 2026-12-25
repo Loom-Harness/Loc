@@ -12,7 +12,7 @@
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { declaredLayoutOf, declaredShapeOf } from "../binding-layout.js";
-import type { Aggregate, IdType, Model, Repository } from "../generated/ast.js";
+import type { Aggregate, IdType, Model } from "../generated/ast.js";
 import {
   isAggregate,
   isContainment,
@@ -20,7 +20,6 @@ import {
   isDestroy,
   isIdType,
   isOperation,
-  isRepository,
 } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
@@ -43,11 +42,9 @@ function layoutSite(agg: Aggregate): { node: AstNode; property: "aggregate" | "n
 
 export function checkInheritance(model: Model, accept: ValidationAcceptor): void {
   const aggregates: Aggregate[] = [];
-  const repositories: Repository[] = [];
   const idTypes: IdType[] = [];
   for (const node of modelContents(model)) {
     if (isAggregate(node)) aggregates.push(node);
-    else if (isRepository(node)) repositories.push(node);
     else if (isIdType(node)) idTypes.push(node);
   }
 
@@ -92,7 +89,7 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
     // Rule 3b — an abstract base declares no `contains` either.  Same v1
     // reasoning as Rule 3, one step further: a containment needs an owner that
     // can be READ and WRITTEN, and an abstract base has neither.  It owns no
-    // repository (Rule 5 below rejects one pointed at it) and concretes do not
+    // repository and concretes do not
     // inherit its parts, so the part's child table would have no reader and no
     // writer — the tree is unreachable in both directions.
     //
@@ -248,21 +245,6 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
       onPath.add(cur);
       path.push(cur);
       cur = cur.superType?.ref;
-    }
-  }
-
-  // Rule 5 — an abstract aggregate has no repository of its own; repositories
-  // belong to concrete subtypes.  (An unresolved target is the linker's
-  // problem; we only flag a resolved-but-abstract one.)
-  for (const repo of repositories) {
-    const target = repo.aggregate?.ref;
-    // A spliced node is the base's own read surface.
-    if (target?.isAbstract && repo.$cstNode !== undefined) {
-      accept(
-        "error",
-        diagMessage("loom.abstract-repository", { name: repo.name, targetName: target.name }),
-        { node: repo, property: "aggregate", code: "loom.abstract-repository" },
-      );
     }
   }
 

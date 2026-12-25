@@ -68,8 +68,6 @@ const NO_READER_ALLOWED: Readonly<Record<string, string>> = {
     "consumed in the IR by `validateLoweringViolations` (src/ir/validate/checks/lowering-checks.ts): a model carrying one is refused as `loom.ir-ill-formed` before any target runs",
   founderRole:
     "read by the conformance gate (src/conformance/probes.ts, outside the scanned dirs) to seat a member; the targets get the role from the founding listener the macro writes",
-  timezone:
-    "has a RESERVED_SURFACES row (`timer-source-timezone`), so the author is told no target honours it",
   unresolvedTypes:
     "consumed in the IR by `validateUnresolvedTypes` (src/ir/validate/checks/unresolved-type-checks.ts): a model carrying one is refused before any target runs",
   promises:
@@ -93,7 +91,6 @@ const NO_READER_DEBT: Readonly<Record<string, string>> = {
   impliedBy: "#4636",
   loadPlan: "#4636",
   needs: "#4636",
-  overlap: "#4636",
   priority: "#4636",
   readonly: "#4636",
   resourceInterfaces: "#4636",

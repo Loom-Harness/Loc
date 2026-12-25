@@ -1,0 +1,3 @@
+{
+  "test/generator/elixir/heex-query-assigns.test.ts#aef746ab06 :: ir-differs": {"n": 9, "why": "re-keyed: the model's text changed to the paged table form (`loom.table-paged-read`)"}
+}
