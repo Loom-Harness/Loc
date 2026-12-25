@@ -4,7 +4,7 @@
 //
 // The one read with no written form is a query-time projection with a parameter
 // a query string does not carry as one scalar (`isUnwritableProjectionRead`);
-// no model below declares one.
+// no model below declares one (issue #8611).
 
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
