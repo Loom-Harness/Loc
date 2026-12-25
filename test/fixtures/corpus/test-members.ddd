@@ -1,0 +1,76 @@
+// `as { …, role: clerk }` where roles are memberships (docs/target-language.md
+// section 8): the suite gives the person an active membership with that role in
+// the tenant the clause names, so a test needs no seed row and no invite.
+//
+//   * the role's grants apply, not the token's;
+//   * a later clause naming the same person replaces the role;
+//   * a person seated in one tenant has no role in another;
+//   * a clause with no role seats nobody.
+//
+// The deployable platform is substituted per leg.
+system TestMembers {
+  roles { admin grants [ordersArchive]  clerk grants [ordersRead] }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+
+  subdomain Shop {
+    tenancy using Org { membership using Member(manage: ordersArchive) }
+    permissions { ordersRead  ordersArchive }
+    sensitivity { pii }
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+    }
+    context Sales has handlers, multitenancy {
+      // A seated row fills the stamped columns too.
+      aggregate Member is timestamped, attributed, optimisticallyConcurrent { nickname: string? }
+      aggregate Order is optimisticallyConcurrent has crud {
+        title: string
+        archived: bool immutable = false
+        operation archive() requires currentUser.permissions.contains(ordersArchive) { archived := true }
+        operation rename(title: string) requires currentUser.role == clerk { title := title }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, salesState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a role in the clause is the person's membership" against d
+    as { id: "cleo", tenantId: "acme", role: clerk, permissions: ["shop.ordersArchive"] } {
+    let o = ShopApi.createOrder(title: "Chair")
+    ShopApi.renameOrder(id: o.id, title: "Stool")
+    // The clerk role does not grant it, whatever the token says.
+    expect(ShopApi.archiveOrder(id: o.id)).toThrow(403)
+    // The same person, given another role.
+    as { id: "cleo", tenantId: "acme", role: admin }
+    ShopApi.archiveOrder(id: o.id)
+    expect(ShopApi.renameOrder(id: o.id, title: "Desk")).toThrow(403)
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)
+  }
+
+  test e2e "a person is a member only where a clause seats them" against d {
+    as { id: "ann", tenantId: "acme", role: admin }
+    ShopApi.createOrder(title: "Lamp")
+    as { id: "ann", tenantId: "globex" }
+    expect(ShopApi.listOrders()).toThrow(403)
+    as { id: "bob", tenantId: "acme" }
+    expect(ShopApi.listOrders()).toThrow(403)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Order { plural: Orders }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+}

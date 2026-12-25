@@ -1,4 +1,6 @@
 absent-claim-rules.ddd d/shop-api/card.routes.ts repository sales/card.repository
+absent-claim-rules.ddd d/shop-api/clue.routes.ts repository sales/clue.repository
+absent-claim-rules.ddd d/shop-api/hint.routes.ts repository sales/hint.repository
 absent-claim-rules.ddd d/shop-api/lead.routes.ts repository sales/lead.repository
 absent-claim-rules.ddd d/shop-api/order.routes.ts repository sales/order.repository
 absent-claim-rules.ddd d/shop-api/org.routes.ts repository directory/org.repository
@@ -7,6 +9,8 @@ absent-claim-rules.ddd d/shop-api/report.routes.ts repository sales/report.repos
 absent-claim-rules.ddd d/shop-api/routes.ts host-schema host/schema
 absent-claim-rules.ddd d/shop-api/routes.ts repository directory/org.repository
 absent-claim-rules.ddd d/shop-api/routes.ts repository sales/card.repository
+absent-claim-rules.ddd d/shop-api/routes.ts repository sales/clue.repository
+absent-claim-rules.ddd d/shop-api/routes.ts repository sales/hint.repository
 absent-claim-rules.ddd d/shop-api/routes.ts repository sales/lead.repository
 absent-claim-rules.ddd d/shop-api/routes.ts repository sales/order.repository
 absent-claim-rules.ddd d/shop-api/routes.ts repository sales/pass.repository

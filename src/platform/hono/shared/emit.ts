@@ -224,6 +224,7 @@ import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-table
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
+import { servesSeatMember } from "../../../ir/plan/test-members.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
@@ -2029,6 +2030,9 @@ export function generateTypeScriptForContexts(
     authRequired && system
       ? hostedClosableRegistry(system.sys, system.deployable.contextNames)
       : undefined;
+  // The model's tests seat members, and this deployable keeps the memberships.
+  const membershipSeats =
+    authRequired && !!system && servesSeatMember(system.sys, system.deployable.contextNames);
   out.set(
     NODE_FILES.hostApp,
     renderHttpIndex(merged, {
@@ -2048,6 +2052,7 @@ export function generateTypeScriptForContexts(
             },
           }
         : {}),
+      ...(membershipSeats ? { testMembers: true } : {}),
       byIdCache: byIdCacheModule !== null,
       authRequired,
       cookieSession: !!oidcAuth,
@@ -2198,6 +2203,7 @@ export function generateTypeScriptForContexts(
         plan: membership,
         usingMikro,
         admits: admission?.membership !== undefined,
+        seats: membershipSeats,
       }),
     );
   }

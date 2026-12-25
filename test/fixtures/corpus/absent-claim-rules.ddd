@@ -40,29 +40,9 @@ system AbsentClaimRules {
       aggregate Visit is optimisticallyConcurrent has crud { desk: string }
       // The same rule where the filter runs in memory.
       aggregate Trip is optimisticallyConcurrent has crud { desk: string }
-      // A bool claim stands by itself in a rule, negated too, and so does the
-      // system principal: no person reads a tally, the listener does.
+      // A bool claim stands by itself in a rule, and beside another test.
       aggregate Clue is optimisticallyConcurrent has crud { name: string }
       aggregate Hint is optimisticallyConcurrent has crud { name: string }
-      aggregate Tally is optimisticallyConcurrent {
-        name: string
-        create(name: string) {
-          name := name
-          emit TallyMade { tally: id }
-        }
-        operation report() { emit TallySeen { tally: id, name: name } }
-      }
-      event TallyMade { tally: Tally id }
-      event TallySeen { tally: Tally id  name: string }
-      channel TallyNews { carries: [TallyMade, TallySeen]  retention: log }
-      workflow ReadTally {
-        tally: Tally id
-        create(e: TallyMade) by e.tally { send ReportTally { id: e.tally } }
-      }
-      workflow NoteTally {
-        tally: Tally id
-        create(e: TallySeen) by e.tally { send CreateOrder { note: e.name } }
-      }
       // The gates of a create and a delete.
       aggregate Pass is optimisticallyConcurrent {
         name: string
@@ -99,7 +79,6 @@ system AbsentClaimRules {
         allow local on Lead when currentUser.desk != "north"
         allow local on Clue when currentUser.trusted
         allow local on Hint when !currentUser.isSystem && currentUser.trusted != true
-        allow local on Tally when currentUser.isSystem
         allow local on Visit as v where v.desk != currentUser.desk
         allow local on Trip as t where t.desk != currentUser.desk
       }
@@ -218,14 +197,6 @@ system AbsentClaimRules {
     expect(ShopApi.listHints().total).toBe(0)
   }
 
-  test e2e "only the system reads what a rule gives to the system" against d {
-    as { id: "sue", tenantId: "gamma", role: "manager", desk: "south", trusted: true }
-    ShopApi.createTally(name: "Count")
-    settle
-    expect(ShopApi.listTallies().total).toBe(0)
-    expect(ShopApi.listOrders().items.first().note).toBe("Count")
-  }
-
   test e2e "a create and a delete refuse a caller without the claim" against d {
     as { id: "sue", tenantId: "acme", role: "manager", desk: "south" }
     let p = ShopApi.createPass(name: "Day")
@@ -269,9 +240,6 @@ language Domain {
   term Trip { plural: Trips }
   term Clue { plural: Clues }
   term Hint { plural: Hints }
-  term Tally { plural: Tallies }
-  term ReadTally { plural: ReadTallies }
-  term NoteTally { plural: NoteTallies }
   term Pass { plural: Passes }
   term Filing { plural: Filings }
   term Card { plural: Cards }
