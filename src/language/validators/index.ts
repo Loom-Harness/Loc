@@ -3,6 +3,7 @@
 // can pull them from a single import.
 
 export { checkIconOnlyButtonName, checkImageAltText, checkThemeContrast } from "./a11y.js";
+export { checkApiRoutes } from "./api-routes.js";
 export { checkAuthBlock } from "./auth.js";
 export { checkBindingLayout } from "./binding-layout.js";
 export { checkBlockKeys } from "./block-keys.js";

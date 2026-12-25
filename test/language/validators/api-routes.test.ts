@@ -1,0 +1,46 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { validate } from "../../../src/api/index.js";
+
+const FIXTURE = readFileSync(
+  new URL(
+    "../../system/diagnostic-firing-fixtures/loom.route-path-invalid.ddd.txt",
+    import.meta.url,
+  ),
+  "utf8",
+);
+
+/** The errors of an api with `lines` beside its scaffolded routes. */
+async function errors(lines: string, auth = "auth: required"): Promise<string[]> {
+  const { diagnostics } = await validate(
+    FIXTURE.replace('route GET "total" send C.Total', () => lines).replace("auth: required", auth),
+  );
+  return diagnostics.filter((d) => d.severity === "error").map((d) => `${d.code}: ${d.message}`);
+}
+
+describe("the path of an api route", () => {
+  it.each([
+    ["total", "/total"],
+    ["/total/:id", "/total/{id}"],
+  ])("%s is refused with the spelling that works", async (path, wanted) => {
+    expect((await errors(`route GET "${path}" send C.Total`))[0]).toBe(
+      `loom.route-path-invalid: \`route GET "${path}"\` is not a path of the api. Write \`"${wanted}"\`.`,
+    );
+  });
+
+  it("has no query", async () => {
+    expect((await errors('route GET "/total?x=1" send C.Total')).join()).toContain(
+      "loom.route-path-invalid",
+    );
+  });
+
+  it("is not one the deployable serves itself, where it serves it", async () => {
+    const own = 'route GET "/auth/me" send C.Total';
+    expect((await errors(own)).map((e) => e.split(":")[0])).toEqual(["loom.route-path-builtin"]);
+    expect(await errors(own, "")).toEqual([]);
+    expect((await errors('route GET "/health" send C.Total')).join()).toContain(
+      "serves `GET /health` itself, beside its apis",
+    );
+    expect(await errors('route GET "/healthy" send C.Total')).toEqual([]);
+  });
+});

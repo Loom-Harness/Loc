@@ -2,6 +2,7 @@ loom.target-frozen-unsupported <= A frozen target refuses it with an error until
 loom.target-frozen-unsupported <= A macro prints one form on every host and never reads the target; a frozen host refuses what it does not render.
 loom.published-root-level <= `published` on a root-level declaration is accepted with a warning that the mark is redundant.
 loom.requirement-target-ambiguous loom.migration-step-ambiguous loom.role-grant-ambiguous <= At system level (ui types, migration steps, `covers`/`entitles`, timers) a name stays bare, and an ambiguous bare name is an error.
+loom.route-path-invalid loom.route-path-builtin <= A route path that does not start with `/` or is one the deployable serves itself (`/health`, `/auth/…`, `/files`, `/realtime/…`) is refused.
 loom.api-from-removed <= The form `api X from <Subdomain>` is removed (`loom.api-from-removed`); every model writes the macro form, on every backend.
 loom.serves-required loom.datasource-binding-missing <= `platform:`, `contexts:`, `dataSources:`, `serves:` (required;
 loom.tenancy-deployable-several <= A deployable serves exactly one tenancy: hosting contexts of two is an error.

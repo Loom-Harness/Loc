@@ -40,6 +40,7 @@ import { checkImportPlacement, checkLanguageVersion } from "./validators/file-st
 import {
   checkActionTypePosition,
   checkAmbiguousPartRefs,
+  checkApiRoutes,
   checkAuditEntryPositions,
   checkAuthBlock,
   checkAvgProjection,
@@ -535,6 +536,7 @@ export class DddValidator {
     // Every hosted aggregate has its response record written down.
     guard("hosted-records", model, () => checkHostedRecords(model, accept));
     guard("page-links", model, () => checkPageLinks(model, accept));
+    guard("api-routes", model, () => checkApiRoutes(model, accept));
     guard("page-routes", model, () => checkPageRoutes(model, accept));
     // A `Table` over a paged read that shows no pager (loom.table-paged-read).
     guard("unpaged-tables", model, () => checkUnpagedTables(model, accept));

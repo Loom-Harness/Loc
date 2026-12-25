@@ -12,6 +12,15 @@ import type { MessageEntry } from "./_shared.js";
 export const segments = ["route"] as const;
 
 export const messages = {
+  "loom.route-path-invalid": (p: { method: unknown; path: unknown; wanted?: unknown }) =>
+    `\`route ${p.method} "${p.path}"\` is not a path of the api. ` +
+    (p.wanted
+      ? `Write \`"${p.wanted}"\`.`
+      : "A path starts with `/`, writes a parameter as `{id}` and has no query."),
+  "loom.route-path-builtin": (p: { method: unknown; path: unknown; deployable: unknown }) =>
+    `deployable '${p.deployable}' serves \`${p.method} /api${p.path}\` itself, so \`route ${p.method} "${p.path}"\` is never reached. Give the route another path.`,
+  "loom.route-path-builtin#beside": (p: { method: unknown; path: unknown; deployable: unknown }) =>
+    `deployable '${p.deployable}' serves \`${p.method} ${p.path}\` itself, beside its apis. Give \`route ${p.method} "${p.path}"\` another path.`,
   "loom.route-operation-duplicate": (p: {
     name: unknown;
     first: unknown;
