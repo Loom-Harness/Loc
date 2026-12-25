@@ -293,9 +293,6 @@ export interface OperationIR extends Sourced, Returns {
    * itself does NOT get a method body for an extern operation;
    * the user owns the business decision. */
   extern: boolean;
-  /** Set only by the frozen view of a change-audited aggregate
-   *  (`plan/frozen-change-audit.ts`). */
-  audited: boolean;
   /** The `when Expr` canCommand state gate (criterion.md, use site 2):
    * a pure predicate over the aggregate's own state, evaluated against
    * the loaded instance before the body runs.  False → 409 Disallowed

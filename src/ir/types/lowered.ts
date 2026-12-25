@@ -1,6 +1,6 @@
 // The members a node carries that only `src/ir/` may read.
 //
-// `FieldIR`, `WireField`, `AggregateIR` and `UniqueKeyIR` are the types everything outside
+// `FieldIR`, `WireField`, `AggregateIR`, `UniqueKeyIR` and `OperationIR` are the types everything outside
 // `src/ir/` holds.  They do not name the members declared here, so a generator
 // that reads one does not compile: what it needs is the answer of a function
 // in `src/ir/`.  The object is the same one; the doors here are the only way
@@ -13,7 +13,7 @@
 
 import type { AggregateIR, SavePreconditionIR } from "./aggregate.js";
 import type { ExprIR } from "./expr.js";
-import type { FieldIR, UniqueKeyIR, WireField } from "./members.js";
+import type { FieldIR, OperationIR, UniqueKeyIR, WireField } from "./members.js";
 
 /** A `mask unless <expr>` read-mask predicate (authorization.md §5) — a
  *  `currentUser`-only bool (+ constants, never the row, like a `requires`
@@ -59,3 +59,14 @@ export interface LoweredUniqueKeyIR extends UniqueKeyIR {
 /** Required, so this casts, as `loweredAggregate` does: lowering returns the
  *  full type and enrichment copies the objects. */
 export const loweredUniqueKey = (uk: UniqueKeyIR): LoweredUniqueKeyIR => uk as LoweredUniqueKeyIR;
+
+/** A command as lowering builds it. */
+export interface LoweredOperationIR extends OperationIR {
+  /** Set only by the frozen view of a change-audited aggregate
+   *  (`plan/frozen-change-audit.ts`). */
+  audited: boolean;
+}
+
+/** Required, so this casts, as `loweredAggregate` does: lowering returns the
+ *  full type and enrichment spreads it. */
+export const loweredOperation = (op: OperationIR): LoweredOperationIR => op as LoweredOperationIR;

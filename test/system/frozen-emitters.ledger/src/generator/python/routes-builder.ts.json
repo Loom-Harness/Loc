@@ -1,6 +1,6 @@
 {
-  "kind": "flow-through",
-  "why": "reads a field's mask through ir/util/mask-of (wireMask / wireMaskable / seenWhen); same object, same output",
-  "reviewUntil": "2027-01-23",
-  "hash": "8b983fe240c8433038893bf043827805475f2a75232a1ca8d2aa98aa8197949f"
+  "kind": "byte-identical",
+  "why": "audited is read through commandAudited: the member left OperationIR, each read is a one-for-one swap",
+  "reviewUntil": "2027-01-24",
+  "hash": "15a80ba4bbe09a0300a5cd1b8a202ede90584b01f12f1e22368c51aea74bfb55"
 }

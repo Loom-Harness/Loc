@@ -46,14 +46,13 @@ import type {
   FunctionBodyIR,
   FunctionIR,
   InvariantIR,
-  OperationIR,
   OperationKind,
   SensitivityTags,
   StmtIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import type { LoweredFieldIR, LoweredUniqueKeyIR } from "../types/lowered.js";
+import type { LoweredFieldIR, LoweredOperationIR, LoweredUniqueKeyIR } from "../types/lowered.js";
 import { isGuardedCall } from "../util/effects.js";
 import { blockAlwaysReturns, normalizeEarlyReturns } from "../util/if-normal-form.js";
 import { walkWorkflowStmtChildren } from "../util/walk.js";
@@ -335,7 +334,7 @@ export function lowerFunction(f: FunctionDecl, outer: Env): FunctionIR {
   };
 }
 
-export function lowerOperation(op: Operation, outer: Env): OperationIR {
+export function lowerOperation(op: Operation, outer: Env): LoweredOperationIR {
   const env = domainBodyEnv(outer);
   const ir = lowerActionBody(
     {
@@ -407,7 +406,7 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
 // collection URL.  create / destroy are never `private` / `extern`, so
 // those default off; `audited` is read from the postfix grammar slot
 // (`create(...) audited { }` / `destroy audited { }`).
-export function lowerCreate(c: Create, env: Env): OperationIR {
+export function lowerCreate(c: Create, env: Env): LoweredOperationIR {
   const ir = lowerActionBody(
     {
       kind: "create",
@@ -425,7 +424,7 @@ export function lowerCreate(c: Create, env: Env): OperationIR {
   return ir;
 }
 
-export function lowerDestroy(d: Destroy, env: Env): OperationIR {
+export function lowerDestroy(d: Destroy, env: Env): LoweredOperationIR {
   const ir = lowerActionBody(
     {
       kind: "destroy",
@@ -479,7 +478,7 @@ function fallThroughReturn(spec: ActionSpec, stmts: readonly StmtIR[]): StmtIR |
   return { kind: "return", value: { kind: "this" }, ...tag };
 }
 
-function lowerActionBody(spec: ActionSpec, env: Env): OperationIR {
+function lowerActionBody(spec: ActionSpec, env: Env): LoweredOperationIR {
   // Operation / create / destroy: defaults ARE lowered, against the
   // surrounding `this`-carrying env — see `lowerCallableParams`.
   const bound = lowerCallableParams(spec.params, env, { defaults: true });

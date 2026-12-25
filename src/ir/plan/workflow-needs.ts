@@ -16,6 +16,7 @@ import {
   type QueryHandlerIR,
   type WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { commandAudited } from "../util/command-audited.js";
 import { workflowNeedsCurrentUser } from "../util/op-gates.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { bodyCallGatesUseCurrentUser } from "./gate-ladder.js";
@@ -36,7 +37,7 @@ export function auditedOpCallAggregates(
     walkWorkflowStmtsDeep(top, (s) => {
       if (s.kind !== "op-call") return;
       const op = lookupOp(ctx, s.aggName, s.op);
-      if (op?.audited && !op.extern) aggs.add(s.aggName);
+      if (op && commandAudited(op) && !op.extern) aggs.add(s.aggName);
     });
   }
   return aggs;
