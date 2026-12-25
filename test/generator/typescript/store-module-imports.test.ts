@@ -163,7 +163,9 @@ describe("the shrinking list of modules that ask the ambient frame", async () =>
   const asking = apps.flatMap((files) =>
     [...files]
       .filter(([, text]) =>
-        /\b(?:requestContext|requireCurrentUser|currentEventOrigin)\(\)/.test(text),
+        /^(?:import .*| {2})\b(?:requestContext|requireCurrentUser|currentEventOrigin)\b/m.test(
+          text,
+        ),
       )
       .map(([file]) => file.split("/").slice(1).join("/")),
   );
