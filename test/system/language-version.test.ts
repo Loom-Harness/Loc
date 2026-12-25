@@ -76,7 +76,7 @@ async function judge(dir: string, root: string): Promise<string[]> {
   const seamsFile = path.join(dir, "seams", `${root}.json`);
   const seams = fs.existsSync(seamsFile)
     ? brokenSeams(
-        seamSignatures(loaded.loom),
+        await seamSignatures(loaded.loom),
         JSON.parse(fs.readFileSync(seamsFile, "utf8")) as SeamSignatures,
       )
     : [];

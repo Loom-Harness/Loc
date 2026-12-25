@@ -257,7 +257,7 @@ main.ddd:1:1 error: main.ddd is written for language version 1; this toolchain c
 | `loom.version-misplaced` | The line comes after an import or a declaration. |
 | `loom.version-repeated` | A file states its version twice. |
 | `loom.version-not-root` | The line stands in a file another file imports. |
-| `loom.version-missing` | A root file has no line. A file written to be imported reports it until another file imports it. |
+| `loom.version-missing` | A root file has no line. In the editor it is a hint while another open root states its version, since the file may only be missing its `import`. |
 
 The editor's quick fix, and the `fixHint` of `ddd parse --json`, adds a missing line, moves a misplaced one, keeps one of several and removes it from an imported file.
 

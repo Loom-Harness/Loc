@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyPatches } from "../../src/api/index.js";
 import { generateSystemFiles, generateSystemFilesFromProject } from "../_helpers/generate.js";
-import { asRoot } from "../_helpers/versioned.js";
+import { asRoot, asRoots } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -117,7 +117,7 @@ describe("multi-file regression — byte-identical with the single-file baseline
   });
 
   function writeProject(rootDir: string, files: Record<string, string>): void {
-    for (const [rel, content] of Object.entries(files)) {
+    for (const [rel, content] of Object.entries(asRoots(files))) {
       const full = path.join(rootDir, rel);
       fs.mkdirSync(path.dirname(full), { recursive: true });
       fs.writeFileSync(full, content, "utf8");

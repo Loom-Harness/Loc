@@ -74,7 +74,11 @@ function blocksOf(md: string): Block[] {
     // braces say the same thing without saying it.
     if (/…|\.\.\./.test(text)) continue;
     if ((text.match(/{/g) ?? []).length !== (text.match(/}/g) ?? []).length) continue;
-    const first = text.split("\n").find((l) => l.trim() && !l.trim().startsWith("//")) ?? "";
+    const first =
+      text
+        .replace(/^version \d+$/m, "")
+        .split("\n")
+        .find((l) => l.trim() && !l.trim().startsWith("//")) ?? "";
     const whole = /^\s*system\b/.test(first);
     if (!whole && !/^\s*(subdomain|context)\b/.test(first)) continue;
     out.push({ text, line: md.slice(0, m.index).split("\n").length, whole });

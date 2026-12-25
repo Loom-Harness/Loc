@@ -202,6 +202,8 @@ describe("language version: the editor follows a file's role", () => {
       await DocumentBuilder.build([main, lib], { validation: true });
       const codesOf = () => (lib.diagnostics ?? []).map((d) => d.code);
       expect(codesOf()).toEqual(["loom.version-missing"]);
+      // Only a hint: the workspace has a root, which may be about to import it.
+      expect(lib.diagnostics?.[0]?.severity).toBe(4);
 
       const edit = async (text: string) => {
         write("main.ddd", text);
@@ -214,6 +216,7 @@ describe("language version: the editor follows a file's role", () => {
       await edit(`${V}\nimport "lib.ddd"\n${BODY}`);
       await DocumentBuilder.update([], [uri("main.ddd")]);
       expect(codesOf()).toEqual(["loom.version-missing"]);
+      expect(lib.diagnostics?.[0]?.severity).toBe(1);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

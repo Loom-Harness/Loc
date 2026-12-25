@@ -5,6 +5,7 @@ import { dotnetHas } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles, generateSystemFilesWithSourceText } from "../_helpers/generate.js";
 import { javaPath as locateJava } from "../_helpers/java-layout.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // Round-trip test for the `--sourcemap` artifact (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/source-map-debug-kickoff.md
@@ -171,7 +172,7 @@ const DEPLOYABLES: Record<Backend, string> = {
     "  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi { SalesApi: phoenixApi } serves: SalesApi port: 4000 }",
 };
 
-const sourceOn = (platform: Backend): string => `${HEAD}\n${DEPLOYABLES[platform]}\n}\n`;
+const sourceOn = (platform: Backend): string => asRoot(`${HEAD}\n${DEPLOYABLES[platform]}\n}\n`);
 
 /** The node variant — the one every node- and React-only assertion reads. */
 const SOURCE = withPlurals(sourceOn("node"));

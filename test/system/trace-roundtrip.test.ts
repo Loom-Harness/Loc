@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { annotateTrace, LineIndex } from "../../src/trace/annotate.js";
 import type { SourceMap, WireRegion } from "../../src/trace/resolve.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // Round trip for `ddd trace` over a REAL `debug/sourcemap.json` — reuses the
@@ -45,7 +46,7 @@ const DEPLOYABLE: Record<Backend, string> = {
     "deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi { SalesApi: phoenixApi } port: 4000 serves: SalesApi }",
 };
 
-const sourceOn = (platform: Backend): string => `${HEAD}\n  ${DEPLOYABLE[platform]}\n}\n`;
+const sourceOn = (platform: Backend): string => asRoot(`${HEAD}\n  ${DEPLOYABLE[platform]}\n}\n`);
 
 /** Generate the model on `platform` and return its sourcemap plus a reader
  *  that answers every `.ddd` path with that variant's text — the parsed

@@ -31,7 +31,12 @@ export function checkLanguageVersion(
 
   if (versions.length === 0) {
     if (!imported && uri !== undefined) {
-      accept("error", diagMessage("loom.version-missing", { current: LANGUAGE_VERSION }), {
+      // Beside a root that states its version, this file is most likely one not
+      // imported yet.  Only an editor sees both: a command loads one project.
+      const severity = documents.all.some((d) => d.uri !== uri && statesVersion(d))
+        ? "hint"
+        : "error";
+      accept(severity, diagMessage("loom.version-missing", { current: LANGUAGE_VERSION }), {
         node: model,
         range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
         code: "loom.version-missing",
@@ -97,6 +102,10 @@ function startsAfterOtherStatement(decl: VersionDecl, model: Model): boolean {
   const at = decl.$cstNode?.offset;
   if (at === undefined) return false;
   return [...model.imports, ...model.members].some((n) => (n.$cstNode?.offset ?? at) < at);
+}
+
+function statesVersion(doc: LangiumDocument): boolean {
+  return ((doc.parseResult?.value as Model | undefined)?.versions?.length ?? 0) > 0;
 }
 
 /** True when another document of the workspace imports `uri`. */

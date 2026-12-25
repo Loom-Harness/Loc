@@ -336,7 +336,7 @@ export async function takeSnapshot(): Promise<{
     if (hasSeams(loaded.loom)) {
       const seamPath = path.join(dir, "seams", `${rel}.json`);
       fs.mkdirSync(path.dirname(seamPath), { recursive: true });
-      fs.writeFileSync(seamPath, `${JSON.stringify(seamSignatures(loaded.loom), null, 2)}\n`);
+      fs.writeFileSync(seamPath, `${JSON.stringify(await seamSignatures(loaded.loom), null, 2)}\n`);
     }
     roots.push(rel);
   }

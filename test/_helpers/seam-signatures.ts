@@ -7,7 +7,7 @@
 import * as path from "node:path/posix";
 import ts from "typescript";
 import type { EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
-import { generateSystemsFromLoom } from "../../src/system/index.js";
+import { emissionFromLoom } from "./generate.js";
 
 /** Per hatch file: `<declaration>.<member>` → its signature, without body. */
 export type SeamSignatures = Record<string, Record<string, string>>;
@@ -96,8 +96,8 @@ function withoutBody(m: ts.ClassElement | ts.TypeElement): ts.Node {
 }
 
 /** The seams of every hatch file `loom` asks for on node. */
-export function seamSignatures(loom: EnrichedLoomModel): SeamSignatures {
-  const { files, hatches } = generateSystemsFromLoom(loom, { unrecordedChanges: "render-chain" });
+export async function seamSignatures(loom: EnrichedLoomModel): Promise<SeamSignatures> {
+  const { files, hatches } = await emissionFromLoom(loom, { unrecordedChanges: "render-chain" });
   const out: SeamSignatures = {};
   for (const [file, hatch] of [...hatches].sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!file.endsWith(".ts")) continue;
