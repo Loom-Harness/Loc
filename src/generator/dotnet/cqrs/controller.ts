@@ -11,12 +11,8 @@ import type {
   RepositoryIR,
 } from "../../../ir/types/loom-ir.js";
 import { operationIsGuarded } from "../../../ir/types/loom-ir.js";
-import {
-  type ApiOperationIR,
-  apiStatusContext,
-  deriveAggregateOperations,
-  isAllFind,
-} from "../../../ir/util/api-surface.js";
+import { type ApiOperationIR, apiStatusContext, isAllFind } from "../../../ir/util/api-surface.js";
+import { deriveAggregateOperations } from "../../../ir/util/derived-operations.js";
 import { mergePatchFields } from "../../../ir/util/merge-patch.js";
 import { isPermissionQueryOp } from "../../../ir/util/op-gates.js";
 import { valueObjectPool } from "../../../ir/util/reachable-types.js";

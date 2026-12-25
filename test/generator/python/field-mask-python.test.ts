@@ -22,7 +22,7 @@ const SRC = `system S {
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
-    context C {
+    context C has handlers {
       aggregate P is optimisticallyConcurrent, has crud {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)

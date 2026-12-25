@@ -38,7 +38,7 @@ const SHOP = `system Shop {
   deployable api { platform: dotnet, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
   deployable catalogApi { platform: dotnet, contexts: [Prices], dataSources: [pricesState], serves: PricingApi, port: 8081 }
   deployable catalogWeb { platform: node, contexts: [Products], dataSources: [productsState], serves: CatalogApi, port: 3000 }
-  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
 }`;
 
 /** The generated tree as the build worker hands it over: path-sorted. */
@@ -73,7 +73,8 @@ describe("analyzeDeployables", () => {
         "scaffold(subdomains: [Sales], api: [SalesApi])",
         "scaffold(subdomains: [Catalog], api: [CatalogApi])",
       )
-      .replace("targets: api", "targets: catalogWeb");
+      .replace("targets: api", "targets: catalogWeb")
+      .replace("{ SalesApi: api }", "{ CatalogApi: catalogWeb }");
     expect(source).toContain("targets: catalogWeb");
     expect(source).toContain("scaffold(subdomains: [Catalog], api: [CatalogApi])");
     const out = analyzeDeployables(await tree(source));

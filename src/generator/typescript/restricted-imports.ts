@@ -57,6 +57,8 @@ const base = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 const KINDS = {
   /** `*.store.ts`, `*.repository.ts`: reads and writes its rows. */
   store: isStoreFile,
+  /** `host/files.store.ts`: asks whether the caller may read a stored object. */
+  filesStore: (path) => path === NODE_FILES.filesStore,
   /** `*.wire.ts`, `record-wires.ts`: turns a row into an answer. */
   serializer: isSerializerFile,
   /** `*.gates.ts`: acts on an aggregate's row. */
@@ -119,6 +121,13 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["wire", "snapshot"],
     only: ["serializer"],
     why: "only a serializer module (`*.wire.ts`, `record-wires.ts`) marks a value as serialized",
+  },
+  {
+    // The mark `answerBytes` asks for: the caller may read the object.
+    from: kit("wire"),
+    names: ["release"],
+    only: ["filesStore"],
+    why: "only the files store (`host/files.store.ts`) releases a stored object",
   },
   // The answers that take a raw string: a route that could import one could
   // write `JSON.stringify(row)` past the door.

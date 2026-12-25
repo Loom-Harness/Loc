@@ -297,26 +297,31 @@ const REPOSITORY_MEMBERS: ReadonlySet<string> = new Set([
   "_writeAppended",
   "all",
   "constructor",
-  "db",
   "delete",
-  "em",
-  "events",
   "findAll",
   "findById",
   "findManyByIds",
   "findPage",
   "getById",
   "hydrate",
+  "insert",
   "readEventStream",
+  "remove",
   "save",
   "toWire",
   "toWireMasked",
+  "work",
 ]);
 
 /** The repository method that runs query-time projection `projection`. */
 export function tsProjectionFind(projection: string): string {
   const name = lowerFirst(projection);
   return REPOSITORY_MEMBERS.has(name) ? `${name}_` : name;
+}
+
+/** The repository method that runs one page of it. */
+export function tsProjectionPageFind(projection: string): string {
+  return `${lowerFirst(projection)}Page`;
 }
 
 /** The variable or parameter a function holds the repository `repoName` in.  A

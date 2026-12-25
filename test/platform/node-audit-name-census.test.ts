@@ -1,7 +1,9 @@
-// The node backend records audit through `observe` plan facts only.  The IR's
+// The node backend records audit through `observe` plan facts only.  The
 // per-command `audited` flag exists for the frozen backends' view of a
 // change-audited aggregate (`ir/plan/frozen-change-audit.ts`), so a node
-// emitter that reads it would render a path no model reaches.
+// emitter that asks for it would render a path no model reaches.  `tsc` keeps
+// the emitter from reading the flag (`OperationIR` does not name it,
+// `src/ir/types/lowered.ts`); this holds the functions that answer for it.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -10,7 +12,7 @@ import { expectReach } from "../_helpers/census-reach.js";
 
 const SRC = path.resolve(__dirname, "../../src");
 const NODE_EMITTERS = ["platform/hono", "generator/typescript"];
-const AUDITED_READ = /\.audited\b|\baggHasAuditedTarget\b|\bcontextHasAuditedTarget\b/;
+const AUDITED_READ = /\bcommandAudited\b|\baggHasAuditedTarget\b|\bcontextHasAuditedTarget\b/;
 
 const tsFiles = (dir: string): string[] =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -19,7 +21,7 @@ const tsFiles = (dir: string): string[] =>
   });
 
 describe("node audit name census", () => {
-  it("reads no `audited` flag in a node emitter", () => {
+  it("asks for no `audited` answer in a node emitter", () => {
     const files = NODE_EMITTERS.flatMap((d) => tsFiles(path.join(SRC, d)));
     expectReach("node emitter files", files.length, 40);
     const offenders = files

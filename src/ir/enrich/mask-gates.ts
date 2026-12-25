@@ -40,6 +40,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { fieldMask } from "../util/mask-of.js";
 import { TENANT_OWNED_CAPABILITY } from "../util/tenant-stance.js";
 import {
   walkExprChildren,
@@ -63,6 +64,7 @@ import {
   conjoinPredicates,
   flowScope,
 } from "./mask-members.js";
+import { ignoringDrops } from "./read-scope.js";
 
 /** A read's `ignoring` stance — which capability query-filters it skips. */
 interface BypassStance {
@@ -75,13 +77,10 @@ interface BypassStance {
 function carriedFilters(agg: AggregateIR, stance: BypassStance | undefined): ExprIR[] {
   // The caller's reach is what no `ignoring` drops (`rowScopeSplit`).
   const reach = agg.rowScopeSplit?.read?.reach;
-  if (stance?.bypassAll) return reach ? [reach] : [];
-  const bypassed = new Set(stance?.bypassCaps ?? []);
-  const kept = (agg.contextFilters ?? []).filter((_, i) => {
-    const cap = agg.contextFilterOrigins?.[i];
-    return cap === undefined || !bypassed.has(cap);
-  });
-  return reach && bypassed.has(TENANT_OWNED_CAPABILITY) ? [...kept, reach] : kept;
+  const kept = (agg.contextFilters ?? []).filter(
+    (_, i) => !ignoringDrops(agg.contextFilterOrigins?.[i], stance),
+  );
+  return reach && ignoringDrops(TENANT_OWNED_CAPABILITY, stance) ? [...kept, reach] : kept;
 }
 
 /** The rows a predicate can reach, by aggregate name: its own context's, and
@@ -208,7 +207,8 @@ function maskWrites(agg: AggregateIR, op: OperationIR): MaskWrite[] {
   const entities = new Map([agg, ...agg.parts].map((e) => [e.name, e] as const));
   const out: MaskWrite[] = [];
   for (const { owner, field } of writtenByCaller(agg, op)) {
-    const mask = entities.get(owner)?.fields.find((f) => f.name === field)?.maskUnless;
+    const declared = entities.get(owner)?.fields.find((f) => f.name === field);
+    const mask = declared && fieldMask(declared);
     const key = owner === agg.name ? field : partMemberKey(owner, field);
     if (mask && !out.some((w) => w.key === key)) out.push({ key, owner, field, mask });
   }

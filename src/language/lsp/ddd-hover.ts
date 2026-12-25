@@ -1,5 +1,6 @@
-import type { AstNode, MaybePromise } from "langium";
+import { type AstNode, CstUtils, type LangiumDocument, type MaybePromise } from "langium";
 import { AstNodeHoverProvider } from "langium/lsp";
+import type { Hover, HoverParams } from "vscode-languageserver";
 import {
   type Aggregate,
   type Containment,
@@ -45,6 +46,7 @@ import {
   typeOf,
   typeToString,
 } from "../type-system.js";
+import { plainDeclarationAt, STATIC_KINDS } from "./name-refs.js";
 
 // ---------------------------------------------------------------------------
 // DddHoverProvider — language-server hover content for `.ddd` files.
@@ -65,6 +67,26 @@ import {
 // ---------------------------------------------------------------------------
 
 export class DddHoverProvider extends AstNodeHoverProvider {
+  /** A plain-name use (`Order.create(…)`) shows the declaration it names: the
+   *  name is no value, so typing it as an expression answers `unknown`. */
+  override async getHoverContent(
+    document: LangiumDocument,
+    params: HoverParams,
+  ): Promise<Hover | undefined> {
+    const root = document.parseResult.value.$cstNode;
+    const offset = document.textDocument.offsetAt(params.position);
+    const leaf =
+      root && CstUtils.findDeclarationNodeAtOffset(root, offset, this.grammarConfig.nameRegexp);
+    const declaration = leaf && leaf.end > offset ? plainDeclarationAt(leaf) : undefined;
+    const value =
+      declaration && STATIC_KINDS.has(declaration.$type)
+        ? (this.contentFor(declaration) ?? renderHeading(declaration))
+        : undefined;
+    return value
+      ? { contents: { kind: "markdown", value } }
+      : super.getHoverContent(document, params);
+  }
+
   protected getAstNodeHoverContent(node: AstNode): MaybePromise<string | undefined> {
     return this.contentFor(node);
   }
@@ -101,6 +123,13 @@ export class DddHoverProvider extends AstNodeHoverProvider {
 // summary line (so VS Code highlights it), optionally followed by a
 // Markdown body line with member counts.
 // ---------------------------------------------------------------------------
+
+/** The declaration's source up to its name (`domainService Pricing`). */
+function renderHeading(node: AstNode): string | undefined {
+  const name = (node as { name?: string }).name;
+  const text = node.$cstNode?.text;
+  return name && text ? code(text.slice(0, text.indexOf(name) + name.length)) : undefined;
+}
 
 function renderAggregate(a: Aggregate): string {
   const counts = memberCounts(a);

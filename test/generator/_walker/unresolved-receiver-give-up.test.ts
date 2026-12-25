@@ -21,12 +21,14 @@ import { GIVE_UP_RE, GIVE_UP_SENTINEL } from "../../../src/generator/_walker/giv
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
 
 const CODE = "loom.method-call-unresolved-receiver";
 
-const sys = (uiBody: string) => `
+const sys = (uiBody: string) =>
+  bindUiApis(`
 system Probe {
   api A has routes(of: D)
   subdomain D { context C has handlers {
@@ -35,12 +37,11 @@ system Probe {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ui App {
-    api Shop: A
 ${uiBody}
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
-  deployable web { platform: web design: mantine, targets: api, ui: App { Shop: api }, port: 3001 }
-}`;
+  deployable web { platform: web design: mantine, targets: api, ui: App, port: 3001 }
+}`);
 
 async function errorCodes(source: string): Promise<string[]> {
   const { model, doc } = await parseString(source, { validate: false });
@@ -87,7 +88,7 @@ const POSITIONS: { where: string; ui: string }[] = [
     where: "a render-lambda body",
     ui: `    page Home {
       route: "/"
-      body: QueryView { of: Shop.Order.all, then: rows => Text { ghost.compute(1) } }
+      body: QueryView { of: A.Order.all, then: rows => Text { ghost.compute(1) } }
     }`,
   },
 ];
@@ -107,7 +108,7 @@ describe("the walker's unresolved-receiver arm is unreachable through the valida
 
   it("admits the same position with a RESOLVED receiver (the control)", async () => {
     const found = await errorCodes(
-      sys(`    page Home { route: "/" body: Stack { Text { Shop.Order.all } } }`),
+      sys(`    page Home { route: "/" body: Stack { Text { A.Order.all } } }`),
     );
     expect(found).not.toContain(CODE);
   });

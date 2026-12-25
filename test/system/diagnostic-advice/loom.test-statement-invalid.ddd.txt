@@ -1,0 +1,15 @@
+// advice: 'expect(…).toThrow()'
+system S {
+  
+  subdomain Sub { context C has handlers {
+    aggregate Order has crud { code: string
+ n: int
+ operation close() { precondition n > 0 } }
+    test "t" { let o = Order.create(code: "a", n: 0)  expect(o.close()).toThrow() }
+  } }
+  api A has routes(of: Sub)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+  
+}

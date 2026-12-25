@@ -32,10 +32,10 @@ import { type PositionTable, renderAt, renderElementAt } from "../_type/position
 import { drizzleImportLine } from "./drizzle-imports.js";
 import {
   aggregateIsAudited,
-  documentUpdateStamps,
   stampDocumentUpdateData,
   stampImportLine,
   stampInsertCall,
+  stampsOnUpdate,
 } from "./emit/audit-stamp.js";
 import { storedValueObject } from "./emit/value-objects.js";
 import { inMemoryRunMethod, type RunLocals } from "./in-memory-run.js";
@@ -54,7 +54,7 @@ import {
 } from "./repository-find-predicate.js";
 import { deletesByRowVersion, rowVersionDeleteMethod } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { repoPortImportSlot, repoPortRef } from "./repository-port-builder.js";
+import { implementedPorts, repoPortImportSlot } from "./repository-port-builder.js";
 import { STAMP, saveTransaction } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import {
@@ -122,7 +122,7 @@ export function buildDocumentRepositoryFile(
   // Lifecycle stamps land on the doc payload at INSERT — see the save()
   // comment below for why only the insert branch stamps.
   const audited = aggregateIsAudited(agg);
-  const updateData = documentUpdateStamps(agg)
+  const updateData = stampsOnUpdate(agg)
     ? `data: ${stampDocumentUpdateData(agg, "data", STAMP)}`
     : "data";
   const emitsDelete = !!canonicalDestroy(agg);
@@ -163,7 +163,7 @@ export function buildDocumentRepositoryFile(
   );
 
   const classStr = lines(
-    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
     ...workMember(database),
@@ -338,7 +338,7 @@ export function buildDocumentRepositoryFile(
     voOrEnumImportLine,
     `import * as Ids from "${barrel("ids")}";`,
     tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    audited && stampImportLine(agg, { update: documentUpdateStamps(agg) }),
+    audited && stampImportLine(agg, { update: stampsOnUpdate(agg) }),
     `import { requestLog } from "${obsModule("als")}";`,
     "",
     `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,

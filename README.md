@@ -159,13 +159,13 @@ system Acme {
   api CatalogApi has routes(of: Catalog)
   deployable api { platform: node, contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000, serves: [SalesApi, CatalogApi] }
 
-  ui WebApp has pages(of: [SalesApi, CatalogApi]) { }
+  ui WebApp has pages(of: [SalesApi, CatalogApi]), home { }
 
   // React frontend targets any backend; design pack swappable.
   deployable webApp {
     platform: web
     targets:  api
-    ui:       WebApp
+    ui: WebApp { SalesApi: api, CatalogApi: api }
     design:   shadcn       // or mantine, mui, chakra
     port:     3001
   }

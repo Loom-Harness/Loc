@@ -13,7 +13,7 @@ const src = (body: string) => `
     aggregate Order is optimisticallyConcurrent, has crud { code: string  unique (code) }
     criterion ByCode(c: string) of Order = this.code == c
     domainService Q {
-      operation taken(c: string): bool { return ${body} != null }
+      operation taken(c: string, o: Order id): bool { return ${body} != null }
     }
   }}}
 
@@ -36,7 +36,7 @@ describe("loom.repo-unknown-read", () => {
   });
 
   it("accepts every contract read in the same position", async () => {
-    for (const body of ["Orders.findBy(code: c)", "Orders.find(ByCode(c))", `Orders.find(c)`]) {
+    for (const body of ["Orders.findBy(code: c)", "Orders.find(ByCode(c))", "Orders.find(o)"]) {
       expect(await codes(body), body).not.toContain("loom.repo-unknown-read");
     }
   });

@@ -7,8 +7,8 @@ feature, and it ships on all five backends. A tick is a real event delivered
 through the existing dispatcher, so it fans out to ordinary `on(e)` reactors
 and `create(e) by` triggers and reuses saga state. There is no further temporal
 sugar: timezone `in:`, `overlap: allow`, `missed:`/`retry:`, per-environment
-cadence and saga-deadline sugar are not open work. `in:` and `overlap:` parse
-and are refused with `loom.reserved-not-emitted` (an error).
+cadence and saga-deadline sugar are not part of the language. `in:` and
+`overlap:` are refused with `loom.removed-timer-clause`.
 
 **Why.** Rejected alternatives: a `schedule every 5m { … }` workflow member
 breaks the uniform `(params) by correlation` trigger grammar, gives a
@@ -26,4 +26,4 @@ is "infrastructure-emitted events".
 exactly one backend deployable. Re-open temporal surface only for a concrete
 user need.
 
-**Enforced by:** `test/ir/reserved-not-emitted.test.ts`, `test/e2e/timer-single-fire-e2e.test.ts`
+**Enforced by:** `test/language/validation/removed-forms.test.ts`, `test/e2e/timer-single-fire-e2e.test.ts`

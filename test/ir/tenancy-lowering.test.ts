@@ -6,6 +6,7 @@
 // demand by the slice-1a.3 tenancy checks (derive-don't-stamp).
 
 import { describe, expect, it } from "vitest";
+import { loweredEvent } from "../../src/ir/types/lowered.js";
 import { schemaFromModule } from "../../src/system/migrations-builder.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { theSystem } from "../_helpers/system-view.js";
@@ -15,7 +16,7 @@ system Billder {
   user { id: guid  email: string  tenantId: string }
   subdomain Billing {
     tenancy using Organization
-    context Invoicing {
+    context Invoicing has handlers {
       aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
       aggregate Plan is optimisticallyConcurrent { code: string }
       aggregate Organization is optimisticallyConcurrent { name: string }
@@ -83,7 +84,7 @@ describe("event capabilities — EventIR lowering", () => {
 language Domain { term Org { plural: Orgs } term Invoice { plural: Invoices } term Plan { plural: Plans } }
 `);
     const ctx = (n: string) => ir.systems[0]!.subdomains[0]!.contexts.find((c) => c.name === n)!;
-    const ev = (c: string, n: string) => ctx(c).events.find((e) => e.name === n)!;
+    const ev = (c: string, n: string) => loweredEvent(ctx(c).events.find((e) => e.name === n)!);
     expect(ev("Billing", "Issued").capabilities).toEqual(["tenantOwned"]);
     expect(ev("Catalog", "Noted").capabilities).toEqual(["tenantOwned"]);
     expect(ev("Catalog", "Repriced").capabilities).toBeUndefined();

@@ -101,6 +101,7 @@ import type {
 } from "../ir/types/migrations-ir.js";
 import { directParentOf } from "../ir/util/containment-parent.js";
 import { contextDatabase, databasesOf } from "../ir/util/databases.js";
+import { onStoringEntities } from "../ir/util/index-column.js";
 import {
   isDiscriminatedTphBase,
   isTpcBase,
@@ -146,6 +147,7 @@ import {
 import { builtinIndexesOf, keepsRowsInRuntimeTable } from "../util/builtin-aggregates.js";
 import { OUTBOX_PENDING_PREDICATE } from "../util/channels.js";
 import {
+  inLanguageOf,
   legacyWorkflowStateTableName,
   snake,
   undeclaredEraTableName,
@@ -154,6 +156,7 @@ import {
   workflowStateTableName,
 } from "../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../util/row-version.js";
+import { callerCopyRenames } from "./caller-copy-renames.js";
 import { systemForSchema } from "./deployable-view.js";
 import {
   enumJsonPlaces,
@@ -421,7 +424,10 @@ export function schemaFromModule(
     // on its EXPLICITLY-named entity's table (an aggregate root or a contained
     // part).  A spec whose entity isn't one of this aggregate's tables belongs
     // to a sibling aggregate — skipped here, applied on its own iteration.
-    applyManualIndexes(produced, [...manualIndexesOf(agg, ctxFor(agg)), ...builtinIndexesOf(agg)]);
+    applyManualIndexes(produced, [
+      ...onStoringEntities(manualIndexesOf(agg, ctxFor(agg)), ctxFor(agg).aggregates),
+      ...builtinIndexesOf(agg),
+    ]);
     tables.push(...produced);
   }
   // Persisted workflow-correlation state tables (workflow-and-applier.md A2-S2):
@@ -3555,6 +3561,14 @@ export function buildMigrations(
   snapshots: SnapshotStore,
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {
+  return inLanguageOf(authored, () => buildMigrationsIn(authored, snapshots, options));
+}
+
+function buildMigrationsIn(
+  authored: EnrichedDeclaredSystemIR,
+  snapshots: SnapshotStore,
+  options: BuildMigrationsOptions = {},
+): MigrationDelta[] {
   const sys = systemForSchema(authored);
   const allowDestructive = options.allowDestructive ?? false;
   const out: MigrationDelta[] = [];
@@ -4084,6 +4098,11 @@ export function buildMigrations(
         });
       }
     }
+    const callerCopies =
+      host && factsFor(host.platform)?.frozen === false
+        ? callerCopyRenames(baseline, next)
+        : { steps: [], settled: [] };
+    newData.push(...callerCopies.steps);
     const toExec = (d: { sql: string }): MigrationStep => ({ op: "sqlExec", sql: d.sql });
     judgeBlocksAgainstBaseline(
       m,
@@ -4211,6 +4230,7 @@ export function buildMigrations(
         ...(baseline?.appliedDataMigrations ?? []),
         ...newData.map((d) => d.key),
         ...enumKeys,
+        ...callerCopies.settled,
       ]),
     ];
     // Stored events: the log's rows are never rewritten, so a shape under

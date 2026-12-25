@@ -96,8 +96,8 @@ system R { subdomain S { context C {
     o.t(cmd.n)
   }
 
-  workflow W { create(c: Case id) { let c = 3
-    send TCase { id: c, n: "b" } } }
+  workflow W { create(c: Case id, k: Case id) { let c = 3
+    send TCase { id: k, n: "b" } } }
 } } }`;
     expect(await codes(src)).toEqual(["loom.duplicate-let", "loom.duplicate-let"]);
   });

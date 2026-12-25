@@ -24,6 +24,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
+import { fieldMask } from "../ir/util/mask-of.js";
 import {
   classifyTenantStance,
   eventOrg,
@@ -492,13 +493,14 @@ function hiddenColumns(
   return fields.flatMap((f) => {
     if (sys.tenancy && f.name === TENANT_OWNED_TENANT_ID_FIELD) return [];
     const never = f.access === "secret" || f.access === "internal";
-    if (!never && !f.maskUnless) return voHiddenColumns(f.name, f.type, valueObjects);
+    const seenWhen = fieldMask(f);
+    if (!never && !seenWhen) return voHiddenColumns(f.name, f.type, valueObjects);
     const scalar = markerScalar(f.type);
     return [
       {
         field: f.name,
         column: snake(f.name),
-        ...(never || !f.maskUnless ? {} : { unless: f.maskUnless }),
+        ...(never || !seenWhen ? {} : { unless: seenWhen }),
         ...(scalar ? { scalar } : {}),
       },
     ];

@@ -49,14 +49,14 @@ system BootSmoke {
       workflow Notify {
         product: Product id
         create(e: ProductAnnounced) by e.product {
-          send CreateNoticeCommand { sku: e.sku }
+          send CreateNotice { sku: e.sku }
         }
       }
 
       workflow Pulse {
         beat: Beat id
         create(p: Pulsed) by p.beat {
-          send CreateBeatCommand { source: "timer", at: p.at }
+          send CreateBeat { source: "timer", at: p.at }
         }
       }
     }

@@ -9,8 +9,10 @@ import {
   opProjectionList,
   SCHEMA_NAMES,
 } from "../../../generator/_symbols/plan.js";
+import { databaseUnavailableArmLines } from "../../../generator/typescript/database-unavailable-arm.js";
 import { storedWire } from "../../../generator/typescript/instance-wire.js";
 import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { PAGE_PARAMS, wirePageCall } from "../../../generator/typescript/list-page.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import type { TsRenderContext } from "../../../generator/typescript/render-expr.js";
 import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
@@ -45,6 +47,7 @@ import type {
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isMaterializedProjection } from "../../../ir/types/loom-ir.js";
+import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import {
   reasonPhrase,
@@ -576,7 +579,7 @@ function gateLines(p: ProjectionIR, pad: string): string[] {
 
 /** What a handler body reads a folded projection through (`P.all()` /
  *  `P.get(k)`), and the row's wire object. */
-function emitProjectionReaders(p: ProjectionIR, operatingScope: boolean): string[] {
+function emitProjectionReaders(p: ProjectionIR, operatingScope: boolean, paged: boolean): string[] {
   const db = TT.Db;
   const rowType = storedProjectionRow(p);
   // The principal is read once: whoever the frame runs as.
@@ -589,6 +592,16 @@ function emitProjectionReaders(p: ProjectionIR, operatingScope: boolean): string
     `  return ${store}.all();`,
     "}",
     "",
+    ...(paged
+      ? [
+          `export async function ${projectionPageReaderName(p)}(db: ${db}, ${PAGE_PARAMS}) {`,
+          ...principal,
+          `  const { rows, total } = await ${store}.page(page, pageSize);`,
+          `  return ${wirePageCall("rows", projectionWireName(p))};`,
+          "}",
+          "",
+        ]
+      : []),
     `export async function ${projectionRowReaderName(p)}(db: ${db}, key: string): Promise<${rowType} | undefined> {`,
     ...principal,
     `  return ${store}.get(key);`,
@@ -637,6 +650,11 @@ export function projectionRowsReaderName(p: { name: string }): string {
   return `read${N.type(p.name)}Rows`;
 }
 
+/** `read<P>Page` — one page of the rows, by key, serialized for the caller. */
+export function projectionPageReaderName(p: { name: string }): string {
+  return `read${N.type(p.name)}Page`;
+}
+
 /** `read<P>Row` — one row by its key, `undefined` when absent. */
 export function projectionRowReaderName(p: { name: string }): string {
   return `read${N.type(p.name)}Row`;
@@ -655,6 +673,7 @@ function emitProjectionRoutes(
   operatingScope: boolean,
 ): string[] {
   const forbiddenStatus = wireStatus("forbidden", ctx.structuralErrorStatuses);
+  const paged = pagedListReads(ctx).projections;
   // RS-27: a projection row read by its correlation KEY is a by-id read, so its
   // absence is the domain `NotFound` rung and follows a `httpStatus NotFound ->
   // <code>` override — declaration and `onError` arm off the same resolved value.
@@ -662,7 +681,7 @@ function emitProjectionRoutes(
   const answer = ref(tsNamed(NODE_MODULES.wire, "answer"));
   const anyGate = projections.some((p) => ladderPredicates(projectionLadder(p)).length > 0);
   const out = [
-    ...projections.flatMap((p) => emitProjectionReaders(p, operatingScope)),
+    ...projections.flatMap((p) => emitProjectionReaders(p, operatingScope, paged.has(p.name))),
     `export function projectionsRoutes(db: ${TT.Db}): ${TS.OpenAPIHono} {`,
     `  const app = new ${TS.OpenAPIHono}();`,
     "",
@@ -749,9 +768,10 @@ function emitProjectionRoutes(
   // this one was serving a 404 as a 500 on node alone (java/python/dotnet/elixir
   // all answer 404), and adding the 403 arm meant adding the handler regardless.
   out.push(`  app.onError((err, c) => {`);
+  out.push(...databaseUnavailableArmLines());
   out.push(`    const traceId = c.get("requestId") ?? "";`);
   out.push(
-    `    const problem = (status: ${[...new Set(anyGate ? [forbiddenStatus, notFoundStatus, wireStatus("internal")] : [notFoundStatus, wireStatus("internal")])].sort((a, b) => a - b).join(" | ")}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `    const problem = (status: ${[...new Set(anyGate ? [forbiddenStatus, notFoundStatus, wireStatus("internal")] : [notFoundStatus, wireStatus("internal")])].sort((a, b) => a - b).join(" | ")}, title: string, detail: string, code: string, params?: Parameters<typeof problemParams>[2]) => ${TS.answerProblem}(c, status, { title, detail, code, ...problemParams(code, c.req.path, params) }, { "x-request-id": traceId });`,
   );
   if (anyGate) {
     // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;

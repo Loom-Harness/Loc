@@ -27,7 +27,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { routeContext, routeHandlerName } from "../../src/ir/plan/route-handler.js";
-import { deriveContextOperations } from "../../src/ir/util/api-surface.js";
+import { deriveContextOperations } from "../../src/ir/util/derived-operations.js";
 import { isPermissionQueryOp } from "../../src/ir/util/op-gates.js";
 import { isAggregate, isBoundedContext, isOperation } from "../../src/language/generated/ast.js";
 import { hasPermissionQuery } from "../../src/language/op-gate-params.js";

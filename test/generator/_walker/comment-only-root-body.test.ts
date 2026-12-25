@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { GIVE_UP_SENTINEL } from "../../../src/generator/_walker/give-up.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -28,7 +29,8 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 const hostFor = (framework: string): string =>
   framework === "feliz" || framework === "flutter" ? framework : "web";
 
-const source = (framework: string, pageBody: string, componentBody = 'Text { "x" }'): string => `
+const source = (framework: string, pageBody: string, componentBody = 'Text { "x" }'): string =>
+  bindUiApis(`
 system P {
   subdomain S { context Ops has handlers { aggregate Job { name: string } } }
   ui App {
@@ -42,7 +44,7 @@ system P {
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
   deployable app { platform: ${hostFor(framework)}${designClauseFor(framework)} targets: api ui: App port: 3007 }
-}`;
+}`);
 
 const fileWith = (files: Map<string, string>, path: RegExp): string => {
   const hit = [...files].find(([p]) => path.test(p));

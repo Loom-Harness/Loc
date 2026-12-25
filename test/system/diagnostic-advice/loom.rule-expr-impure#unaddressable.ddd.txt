@@ -1,0 +1,13 @@
+// advice: move the rule into a workflow that loads both
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Technician has crud { skill: string }
+    aggregate WorkOrder has crud {
+      technicianId: Technician id
+      }
+    workflow Check { create(id: WorkOrder id) { let w = WorkOrder.get(id)
+ let t = Technician.get(w.technicianId)
+ precondition t.skill.length > 0 } }
+   
+  } }
+}

@@ -31,7 +31,7 @@ function src(softDelete: boolean, migration = ""): string {
   return `
 system Bank {
   subdomain Banking {
-    context Accounts {
+    context Accounts has handlers {
       aggregate Account${softDelete ? " is softDeletable" : ""} {
         number: string
         holder: string
@@ -218,7 +218,7 @@ system Bank {
   user { id: guid  tenantId: string }
   subdomain Banking {
     tenancy using Org
-    context Accounts {
+    context Accounts has handlers {
       aggregate Org { name: string }
       aggregate Account is tenantOwned {
         number: string

@@ -1,4 +1,5 @@
 import type {
+  BoundedContextIR,
   ExprIR,
   MessageIR,
   PathIR,
@@ -60,7 +61,7 @@ export interface TraceCtx {
    *  named `precondition` then throws its `<Ctx>.<Owner>.rule.<name>` code and pointer
    *  along with the text.  Every other host (functions, domain services,
    *  event-sourced appliers) keeps the text-only throw. */
-  domainFloorCodes?: boolean;
+  domainFloorCodes?: BoundedContextIR;
   /** The entity whose members the body reads, for what a `precondition` may
    *  echo in its wire `params` (`tsRuleParams`). */
   owner?: Parameters<typeof tsRuleParams>[2];
@@ -444,7 +445,9 @@ function precondition(
   // pointer THROUGH the throw, so the router's domain-floor answer
   // can add the `errors[]` entry the wire rung would have carried.
   const code = traceCtx.domainFloorCodes ? domainFloorCode(message) : undefined;
-  const params = code ? tsRuleParams({ expr }, rx, traceCtx.owner) : undefined;
+  const params = code
+    ? tsRuleParams({ expr }, rx, traceCtx.owner, traceCtx.domainFloorCodes!)
+    : undefined;
   const thrown = code
     ? `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer({ expr }))}${params ? `, ${params}` : ""})`
     : `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition")`;

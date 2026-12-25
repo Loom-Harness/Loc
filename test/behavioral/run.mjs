@@ -51,6 +51,7 @@ import { runTenantGateChecks } from "./tenant-gate.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runClosedOrgChecks } from "./closed-org.mjs";
 import { runHandlerHistoryChecks } from "./handler-history.mjs";
+import { runCallerCopyRenameChecks } from "./caller-copy-rename.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runHistoryReadGateChecks } from "./history-read-gate.mjs";
 import { runHistoryStoreChecks } from "./history-store.mjs";
@@ -71,6 +72,7 @@ import { runNamedStartChecks } from "./named-starts.mjs";
 import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
 import { runEffectKeyOwnerChecks } from "./effect-key-owners.mjs";
+import { runListenerOnlyChecks } from "./listener-only.mjs";
 import { runTwoTenancyChecks } from "./two-tenancies.mjs";
 import { runMaskResultChecks } from "./mask-results.mjs";
 import { runFileAccessChecks } from "./file-access.mjs";
@@ -809,6 +811,18 @@ if (runsCheck("history-store")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// The rename of a field of the caller's copy, on stored rows
+// (caller-copy-rename.mjs).
+if (runsCheck("caller-copy-rename")) {
+  process.stdout.write("\n▶ caller-copy-rename\n");
+  const checks = await runCallerCopyRenameChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // Who may read a row's history (history-read-gate.mjs): `policy { read AuditEntry … }`.
 if (runsCheck("history-read-gate")) {
   process.stdout.write("\n▶ history-read-gate\n");
@@ -912,6 +926,18 @@ if (runsCheck("effect-key-owners")) {
 if (runsCheck("two-tenancies")) {
   process.stdout.write("\n▶ two-tenancies\n");
   const checks = await runTwoTenancyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The listener-only checks (listener-only.mjs): two apps in one process, one of
+// which takes no request, so no `test e2e` block can reach what it wrote.
+if (runsCheck("listener-only")) {
+  process.stdout.write("\n▶ listener-only\n");
+  const checks = await runListenerOnlyChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

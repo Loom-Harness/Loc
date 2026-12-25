@@ -41,7 +41,7 @@ import {
   pagedReturnType,
 } from "../repository-document-builder.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
-import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
+import { implementedPorts, repoPortImportSlot } from "../repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import {
   applySavedVersion,
@@ -54,10 +54,10 @@ import {
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import {
   aggregateIsAudited,
-  documentUpdateStamps,
   stampDocumentUpdateData,
   stampImportLine,
   stampInsertCall,
+  stampsOnUpdate,
 } from "./audit-stamp.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
@@ -240,7 +240,7 @@ export function renderMikroDocumentRepository(
   // Property SHORTHAND when unaudited (`data`, not `data: data`) so an
   // aggregate with no lifecycle stamps emits byte-identically to before.
   const docData = docAudited ? `data: ${stampInsertCall(agg, "data", workStamp())}` : "data";
-  const updateData = documentUpdateStamps(agg)
+  const updateData = stampsOnUpdate(agg)
     ? `data: ${stampDocumentUpdateData(agg, "data", workStamp())}`
     : "data";
   const saveLines = versioned
@@ -267,7 +267,7 @@ export function renderMikroDocumentRepository(
       ];
 
   const body = lines(
-    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     ...mikroWorkMembers(database),
     "",
     `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
@@ -386,7 +386,7 @@ export function renderMikroDocumentRepository(
       voImportLine,
       `import * as Ids from "${barrel("ids")}";`,
       tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-      docAudited && stampImportLine(agg, { update: documentUpdateStamps(agg) }),
+      docAudited && stampImportLine(agg, { update: stampsOnUpdate(agg) }),
       `import { requestLog } from "${obsModule("als")}";`,
       "",
       body,

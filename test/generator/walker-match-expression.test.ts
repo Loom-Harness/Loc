@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -23,7 +24,8 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
  *  `framework:`; feliz and flutter are their own platforms. */
 const isWeb = (framework: string): boolean => framework !== "feliz" && framework !== "flutter";
 
-const source = (framework: string) => `
+const source = (framework: string) =>
+  bindUiApis(`
 system MatchExpr {
   subdomain Ops {
     context Ops has handlers {
@@ -36,7 +38,6 @@ system MatchExpr {
   api OpsApi has routes(of: Ops)
   ui Web {
     ${isWeb(framework) ? `framework: ${framework}` : ""}
-    api ops: OpsApi
     page Board {
       route: "/board"
       state { score: int = 0 }
@@ -61,11 +62,11 @@ system MatchExpr {
   deployable web {
     platform: ${isWeb(framework) ? "web" : framework}${designClauseFor(framework)}
     targets: svc
-    ui: Web { ops: svc }
+    ui: Web
     port: 3000
   }
 }
-`;
+`);
 
 async function pageFor(framework: string, match: (path: string) => boolean): Promise<string> {
   const files = await generateSystemFiles(source(framework));

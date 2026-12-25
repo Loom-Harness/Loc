@@ -23,15 +23,21 @@
       "method": "GET",
       "path": "/api/workflows/fulfillment/instances",
       "status": 200,
-      "body": [
-        {
-          "attempts": 0,
-          "credit": "9.5000",
-          "orderId": "<volatile:key>",
-          "retries": 1,
-          "status": "Pending"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "attempts": 0,
+            "credit": "9.5000",
+            "orderId": "<volatile:key>",
+            "retries": 1,
+            "status": "Pending"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 3,
@@ -110,12 +116,18 @@
       "method": "GET",
       "path": "/api/workflows/escalation/instances",
       "status": 200,
-      "body": [
-        {
-          "escalatedOrder": "<uuid>",
-          "level": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "escalatedOrder": "<uuid>",
+            "level": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 11,
@@ -168,15 +180,21 @@
       "method": "GET",
       "path": "/api/workflows/fulfillment/instances",
       "status": 200,
-      "body": [
-        {
-          "attempts": 1,
-          "credit": "7.0000",
-          "orderId": "<volatile:key>",
-          "retries": 2,
-          "status": "Shipped"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "attempts": 1,
+            "credit": "7.0000",
+            "orderId": "<volatile:key>",
+            "retries": 2,
+            "status": "Shipped"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 16,

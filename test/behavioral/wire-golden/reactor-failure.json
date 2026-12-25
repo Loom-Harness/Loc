@@ -52,11 +52,17 @@
       "method": "GET",
       "path": "/api/workflows/ask_for_rating/instances",
       "status": 200,
-      "body": [
-        {
-          "ticket": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "ticket": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 5,

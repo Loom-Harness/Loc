@@ -90,5 +90,11 @@
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "operation POST /api/requests/{id}/submit": "sharedTenancyIdentity",
     "workflow POST /api/workflows/both": "contradictoryGates"
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "a bare `null` literal: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
   }
 }

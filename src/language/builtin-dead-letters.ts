@@ -22,7 +22,6 @@
 // unfolded, and Loom code never writes one (`loom.builtin-readonly`).
 
 import type { AstNode, Reference } from "langium";
-import { AstUtils } from "langium";
 import { mkAst } from "../macros/api/_mk.js";
 import {
   aggregate,
@@ -42,11 +41,11 @@ import type { BuiltinAggregate, BuiltinField } from "../util/builtin-aggregates.
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { CURRENT_TENANT_ACCESSOR } from "../util/principal.js";
 import { wire } from "./builtin-parse.js";
+import { projectSystemMembers } from "./composed-roots.js";
 import {
   type Aggregate,
   type BoundedContext,
   isChannel,
-  isSystem,
   type Repository,
   type TypeRef,
 } from "./generated/ast.js";
@@ -64,10 +63,9 @@ export function declaresDurableChannel(ctx: BoundedContext): boolean {
   return ctx.members.some((m) => isChannel(m) && (m.retention === "log" || m.retention === "work"));
 }
 
-/** Does `ctx` belong to a tenancy?  With one in the system every context does. */
+/** Does `ctx` belong to a tenancy?  With one in the project every context does. */
 export function underTenancy(ctx: BoundedContext): boolean {
-  const sys = AstUtils.getContainerOfType(ctx, isSystem);
-  return tenancyOf(ctx, tenancyDecls(sys?.members ?? [])) !== undefined;
+  return tenancyOf(ctx, tenancyDecls(projectSystemMembers(ctx))) !== undefined;
 }
 
 function typeOf(f: BuiltinField): TypeRef {

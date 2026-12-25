@@ -140,10 +140,7 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  `M-T1.1-table-filter-silent-drop` / `F2-CFE-12`).  Same trade, and the same
  *  reason to raise rather than dodge: NEITHER gap is new.  `Table { filter: q }`
  *  has always been dropped on HEEx (whose `renderTable` never reads the arg) and
- *  on any server-paged table — and since the auto-paged rewrite, the simplest
- *  hand-written paged table IS server-paged, so the natural spelling lost its
- *  filter with `ddd parse` reporting no error and the bound state left as a dead
- *  `useState`.  `Modal { open: …, OperationForm { … } }` has always collapsed the
+ *  on any server-paged table.  `Modal { open: …, OperationForm { … } }` has always collapsed the
  *  whole modal to a comment on react/vue/svelte/flutter.  What is new is that
  *  both stopped being silent.  Draining the first is a `filter` param on the
  *  generated `list/4` plus a LiveView `handle_event` (and a server-side filter
@@ -531,7 +528,7 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  `onDisclose` are checked, and the node response that would run them does not
  *  render yet, so it refuses them (#7283).
  */
-const MAX_OPEN_GAPS = 15;
+const MAX_OPEN_GAPS = 14;
 
 /** Exact count of `seam` rows.  Changes only for a reviewed reason: a gate
  *  deleted (down), a new target registered that turns a seam back into a live

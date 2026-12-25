@@ -29,13 +29,13 @@ system Billder {
 
   subdomain Billing {
     tenancy using Organization                  // the registry
-    context Catalog {                              // shared data: no marker
+    context Catalog has handlers {                              // shared data: no marker
       aggregate Plan is optimisticallyConcurrent { code: string  monthlyPrice: decimal }
     }
-    context Invoicing has multitenancy {           // tenant data
+    context Invoicing has multitenancy, handlers {           // tenant data
       aggregate Invoice is optimisticallyConcurrent { number: string  amountDue: decimal }
     }
-    context Accounts {
+    context Accounts has handlers {
       // The registry — named by `tenancy using`, no tenancy marker.  `has crud` is not
       // decoration: the signup bootstrap two sections down turns on `POST
       // /tenants` existing, and an aggregate with no `create` emits a
@@ -410,7 +410,7 @@ The tenant fields only ever come from a capability the model names: a context's
 | linking error (`Could not resolve reference …`) | `tenant: user.<claim>` names a field not on the `user {}` shape, or `tenancy using` names a non-existent aggregate — both bindings are real cross-references (navigation / rename / find-refs work) | error |
 | `loom.tenancy-claim-disagreement` | two deployables name different claims in `tenant: user.<claim>` | error |
 | `loom.tenancy-nobody-enters` | a deployable takes its tenant from a header or path, and neither a membership nor an `allow on <Registry> when …` rule lets any caller into one | error |
-| `loom.tenancy-tenant-missing` | a backend deployable serves tenant data (a `tenantOwned` aggregate or the registry) but declares no `tenant:`. A deployable that serves no api and no ui needs none where another deployable reads its tenant from a claim: its listeners take the tenant from the event | error |
+| `loom.tenancy-tenant-missing` | a backend deployable serves tenant data (a `tenantOwned` aggregate or the registry) but declares no `tenant:`. A deployable that serves no api and no ui needs none: its listeners take the tenant from the event. A frozen one still needs another deployable to read its tenant from a claim | error |
 | `loom.removed-tenancy-by` | the system-level line `tenancy by user.<claim> of <Registry>` — write the `tenancy using` block and `tenant: user.<claim>` | error |
 | `loom.tenant-owned-without-tenancy` | `is tenantOwned` but no `tenancy using` block | error |
 | `loom.tenancy-registry-marked` | the registry carries `tenantOwned` — written on it, or applied by a `has multitenancy` context; move it to a context of its own | error |
@@ -870,7 +870,9 @@ A `timerSource` tick has no originating request and therefore **no
 tenant** — a tenant-owned read in a timer-driven reactor would match nothing —
 so it must be explicitly cross-tenant: widen the read with `ignoring
 tenantOwned` (`<Agg>.all(C) ignoring tenantOwned`, `<Agg>.getBy(…) ignoring
-tenantOwned`), or `loom.timer-tenant-read` (error) refuses it.
+tenantOwned`), or `loom.timer-tenant-read` (error) refuses it.  Every read the body makes is judged: a
+`let`, an `if let` source, a read in a called domain service. A read inside
+`with currentTenant = … { … }` has that tenant as its tenant.
 
 ```ddd
 criterion ByCode(c: string) of Job = this.code == c
@@ -969,13 +971,13 @@ has one tenancy (`loom.tenancy-join-missing`).
 ```ddd
 subdomain Clinics {
   tenancy using Clinic
-  context ClinicDirectory { aggregate Clinic has crud { name: string } }
-  context Visits has multitenancy(Clinic) { aggregate Visit { patient: string } }
+  context ClinicDirectory has handlers { aggregate Clinic has crud { name: string } }
+  context Visits has multitenancy(Clinic), handlers { aggregate Visit { patient: string } }
 }
 subdomain Labs {
   tenancy using Lab
-  context LabDirectory { aggregate Lab has crud { name: string } }
-  context Samples has multitenancy(Lab) { aggregate Sample { code: string } }
+  context LabDirectory has handlers { aggregate Lab has crud { name: string } }
+  context Samples has multitenancy(Lab), handlers { aggregate Sample { code: string } }
 }
 subdomain Reference {                              // no tenancy: shared by both
   context Geo { aggregate Country { code: string } }
@@ -1009,9 +1011,9 @@ tenancy sees it, so its project is the one a model with only that tenancy gives:
 
 ```ts
 // clinics/platform/auth/middleware.ts
-const homeOrg = String(claims.clinicId ?? "");
+const homeTenant = String(claims.clinicId ?? "");
 // labs/platform/auth/middleware.ts
-const homeOrg = String(claims.labId ?? "");
+const homeTenant = String(claims.labId ?? "");
 ```
 
 The IR keeps the two apart by type: the declared system (`DeclaredSystemIR`) has
@@ -1029,14 +1031,14 @@ deployable of shared contexts takes no tenant line
 ```ddd
 subdomain Clinics {
   tenancy using Clinic
-  context ClinicDirectory {
+  context ClinicDirectory has handlers {
     aggregate Clinic has crud { name: string }
     seed default raw { Clinic north { id: "00000000-0000-4000-8000-00000000c001", name: "North" } }
   }
 }
 subdomain Labs {
   tenancy using Lab
-  context LabDirectory {
+  context LabDirectory has handlers {
     aggregate Lab has crud { name: string }
     seed default raw { Lab delta { id: "00000000-0000-4000-8000-00000000ab01", name: "Delta" } }
   }
@@ -1114,7 +1116,7 @@ them a tenant has no closed state, and nothing is checked.
 ```ddd
 subdomain Core {
   tenancy using Organization
-  context Accounts {
+  context Accounts has handlers {
     aggregate Organization is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
       name: string
       create(name: string) { name := name }
@@ -1321,7 +1323,7 @@ body's events are recorded and dispatched.
 A delivery between tenants carries only the system and the sending tenant. The
 sending user stays behind: the event reaches `x` with no `causedBy` and no copy
 of the raiser, so its reaction's save is stamped by the system id, the copy of
-the reaction's principal names the sending tenant as `homeOrg` with `causedBy`
+the reaction's principal names the sending tenant as `homeTenant` with `causedBy`
 null, and `with currentUser = cause { … }` there has no cause, as on a timer
 tick. The sending side's `cross_org_emit` audit line keeps `causedBy`. An event
 raised on a row of another tenant (a write through a share) is delivered the same
@@ -1528,6 +1530,9 @@ context Books {
 | `deny write on X` | `X` stays readable; every mutation (update, delete, operation) answers the op route's 404. |
 | `deny on X` | no read and no write of `X` at all. |
 
+`own` and `local` rules work on an aggregate with no tenant too, where the floor
+is every row: see [rules without a tenant](auth.md#rules-without-a-tenant).
+
 A read rule never widens the write scope: every mutation loads its row through
 the read scope AND the write scope, so a shared row stays read-only until a
 write rule admits it.
@@ -1554,7 +1559,7 @@ share grants write, every `create` of its record requires write access to the
 shared row, so a read grantee cannot write itself a write share:
 
 ```ddd
-context Catalog {
+context Catalog has handlers {
   aggregate Category is tenantOwned, optimisticallyConcurrent has crud { name: string }
   aggregate CategoryShare is tenantOwned, optimisticallyConcurrent has crud(updateOnly: true) {
     category: Category id
@@ -1747,18 +1752,18 @@ system TenantContext {
 
 ```ts
 // node — auth/middleware.ts (generated)
-async function tenantContextFor(homeOrg: string, requested: string | undefined): Promise<string | null> {
-  if (requested === undefined || requested === "") return homeOrg;
-  if (homeOrg === "") return null;
-  if (requested === homeOrg) return requested;
+async function tenantContextFor(homeTenant: string, requested: string | undefined): Promise<string | null> {
+  if (requested === undefined || requested === "") return homeTenant;
+  if (homeTenant === "") return null;
+  if (requested === homeTenant) return requested;
   return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;
 }
 // …
-const homeUser: User = { ...claims, operatingTenant: homeOrg };
+const homeUser: User = { ...claims, operatingTenant: homeTenant };
 const frame = requestContext();
 if (frame) frame.currentUser = homeUser;           // the admission read runs as the caller
-const operatingTenant = await tenantContextFor(homeOrg, requestedTenantContext);
-if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeOrg);
+const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext);
+if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);
 const user: User = { ...homeUser, operatingTenant };
 
 // <ctx>/read-scopes.ts — the floor anchors on the operating tenant
@@ -1882,7 +1887,7 @@ x-access-reason: billing                                                 → a s
 
 ```ts
 // auth/middleware.ts (generated)
-if (operatingTenant !== homeOrg) {
+if (operatingTenant !== homeTenant) {
   const reason = (c.req.header("x-access-reason") ?? "").trim();
   if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);
   await recordAccess(String(claims.id), operatingTenant, reason);
@@ -1908,7 +1913,7 @@ the home-tenant switch and concurrency are the `accessRecord` case of the node
 
 A change-audited row's history (`GET /<aggregates>/{id}/history`,
 [`audit.md`](audit.md)) names each entry's actor. The audit row keeps only the
-copy of the principal (`id`, `homeOrg`, `operatingTenant`, …), never a name. In a
+copy of the principal (`id`, `homeTenant`, `operatingTenant`, …), never a name. In a
 system whose tenancy block binds `membership using Member(…)` the name is
 looked up when the history is **read**, from the membership rows of the tenant
 that owns the viewed row, and is never written back: renaming a member renames
@@ -1941,7 +1946,7 @@ Each actor resolves to one of four kinds, tried in this order:
 
 ```json
 [
-  { "action": "create", "actor": { "id": "carol", "homeOrg": "A1", "operatingTenant": "A1", "kind": "member", "name": "Carol Member", … } },
+  { "action": "create", "actor": { "id": "carol", "homeTenant": "A1", "operatingTenant": "A1", "kind": "member", "name": "Carol Member", … } },
   { "action": "update", "actor": { "kind": "pseudonym", "id": "actor_ab01a1e662c59349c4572827", "name": null, "role": null, "reason": "ticket-42" } },
   { "action": "update", "actor": { "id": "erin", "kind": "unknown", "name": null, … } }
 ]

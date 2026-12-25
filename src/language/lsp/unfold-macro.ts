@@ -36,6 +36,7 @@ import { area } from "../../macros/api/ui-factories.js";
 import { macroFacts, resolveMacroArgs } from "../../macros/expander.js";
 import { builtinCapabilities } from "../../macros/prelude.js";
 import { lookupMacro } from "../../macros/registry.js";
+import { inLanguageOf } from "../../util/naming.js";
 import { renderHeader, wordedCalls } from "../decl-header.js";
 import {
   type Aggregate,
@@ -45,14 +46,16 @@ import {
   type DeclHeader,
   type HeaderItem,
   isAggregate,
+  isAppliedCapability,
   isBoundedContext,
   isCapability,
-  isImplementsDecl,
+  isRepository,
   type MacroCall,
   type Model,
   type Page,
   type Ui,
 } from "../generated/ast.js";
+import { projectLanguage } from "../language-terms.js";
 import { atColumn, joinDecls, printStructural } from "../print/index.js";
 
 const DEST_PROP = "$destination" as const;
@@ -74,6 +77,11 @@ export interface UnfoldResult {
  * etc.) — the caller should fall back to no action rather than
  * surfacing a broken refactor. */
 export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldResult | undefined {
+  // The macro runs again here, so it names things in the project's dictionary.
+  return inLanguageOf(projectLanguage(call), () => unfoldMacroIn(document, call));
+}
+
+function unfoldMacroIn(document: LangiumDocument, call: MacroCall): UnfoldResult | undefined {
   const host = findCallHost(call);
   if (!host) return undefined;
   const hostKind = hostKindOf(host);
@@ -165,9 +173,11 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
     additionsByTarget.set(target, list);
   };
   for (const [dest, nodes] of byDest) {
-    const members = nodes.filter((n) => !isImplementsDecl(n));
+    // A repository has no source spelling: the expander supplies it again for
+    // the aggregate beside it.
+    const members = nodes.filter((n) => !isAppliedCapability(n) && !isRepository(n));
     for (const n of nodes)
-      if (isImplementsDecl(n) && n.cap) addItem(dest, { word: "is", text: n.cap });
+      if (isAppliedCapability(n) && n.cap) addItem(dest, { word: "is", text: n.cap });
     if (members.length === 0) byDest.delete(dest);
     else byDest.set(dest, members);
   }
@@ -529,7 +539,7 @@ function buildHeaderEdit(
     const cst = (c as { $cstNode?: { offset: number; end: number } }).$cstNode;
     if (!cst) continue;
     items.push({
-      word: word === "with" ? (lookupMacro(c.name) ? "has" : "is") : word,
+      word,
       text: text.slice(cst.offset, cst.end),
     });
   }
@@ -651,6 +661,10 @@ export function enumerateScaffoldPageUnfolds(
   document: LangiumDocument,
   call: MacroCall,
 ): PageUnfoldOption[] {
+  return inLanguageOf(projectLanguage(call), () => scaffoldPageUnfolds(document, call));
+}
+
+function scaffoldPageUnfolds(document: LangiumDocument, call: MacroCall): PageUnfoldOption[] {
   const host = findCallHost(call);
   if (!host || hostKindOf(host) !== "ui") return [];
   const macro = lookupMacro(call.name, "ui");

@@ -62,8 +62,13 @@ system WorkflowCreateGate {
       command SpendSome { id: Budget id  by: int }
       commandHandler SpendSomeHandler(cmd: SpendSome) {
         let b = Budget.get(cmd.id)
-        precondition b.amount >= cmd.by
+        precondition Funds.left(b) >= cmd.by
         b.spend(cmd.by)
+      }
+      // A service takes and answers a row it cannot change.
+      domainService Funds {
+        operation left(b: Budget): int { return b.amount }
+        operation named(id: Budget id): Budget { return Budget.get(id) }
       }
       // The precondition proves the argument of the act that follows it.
       command AssignSponsor { id: Budget id }
@@ -75,6 +80,8 @@ system WorkflowCreateGate {
       // Locals named as the generated code would name its own.
       command TakeTwice { id: Budget id }
       commandHandler TakeTwiceHandler(cmd: TakeTwice): int {
+        let seen = Funds.named(cmd.id)
+        precondition Funds.left(seen) > 2
         let row = Budget.get(cmd.id)
         let changedRow = row.take(1)
         let acted = row.take(2)
@@ -89,25 +96,25 @@ system WorkflowCreateGate {
       workflow GrantOnSubmit {
         request: Request id
         create(e: RequestSubmitted) by e.request {
-          send CreateGrantCommand { title: e.title }
+          send CreateGrant { title: e.title }
         }
       }
       workflow ReceiptOnSubmit {
         request: Request id
         create(e: RequestSubmitted) by e.request {
-          send CreateReceiptCommand { title: e.title }
+          send CreateReceipt { title: e.title }
         }
       }
       workflow Granting {
-        create(title: string) { send CreateGrantCommand { title: title } }
+        create(title: string) { send CreateGrant { title: title } }
       }
       workflow Badging {
-        create(title: string) { send CreateBadgeCommand { title: title } }
+        create(title: string) { send CreateBadge { title: title } }
       }
       // The workflow's own gate admits the clerk; the create's still refuses.
       workflow Both {
         create(title: string) requires currentUser.id == "carl" {
-          send CreateGrantCommand { title: title }
+          send CreateGrant { title: title }
         }
       }
     }

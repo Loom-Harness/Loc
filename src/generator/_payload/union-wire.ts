@@ -25,6 +25,7 @@ import {
 import { peelCollection, peelNullable, wireTypeInfo } from "../../ir/types/wire-types.js";
 import { scalarCodecOf } from "../../ir/util/codec.js";
 import { COMPONENT_NAMES } from "../../ir/util/component-names.js";
+import { declaresMask, wireMaskable } from "../../ir/util/mask-of.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { responseWireFor, valueObjectWire } from "../../ir/util/response-wire.js";
 import { forApiRead } from "../../ir/util/wire-access.js";
@@ -92,7 +93,7 @@ function recordFields(v: TypeIR, ctx: BoundedContextIR): UnionMemberField[] | nu
               type: f.type,
               optional: f.optional ?? false,
               isId: false,
-              ...(f.maskUnless ? { masked: true as const } : {}),
+              ...(declaresMask(f) ? { masked: true as const } : {}),
             }))
           : null;
       }
@@ -125,7 +126,7 @@ function wireToMembers(wire: readonly WireField[] | undefined): UnionMemberField
     type: wf.type,
     optional: wf.optional,
     isId: wf.source === "id",
-    ...(wf.maskUnless ? { masked: true as const } : {}),
+    ...(wireMaskable(wf) ? { masked: true as const } : {}),
   }));
 }
 

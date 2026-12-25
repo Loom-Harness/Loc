@@ -126,8 +126,8 @@ component TaskActions(task: Task) {
 
 system Todo {
   …
-  ui Board { api Work: WorkApi  page Board { … } }
-  ui BoardVue { framework: vue  api Work: WorkApi  page Board { … } }
+  ui Board { page Board { … } }
+  ui BoardVue { framework: vue  page Board { … } }
   deployable reactApp { platform: web design: mantine
     targets: api
     ui: Board { Work: api }

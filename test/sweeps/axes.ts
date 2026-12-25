@@ -1,4 +1,4 @@
-// The axes of the compile sweeps, and the model each cell is.
+import { bindUiApis } from "../_helpers/bind-ui-apis.js"; // The axes of the compile sweeps, and the model each cell is.
 //
 // A cell is the smallest model that puts one thing in one place: a type in a
 // position, a name on a binding, `currentUser` in an expression, a return kind
@@ -49,6 +49,8 @@ export interface Point {
   /** A by-id read cache over the context. */
   readonly cached?: boolean;
   readonly ui?: boolean;
+  /** Pages and components written by hand, in place of the scaffold. */
+  readonly pages?: string;
   readonly user?: boolean;
   /** A second context, `C2`, hosted by the same deployable. */
   readonly other?: string;
@@ -87,7 +89,7 @@ export function system(p: Point): string {
     ...(p.cached ? ["ch"] : []),
     ...(files ? ["fs"] : []),
   ];
-  return `system M {
+  return bindUiApis(`system M {
   ${p.user ? "user { id: guid name: string permissions: string[] }" : ""}
   subdomain D { ${p.user ? "permissions { manage }" : ""} context C has handlers {
     ${vocabulary(p.body, p.ui ?? false)}
@@ -96,7 +98,7 @@ export function system(p: Point): string {
   ${p.other ? `context C2 has handlers { ${p.other} }` : ""}
   }
   api A has routes(of: D) { ${p.routes ?? ""} }
-  ${p.ui ? "ui W has scaffold(subdomains: [D], api: [A]) { }" : ""}
+  ${p.pages ? `ui W { ${p.pages} }` : p.ui ? "ui W has scaffold(subdomains: [D], api: [A]) { }" : ""}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg${p.resource ? `, ${p.resource}` : ""} }
   ${p.other ? "resource st2 { for: C2, kind: state, use: pg }" : ""}
@@ -114,7 +116,7 @@ ${
         .join(" ")} }`
     : ""
 }
-`;
+`);
 }
 
 /** Each position a type can stand in on a backend. */
@@ -290,8 +292,8 @@ const READS: Readonly<Record<string, Point>> = Object.fromEntries(
     list: ["H[]", 'H.all(Named("x"))'],
     paged: ["H paged", 'H.all(Named("x"))'],
     projectionRow: ["Board", "Board.get(h)"],
-    projectionRows: ["Board[]", "Board.all()"],
-    queryRows: ["Rows[]", "Rows.all()"],
+    projectionRows: ["Board paged", "Board.all()"],
+    queryRows: ["Rows paged", "Rows.all()"],
     // A workflow's row has no type an author can name.
     instance: ["int", "Saga.instance(h)", "r.n"],
     instances: ["int", "Saga.instances()", "r.count"],
@@ -445,6 +447,67 @@ export const nodeTypeCells = (): Cell[] => typed("type", NODE_POSITIONS);
 
 export const reactTypeCells = (): Cell[] =>
   typed("react", Object.fromEntries(REACT_POSITIONS.map((p) => [p, NODE_POSITIONS[p]!])), withCrud);
+
+/** A place on a page that holds one child, given `x`: bare text, or a read. */
+const PAGE_SLOTS: Readonly<Record<string, (x: string) => string>> = {
+  root: (x) => `body: ${x}`,
+  stack: (x) => `body: Stack { ${x} }`,
+  ternary: (x) => `body: Stack { a == "q" ? ${x} : "other" }`,
+  match: (x) => `body: Stack { match { a == "q" => ${x}, else => Text { "other" } } }`,
+  queryData: (x) => `body: QueryView { of: A.getHById(id: id), data: r => ${x} }`,
+  queryEmpty: (x) =>
+    `body: QueryView { of: A.getHById(id: id), loading: ${x}, error: ${x}, empty: ${x}, data: r => Text { r.name } }`,
+  forEach: (x) => `body: QueryView { of: A.listHs(), data: rows => For { each: rows, r => ${x} } }`,
+  slotParam: (x) => `body: Stack { Framed { inside: ${x} } }`,
+  column: (x) =>
+    `body: QueryView { of: A.listHs(), paged: true, data: rows => Table { rows: rows.items, Column { "N", r => ${x} } } }`,
+  keyValue: (x) => `body: KeyValueRow { "k", ${x} }`,
+};
+
+/** What an action does with a page state nothing else reads. */
+const PAGE_ACTIONS: Readonly<Record<string, string>> = {
+  write: 'state { n: int = 1 } action go() { n := 2 } body: Button { "x", onClick: go }',
+  writeParam:
+    'state { n: int = 1 } action go(x: int) { n := x } body: Button { "x", onClick: go(2) }',
+  matchBinding:
+    'state { m: string = "" } action go(h: H id) { match await A.renameH(id: h, to: "k") { H o => { m := o.name } Taken e => { m := e.why } } } body: QueryView { of: A.getHById(id: id), data: r => Button { "x", onClick: go(r.id) } }',
+};
+
+export function pageCells(): Cell[] {
+  const cell = (id: string, pages: string, field = ""): Cell => ({
+    id: `page/${id}`,
+    source: `${system({
+      ui: true,
+      pages,
+      body: `error Taken { why: string } aggregate H is optimisticallyConcurrent has crud { name: string ${field} operation rename(to: string): H or Taken { if to == "" { fail Taken { why: "empty" } } name := to return this } }`,
+    })}\nlanguage L { term H { plural: Hs } }`,
+  });
+  const at = (body: string): string => `page P { route: "/p/:id" ${body} }`;
+  const slots = Object.entries(PAGE_SLOTS).flatMap(([slot, body]) =>
+    Object.entries({ text: '"plain"', read: "a" }).map(([what, x]) =>
+      cell(
+        `${slot}.${what}`,
+        `component Framed(inside: slot) { body: Stack { inside } } ${at(`state { a: string = "q" } ${body(x)}`)}`,
+      ),
+    ),
+  );
+  const actions = Object.entries(PAGE_ACTIONS).map(([k, body]) => cell(`action.${k}`, at(body)));
+  // A component's parameter of each type, given an aggregate's field; an optional
+  // one is also left out, and its absence is what the body tests.
+  const props = Object.entries(TYPES).flatMap(([type, t]) =>
+    Object.entries(FORMS).map(([form, suffix]) => {
+      const shown =
+        form === "opt" ? 'v == null ? Text { "none" } : Text { "some" }' : 'Text { "x" }';
+      const calls = form === "opt" ? "Shown { v: r.f }, Shown {}" : "Shown { v: r.f }";
+      return cell(
+        `prop.${type}.${form}`,
+        `component Shown(v: ${t}${suffix}) { body: Stack { ${shown} } } ${at(`body: QueryView { of: A.getHById(id: id), data: r => Stack { ${calls} } }`)}`,
+        `f: ${t}${suffix}`,
+      );
+    }),
+  );
+  return [...slots, ...actions, ...props];
+}
 
 export const storageCells = (): Cell[] => typed("storage", STORAGE);
 

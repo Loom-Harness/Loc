@@ -27,7 +27,6 @@ system Shop {
   }
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp {
-    api Fulfillment: FulfillmentApi
     ${uiMembers}
     page Home { route: "/" body: Heading { "hi" } }
   }

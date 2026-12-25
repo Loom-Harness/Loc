@@ -3,7 +3,7 @@
 // The only module that reads or writes an instance: a saga's state row, or the
 // event stream an event-sourced workflow folds.  Two openers per workflow:
 //
-//   openFulfilmentInstances(db, caller).all() / .get(id)     // what a caller may read
+//   openFulfilmentInstances(db, caller).all() / .page(page, size) / .get(id)   // what a caller may read
 //   openFulfilmentRun(db, caller).load(key) / .save(state)   // the one a body works on
 //   openLedgerRun(db, caller).load(key) / .append(key, …)    // … of an event-sourced one
 //
@@ -33,6 +33,7 @@ import {
   mikroWorkflowRowClass,
 } from "../../../generator/typescript/emit/mikroorm.js";
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { memoryPageLines, storePageLines } from "../../../generator/typescript/list-page.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import {
@@ -54,6 +55,7 @@ import type {
   FieldIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
+import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
@@ -276,6 +278,9 @@ function streamStore(
           `    all(): Promise<${state}[]> {`,
           `      return ${h.loadAll}(conn${scope ? ", tenants" : ""});`,
           "    },",
+          ...(pagedListReads(ctx).workflows.has(wf.name)
+            ? memoryPageLines(state, `${h.loadAll}(conn${scope ? ", tenants" : ""})`)
+            : []),
           `    async get(key: string): Promise<${state} | undefined> {`,
           ...(scope
             ? [
@@ -398,6 +403,27 @@ function rowStore(
                 : `      return rows.map((row) => (${inState}));`,
             ]),
         "    },",
+        ...(pagedListReads(ctx).workflows.has(wf.name)
+          ? storePageLines(
+              {
+                rowType: state,
+                source: usingMikro ? rowClass : table,
+                where: !scope
+                  ? undefined
+                  : usingMikro
+                    ? `{ ${tenant}: { $in: tenants } }`
+                    : `${T.inArray}(${table}.${tenant}, tenants)`,
+                order: [corr, ...(tenant ? [tenant] : [])],
+                rows:
+                  own.length > 0
+                    ? `rows.map((row) => { ${own.join(" ")} return ${inState}; })`
+                    : inState === "row"
+                      ? "rows"
+                      : `rows.map((row) => (${inState}))`,
+              },
+              usingMikro,
+            )
+          : []),
         `    async get(key: string): Promise<${state} | undefined> {`,
         // A key can name the caller's own instance and a tenant-less one; the
         // empty name sorts last.

@@ -21,7 +21,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SYSTEM_SRC = `
 system Sys {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent {
         name: string
         invariant name.length > 0

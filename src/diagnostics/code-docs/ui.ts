@@ -5,6 +5,10 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.ui-slot-type": "16-ui-walker-primitives.md#arity-argument-and-placement-gates",
+  "loom.component-missing-arg": "15-ui-pages-structure.md#component--reusable-region-tree",
+  "loom.ui-target-unknown":
+    "16-ui-walker-primitives.md#the-form-family--createform-operationform-workflowform-destroyform",
   "loom.ui-tenant-switch-source": "15-ui-pages-structure.md#the-tenant-switcher",
   "loom.ui-tenant-switch-conflict": "15-ui-pages-structure.md#the-tenant-switcher",
   "loom.ui-tenant-switch-path-tenant": "15-ui-pages-structure.md#the-tenant-switcher",
@@ -27,21 +31,19 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- src/language/validators/ui.ts (M-T9.56 drain) -----------------------
   "loom.ui-page-duplicate": "15-ui-pages-structure.md#page--route-title-body",
-  "loom.ui-api-param-duplicate": "15-ui-pages-structure.md#ui-block--deployable-binding",
-  "loom.ui-api-unknown": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-function-duplicate": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-api-aggregate-unknown": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-api-operation-unknown": "15-ui-pages-structure.md#ui-block--deployable-binding",
 
   // --- src/language/validators/deployable.ts (M-T9.56 drain) ---------------
-  "loom.ui-binding-unknown-param": "15-ui-pages-structure.md#ui-block--deployable-binding",
+  "loom.ui-binding-missing": "15-ui-pages-structure.md#ui-block--deployable-binding",
+  "loom.ui-binding-unused": "15-ui-pages-structure.md#ui-block--deployable-binding",
+  "loom.ui-binding-source-not-target": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-binding-duplicate": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-binding-unknown-source": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-binding-source-not-serving": "15-ui-pages-structure.md#ui-block--deployable-binding",
-  "loom.ui-binding-missing": "15-ui-pages-structure.md#ui-block--deployable-binding",
 
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
-  "loom.ui-multi-backend-unsupported": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-aggregate-unserved": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-instance-view-of": "16-ui-walker-primitives.md#instanceview--a-workflow-instances-state",
   "loom.ui-read-api-shaped": "16-ui-walker-primitives.md#queryview--async-data-branching",

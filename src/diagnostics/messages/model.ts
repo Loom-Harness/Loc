@@ -1,4 +1,4 @@
-// The `model` family of the diagnostic-message catalog: domain modeling: aggregates, entity parts, construction, containment, collections, value objects, inheritance and server-stamped fields.
+// The `model` family of the diagnostic-message catalog: domain modeling: aggregates, construction, collections, value objects, inheritance and server-stamped fields.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -8,18 +8,15 @@
 
 import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 
-type Unset = { owner: unknown; name: unknown; part: unknown };
 /** The code first-segments this family owns. */
 export const segments = [
   "create",
-  "entity",
   "aggregate",
   "abstract",
   "polymorphic",
   "tph",
   "extends",
   "inheritance",
-  "containment",
   "valueobject",
   "unconstructible",
   "construction",
@@ -48,6 +45,9 @@ export const messages = {
   "loom.create-form-no-create": (p: { name: unknown }) =>
     `\`CreateForm { of: ${p.name} }\` submits a create, and \`${p.name}\` serves none — give it ` +
     `one: \`aggregate ${p.name} has crud { … }\`, or a \`create(…) { … }\` member.`,
+  "loom.create-form-no-create#record": (p: { name: unknown }) =>
+    `\`CreateForm { of: ${p.name} }\` shows the fields of the request that creates a \`${p.name}\`, and its context declares no \`command Create${p.name}\`. ` +
+    `Declare the record, or write \`has handlers\` on the context.`,
   "loom.create-server-field": (p: { name: unknown; name2: unknown; serverOwned: unknown }) =>
     `'${p.name}.create' can't set '${p.name2}' — it's a server-owned (${p.serverOwned}) field, ` +
     `populated automatically and absent from the factory input. Remove it.`,
@@ -61,6 +61,14 @@ export const messages = {
     `'${p.name}' has no create-input field '${p.name2}'.` +
     didYouMean(p.suggestion) +
     (p.size ? ` Create inputs: ${p.createInput}.` : ""),
+  "loom.create-field-type#type": (p: {
+    name: unknown;
+    name2: unknown;
+    expected: unknown;
+    actual: unknown;
+    branch?: unknown;
+  }) =>
+    `'${p.name}.create' field '${p.name2}' expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
   "loom.create-field-type": (p: {
     name: unknown;
     name2: unknown;
@@ -106,11 +114,7 @@ export const messages = {
     `every aggregate its own id type), so the call would not compile. Declare the field ` +
     `'${p.actual}' if it references that aggregate.`,
   "loom.aggregate-not-constructible": (p: { name: unknown }) =>
-    `No code path can create a '${p.name}': it declares no 'create' (and no ` +
-    `'has crud'), no workflow or commandHandler builds one, and it is not ` +
-    `seeded or event-sourced. Its table can only ever be empty, so 'POST' is ` +
-    `405 and every read over it returns nothing. Add a 'create', give it ` +
-    `'has crud', or say in a comment that it is populated out of band.`,
+    `No code path can create a '${p.name}': it declares no 'create' (and no 'has crud'), no workflow or commandHandler builds one, and it is not seeded or event-sourced. Its table can only ever be empty, so 'POST' is 405 and every read over it returns nothing. Add a 'create' or give it 'has crud'; if its rows are written from outside the app, this warning can stay.`,
   "loom.aggregate-not-a-builder": (p: { name: unknown }) =>
     `'${p.name}' is an aggregate — construct it with '${p.name}.create(…)', not '${p.name} { … }'. ` +
     `The '{ }' builder literal is for value objects and entity parts.`,
@@ -156,12 +160,6 @@ export const messages = {
   // three-part one is not, and it names the shape that does work — the natural
   // domains here (sub-task tree, bill of materials, threaded comment) are ones
   // an author will want to model some other way, not abandon.
-  "loom.containment-cycle": (p: { agg: unknown; chain: unknown; part: unknown }) =>
-    `Aggregate '${p.agg}' has a containment cycle: ${p.chain}. An aggregate is loaded as a ` +
-    `whole, so a part that contains itself (directly or through a chain) has no finite shape. ` +
-    `Model the recursion as a separate aggregate with a self-reference instead — ` +
-    `'aggregate ${p.part} { parentId: ${p.part} id? … }' is a foreign key to the same table and ` +
-    `loads one level at a time.`,
   "loom.abstract-aggregate-contains": (p: { name: unknown; member: unknown }) =>
     `Abstract aggregate '${p.name}' cannot declare 'contains ${p.member}' — an abstract ` +
     `base owns no repository and its concretes do not inherit its parts, so the part's ` +
@@ -182,9 +180,6 @@ export const messages = {
     `Aggregate '${p.names}' is part of an 'extends' cycle: ` +
     `${p.names2}. Inheritance must form a chain, not a loop — ` +
     `break the cycle so one abstract base sits at the top.`,
-  "loom.abstract-repository": (p: { name: unknown; targetName: unknown }) =>
-    `'repository ${p.name} for ${p.targetName}': '${p.targetName}' is an abstract ` +
-    `aggregate and has no repository of its own. Repositories belong to concrete subtypes.`,
   "loom.polymorphic-id-ref-unsupported": (p: { name: unknown }) =>
     `'${p.name} id' references the abstract base '${p.name}', which uses ` +
     `\`inheritanceUsing: { ${p.name}: ownTable }\` (TPC) — there is no single table to key against, so the ` +
@@ -220,20 +215,9 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
+  "loom.valueobject-recursive": (p: { path: unknown }) =>
+    `A value object is stored in the columns of its owner, and this one holds itself: ${p.path}. Keep the inner one on an entity part, or refer to it by an 'X id'.`,
   "loom.valueobject-contains-entity": "Value objects cannot contain entities.",
-  "loom.containment-required-unset": (p: Unset) =>
-    `'${p.owner}.${p.name}' holds no part until something sets it, and a create of '${p.owner}' leaves it unset. Write \`contains ${p.name}: ${p.part}?\`, or set \`${p.name}\` in every create.`,
-  "loom.containment-required-unset#literal": (p: Unset) =>
-    `This '${p.owner}' is built without '${p.name}'. Give it a '${p.name}', or write \`contains ${p.name}: ${p.part}?\` on '${p.owner}'.`,
-  "loom.containment-optional-collection": (p: { name: unknown }) =>
-    `Containment '${p.name}' is both a collection and optional — an empty collection already encodes absence; drop the '?'.`,
-  "loom.containment-foreign-part": (p: { name: unknown; owner: unknown }) =>
-    `Cannot 'contain' part '${p.name}' — it belongs to aggregate '${p.owner}'. Use '${p.owner} id' for a cross-aggregate link.`,
-  "loom.containment-cycle#ast": (p: { cycle: unknown; name: unknown; target: unknown }) =>
-    `Cyclic containment in aggregate '${p.name}': ${p.cycle}. ` +
-    `'contains' is ownership, so an aggregate's parts must form a tree — a cycle can be neither loaded nor persisted ` +
-    `(every backend's eager-load walks 'contains' recursively). ` +
-    `Break the loop: drop this containment, or reference the other aggregate's root with '<Aggregate> id' instead of containing '${p.target}'.`,
   "loom.id-target-not-identity": (p: { name: unknown; kind: unknown; hint: unknown }) =>
     `'${p.name} id' names ${p.kind} '${p.name}', which has no identity — only aggregates and entity parts carry an id. ` +
     `Reference an aggregate or an entity part instead${p.hint}.`,
@@ -241,19 +225,6 @@ export const messages = {
     `Provenanced field '${p.name}' on aggregate '${p.aggName}' is never written; no trace records will be produced.`,
   "loom.provenanced-part-field": (p: { name: unknown; partName: unknown; aggName: unknown }) =>
     `Field '${p.name}' of entity '${p.partName}' cannot be provenanced: lineage is recorded only for fields of the aggregate root '${p.aggName}'. Move the field onto '${p.aggName}', or drop 'provenanced'.`,
-  "loom.entity-field-modifier": (p: {
-    name: unknown;
-    label: unknown;
-    modifier: unknown;
-    array: unknown;
-  }) =>
-    `Field '${p.name}' contains entity '${p.label}', so '${p.modifier}' does not apply — ` +
-    `it is only valid on value properties. Drop it (write 'contains ${p.name}: ${p.label}${
-      p.array
-    }' if you want the keyword explicit).`,
-  "loom.entity-field-optional-collection": (p: { name: unknown; label: unknown }) =>
-    `Field '${p.name}' contains entity '${p.label}' as both a collection and optional — ` +
-    `an empty collection already encodes absence; drop the '?'.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/member-resolution-checks.ts
@@ -294,21 +265,6 @@ export const messages = {
   // list is not the request contract — the create input is derived from the
   // aggregate's fields, where a containment already emits `<Part>Response`
   // correctly).
-  "loom.entity-part-param-unsupported": (p: {
-    name: unknown;
-    opName: unknown;
-    param: unknown;
-    part: unknown;
-    collection: unknown;
-  }) =>
-    `'${p.name}.${p.opName}' takes '${p.param}', typed on the entity part '${p.part}'. ` +
-    `A client-supplied entity part has no wire materialization on any backend: node emits an ` +
-    `uncontracted 'z.unknown()' and dotnet/java/python don't compile. Declare '${p.part}' as a ` +
-    `'valueObject' instead of an 'entity' — the value-object form IS emitted correctly` +
-    `${p.collection ? ", and a replace-the-whole-collection write is exactly value-object semantics" : ""}. ` +
-    `An entity part is identity-bearing, so passing one in raises a question the language has ` +
-    `not settled — whether the supplied parts REPLACE the collection (new ids, history ` +
-    `orphaned) or MERGE by id — which is why this is refused rather than guessed at.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/types.ts
@@ -429,6 +385,10 @@ export const messages = {
     `Aggregate '${p.agg}': \`create\` parameter '${p.param}' names a \`${p.access}\` field, ` +
     `which the server owns — a client cannot supply it at creation.  Drop it from the ` +
     `parameter list (its declared default initialises it), or remove the \`${p.access}\` modifier.`,
+  "loom.create-param-not-a-field#containment": (p: { agg: unknown; param: unknown }) =>
+    `Aggregate '${p.agg}': \`create\` parameter '${p.param}' names a containment, and a ` +
+    `\`create(…)\` takes value fields only: a client cannot supply part rows. Drop it from the ` +
+    `parameter list and add the parts through an operation that takes their values as parameters.`,
   "loom.create-param-not-a-field#type": (p: { agg: unknown; param: unknown }) =>
     `Aggregate '${p.agg}': \`create\` parameter '${p.param}' does not have the type of the ` +
     `field '${p.param}' (including its \`?\`).  The parameter is that field's wire slot, so ` +
@@ -458,6 +418,14 @@ export const messages = {
     `and Python's pydantic does not treat a dunder annotation as a field at all (the FastAPI ` +
     `project drops it from every request). Rename the ${p.what} field — e.g. ` +
     `'${String(p.name).replace(/^_+|_+$/g, "")}Info'.`,
+  "loom.stamp-field-missing": (p: {
+    ctx: unknown;
+    events: unknown;
+    field: unknown;
+    agg: unknown;
+  }) =>
+    `context '${p.ctx}': \`stamp ${p.events}\` writes '${p.field}' on every aggregate of the context, and '${p.agg}' declares no such field. ` +
+    `Declare '${p.field}' on '${p.agg}', or move the field and the stamp into a \`capability\` and apply it with \`is <Capability>\` where it belongs.`,
   "loom.stamp-principal-without-auth": (p: {
     dep: unknown;
     family: unknown;
@@ -480,7 +448,7 @@ export const messages = {
     `'${p.ctxName}.${p.name}' with a lifecycle stamp (a \`stamp onCreate\` / \`onUpdate\` ` +
     `assignment such as \`createdAt := now()\`) — stamps mutate state fields, but an ` +
     `event-sourced aggregate's state is folded from its event stream. ` +
-    `Record the value in an event instead, or drop persistedAs: eventLog.`,
+    `Record the value in an event instead, or drop 'persistedAs: eventLog' and the 'apply' blocks with it.`,
   "loom.stamp-reads-aggregate-unsupported": (p: {
     dep: unknown;
     family: unknown;
@@ -488,13 +456,7 @@ export const messages = {
     name: unknown;
     field: unknown;
   }) =>
-    `Deployable '${p.dep}' (platform ${p.family}) hosts document-shaped aggregate ` +
-    `'${p.ctxName}.${p.name}' whose lifecycle stamp of '${p.field}' reads the aggregate itself ` +
-    `(a field, derived value or function of '${p.name}'). This backend merges a document ` +
-    `aggregate's stamps into the request attributes before any record exists, so there is ` +
-    `nothing to evaluate the value against. Compute the value in the create/operation body ` +
-    `instead, keep the stamp to values that do not read the aggregate (now(), currentUser, ` +
-    `literals), or store the aggregate relationally.`,
+    `Deployable '${p.dep}' (platform ${p.family}) hosts document-shaped aggregate '${p.ctxName}.${p.name}' whose lifecycle stamp of '${p.field}' reads the aggregate itself (a field, derived value or function of '${p.name}'). This backend merges a document aggregate's stamps into the request attributes before any record exists, so there is nothing to evaluate the value against. Compute the value in an operation body instead, keep the stamp to values that do not read the aggregate (now(), currentUser, literals), or store the aggregate relationally.`,
   "loom.tph-backend-unsupported": (p: { name: unknown; role: unknown; how: unknown }) =>
     `aggregate '${p.name}' (${p.role}) resolves to sharedTable (TPH) inheritance via ` +
     `${p.how}, but no backend deployable hosts this context, so there is no TPH storage ` +
@@ -530,7 +492,7 @@ export const messages = {
   "loom.aggregate-test-context": (p: { name: unknown; testName: unknown; reason: unknown }) =>
     `aggregate '${p.name}' test '${p.testName}': ${p.reason} ` +
     `Aggregate-level tests are bound to a value-object / pure-function context — they don't have a 'this' aggregate to mutate.  ` +
-    `Move the operation invocation inside an aggregate operation or rewrite the test to assert via 'expect' / 'expect-throws'.`,
+    `Move the operation invocation inside an aggregate operation or rewrite the test to assert via 'expect(…).toBe(…)' / 'expect(…).toThrow()'.`,
   "loom.aggregate-test-context#repository": (p: Record<"name" | "testName" | "call", unknown>) =>
     `'${p.name}' test '${p.testName}': '${p.call}' reads a repository, and a unit test has none. ` +
     `Build the value the test needs ('<Aggregate>.create(…)'), or move the read into a context 'test' ` +

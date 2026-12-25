@@ -1,0 +1,6 @@
+{
+  "kind": "byte-identical",
+  "why": "audited is read through commandAudited: the member left OperationIR, each read is a one-for-one swap",
+  "reviewUntil": "2027-01-24",
+  "hash": "83466f5ad14b5d4af4dfd42cdf995dd07a183e4d99281740fafc050e1185e209"
+}

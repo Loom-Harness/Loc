@@ -555,6 +555,10 @@ export const tsxTarget: LiveWalkerTarget = {
     return `{${jsExpr}}`;
   },
 
+  renderJsonText(jsExpr: string): string {
+    return `JSON.stringify(${jsExpr} ?? undefined)`;
+  },
+
   /** A rich-text sentence: the runtime's escaped HTML as inner HTML. */
   renderRichText(spec): string {
     return `<span dangerouslySetInnerHTML={{ __html: ${jsRichTranslateCall(spec)} }} />`;

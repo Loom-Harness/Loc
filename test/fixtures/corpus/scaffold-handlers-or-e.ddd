@@ -1,7 +1,7 @@
 // `handlers` over operations whose result is an expected failure
 // (`T or E`).  The generated commandHandler returns the operation's result —
 //
-//   commandHandler SettleOrder(cmd: SettleOrderCommand): int or Unsettled {
+//   commandHandler SettleOrder(cmd: SettleOrder): int or Unsettled {
 //     let o = OrderRepo.get(cmd.id)
 //     let r = o.settle()
 //     match r { int v => { return v }  Unsettled v => { fail v } }
@@ -40,8 +40,8 @@ system ScaffoldHandlersOrE {
   }
   api ShopApi has routes(of: Shop) {
     httpStatus Unsettled -> 409
-    route POST "/orders/{id}/settle" send Sales.SettleOrderCommand
-    route POST "/orders/{id}/close" send Sales.CloseOrderCommand
+    route POST "/orders/{id}/settle" send Sales.SettleOrder
+    route POST "/orders/{id}/close" send Sales.CloseOrder
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }

@@ -22,6 +22,7 @@ import {
   historyDiffFields,
   maskedHistoryFields,
 } from "../../src/ir/util/audit-history.js";
+import { wireMask } from "../../src/ir/util/mask-of.js";
 import { DEFAULT_DENY_GATE } from "../../src/ir/util/read-gates.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { reEnrich } from "../_helpers/ir.js";
@@ -34,7 +35,7 @@ const SRC = `system S {
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
-    context C {
+    context C has handlers {
       aggregate Employee is changeAudited, optimisticallyConcurrent {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
@@ -147,14 +148,14 @@ describe("entity history — the diff boundary (security)", () => {
     expect(maskedHistoryFields(ctx.payloads, agg)).toEqual([]);
     // A `snapshot(row)` a body takes is not behind that gate and keeps the mask.
     const member = snapshotMembers(ctx, agg).find((m) => m.name === "salary");
-    expect(member?.wire.maskUnless).toBeDefined();
+    expect(wireMask(member!.wire)).toBeDefined();
   });
 
   it("flags the `mask unless` field on a frozen backend, which drops its change per caller", async () => {
     const ctx = withChangeAuditAsAudited(await contextOf(FROZEN));
     const agg = ctx.aggregates.find((a) => a.name === "Employee")!;
     expect(maskedHistoryFields(ctx.payloads, agg).map((f) => f.name)).toEqual(["salary"]);
-    expect(maskedHistoryFields(ctx.payloads, agg)[0].maskUnless).toBeDefined();
+    expect(maskedHistoryFields(ctx.payloads, agg)[0].seenWhen).toBeDefined();
   });
 });
 

@@ -1,0 +1,3 @@
+{
+  "test/language-corpus/surface/deployment.ddd :: ir-differs": {"n": 1, "why": "a UI page-body builder call (Text) lowers to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"}
+}

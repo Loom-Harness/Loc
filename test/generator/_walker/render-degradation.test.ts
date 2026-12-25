@@ -27,6 +27,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { validate } from "../../../src/api/index.js";
 import { snake } from "../../../src/util/naming.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import {
   generateSystemFiles,
   generateSystemFilesUnchecked,
@@ -315,7 +316,7 @@ const SPA_DEPLOYABLES = `  deployable api {
     design: mantine
     targets: api
     port: 3001
-    ui: Showcase { Catalog: api }
+    ui: Showcase { CatalogApi: api }
   }`;
 
 /** The SELF-HOSTING tail: one deployable that owns the contexts AND renders
@@ -326,7 +327,7 @@ const SELF_HOSTED_DEPLOYABLE = (platform: string): string => `  deployable web_a
     contexts: [Products]
     dataSources: [productsState]
     serves: CatalogApi
-    ui: Showcase { Catalog: web_app }
+    ui: Showcase { CatalogApi: web_app }
     port: 3001
   }`;
 
@@ -498,10 +499,11 @@ describe("frontend render degradation — the emitted page must not give up", ()
   // which also proves every frontend, HEEx included, still spells it the
   // shared way.
   // -------------------------------------------------------------------------
-  const misplacedSubPrimitive = (frontend: string): string => `
+  const misplacedSubPrimitive = (frontend: string): string =>
+    bindUiApis(`
     system MisplacedSub {
       subdomain S {
-        context C {
+        context C has handlers {
           aggregate Thing { name: string }
         }
       }
@@ -524,7 +526,7 @@ describe("frontend render degradation — the emitted page must not give up", ()
           ? ""
           : `deployable web { platform: web${designClauseFor(frontend)}, targets: api, ui: W, port: 3001 }`
       }
-    }`;
+    }`);
 
   it.each([
     ["react", /\/src\/pages\/.*\.tsx$/],
@@ -559,7 +561,7 @@ describe("frontend render degradation — the emitted page must not give up", ()
   // COMPONENT's own shell, not only in a page's.
   //
   //     component RecentOrders(title: string) {
-  //       body: QueryView { of: Sales.Order.all, data: rows => … }
+  //       body: QueryView { of: SalesApi.Order.all, data: rows => … }
   //     }
   //
   // This was a ratchet (`READ_BEARING_COMPONENT_BROKEN`) over React, Vue and
@@ -588,7 +590,8 @@ describe("frontend render degradation — the emitted page must not give up", ()
   // loop above filters to, which is what lets it see a `src/components/` file
   // at all.
   // -------------------------------------------------------------------------
-  const readBearingComponent = (frontend: string): string => `
+  const readBearingComponent = (frontend: string): string =>
+    bindUiApis(`
     system ReadInComponent {
       subdomain M {
         context Sales has handlers {
@@ -600,11 +603,10 @@ describe("frontend render degradation — the emitted page must not give up", ()
       resource st { for: Sales, kind: state, use: db }
       ui W {
         framework: ${frontend}
-        api Sales: SalesApi
         component RecentOrders(title: string) {
           body: Stack {
             Heading { title, level: 2 },
-            QueryView { of: Sales.Order.all, data: rows => Stack {
+            QueryView { of: SalesApi.Order.all, data: rows => Stack {
               For { each: rows, o => Text { o.customerId } }
             } }
           }
@@ -617,10 +619,10 @@ describe("frontend render degradation — the emitted page must not give up", ()
       deployable web {
         platform: ${frontend === "feliz" || frontend === "flutter" ? frontend : "web"}${designClauseFor(frontend)}
         targets: api
-        ui: W { Sales: api }
+        ui: W
         port: 3001
       }
-    }`;
+    }`);
 
   it.each([
     "react",
@@ -753,7 +755,8 @@ describe("frontend render degradation — the emitted page must not give up", ()
     { framework: "angular", platform: "web", pages: /\/src\/app\// },
   ] as const;
 
-  const slotComponentSystem = (framework: string, platform: string) => `
+  const slotComponentSystem = (framework: string, platform: string) =>
+    bindUiApis(`
 system S {
   subdomain M { context Sales has handlers {
     aggregate Order has crud { customerId: string }
@@ -761,15 +764,14 @@ system S {
   api SalesApi has routes(of: M)
   ui WebApp {
     ${platform === "web" ? `framework: ${framework}` : ""}
-    api Sales: SalesApi
     component Panel(head: slot) { body: Card { head } }
     page Home { route: "/" body: Stack { Panel(head: Text { "hi" }) } }
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 3000 }
-  deployable web { platform: ${platform}${designClauseFor(framework)} targets: api ui: WebApp { Sales: api } port: 3005 }
-}`;
+  deployable web { platform: ${platform}${designClauseFor(framework)} targets: api ui: WebApp port: 3005 }
+}`);
 
   for (const target of DEFERRED_COMPONENT_SHAPES) {
     it(`${target.framework}: a deferred user component still degrades — and is now REJECTED, which is why the ratchet can be empty`, async () => {

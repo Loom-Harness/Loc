@@ -2,6 +2,7 @@
 // and a separate save (`save-plan.ts`), and the names of the two functions.
 
 import type { AggregateIR, OperationIR } from "../../../ir/types/loom-ir.js";
+import { commandAudited } from "../../../ir/util/command-audited.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import { snake } from "../../../util/naming.js";
 import { opBodyStmtsDeep } from "../domain/predicates.js";
@@ -71,7 +72,7 @@ export function opStagesForSave(op: OperationIR): boolean {
   // An extern op's hook replaces its body, and its persist tail writes the
   // row alone.
   if (op.extern === true) return false;
-  return opEmitsEvent(op) || op.audited === true || opHasProvSite(op);
+  return opEmitsEvent(op) || commandAudited(op) || opHasProvSite(op);
 }
 
 /** The binding that carries what a handle's apply steps staged for its save,

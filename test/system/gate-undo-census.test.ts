@@ -9,7 +9,8 @@
 // red, and one that starts to is written down.  A row nobody refuses is a finding:
 // it says so with a reason.
 //
-// The gate rows run over a repository that takes and answers marked rows alone.
+// A body holds its repository as `HandedOrderRepository`, which takes and answers
+// marked rows alone.
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { assertAllowedImports } from "../../src/generator/typescript/restricted-imports.js";
@@ -126,19 +127,9 @@ const QUERY_PROJECTIONS = "d/host/query-projections.ts";
 const FOLDS = "d/host/projections.ts";
 const FOLD_STORE = "d/host/projections.store.ts";
 
-const inBody = (act: string) => `export async function dispatch${act}OrderCommand`;
-/** The repository, taking and answering marked rows alone. */
-const CLOSED_REPOSITORY = `import type * as Ids from "./ids";
-import type { ChangedOrder, LoadedOrder, NewOrder, RemovedOrder } from "./order.gates";
-export declare class OrderRepository {
-  constructor(work: unknown);
-  findById(id: Ids.OrderId): Promise<LoadedOrder | null>;
-  getById(id: Ids.OrderId): Promise<LoadedOrder>;
-  save(row: ChangedOrder, expectedVersion?: number): Promise<void>;
-  insert(row: NewOrder): Promise<void>;
-  remove(row: RemovedOrder, expectedVersion?: number): Promise<void>;
-}
-`;
+const inBody = (act: string) => `export async function dispatch${act}Order(`;
+/** Where the reader of every row and the reader of one page open the store. */
+const OPENS_SHIPMENTS = /openShipments\(db, principalScope\(.*?\)\)\)/g;
 
 // ── who refuses ─────────────────────────────────────────────────────────────
 
@@ -164,25 +155,21 @@ function censusOf(app: App, files: ReadonlyMap<string, string>): string[] {
   ];
 }
 
-const closed = (files: ReadonlyMap<string, string>): Files =>
-  new Map(files).set(REPOSITORY, CLOSED_REPOSITORY);
-
 /** Who refuses `undone`, and what each says. */
 function refusers(
   app: App,
   undone: ReadonlyMap<string, string>,
 ): Partial<Record<Refuser, readonly string[]>> {
   const changed = [...undone].filter(([p, t]) => app.files.get(p) !== t).map(([p]) => p);
-  const types = app.variant === "node" ? closed : (f: ReadonlyMap<string, string>) => f;
   // A caller of a changed signature is refused where it calls.
   // The project's packages are absent, so only what is NEW beside the sound app counts.
   const checked = [...new Set([...changed, DISPATCH, FOLDS, ROUTES])].filter(
     (p) => p !== REPOSITORY,
   );
   const key = checked.join();
-  if (!app.soundTo.has(key)) app.soundTo.set(key, errorsIn(types(app.files), checked));
+  if (!app.soundTo.has(key)) app.soundTo.set(key, errorsIn(app.files, checked));
   const sound = new Set(app.soundTo.get(key));
-  const tsc = errorsIn(types(undone), checked).filter((c) => !sound.has(c));
+  const tsc = errorsIn(undone, checked).filter((c) => !sound.has(c));
   const generator = changed.flatMap((p) => {
     try {
       assertAllowedImports(p.slice("d/".length), undone.get(p)!);
@@ -456,7 +443,7 @@ const ROWS: readonly Row[] = [
     edits: [
       {
         file: FOLDS,
-        from: /openShipments\(db, principalScope\(.*?\)\)\)/,
+        from: OPENS_SHIPMENTS,
         to: "openShipments(db)",
       },
     ],
@@ -468,7 +455,7 @@ const ROWS: readonly Row[] = [
     edits: [
       {
         file: FOLDS,
-        from: /openShipments\(db, principalScope\(.*?\)\)\)/,
+        from: OPENS_SHIPMENTS,
         to: "openShipments(db, null as never)",
       },
     ],
@@ -480,7 +467,7 @@ const ROWS: readonly Row[] = [
     edits: [
       {
         file: FOLDS,
-        from: /openShipments\(db, principalScope\(.*?\)\)\)/,
+        from: OPENS_SHIPMENTS,
         to: 'openShipments(db, systemScope("all"))',
       },
       { file: FOLDS, from: "  principalScope,", to: "  principalScope,\n  systemScope," },
@@ -565,7 +552,7 @@ const ROWS: readonly Row[] = [
       edits: [
         {
           file: DISPATCH,
-          after: "dispatchGetOrderByIdQuery",
+          after: "dispatchGetOrderById",
           from: "orderWire(order, viewer)",
           to: "orderSnapshot(order)",
         },
@@ -587,7 +574,7 @@ const ROWS: readonly Row[] = [
       edits: [
         {
           file: DISPATCH,
-          after: "dispatchGetOrderByIdQuery",
+          after: "dispatchGetOrderById",
           from: "orderWire(order, viewer)",
           to: "order",
         },
@@ -643,12 +630,10 @@ describe("the undo table", () => {
       expect(() => assertAllowedImports(p.slice("d/".length), app.files.get(p)!), p).not.toThrow();
   });
 
-  it("the bodies compile against marked rows alone", () => {
+  it("the bodies compile", () => {
     const app = APPS.get("node")!;
     // What is left is about packages the check runs without.
-    const about = errorsIn(closed(app.files), [DISPATCH]).filter(
-      (c) => !/TS(?:2307|7006|2591)/.test(c),
-    );
+    const about = errorsIn(app.files, [DISPATCH]).filter((c) => !/TS(?:2307|7006|2591)/.test(c));
     expect(about).toEqual([]);
   });
 

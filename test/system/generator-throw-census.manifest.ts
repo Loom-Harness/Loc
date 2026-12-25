@@ -1659,6 +1659,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
 
   "src/generator/typescript/layout.ts#nodeModuleResolver": {
     invariant:
+      "A body reaches a resource's verbs through a declared `resource`, whose `use:` links to a declared storage (an unknown one is a linking error), and the caller's table holds every declared resource. (src/generator/typescript/layout.ts)",
+  },
+  "src/generator/typescript/layout.ts#nodeModuleResolver$2": {
+    invariant:
       "Every `~@<kind>` an emitter spells comes from the layout module's own constructors (`barrel`, `aggregateModule`, …), whose kinds the resolver lists. (src/generator/typescript/layout.ts)",
   },
   "src/generator/typescript/layout.ts#owner": {
@@ -1771,6 +1775,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "a handler's result names an aggregate, a part of one or a projection; a workflow's rows go out through `answersRaw`",
   },
+  "src/platform/hono/shared/paged-list-route.ts#pagedListCall": {
+    invariant:
+      "Lowering makes a `projection-let` only for a projection the handler's context declares, and the paged-shape gate runs over the same context.",
+  },
   "src/platform/hono/shared/projection-query-routes-builder.ts#buildQueryProjectionsFile": {
     invariant:
       "A projection row `where` Drizzle cannot lower. Every shape the target-neutral predicate oracle admits renders here: test/system/predicate-position-census.test.ts measures each position × adapter × shape and fails on a crash.",
@@ -1797,6 +1805,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/projection-query-routes-builder.ts#mikroGroupKeySql": {
     invariant:
       "GroupKeyTransform is the single literal 'startOfDay', and MIKRO_GROUP_KEY_TRANSFORM_SQL is a Record keyed by that type with a startOfDay entry, so the lookup cannot miss. (src/ir/util/projection-aggregate.ts:111,126; src/platform/hono/shared/projection-query-routes-builder.ts:984-989)",
+  },
+  "src/platform/hono/shared/projection-query-routes-builder.ts#rawTableKey": {
+    invariant:
+      "Called only for a `from` over a workflow's instances or a folded projection's rows, and a source without a correlation field keeps no table to read (`loom.projection-workflow-source-not-observable`).",
   },
   "src/platform/hono/shared/projection-query-routes-builder.ts#zodForRow": {
     guardedBy: ["loom.projection-select-duration"],

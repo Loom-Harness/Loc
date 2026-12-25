@@ -63,12 +63,12 @@ describe("projection over a TPH concrete reads the shared table, scoped by `kind
     const src = await projectionSource("node { persistence: mikroorm }", /query-projections\.ts$/);
     // `AutoClaimRow` is a subclass schema of the shared table's root: a
     // QueryBuilder over it carries the discriminator itself, so the read spells
-    // no `{ kind }` conjunct.
-    expect(src.match(/createQueryBuilder\(AutoClaimRow, "src"\)/g)?.length).toBe(2);
+    // no `{ kind }` conjunct.  The grouped one has a page reader beside it.
+    expect(src.match(/createQueryBuilder\(AutoClaimRow, "src"\)/g)?.length).toBe(3);
     expect(src).not.toMatch(/\bkind\b/);
-    // …and every direct-table read (the two TPH ones and the `Bill` control)
+    // …and every direct-table read (the three TPH ones and the `Bill` control)
     // applies its source schema's filters.
-    expect(src.match(/await qb\.applyFilters\(\{\}\);/g)?.length).toBe(3);
+    expect(src.match(/await qb\.applyFilters\(\{\}\);/g)?.length).toBe(4);
   }, 120_000);
 });
 

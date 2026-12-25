@@ -198,10 +198,10 @@ system StorefrontSystem {
       workflow checkout transactional {
         create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
           precondition quantityMustBePositive: qty > 0
-          let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
-          send AddLineOrderCommand { id: order, productId: productId, unitPrice: unitPrice, qty: qty }
-          send ConfirmOrderCommand { id: order }
-          send DebitWalletCommand { id: walletId, amount: Money { amount: unitPrice.amount * qty, currency: unitPrice.currency } }
+          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
+          send AddLineOrder { id: order, productId: productId, unitPrice: unitPrice, qty: qty }
+          send ConfirmOrder { id: order }
+          send DebitWallet { id: walletId, amount: Money { amount: unitPrice.amount * qty, currency: unitPrice.currency } }
         }
       }
     }
@@ -224,7 +224,7 @@ system StorefrontSystem {
     platform: node, contexts: [Storefront],
     dataSources: [storefrontState], serves: StorefrontApi, port: 3000
   }
-  deployable webApp { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable webApp { platform: web design: mantine targets: api ui: WebApp { StorefrontApi: api } port: 3001 }
 
   // System e2e tests.  `against api` (Hono) lowers to vitest + fetch.
   test e2e "create a product and read it back" against api {

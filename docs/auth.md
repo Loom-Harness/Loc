@@ -247,7 +247,7 @@ system Acme {
       ordersRead
     }
 
-    context Orders {
+    context Orders has handlers {
       enum OrderStatus { Draft, Confirmed, Cancelled }
 
       aggregate Customer is optimisticallyConcurrent { name: string }
@@ -340,18 +340,18 @@ Every record that names who acted — an audit row's `actor`, the
 same fixed copy of the caller:
 
 ```text
-{ id, role, permissions, homeOrg, operatingTenant, isSystem, causedBy }
+{ id, role, permissions, homeTenant, operatingTenant, isSystem, causedBy }
 ```
 
 `id` is the principal id; `role` and `permissions` are those claims when the
-`user { … }` block declares them; `homeOrg` is the tenancy claim (the token's
+`user { … }` block declares them; `homeTenant` is the tenancy claim (the token's
 tenant) and `operatingTenant` the tenant the request operated in; `isSystem` and
 `causedBy` are the system principal's. A slot the model does not declare is
 `null`, so the shape never varies. No other claim is copied: a custom claim
 (`email`, `nickname`) never reaches a record. The system principal's copy
 carries the all-zero system id, its operating tenant, and `causedBy`. A delivery
 between tenants carries only the system and the sending tenant: there `causedBy` is
-null and `homeOrg` names the tenant the event was sent from.
+null and `homeTenant` names the tenant the event was sent from.
 
 ```ddd
 user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
@@ -362,10 +362,10 @@ user { id: string  tenantId: string  role: string  permissions: string[]  nickna
 export function principalCopy(user: Record<string, unknown>): Record<string, unknown> {
   if (user.isSystem === true) {
     return { id: "00000000-0000-0000-0000-000000000000", role: null, permissions: null,
-      homeOrg: user.sentFrom ?? null, operatingTenant: user.operatingTenant ?? null, isSystem: true, causedBy: user.causedBy ?? null };
+      homeTenant: user.sentFrom ?? null, operatingTenant: user.operatingTenant ?? null, isSystem: true, causedBy: user.causedBy ?? null };
   }
   return { id: user.id ?? null, role: user.role ?? null, permissions: user.permissions ?? null,
-    homeOrg: user.tenantId ?? null, operatingTenant: user.operatingTenant ?? null, isSystem: false, causedBy: null };
+    homeTenant: user.tenantId ?? null, operatingTenant: user.operatingTenant ?? null, isSystem: false, causedBy: null };
 }
 ```
 
@@ -1040,7 +1040,7 @@ subdomain Sales {
   // permission namespace, and `sales.approve` below is its qualified name.
   permissions { approve, manage }
 
-  context Orders {
+  context Orders has handlers {
     enum OrderStatus { Draft, Approved }
 
     policy CanApprove(cap: money): bool =
@@ -1130,6 +1130,50 @@ write = the same, over the write rules
   `allow` is `loom.removed-cross-tenant`. A handler that must read every tenant's
   rows says so in code, `X.all(C) ignoring tenantOwned`, behind a permission.
   See [`tenancy.md`](tenancy.md#the-policy--block--levels-row-rules-and-deny).
+
+#### Rules without a tenant
+
+The level rules do not need a tenancy. On an aggregate with no tenant the floor
+is every row, so `local` is every row, `own` the rows the caller created, and a
+caller no `when` admits reads nothing. "Each user sees their own orders" is one
+rule:
+
+```ddd
+context Sales has handlers {                       // no `tenancy` in the system
+  aggregate Order is attributed has crud { note: string  open: bool }
+  policy {
+    allow own on Order when currentUser.role == buyer
+    allow local on Order when currentUser.role == admin
+    allow local on Order as o when currentUser.role == clerk where o.open
+    allow write own on Order when currentUser.role == buyer
+  }
+}
+```
+
+```ts
+// sales/read-scopes.ts, node
+export function orderScope(_use: ScopeUse = {}): SQL | undefined {
+  return and(
+    or((requireCurrentUser().isSystem === true ? sql`true` : sql`false`), or(or(and((requireCurrentUser().role === "buyer" ? sql`true` : sql`false`), eq(schema.orders.createdBy, requireCurrentUser().id)), (requireCurrentUser().role === "admin" ? sql`true` : sql`false`)), and((requireCurrentUser().role === "clerk" ? sql`true` : sql`false`), eq(schema.orders.open, true)))),
+  );
+}
+```
+
+- **Every read and write follows it**: the list and its total, by id (404), a
+  criterion read, a projection's count, the change history, an update and a
+  delete. No `ignoring` drops it.
+- **The system principal** (a listener, a timer) reads every row, so it can load
+  what another user wrote.
+- **A reference** to such a row resolves among the rows its writer may read, so a
+  refusal (422) does not tell a hidden row from a missing one.
+- **Live events** of the aggregate reach a browser as a name and an id, and the
+  page reads the row again as its caller.
+- **Not without a tenant**: a share (`allow on X as x where …`), whose proof needs
+  the row's tenant. Write a level with a `where` instead.
+- In a system **with** a tenancy such an aggregate is shared data: a rule on it
+  reads the token's `permissions` or the caller's id, not `currentUser.role`,
+  which is a role inside one tenant (`loom.tenancy-tenantless-gate`).
+- Node only: a frozen backend refuses the rule (`loom.target-frozen-unsupported`).
 
 A named policy function called inside a `where` (on the row, or on an `X id` it
 dereferences with `exists`) is inlined into the query predicate:

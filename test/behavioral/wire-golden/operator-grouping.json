@@ -113,13 +113,19 @@
       "method": "GET",
       "path": "/api/workflows/tally/instances",
       "status": 200,
-      "body": [
-        {
-          "attempts": 8,
-          "bonus": -4,
-          "thingId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "attempts": 8,
+            "bonus": -4,
+            "thingId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 10,

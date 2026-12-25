@@ -21,7 +21,7 @@
 //   - A delivery between two tenants carries only the system and the sending
 //     tenant: the reaction in `x` saves its notice as the system principal,
 //     stamped by the system id, and the copy of its principal names the
-//     sending tenant (`homeOrg`) and no user (`causedBy` null).
+//     sending tenant (`homeTenant`) and no user (`causedBy` null).
 //
 // `Partner` sits in a multitenant context of its own: its `other: Org id` is a
 // reference into the registry's context, which is checked for existence only
@@ -75,7 +75,7 @@ system TenantLinks {
       }
       workflow Notify {
         on(e: Pinged) {
-          send CreateNoticeCommand { text: e.text }
+          send CreateNotice { text: e.text }
         }
       }
       // A bulletin a tenant tells a partner about: the operation raises `Told`
@@ -97,7 +97,7 @@ system TenantLinks {
       event Told { text: string }
       workflow Listen {
         on(e: Told) {
-          send CreateHeardCommand { text: e.text }
+          send CreateHeard { text: e.text }
         }
       }
     }
@@ -219,7 +219,7 @@ system TenantLinks {
     expect(n.createdBy).toBe("00000000-0000-0000-0000-000000000000")
     expect(n.updatedBy).toBe("00000000-0000-0000-0000-000000000000")
     // The copy of the principal the save ran as is the system sent from acme
-    // (`homeOrg`), with no user (`causedBy` null); the wire golden keeps it.
+    // (`homeTenant`), with no user (`causedBy` null); the wire golden keeps it.
     let seen = api.sightings.all().items.where(x => x.text == "who").first()
     expect(seen.actor).not.toBeNull()
 

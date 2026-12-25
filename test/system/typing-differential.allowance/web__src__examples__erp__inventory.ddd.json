@@ -1,5 +1,0 @@
-{
-  "web/src/examples/erp/inventory.ddd :: nobody-knows": {"n": 19, "why": "the records and handlers `has handlers` / `routes(of:)` splice are not fully typed by the pass", "issue": "#8074"},
-  "web/src/examples/erp/inventory.ddd :: unknown{unresolved-name}": {"n": 9, "why": "the records and handlers `has handlers` / `routes(of:)` splice are not fully typed by the pass", "issue": "#8074"},
-  "web/src/examples/erp/inventory.ddd :: unknown{unresolved-type}": {"n": 10, "why": "the records and handlers `has handlers` / `routes(of:)` splice are not fully typed by the pass", "issue": "#8074"}
-}

@@ -36,6 +36,7 @@
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
@@ -48,10 +49,11 @@ import { withPlurals } from "../_helpers/plurals.js";
  *  rejects.  The payload half of `e2e-route-checks.ts` is what surfaced it.  `Order` deliberately has an operation so the non-`create` verbs have
  *  something real to resolve against; `repo` supplies the repository (and any
  *  declared finds) the find/list verbs need. */
-const sys = (orderDecl: string, body: string, opts: { extra?: string; repo?: string } = {}) => `
+const sys = (orderDecl: string, body: string, opts: { extra?: string; repo?: string } = {}) =>
+  bindUiApis(`
   system S {
     subdomain D {
-      context Sales {
+      context Sales has handlers {
         aggregate ${orderDecl} {
           code: string
           qty: int
@@ -74,7 +76,7 @@ const sys = (orderDecl: string, body: string, opts: { extra?: string; repo?: str
       ${body}
     }
   }
-`;
+`);
 
 async function codesFor(
   orderDecl: string,

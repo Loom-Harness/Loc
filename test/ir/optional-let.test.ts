@@ -45,7 +45,7 @@ system S {
       }
       workflow W {
         create(c: C) {
-          ${body.workflow ?? "let x = Order.find(c.oid)\n          if let o = x { send TouchOrderCommand { id: o.id } }"}
+          ${body.workflow ?? "let x = Order.find(c.oid)\n          if let o = x { send TouchOrder { id: o.id } }"}
         }
       }
     }
@@ -150,7 +150,7 @@ describe("a guarded optional binding is clean in every body", () => {
       workflow: `let a = Customer.find(ByEmail(c.e))
           precondition a != null
           let x = Order.find(c.oid)
-          if let x = x { send TouchOrderCommand { id: x.id } }`,
+          if let x = x { send TouchOrder { id: x.id } }`,
     });
     expect(await errorCodes(src)).toEqual([]);
   });

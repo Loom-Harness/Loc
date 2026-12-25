@@ -7,12 +7,7 @@
 //     * on HEEx, whose `renderTable` override handles rows / testid /
 //       sort / page and lets `filter:` fall through into nothing;
 //     * on any SERVER-PAGED table, where `table.ts` gates it off because the
-//       rows are one server window.  That is the common case, not the exotic
-//       one: `auto-paged-table.ts` rewrites the simplest hand-written
-//       `QueryView { of: X.all, data: rows => Table { rows: rows, filter: q } }`
-//       into the server-paged shape, so the natural spelling loses its filter
-//       while `ddd parse` reports `0 error(s), 0 warning(s)` and the bound
-//       state field is left as a dead `useState`.
+//       rows are one server window.
 //
 // `loom.modal-controlled-op-form-unsupported` (F2-CFE-12)
 //   `Modal { open: <stateBool>, OperationForm { … } }` collapses the WHOLE
@@ -31,6 +26,7 @@ import {
   TABLE_FILTER_FRAMEWORKS,
 } from "../../src/ir/validate/checks/ui-checks.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -48,7 +44,8 @@ const HOST: Record<string, string> = {
   flutter: "flutter",
 };
 
-const jsSystem = (framework: string, uiBody: string) => `
+const jsSystem = (framework: string, uiBody: string) =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -61,16 +58,16 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: ${framework}
-    api Shop: A
     ${uiBody}
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: ${HOST[framework]}${designClauseFor(framework)}  targets: api  port: 3001  ui: Web { Shop: api } }
-}`;
+  deployable web { platform: ${HOST[framework]}${designClauseFor(framework)}  targets: api  port: 3001  ui: Web }
+}`);
 
-const heexSystem = (uiBody: string) => `
+const heexSystem = (uiBody: string) =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -83,16 +80,15 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: phoenixLiveView
-    api Shop: A
     ${uiBody}
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api {
     platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  serves: A
-    ui: Web { Shop: api }  port: 4000
+    ui: Web  port: 4000
   }
-}`;
+}`);
 
 async function codes(source: string): Promise<string[]> {
   const { model, errors } = await parseString(source);
@@ -100,19 +96,21 @@ async function codes(source: string): Promise<string[]> {
   return validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code ?? "");
 }
 
-/** The hand-written paged table the auto-paged rewrite upgrades to server mode. */
+/** A server-paged table with a client-side filter. */
 const FILTERED_TABLE = `
     page Listing {
       route: "/l"
-      state { q: string = "" }
+      state { q: string = "" pageNum: int = 1 }
       body: QueryView {
-        of: Shop.Item.all,
-        data: rows => Table { rows: rows, filter: q, Column { "Name", o => Text { o.name } } }
+        of: A.Item.all(pageNum, 20),
+        paged: true,
+        data: rows => Table { rows: rows.items, page: pageNum, serverPaged: true,
+          totalPages: rows.totalPages, filter: q, Column { "Name", o => Text { o.name } } }
       }
     }`;
 
 describe("loom.table-filter-server-paged", () => {
-  it("flags the natural hand-written paged table on every JSX/Dart frontend", async () => {
+  it("flags a server-paged table on every JSX/Dart frontend", async () => {
     for (const fw of Object.keys(HOST)) {
       expect(
         await codes(jsSystem(fw, FILTERED_TABLE)),
@@ -131,7 +129,7 @@ describe("loom.table-filter-server-paged", () => {
       route: "/l"
       state { q: string = "" }
       body: QueryView {
-        of: Shop.Item.all,
+        of: A.Item.all,
         paged: true,
         data: rows => Table {
           rows: rows.items,

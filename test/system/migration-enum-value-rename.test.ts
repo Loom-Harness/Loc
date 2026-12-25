@@ -27,7 +27,7 @@ import { theSystem } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYS = (enumDecl: string, extra = "") => `system M {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     ${enumDecl}
     valueObject Spot { label: string  status: Status? }
     aggregate Order has crud {
@@ -96,7 +96,7 @@ describe("enum value rename — parsing, lowering, printing", () => {
 
   it("a root-level enum lowers with no context", async () => {
     const src = `enum Level { Low, High }
-system M { subdomain S { context C {
+system M { subdomain S { context C has handlers {
   aggregate T has crud { level: Level } 
 } } }
 migration "m" { Level.Lo -> Low }
@@ -233,7 +233,7 @@ describe("enum value rename — the migration chain", () => {
 
   it("names the JSON places it cannot rewrite (a document-shaped aggregate)", async () => {
     const doc = (e: string) => `system M {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     ${e}
     aggregate Note has crud { title: string  status: Status }
     aggregate Order has crud { status: Status }

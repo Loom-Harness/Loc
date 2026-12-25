@@ -102,23 +102,29 @@
       "method": "GET",
       "path": "/api/projections/tariff",
       "status": 200,
-      "body": [
-        {
-          "due": "2.5000",
-          "fee": {
-            "amount": "7.2500",
-            "code": "HVY"
+      "body": {
+        "items": [
+          {
+            "due": "2.5000",
+            "fee": {
+              "amount": "7.2500",
+              "code": "HVY"
+            },
+            "parcel": "<uuid>",
+            "rate": 1.5
           },
-          "parcel": "<uuid>",
-          "rate": 1.5
-        },
-        {
-          "due": "6.0000",
-          "fee": null,
-          "parcel": "<uuid>",
-          "rate": 1
-        }
-      ]
+          {
+            "due": "6.0000",
+            "fee": null,
+            "parcel": "<uuid>",
+            "rate": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 10,
@@ -136,21 +142,27 @@
       "method": "GET",
       "path": "/api/workflows/billing/instances",
       "status": 200,
-      "body": [
-        {
-          "due": "2.5000",
-          "fee": {
-            "amount": "7.2500",
-            "code": "HVY"
+      "body": {
+        "items": [
+          {
+            "due": "2.5000",
+            "fee": {
+              "amount": "7.2500",
+              "code": "HVY"
+            },
+            "parcel": "<uuid>"
           },
-          "parcel": "<uuid>"
-        },
-        {
-          "due": "6.0000",
-          "fee": null,
-          "parcel": "<uuid>"
-        }
-      ]
+          {
+            "due": "6.0000",
+            "fee": null,
+            "parcel": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 12,

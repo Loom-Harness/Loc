@@ -1,6 +1,6 @@
 # 8. Inheritance & polymorphism
 
-> **Grammar:** `abstract` prefix on `Aggregate`, `extends`, the `inheritanceUsing: { … }` map of `Resource` · **Validators:** `loom.extends-non-abstract`, `loom.extends-self`, `loom.extends-cycle`, `loom.inheritance-modifier-misplaced`, `loom.abstract-aggregate-behavior`, `loom.abstract-aggregate-contains`, `loom.abstract-repository`, `loom.polymorphic-id-ref-unsupported`, `loom.polymorphic-id-ref-mixed-strategy`, `loom.es-tph-forced-own-table`, `loom.tph-own-override-unsupported`, `loom.tph-backend-unsupported`, `loom.seed-abstract-aggregate` · **Docs:** [`../inheritance.md`](../inheritance.md)
+> **Grammar:** `abstract` prefix on `Aggregate`, `extends`, the `inheritanceUsing: { … }` map of `Resource` · **Validators:** `loom.extends-non-abstract`, `loom.extends-self`, `loom.extends-cycle`, `loom.inheritance-modifier-misplaced`, `loom.abstract-aggregate-behavior`, `loom.abstract-aggregate-contains`, `loom.polymorphic-id-ref-unsupported`, `loom.polymorphic-id-ref-mixed-strategy`, `loom.es-tph-forced-own-table`, `loom.tph-own-override-unsupported`, `loom.tph-backend-unsupported`, `loom.seed-abstract-aggregate` · **Docs:** [`../inheritance.md`](../inheritance.md)
 
 One aggregate may `extend` another so subtypes share a field set and can be read polymorphically. An `abstract aggregate` declares the base; concrete aggregates `extends` it; the `inheritanceUsing: { … }` map on the context's `resource` binding chooses how the hierarchy maps to tables. The whole chapter hinges on one fork: **`sharedTable` (TPH) — one table plus a `kind` discriminator — vs `ownTable` (TPC) — one table per concrete subtype.** That choice changes the emitted SQL, the polymorphic reader, and whether `<Base> id` references are legal; everything below shows both.
 
@@ -8,7 +8,7 @@ All examples are generated from one scratch `system` (`Parties` TPH + `Assets` T
 
 ## `abstract aggregate` — the base
 
-`abstract aggregate <Name>` is a base that is never instantiated. It declares **no repository of its own** and gets no write surface — only the shared fields the subtypes inherit. (It is not entirely invisible at the edges: under TPH the shared table is *named for the base* and .NET/Java/Elixir map it through a base entity/schema, and Phoenix additionally mounts read-only base routes — see the polymorphic reader below.) It may not declare lifecycle behaviour (`create` / `destroy` / `operation` → `loom.abstract-aggregate-behavior`), may not `contains` a part (`loom.abstract-aggregate-contains` — the base has no reader or writer for the part's table), and no `repository` may target it (`loom.abstract-repository`). A `seed` row on it is rejected too (`loom.seed-abstract-aggregate`).
+`abstract aggregate <Name>` is a base that is never instantiated. It declares **no repository of its own** and gets no write surface — only the shared fields the subtypes inherit. (It is not entirely invisible at the edges: under TPH the shared table is *named for the base* and .NET/Java/Elixir map it through a base entity/schema, and Phoenix additionally mounts read-only base routes — see the polymorphic reader below.) It may not declare lifecycle behaviour (`create` / `destroy` / `operation` → `loom.abstract-aggregate-behavior`), may not `contains` a part (`loom.abstract-aggregate-contains` — the base has no reader or writer for the part's table). A `seed` row on it is rejected too (`loom.seed-abstract-aggregate`).
 
 ```ddd
 abstract aggregate Party is optimisticallyConcurrent {
@@ -454,7 +454,6 @@ Both strategies emit on **all five backends** (node/Hono, .NET, Phoenix, Python,
 | `loom.inheritance-modifier-misplaced` | an `inheritanceUsing:` entry for an aggregate that is neither an abstract base nor a subtype |
 | `loom.abstract-aggregate-behavior` | an abstract base declares `create` / `destroy` / `operation` |
 | `loom.abstract-aggregate-contains` | an abstract base declares `contains` — the part would have no reader and no writer |
-| `loom.abstract-repository` | a `repository` targets an abstract base |
 | `loom.seed-abstract-aggregate` | a `seed` row names an abstract base (no create factory, no repository) |
 | `loom.polymorphic-id-ref-unsupported` | a `<Base> id` reference to an `ownTable` (TPC) base |
 | `loom.polymorphic-id-ref-mixed-strategy` | a `<Base> id` reference into a hierarchy with an `ownTable` override concrete |

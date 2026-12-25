@@ -107,6 +107,12 @@ composes (`ddd patch m.ddd --patches p.json > m2.ddd`); `--json` emits
 the structured `PatchResult` instead. Exits non-zero if any patch fails
 to apply.
 
+A `rename` is refused when it would leave a model invalid: the file with
+what it imports, or any project that imports the file. Importers are
+looked for under the repository that holds the file (the nearest `.git`
+directory; without one, the working directory, else the file's own
+directory). An importer outside that is not seen.
+
 ### `new` — scaffold a starter project
 
 `ddd new <name>` is the on-ramp: it writes a small, **already-valid**
@@ -175,7 +181,7 @@ system SalesSystem {
 }
 
 // The existing source, unchanged:
-context Sales {
+context Sales has handlers {
   aggregate Order is optimisticallyConcurrent {
     total: int
   }
@@ -318,6 +324,30 @@ node scripts/codemod-binding-layout.mjs models/ examples/ docs/  # rewrite in pl
 ```
 
 It handles `.ddd`, `.ddd.txt`, the string and template literals of `.ts` / `.js` / `.mjs` files, and the fenced blocks of `.md` files. Each header clause is removed and added to the `kind: state` binding of the aggregate's context. Give it the whole project (every `.ddd` file at once): a clause whose binding is in another of the given files is added to that file's binding. A file with no binding for the context anywhere gets a `storage` and a `resource`, unless it imports other files: its binding may sit in a file that was not given, so the clause stays and the codemod names the context. A clause on an aggregate that sits in no context stays too, and the exit code is 2 whenever a clause was left. The generated output of a rewritten model is byte-identical.
+
+### Paging hand-written tables: `scripts/codemod-paged-table.mjs`
+
+A `Table` over a paged read with no pager is an error (`loom.table-paged-read`). The codemod applies the diagnostic's own quick fix until none is left:
+
+```bash
+npm run build
+node scripts/codemod-paged-table.mjs --dry-run models/*.ddd   # list the files it would change
+node scripts/codemod-paged-table.mjs models/*.ddd
+```
+
+It handles `.ddd`, `.ddd.txt`, the template literals of `.ts` / `.mjs` files that hold no `${…}`, and the fenced blocks of `.md` files. A table with `filter:` has no paged form and is reported, with exit code 2.
+
+### Writing the records of hosted contexts: `scripts/codemod-hosted-records.mjs`
+
+A context a deployable hosts declares a response record for every aggregate and part, or it is an error (`loom.hosted-context-without-records`). The codemod adds `has handlers` to such a context, or the records themselves:
+
+```bash
+npm run build
+node scripts/codemod-hosted-records.mjs models/*.ddd             # has handlers
+node scripts/codemod-hosted-records.mjs --records models/*.ddd   # the records by hand; generated output stays the same
+```
+
+A context that already uses a name `has handlers` would take gets the records in both modes. It handles the same files as the paging codemod above, one file at a time: in a project whose deployable sits in another file, use the editor's quick fix on the context.
 
 ---
 
@@ -498,9 +528,14 @@ User-visible strings in generated UIs route through a `t(key, default)` catalog.
 `ddd i18n` is the translator side: `git merge` for strings, backed by the pure
 three-way merge core in `src/i18n/merge.ts` (CLI in `src/cli/i18n/`).
 
+Every `ddd` command that takes a model, the `i18n` ones included, loads and
+validates the whole project first: on an invalid model it prints the
+diagnostics, exits non-zero and writes nothing. Two are exceptions: `ddd patch`,
+the repair surface, and `ddd migrate remove`, which reads only the chain.
+
 | Command | What it does |
 |---|---|
-| `ddd i18n extract <file> [-o out]` | write the fresh source catalog to `<out>/contracts/messages.<source>.json` (front of the pipeline only, no codegen) |
+| `ddd i18n extract <file> [-o out]` | write the fresh source catalog to `<out>/contracts/messages.<source>.json` (no codegen) |
 | `ddd i18n init <file> <locale>` | scaffold an empty `locales/<locale>/<ns>.json` set (untranslated = absent) and the source lock if absent; the source language gets no scaffold; `en-XA` is generated (see Pseudo-locale) |
 | `ddd i18n sync <file> [--locale l] [--keep-stale]` | three-way merge every locale (one file at a time), then advance the lock; migrates a flat `locales/<locale>.json` tree to the split layout and lifts legacy `TODO:` / conflict-block / `_stale.*` values out of band; `--keep-stale` parks source-deleted translations in `locales/.sync/stale/` |
 | `ddd i18n status <file>` | what `sync` would do, including a pending layout or legacy-marker migration; exits non-zero if anything is pending |
@@ -1518,6 +1553,15 @@ where local object-store resources write by default — is owned by that user.
 The standalone React web image with the `shadcn` pack does the same: `vite
 preview` runs as uid 1000 and sends the four headers, plus HSTS under
 `SECURE_TRANSPORT`.  The other frontend images do not.
+
+A `platform: node` backend that gets no database connection (the database is
+stopped, restarting, or has no free connection within
+`DATABASE_POOL_TIMEOUT_MS`) answers **503** (`problem.unavailable`) with
+`Retry-After: 2`, and logs `database_unavailable`. A 503 means that nothing of
+the request happened and it can be sent again. A request that may have changed
+something answers 500 instead: one that already sent a changing statement, and
+any request other than a read in an app that calls other systems (a port, an
+api, mail, a queue, files, a channel broker) or runs `extern` code.
 
 A `platform: node` backend refuses a request body that is too large with **413**
 (`problem.content-too-large`), before it holds the body in memory and before

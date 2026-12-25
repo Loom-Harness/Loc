@@ -13,7 +13,7 @@ system S {
   user { id: string  tenantId: string  role: string }
   subdomain M {
     tenancy using Org
-    context C {
+    context C has handlers {
       aggregate Org has crud { name: string  steward: string? }
       aggregate Doc is tenantOwned has crud { title: string  reader: string }
       ${members}

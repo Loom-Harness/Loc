@@ -44,6 +44,8 @@ describe("runtime kit census", () => {
       if (f === "platform/test-faults.ts") continue;
       // The answer door ships with every project; its verbatim-copy check is below.
       if (f === "platform/wire.ts" || f === "platform/probes.wire.ts") continue;
+      // The type of a refusal's `params` ships with every project; checked below.
+      if (f === "kernel/problem-params.ts") continue;
       // The store vocabulary ships with a project that has a store; its
       // verbatim-copy check is below.
       if (f === "platform/store.ts") continue;
@@ -92,6 +94,9 @@ describe("runtime kit census", () => {
     );
     expect(files.get("d/platform/probes.wire.ts")).toBe(
       readFileSync(join(root, "platform/probes.wire.ts"), "utf8"),
+    );
+    expect(files.get("d/kernel/problem-params.ts")).toBe(
+      readFileSync(join(root, "kernel/problem-params.ts"), "utf8"),
     );
     expect(files.get("d/platform/store.ts")).toBe(
       readFileSync(join(root, "platform/store.ts"), "utf8"),

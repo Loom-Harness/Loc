@@ -7,9 +7,11 @@
 // failure it prevents is a compile error in the generated page.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const page = (table: string) => `
+const page = (table: string) =>
+  bindUiApis(`
   system S {
     api CatalogApi has routes(of: Catalog)
     subdomain Catalog {
@@ -23,11 +25,10 @@ const page = (table: string) => `
       }
     }
     ui WebApp {
-      api Catalog: CatalogApi
       page ProductBreaks {
         route: "/products/:id"
         body: QueryView {
-          of:      Catalog.Product.byId(id),
+          of:      CatalogApi.Product.byId(id),
           single:  true,
           loading: Skeleton {},
           error:   Alert { "err" },
@@ -39,9 +40,9 @@ const page = (table: string) => `
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: CatalogApi, port: 3000 }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp { Catalog: api }, port: 3001 }
+    deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
-`;
+`);
 
 const emit = async (table: string): Promise<string> =>
   (await generateSystemFiles(page(table))).get("web/src/pages/product-breaks.tsx")!;

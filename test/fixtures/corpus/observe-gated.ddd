@@ -47,7 +47,7 @@ system ObserveGated {
       }
       workflow echoLine {
         line: Line id
-        create(e: LineBooked) by e.line { send CreateEchoCommand { note: e.note } }
+        create(e: LineBooked) by e.line { send CreateEcho { note: e.note } }
       }
     }
   }

@@ -26,6 +26,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -37,7 +38,7 @@ function system(frontend: string, design: string | null, unpaged: boolean): stri
   const selfHosted = frontend === "feliz" || frontend === "flutter";
   const framework = selfHosted ? "" : `framework: ${frontend}`;
   const platform = selfHosted ? frontend : "web";
-  return `
+  return bindUiApis(`
 system FindAllShape {
   user { id: string  role: string }
   auth { enforcement: opt  oidc { issuer: env("I") clientId: env("C") } }
@@ -58,7 +59,7 @@ system FindAllShape {
   deployable web {
     platform: ${platform} targets: api ui: Web auth: ui port: 3001${design ? ` design: ${design}` : designClauseFor(platform)}
   }
-}`;
+}`);
 }
 
 const all = (files: Map<string, string>) => [...files.values()].join("\n");

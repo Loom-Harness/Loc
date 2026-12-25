@@ -10,7 +10,7 @@ import { parseErrorsOf, parseString } from "../../_helpers/parse.js";
 const SYS = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       enum OrderStatus { Pending, Confirmed }
       aggregate Order is optimisticallyConcurrent { quantity: int  status: OrderStatus  firstName: string  lastName: string }
     }

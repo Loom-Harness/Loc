@@ -15,6 +15,7 @@ import {
   type Cell,
   contextCells,
   nodeTypeCells,
+  pageCells,
   principalCells,
   reactTypeCells,
   returnCells,
@@ -53,11 +54,12 @@ export function describeCompileSweeps(shard: number, shards: number): void {
   describe.skipIf(process.env.LOOM_COMPILE_SWEEP !== "1")(
     `what validates clean compiles (${shard} of ${shards})`,
     () => {
-      afterAll(disposeChecker);
+      // Removing an install takes a while on a busy machine.
+      afterAll(disposeChecker, 120_000);
 
       // These two first: the sweeps after them share one install.
-      it("React on shadcn: types in the positions a page renders", async () => {
-        agrees(await sweep(own(reactTypeCells()), "react"));
+      it("React on shadcn: types in the positions a page renders, and hand-written pages", async () => {
+        agrees(await sweep(own(reactTypeCells(), pageCells()), "react"));
       }, 900_000);
 
       it("node on MikroORM: the behavioural corpus", async () => {

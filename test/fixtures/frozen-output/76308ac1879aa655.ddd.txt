@@ -20,7 +20,7 @@ system Freight {
     }
   }
   api ShippingApi has routes(of: Core)
-  ui WebApp has scaffold(subdomains: [Core]) { framework: svelte, api Shipping: ShippingApi }
+  ui WebApp has scaffold(subdomains: [Core]) { framework: svelte, }
   storage primary { type: postgres }
   resource st { for: Shipping, kind: state, use: primary }
   deployable api {
@@ -33,7 +33,7 @@ system Freight {
   deployable web {
     platform: web
     targets: api
-    ui: WebApp { Shipping: api }
+    ui: WebApp
     design: "flowbite@v1"
     port: 3001
   }

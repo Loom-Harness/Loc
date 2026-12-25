@@ -21,11 +21,12 @@ import { apiSubdomains } from "../../src/ir/util/api-scope.js";
 import {
   type ApiOperationIR,
   type ApiOperationParamIR,
-  deriveContextOperations,
   explicitRouteSlot,
   routeSlot,
   successStatus,
 } from "../../src/ir/util/api-surface.js";
+import { deriveContextOperations } from "../../src/ir/util/derived-operations.js";
+import { routedApiOperations } from "../../src/ir/util/routed-api-operations.js";
 import { plural } from "../../src/util/naming.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, trackedDddFiles } from "../_helpers/ddd-corpus.js";
@@ -129,6 +130,23 @@ async function census(): Promise<Census> {
         const routed = routedOperations(api, contexts);
         const authored = new Set(api.routes.filter((r) => !r.origin).map(explicitRouteSlot));
         for (const ctx of contexts) {
+          // The route-driven list states the same operations, in the same
+          // order, as the derived one: every slot it shapes is the derived one.
+          const listed = routedApiOperations(api.routes, ctx);
+          const taken = new Set(authored);
+          const expected = deriveContextOperations(ctx).filter(
+            (d) => !taken.has(routeSlot(d.method, d.path)),
+          );
+          const show = (ops: readonly ApiOperationIR[]): string =>
+            JSON.stringify(
+              ops
+                .filter((o) => !taken.has(routeSlot(o.method, o.path)))
+                .map(({ claimedByExplicitRoute: _, ...o }) => o),
+            );
+          if (show(listed) !== show(expected))
+            problems.push(
+              `${file} ${api.name} ${ctx.name}: routed list differs\n${show(listed)}\n${show(expected)}`,
+            );
           // The derived surface: each aggregate's own routes, and the reads of a
           // routed polymorphic base.
           const derived = [

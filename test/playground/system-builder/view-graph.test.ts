@@ -44,7 +44,6 @@ describe("Model v2 — view-graph per level", () => {
   aggregate Order is optimisticallyConcurrent {
     status: string
   }
-  repository Orders for Order { }
   event Placed {
   }
 }`;
@@ -97,23 +96,7 @@ describe("Model v2 — view-graph per level", () => {
     expect(ids(g)).toEqual(["context:Orders"]);
   });
 
-  it("context view emits a `reads` edge from each repository to its aggregate", () => {
-    const D = `context Sales {
-  aggregate Order is optimisticallyConcurrent {
-    sku: string
-  }
-  repository Orders for Order { }
-  criterion OrdersById(id: int) of Order = this.id == id
-}`;
-    const g = buildViewGraph(parse(D), [{ kind: "context", name: "Sales" }]);
-    const repoEdges = g.edges.filter((e) => e.id.startsWith("repo-for:"));
-    expect(repoEdges.map((e) => `${e.source}->${e.target}`)).toEqual([
-      "repository:Orders->aggregate:Order",
-    ]);
-    expect(repoEdges[0]?.kind).toBe("reads");
-  });
-
-  it("context view emits a `reads` edge from a workflow to every repository it uses", () => {
+  it("context view emits a `reads` edge from a workflow to every aggregate it names", () => {
     const D = `context Sales {
   aggregate Order is optimisticallyConcurrent {
     status: string
@@ -121,7 +104,6 @@ describe("Model v2 — view-graph per level", () => {
       status := "ok"
     }
   }
-  repository Orders for Order { }
   criterion OrdersById(id: int) of Order = this.id == id
   command ConfirmOrder { id: Order id }
   commandHandler ConfirmOrder(cmd: ConfirmOrder) {
@@ -131,17 +113,17 @@ describe("Model v2 — view-graph per level", () => {
 
   workflow place {
       create(x: int) {
-    let o = Orders.find(OrdersById(x))
+    let o = Order.find(OrdersById(x))
     send ConfirmOrder { id: o.id }
   }
     }
 }`;
     const g = buildViewGraph(parse(D), [{ kind: "context", name: "Sales" }]);
-    const wfRepo = g.edges.filter((e) => e.id.startsWith("wf-uses-repo:"));
-    expect(wfRepo.map((e) => `${e.source}->${e.target}`)).toEqual([
-      "workflow:place->repository:Orders",
+    const uses = g.edges.filter((e) => e.id.startsWith("wf-uses:"));
+    expect(uses.map((e) => `${e.source}->${e.target}`)).toEqual([
+      "workflow:place->aggregate:Order",
     ]);
-    expect(wfRepo[0]?.kind).toBe("reads");
+    expect(uses[0]?.kind).toBe("reads");
   });
 
   it("context view emits an `emits` edge for each aggregate→event pair", () => {
@@ -500,22 +482,10 @@ describe("Model v2 — view-graph per level", () => {
     ]);
   });
 
-  it("a repository is a leaf: it declares no reads of its own", () => {
-    const REPO_SRC = `context C {
-  aggregate Order is optimisticallyConcurrent {
-    sku: string
-  }
-  repository Orders for Order
-}`;
-    const g = buildViewGraph(parse(REPO_SRC), [{ kind: "context", name: "C" }]);
-    const repo = g.nodes.find((n) => n.id === "repository:Orders");
-    expect(repo).toMatchObject({ kind: "repository", drillable: false });
-  });
-
   it("system view surfaces deployable bindings as edges", () => {
     const SRC_D = `system S {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent {
       }
     }

@@ -44,11 +44,11 @@ system SeedGated {
       // The gate of `Rule` does not say `isSystem`: this one writes nothing.
       workflow ruleFromCard {
         card: Card id
-        create(e: CardFiled) by e.card { send CreateRuleCommand { name: e.title } }
+        create(e: CardFiled) by e.card { send CreateRule { name: e.title } }
       }
       workflow badgeFromCard {
         card: Card id
-        create(e: CardFiled) by e.card { send CreateBadgeCommand { name: e.title } }
+        create(e: CardFiled) by e.card { send CreateBadge { name: e.title } }
       }
 
       seed default {

@@ -104,7 +104,6 @@ const MEMBER_SYNTAX = `context C {
       emit Shipped { code: code }
     }
   }
-  repository Orders for Order { }
   criterion Big() of Order = this.total > 10
   event Shipped { code: string }
   channel Ships { carries: Shipped  retention: ephemeral }
@@ -117,11 +116,10 @@ const MEMBER_SYNTAX = `context C {
 }
 system S { user { id: string } }`;
 
-/** Batch 3's system-level sample: `theme`, `layout`, a `ui` with an `api`
+/** Batch 3's system-level sample: `theme`, a `ui` with an `api`
  *  binding, and a deployable's `platform:` / `ui:` clauses. */
-const SYSTEM_SYNTAX = `context C {
+const SYSTEM_SYNTAX = `context C has handlers {
   aggregate Order { code: string }
-  repository Orders for Order { }
   command PlaceCmd { code: string }
   commandHandler place(cmd: PlaceCmd) { }
 }
@@ -130,13 +128,7 @@ api OrdApi has routes(of: C) {
 }
 system S {
   theme { primary: "#3b82f6" }
-  layout Frame {
-    header { Text { "h" } }
-    main
-    footer { Text { "f" } }
-  }
   ui Web {
-    api Orders: OrdApi
     page Home {
       route: "/"
       body: Text { "hi" }
@@ -146,19 +138,15 @@ system S {
   deployable web { platform: web, targets: api, ui: Web, port: 3001 }
 }`;
 
-/** (Parser-only samples: the `repository … for` heads still parse, and the AST snapshot
- *  pins them; `loom.removed-repository` is a validator refusal these never reach.)
- *
- *  Batch 4's sample: the declaration heads of the words that were held hard
+/** Batch 4's sample: the declaration heads of the words that were held hard
  *  only because a generated backend broke on them — `import`, `system`,
- *  `enum`, `abstract aggregate … extends`, `repository … for`, and the
+ *  `enum`, `abstract aggregate … extends`, and the
  *  `platform: web` value. */
 const DECL_SYNTAX = `import "./other.ddd"
 context C {
   enum Kind { a, b }
   abstract aggregate Base { kind: Kind }
   aggregate Order extends Base { code: string }
-  repository Orders for Order { }
 }
 system S {
   deployable site { platform: web, port: 3002 }
@@ -182,20 +170,12 @@ const WORDS: Word[] = [
   {
     word: "allow",
     promoted: true,
-    // `PolicyReadRule`'s allow arm (both verbs) + `timerSource { overlap: allow }`.
+    // `PolicyReadRule`'s allow arm (both verbs).
     hard: `context C {
   aggregate Claim { total: int }
-  event Tick { at: string }
   policy {
     allow local on Claim
     allow write local on Claim
-  }
-}
-system S {
-  timerSource Nightly {
-    for: Tick
-    cron: "0 0 * * *"
-    overlap: allow
   }
 }`,
   },
@@ -265,7 +245,6 @@ system S {
     // An `api` body's explicit route, and a page's `route:` metadata entry.
     hard: `context C {
   aggregate Order { code: string }
-  repository Orders for Order { }
   command PlaceCmd { code: string }
   commandHandler place(cmd: PlaceCmd) { }
 }
@@ -297,7 +276,6 @@ system S {
     // A `resource` binding's manual performance indexes.
     hard: `context C {
   aggregate Order { code: string }
-  repository Orders for Order { }
 }
 system S {
   storage primary { type: postgres }
@@ -318,35 +296,12 @@ system S {
   user { id: guid  orgId: string }
   subdomain M {
     tenancy using Org
-    context C {
+    context C has handlers {
       aggregate Org is tenantRegistry has crud { name: string  derived display: string = name }
       aggregate Doc is tenantOwned has crud { title: string }
-      repository Orgs for Org { }
-      repository Docs for Doc { }
     }
   }
   deployable d { platform: node contexts: [C] port: 3000 auth: required tenant: user.orgId serves: none }
-}`,
-  },
-  {
-    word: "link",
-    promoted: true,
-    // A `menu` entry — both the page-reference and the external-URL arms.
-    hard: `context C {
-  aggregate Order { code: string }
-  repository Orders for Order { }
-}
-ui U {
-  page Detail {
-    route: "/detail"
-    body: Text { "hi" }
-  }
-  menu {
-    section "Main" {
-      link Detail
-      link "Docs" -> "https://example.com"
-    }
-  }
 }`,
   },
   // ---- Batch 3 (the reserved-keyword sweep).  Every word keyword became soft
@@ -376,7 +331,6 @@ ui U {
   { word: "sensitive", promoted: true, hard: MEMBER_SYNTAX },
   { word: "projection", promoted: true, hard: MEMBER_SYNTAX },
   { word: "theme", promoted: true, hard: SYSTEM_SYNTAX },
-  { word: "layout", promoted: true, hard: SYSTEM_SYNTAX },
   { word: "platform", promoted: true, hard: SYSTEM_SYNTAX },
   { word: "api", promoted: true, hard: SYSTEM_SYNTAX },
   { word: "ui", promoted: true, hard: SYSTEM_SYNTAX },
@@ -390,7 +344,6 @@ ui U {
   { word: "enum", promoted: true, hard: DECL_SYNTAX },
   { word: "extends", promoted: true, hard: DECL_SYNTAX },
   { word: "aggregate", promoted: true, hard: DECL_SYNTAX },
-  { word: "repository", promoted: true, hard: DECL_SYNTAX },
   { word: "static", promoted: true, hard: DECL_SYNTAX },
 ];
 

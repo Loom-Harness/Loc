@@ -4,6 +4,7 @@ import { FRONTEND_GENERATORS } from "../../src/platform/frontend-dispatch.js";
 import { descriptorFor } from "../../src/platform/metadata.js";
 import { platformFor } from "../../src/platform/registry.js";
 import { STATIC_BUNDLE_FRAMEWORKS } from "../../src/platform/surface.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -28,7 +29,7 @@ const FRAMEWORK_MARKER: Record<string, RegExp> = {
 const sorted = (s: Iterable<string>) => [...s].sort();
 
 function systemSrc(uiFramework: string): string {
-  return `system HostMix {
+  return bindUiApis(`system HostMix {
   subdomain D { context Shop has handlers { aggregate Order { code: string } } }
   ui WebApp has scaffold(subdomains: [D], api: [A]) { framework: ${uiFramework} }
   api A has routes(of: D)
@@ -37,7 +38,7 @@ function systemSrc(uiFramework: string): string {
   deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: A port: 8081 }
   deployable web { platform: web${designClauseFor(uiFramework)} targets: api1 ui: WebApp port: 3001 }
 }
-`;
+`);
 }
 
 describe("web host framework dispatch", () => {

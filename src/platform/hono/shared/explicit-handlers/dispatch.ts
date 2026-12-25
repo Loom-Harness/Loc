@@ -1,12 +1,16 @@
 // The `dispatch<Record>` entry of a handler, and the body it shares with a route.
 
-import { ref } from "../../../../generator/_imports/symbol.js";
+import { readsLocalName, ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
-import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
+import {
+  authModule,
+  dispatchModule,
+  NODE_MODULES,
+} from "../../../../generator/typescript/layout.js";
 import { ownHandle } from "../../../../generator/typescript/own-handle.js";
-import { renderTsType } from "../../../../generator/typescript/render-expr.js";
+import { renderModuleType } from "../../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { branchAnswer } from "../../../../ir/plan/branch-answer.js";
 import { crossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
@@ -18,7 +22,10 @@ import {
   savesOwedAtExit,
 } from "../../../../ir/plan/index.js";
 import { entryLimits, gatesTakenAhead } from "../../../../ir/plan/rate-limit.js";
-import type { RouteConcurrency } from "../../../../ir/plan/route-concurrency.js";
+import {
+  handlerConcurrency,
+  type RouteConcurrency,
+} from "../../../../ir/plan/route-concurrency.js";
 import type {
   EnrichedBoundedContextIR,
   QueryHandlerIR,
@@ -77,7 +84,7 @@ export function concurrencyLines(
     ];
   }
   if (at.viaDispatch) return [`${at.pad}__cc.${ROW_VERSION_FIELD} = ${version};`];
-  return at.sendsETag ? [`${at.pad}__c.header("etag", versionETag(${version}));`] : [];
+  return at.sendsETag ? [`${at.pad}__c.header("etag", ${T.versionETag}(${version}));`] : [];
 }
 
 /** Where the body's call gates run: next to its loads, except those a counted
@@ -111,14 +118,21 @@ export function countedEntry(
   });
 }
 
+/** Whether a handler's dispatch counts its calls, and so asks whether it is
+ *  the entry of its request. */
+const isCounted = (h: Handler, ctx: EnrichedBoundedContextIR): boolean =>
+  entryLimits(h, ctx).length > 0;
+
 /** The argument by which a route tells a counted dispatch it is the entry. */
 export function entryArg(h: Handler, ctx: EnrichedBoundedContextIR): string {
-  return entryLimits(h, ctx).length > 0 ? ", true" : "";
+  return isCounted(h, ctx) ? ", true" : "";
 }
 
-export function dispatchName(record: string): string {
-  return `dispatch${record}`;
-}
+const dispatchName = (record: string): string => `dispatch${record}`;
+
+/** A reference to the `dispatch<Record>` entry of a record of `context`. */
+export const dispatchRef = (context: string, record: string): string =>
+  ref(tsNamed(dispatchModule(context), dispatchName(record)));
 
 export const NO_RECORDS: ReadonlyMap<string, SentRecord> = new Map();
 
@@ -145,7 +159,8 @@ export interface DispatchBlock {
  *  route binds the record and answers the result; a later caller (the
  *  command bus, a workflow `send`) calls the same function. */
 export function dispatchFunction(
-  context: string,
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
   record: string,
   param: { name: string; fields: { field: string; type: TypeIR; patched?: boolean }[] },
   routeBody: readonly string[],
@@ -153,15 +168,15 @@ export function dispatchFunction(
 ): DispatchBlock {
   const body = routeBody.map((l) => (l.startsWith("  ") ? l.slice(2) : l));
   const text = body.join("\n");
-  const usesUser = /\bcurrentUser\b/.test(text);
-  const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${DOMAIN_NAMES.ts.field(f.field)}${f.patched ? "?" : ""}: ${renderTsType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
+  const usesUser = readsLocalName(text, "currentUser");
+  const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${DOMAIN_NAMES.ts.field(f.field)}${f.patched ? "?" : ""}: ${renderModuleType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
   const params = [
-    `${/\bdb\b/.test(text) ? "db" : "_db"}: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`}`,
-    `${/\bevents\b/.test(text) ? "events" : "_events"}: ${TT.DomainEventDispatcher}`,
+    `${readsLocalName(text, "db") ? "db" : "_db"}: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`}`,
+    `${readsLocalName(text, "events") ? "events" : "_events"}: ${TT.DomainEventDispatcher}`,
     `${DOMAIN_NAMES.ts.binding(param.name)}: ${record}`,
     ...(usesUser ? [`__currentUser?: import("${authModule("user-types")}").User`] : []),
-    ...(/\bif \(__entry\)/.test(text) ? ["__entry = false"] : []),
-    ...(/\b__cc\b/.test(text) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
+    ...(isCounted(h, ctx) ? ["__entry = false"] : []),
+    ...(handlerConcurrency(ctx, h) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
   ];
   // The caller passes the request's user, absent on an anonymous call.  The
   // body reads it as the route that owned it did: bound as the user type (a
@@ -173,7 +188,7 @@ export function dispatchFunction(
     );
   }
   return {
-    context,
+    context: ctx.name,
     record,
     fn: dispatchName(record),
     usesUser,
@@ -234,8 +249,8 @@ export function entryHandlerBody(
   out.push(...maskBind(answersMasked(h.returnType, ctx), mode));
   out.push(`    const __rollback = new Error("expected failure");`);
   out.push(`    let ${REFUSED} = undefined as ${refusalType(er, ctx)} | undefined;`);
-  out.push(`    const __deferred = deferredDispatcher(events);`);
-  if (hasEmit) out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
+  out.push(`    const __deferred = ${T.deferredDispatcher}(events);`);
+  if (hasEmit) out.push(`    const workflowEvents: ${TT.Events}.DomainEvent[] = [];`);
   out.push(`    const handlerResult = await ${txWrapperCall(usingMikro)}`);
   const readScope = readScopeOf(ctx, handleOf);
   const scope = handlerScope(

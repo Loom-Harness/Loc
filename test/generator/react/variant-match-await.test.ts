@@ -29,12 +29,11 @@ const STAGE2 = `
     storage primarySql { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primarySql }
     ui Web {
-      api Sales: SalesApi
       page OrderDetail {
         route: "/orders/:id"
         state { message: string = "" }
         action submit() {
-          match await Sales.Order.placeOrder() {
+          match await SalesApi.Order.placeOrder() {
             Order o => { message := o.code }
             Failed f => { message := f.reason }
           }
@@ -53,7 +52,7 @@ const STAGE2 = `
       platform: web
       design: mantine
       targets: api
-      ui: Web { Sales: api }
+      ui: Web { SalesApi: api }
       port: 3001
     }
   }
@@ -130,12 +129,11 @@ const MULTI = `
     storage primarySql { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primarySql }
     ui Web {
-      api Sales: SalesApi
       page OrderDetail {
         route: "/orders/:id"
         state { message: string = "" }
         action submit() {
-          match await Sales.Order.confirm() {
+          match await SalesApi.Order.confirm() {
             Order o    => { message := o.name }
             Failed f   => { message := f.reason }
             Declined d => { message := "declined" }
@@ -155,7 +153,7 @@ const MULTI = `
       platform: web
       design: mantine
       targets: api
-      ui: Web { Sales: api }
+      ui: Web { SalesApi: api }
       port: 3001
     }
   }

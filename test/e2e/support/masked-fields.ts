@@ -1,3 +1,4 @@
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 /**
  * The `masked-fields` build case shared by the frontend build harnesses.
@@ -24,7 +25,8 @@ export function maskedFieldsSource(framework: MaskedFieldsFramework): string {
   const frameworkLine = framework === "react" ? "" : `framework: ${framework}`;
   // The web deployable names a pack of the ui's framework (`design:` is required).
   const design = DESIGN_FOR[framework];
-  return withPlurals(`
+  return withPlurals(
+    bindUiApis(`
 system Ledgers {
   roles { auditor }
   user { id: string  role: string }
@@ -50,5 +52,6 @@ system Ledgers {
   deployable api { platform: node, contexts: [Accounts], dataSources: [ledgerState], serves: BooksApi, port: 3000, auth: required }
   deployable web { platform: web design: ${design}, targets: api, ui: Web, port: 3001 }
 }
-`);
+`),
+  );
 }

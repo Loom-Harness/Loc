@@ -40,7 +40,7 @@ system PackWire {
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
-    ui: Admin
+    ui: Admin { SalesApi: phoenixApp }
     port: 4000
   }
 }

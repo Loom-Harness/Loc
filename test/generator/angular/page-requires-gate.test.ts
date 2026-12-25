@@ -8,9 +8,11 @@
 // (no injected service, no accessor, unwrapped template).
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
-const SYS = (opts: { authUi: boolean; gate: string }) => `
+const SYS = (opts: { authUi: boolean; gate: string }) =>
+  bindUiApis(`
 system Helpdesk {
   roles { manager }
   user { id: string role: string }
@@ -37,7 +39,7 @@ system Helpdesk {
   }
   deployable web { platform: web design: angularMaterial targets: api ui: WebApp port: 3004${opts.authUi ? " auth: ui" : ""} }
 }
-`;
+`);
 
 describe("angular page requires gate", () => {
   it("rejects a currentUser gate when the frontend has no auth: ui (the silent drop is closed)", async () => {

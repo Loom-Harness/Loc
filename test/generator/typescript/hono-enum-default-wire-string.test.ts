@@ -16,7 +16,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
   system Sys {
     subdomain Sales {
-      context Sales {
+      context Sales has handlers {
         enum OrderStatus { Draft, Confirmed, Cancelled }
         valueObject Channel { status: OrderStatus }
         valueObject Origin { channel: Channel, region: string }

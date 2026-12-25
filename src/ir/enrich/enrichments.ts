@@ -1,7 +1,7 @@
 import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
-import { plural, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
+import { plural, pluralsOf, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
@@ -44,6 +44,7 @@ import type {
   FunctionIR,
   GenericCtorName,
   InvariantIR,
+  LanguageTermIR,
   LoadPlanIR,
   LoomInterface,
   LoomModel,
@@ -69,11 +70,13 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { isShorthandProjection, PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
+import { loweredUniqueKey } from "../types/lowered.js";
 import { apiSubdomains } from "../util/api-scope.js";
 import { explicitRouteSlot } from "../util/api-surface.js";
 import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { isTpcConcrete, isTphConcrete } from "../util/inheritance.js";
+import { fieldMask } from "../util/mask-of.js";
 import { MEMBERSHIP_ACTIVE_KEY, membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
@@ -156,11 +159,10 @@ import { applyShareGates } from "./share-gates.js";
 // ---------------------------------------------------------------------------
 
 export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
-  // The merged model carries every file's dictionary; install it before any
-  // emitter names an aggregate's plural.
-  setDeclaredPlurals(
-    new Map(loom.language.flatMap((t) => (t.plural ? [[t.name, t.plural] as const] : []))),
-  );
+  // The merged model carries every file's dictionary.  It stays installed for a
+  // caller that asks a naming helper directly; every entry point handed a model
+  // scopes the registry itself (`inLanguageOf`).
+  setDeclaredPlurals(pluralsOf(loom));
   // Root-level VOs / enums are visible from every context as an
   // implicit shared kernel (see docs/multi-file-source.md).  We fold
   // them into each context's effective VO / enum list so every
@@ -174,7 +176,7 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
   const rootPayloads = loom.rootPayloads;
   return {
     systems: loom.systems.map((s) =>
-      enrichDeclaredSystem(s, enrichedRootVOs, rootEnums, rootPayloads),
+      enrichDeclaredSystem(s, loom.language, enrichedRootVOs, rootEnums, rootPayloads),
     ),
     contexts: attachSiblingValueObjects(
       applyMaskReadGates(
@@ -254,12 +256,15 @@ function foldStructuralStatuses(apis: readonly ApiIR[]): Record<string, number> 
  *  nothing here reads a tenant fact without a tenancy. */
 function enrichDeclaredSystem(
   sys: DeclaredSystemIR,
+  language: LanguageTermIR[],
   rootValueObjects: EnrichedValueObjectIR[],
   rootEnums: EnumIR[],
   rootPayloads: PayloadIR[] = [],
 ): EnrichedDeclaredSystemIR {
-  const enrich = (view: SystemIR): EnrichedSystemIR =>
-    enrichSystem(view, rootValueObjects, rootEnums, rootPayloads);
+  const enrich = (view: SystemIR): EnrichedSystemIR => ({
+    ...enrichSystem(view, rootValueObjects, rootEnums, rootPayloads),
+    language,
+  });
   if (sys.tenancies.length <= 1) {
     const { tenancy: _tenancy, ...enriched } = enrich(tenancyViews(sys)[0]!);
     return refuseTenancyRead(enriched);
@@ -278,6 +283,7 @@ function enrichDeclaredSystem(
   const deployables = enrichDeployables(sys.deployables);
   return refuseTenancyRead({
     ...declared,
+    language,
     deployables,
     // A view drops the routes to built-ins no live backend serves.
     apis: sys.apis.map((a) => views.flatMap((v) => v.apis).find((x) => x.name === a.name) ?? a),
@@ -301,7 +307,7 @@ function enrichSystem(
   rootValueObjects: EnrichedValueObjectIR[],
   rootEnums: EnumIR[],
   rootPayloads: PayloadIR[] = [],
-): EnrichedSystemIR {
+): Omit<EnrichedSystemIR, "language"> {
   // Resolve each subdomain's lifecycle URL style from the api(s) that
   // surface it (`api X has routes(of: <subdomain>)`).  An aggregate belongs to one
   // subdomain, so this uniquely determines its actions' route slugs.
@@ -1068,11 +1074,11 @@ export function enrichContext(
     const functions = inheritedFunctionsFor(a);
     const invariants = inheritedInvariantsFor(a);
     const own = a.uniqueKeys ?? [];
-    const ownKeys = new Set(own.map((uk) => uk.columns.join(",")));
+    const ownKeys = new Set(own.map((uk) => loweredUniqueKey(uk).columns.join(",")));
     const inherited =
       isTpcConcrete(a, ctx.aggregates) || isTphConcrete(a, ctx.aggregates)
         ? inheritedUniqueKeysFor(a, new Set<string>()).filter(
-            (uk) => !ownKeys.has(uk.columns.join(",")),
+            (uk) => !ownKeys.has(loweredUniqueKey(uk).columns.join(",")),
           )
         : [];
     if (
@@ -1646,6 +1652,7 @@ function enrichProjection(
   }
   for (const f of forApiRead(fields)) {
     if (f.name === corr) continue;
+    const mask = fieldMask(f);
     wireShape.push({
       name: f.name,
       type: f.type,
@@ -1654,7 +1661,7 @@ function enrichProjection(
       access: f.access ?? "editable",
       // The row's read contract: a masked column is null for a caller the
       // mask refuses, so every consumer of the shape types it nullable.
-      ...(f.maskUnless ? { maskUnless: f.maskUnless } : {}),
+      ...(mask ? { maskUnless: mask } : {}),
     });
   }
   return { ...proj, wireShape };
