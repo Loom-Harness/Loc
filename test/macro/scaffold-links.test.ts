@@ -7,9 +7,12 @@ import { isUi, type Ui } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
 import { parseString } from "../_helpers/parse.js";
 
-const system = (o: { header?: string; body?: string; design?: string } = {}) => `system S {
+const system = (
+  o: { header?: string; body?: string; design?: string; aggregates?: string } = {},
+) => `system S {
   subdomain Sales {
     context Shop has handlers {
+      ${o.aggregates ?? ""}
       aggregate Order has crud { code: string  derived display: string = code }
       event Placed { order: Order id }
       workflow Ship { order: Order id  create(order: Order id) { emit Placed { order: order } } }
@@ -48,6 +51,18 @@ describe("scaffolded links", () => {
     ])
       expect(ui, link).toContain(`to: ${link}`);
     expect(ui).toContain("page Detail(id: Order id)");
+  });
+
+  it("open no list of an abstract aggregate, which has no pages", async () => {
+    for (const design of ["shadcn", "mantine"]) {
+      const { errors, ui } = await links({
+        design,
+        aggregates: "abstract aggregate Party { code: string }",
+      });
+      expect(errors, design).toEqual([]);
+      expect(ui, design).toContain("Open orders");
+      expect(ui, design).not.toContain("Open party");
+    }
   });
 
   it("keep paths on a frozen host", async () => {

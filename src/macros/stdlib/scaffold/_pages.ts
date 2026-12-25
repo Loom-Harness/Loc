@@ -429,10 +429,10 @@ export function homePage(
     // `requires`; Home is a static body that cannot evaluate it, so a card for
     // a gated List would offer a link that lands on "Forbidden".  Those lists
     // stay one click away in the sidebar, which shows them to exactly the
-    // principals the gate admits.
+    // principals the gate admits.  An abstract aggregate has no List page.
     body: scaffoldHome(counts, siteLinks(ui), kpis, {
       aggregates: aggregates
-        .filter((agg) => !listReadGateForAggregate(agg))
+        .filter((agg) => !agg.isAbstract && !listReadGateForAggregate(agg))
         .map((agg) => ({
           aggregate: agg.name,
           label: humanize(plural(agg.name)),
