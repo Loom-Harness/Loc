@@ -127,14 +127,18 @@ function emitPagedRunHandler(
   out.push(`    request: { ${reqParts.join(", ")} },`);
   out.push(`    responses: {`);
   const pagedName = entityPagedReturn(h, ctx)?.name;
-  // An event stream's page has its own union, which no module declares.
-  const loose = stream?.kind === "event-stream-let";
   const historyPage =
     stream?.kind === "history-let"
       ? ref(tsNamed(NODE_MODULES.entityHistory, HISTORY_PAGE_SCHEMA))
       : undefined;
+  const answered = (): string => {
+    // An event stream's page has its own union, which no module declares.
+    if (stream || !h.returnType) return pagedName ?? "z.unknown()";
+    return answerSchema(pagedName ?? answerZod(h.returnType, ctx), h.returnType, ctx);
+  };
+  const schema = historyPage ?? (list && pagedListSchema(list, h.returnType, ctx)) ?? answered();
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (list && pagedListSchema(list, h.returnType, ctx)) ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : loose || !h.returnType ? "z.unknown()" : answerZod(h.returnType, ctx))} } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: ${schema} } } },`,
   );
   out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);
