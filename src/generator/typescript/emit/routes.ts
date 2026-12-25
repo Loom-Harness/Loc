@@ -47,7 +47,7 @@ import {
   TEST_RESET_TOKEN_ENV,
   TEST_SETTLE_PATH,
 } from "../../../util/test-reset.js";
-import { TOOLCHAIN_VERSION } from "../../../util/toolchain-version.js";
+import { LANGUAGE_VERSION, TOOLCHAIN_VERSION } from "../../../util/toolchain-version.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
@@ -999,7 +999,8 @@ export function renderHttpIndex(
       // generated project the image was built from (the Dockerfile writes it
       // next to the bundle; outside an image there is none), `schema` the last
       // migration this database applied (its migration ledger, named through
-      // the shipped journal), `toolchain` the version that generated it.
+      // the shipped journal), `toolchain` the version that generated it,
+      // `language` the language version it compiles, so the model's.
       `  app.get(${JSON.stringify(INFO_PATH)}, async (c) => {`,
       `    const build = await fs.readFile(new URL("./${BUILD_HASH_FILE}", import.meta.url), "utf8").then(`,
       "      (text) => text.trim() || null,",
@@ -1049,7 +1050,7 @@ export function renderHttpIndex(
       '      if (kind === "contexts" && name) schema.contexts[name] = tag;',
       "      else schema.deployable = tag;",
       "    }",
-      `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "versionWire"))}(build, schema, ${JSON.stringify(TOOLCHAIN_VERSION)}), 200);`,
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "versionWire"))}(build, schema, ${JSON.stringify(TOOLCHAIN_VERSION)}, ${LANGUAGE_VERSION}), 200);`,
       "  });",
       ...testResetRoute,
       ...staticSubpathGuard(contextStaticSubpathRoutes([ctx])),

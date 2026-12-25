@@ -125,6 +125,12 @@ has its own keyword uses it (`operation Sales.Order.bump`, `page Admin.Back.Boar
 `entity Sales.Order.Line.qty`). A `payload` keeps the spelling the author used
 (`command Sales.PlaceOrder`).
 
+One address names no declaration: `version`, the file's
+[`version` line](language-reference/01-lexical-structure.md#language-version).
+`{ "op": "replace", "target": "version", "source": "version 0" }` leaves the file with exactly
+one, as its first statement, whatever it had before; `remove` takes it out of a file another
+file imports.
+
 A member-level `replace`, end to end:
 
 ```ddd

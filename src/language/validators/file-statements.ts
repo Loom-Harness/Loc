@@ -9,24 +9,28 @@
 // (`../language-version.ts`) when the line comes first; a misplaced or
 // repeated line naming another number is a mismatch here too.
 
-import { type LangiumDocuments, type URI, UriUtils, type ValidationAcceptor } from "langium";
+import {
+  type LangiumDocument,
+  type LangiumDocuments,
+  URI,
+  UriUtils,
+  type ValidationAcceptor,
+} from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { LANGUAGE_VERSION } from "../../util/toolchain-version.js";
 import type { Model, VersionDecl } from "../generated/ast.js";
-import { VERSION_LINE_REQUIRED } from "../language-version.js";
 
 export function checkLanguageVersion(
   model: Model,
   accept: ValidationAcceptor,
   documents: LangiumDocuments,
-  required: boolean = VERSION_LINE_REQUIRED,
 ): void {
   const versions = model.versions ?? [];
   const uri = model.$document?.uri;
   const imported = uri !== undefined && isImported(uri, documents);
 
   if (versions.length === 0) {
-    if (required && !imported && uri !== undefined) {
+    if (!imported && uri !== undefined) {
       accept("error", diagMessage("loom.version-missing", { current: LANGUAGE_VERSION }), {
         node: model,
         range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
@@ -98,14 +102,37 @@ function startsAfterOtherStatement(decl: VersionDecl, model: Model): boolean {
 /** True when another document of the workspace imports `uri`. */
 function isImported(uri: URI, documents: LangiumDocuments): boolean {
   const key = uri.toString();
-  for (const doc of documents.all) {
-    if (doc.uri.toString() === key) continue;
-    const root = doc.parseResult?.value as Model | undefined;
-    for (const imp of root?.imports ?? []) {
-      if (!imp.path) continue;
-      const target = UriUtils.resolvePath(UriUtils.dirname(doc.uri), imp.path);
-      if (UriUtils.equals(target, uri)) return true;
-    }
+  return documents.all.some((doc) => doc.uri.toString() !== key && imports(doc, uri));
+}
+
+function imports(doc: LangiumDocument, uri: URI): boolean {
+  const root = doc.parseResult?.value as Model | undefined;
+  return (root?.imports ?? []).some(
+    (imp) =>
+      !!imp.path && UriUtils.equals(UriUtils.resolvePath(UriUtils.dirname(doc.uri), imp.path), uri),
+  );
+}
+
+/** Whether a change to `changed` can turn `document` from a root into an
+ *  imported file or back, which its `version` diagnostics depend on.  The new
+ *  text of a changed file is not parsed yet, so a document whose diagnostics
+ *  rest on its role is checked again on any change; one that says nothing is
+ *  checked when a file that imported it changed or went away. */
+export function rootRoleMayChange(
+  document: LangiumDocument,
+  changed: ReadonlySet<string>,
+  documents: LangiumDocuments,
+): boolean {
+  const code = (d: { code?: unknown }) => d.code;
+  const codes = document.diagnostics?.map(code) ?? [];
+  if (codes.includes("loom.version-missing") || codes.includes("loom.version-not-root"))
+    return true;
+  const root = document.parseResult?.value as Model | undefined;
+  if (root?.versions?.length) return false;
+  for (const key of changed) {
+    if (key === document.uri.toString()) continue;
+    const other = documents.getDocument(URI.parse(key));
+    if (!other || imports(other, document.uri)) return true;
   }
   return false;
 }
