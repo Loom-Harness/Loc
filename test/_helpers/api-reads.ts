@@ -102,6 +102,15 @@ export function apiReads(src: string, whole: string = src): string {
   return out;
 }
 
+/** A detail link written as a path to a scaffolded page (`"/employees/" + e.id`) names the page
+ *  there: only the reference pair's scaffold declares the page's `id` for a link to pass. */
+function typedDetailLinks(block: string): string {
+  return block.replace(
+    /\bto:\s*"\/(\w+)\/"\s*\+\s*([\w.]+)(?=\s*[,}])/g,
+    (_m, area: string, id: string) => `to: ${upper(area)}.Detail(${id})`,
+  );
+}
+
 function blockEnd(src: string, open: number): number {
   let depth = 0;
   for (let i = open; i < src.length; i++) {
@@ -136,7 +145,7 @@ export function forReferencePair(src: string): string {
     const open = head.index + head[0].length - 1;
     const close = blockEnd(out, open);
     const block = out.slice(head.index, close + 1);
-    const rewritten = apiReads(block, src);
+    const rewritten = typedDetailLinks(apiReads(block, src));
     if (rewritten !== block) any = true;
     out = out.slice(0, head.index) + rewritten + out.slice(close + 1);
   }

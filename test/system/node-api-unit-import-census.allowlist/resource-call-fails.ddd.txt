@@ -1,0 +1,1 @@
+resource-call-fails.ddd d/orders-api/routes.ts host-schema host/schema

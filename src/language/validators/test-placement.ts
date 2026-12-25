@@ -24,6 +24,7 @@
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import {
   type BoundedContext,
   isAggregate,
@@ -32,6 +33,7 @@ import {
   isDeployable,
   isDomainService,
   isListLit,
+  isNameRef,
   isStringLit,
   isTestAdvance,
   isTestBlock,
@@ -62,7 +64,8 @@ function integrationBackendHostsContext(model: Model, ctx: BoundedContext): bool
 }
 
 /** The AST half of the `as { … }` principal clause: each value is a string
- *  literal, a bool literal or a list of string literals, and no claim is set twice.  Whether a
+ *  literal, a bool literal or a list of string literals (a `role` may be the bare
+ *  name of a catalogue role), and no claim is set twice.  Whether a
  *  claim names a declared `user` field of a matching type is checked in IR
  *  validation, where the system's user block is resolved across files. */
 function checkPrincipalClaims(principal: TestPrincipal, accept: ValidationAcceptor): void {
@@ -78,7 +81,10 @@ function checkPrincipalClaims(principal: TestPrincipal, accept: ValidationAccept
     seen.add(claim.name);
     const v = claim.value;
     const literal =
-      isStringLit(v) || isBoolLit(v) || (isListLit(v) && v.elements.every((e) => isStringLit(e)));
+      (claim.name === PRINCIPAL_ROLE && isNameRef(v)) ||
+      isStringLit(v) ||
+      isBoolLit(v) ||
+      (isListLit(v) && v.elements.every((e) => isStringLit(e)));
     if (!literal) {
       accept("error", diagMessage("loom.test-principal-value", { name: claim.name }), {
         node: claim,

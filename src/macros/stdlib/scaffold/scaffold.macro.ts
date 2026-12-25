@@ -160,7 +160,7 @@ export default defineMacro({
     // instance list/detail pages and their nav entry.
     const runnable = allWorkflows.filter((w) => !workflowIsEventTriggeredOnly(w));
     if (runnable.length > 0) {
-      out.push(workflowsIndexPage(runnable));
+      out.push(workflowsIndexPage(runnable, target as Ui));
     }
 
     if (hasAnyWork) {
