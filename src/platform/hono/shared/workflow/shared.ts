@@ -6,7 +6,7 @@ import type { LogEventKey } from "../../../../generator/_obs/log-events.js";
 import { renderHonoStoreLogCall } from "../../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME, tsRepoHandle } from "../../../../generator/_symbols/plan.js";
 import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
-import type { TsRenderContext } from "../../../../generator/typescript/render-expr.js";
+import { rowsOf, type TsRenderContext } from "../../../../generator/typescript/render-expr.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import type { ListenerOrderKey } from "../../../../ir/plan/delivery.js";
@@ -234,7 +234,7 @@ export function renderOrderKey(key: ListenerOrderKey, paramExprs: Map<string, st
 }
 
 /** What a body that reads repositories tells the expression renderer. */
-type ReadScope = Pick<TsRenderContext, "readRepoArgs" | "queryMethod">;
+type ReadScope = Pick<TsRenderContext, "readRepoArgs" | "queryMethod" | "readOnlyRows">;
 
 export function renderExprWithParams(
   e: ExprIR,
@@ -270,6 +270,7 @@ export function readScopeOf(ctx: BoundedContextIR, handleOf: RepoHandle = stemHa
     readRepoArgs: (service, op) =>
       serviceOpReadRepos(ctx, service, op).map((p) => handleOf(p.repo)),
     queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
+    readOnlyRows: rowsOf(ctx),
   };
 }
 

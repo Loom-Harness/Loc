@@ -4,5 +4,49 @@
   "backends": [
     "node"
   ],
-  "note": "The frozen backends store the outer row after the loop whether or not it took a turn."
+  "note": "The frozen backends save the outer row after the loop whether or not it took a turn (#8620).",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8620",
+        "expect": "fail",
+        "tests": {
+          "a loop that takes no turn leaves the outer row and its version alone": "expected 2 to be 1"
+        },
+        "reason": "frozen backend: the outer row is saved after the loop whether or not it took a turn"
+      },
+      "dapper": {
+        "issue": "#8620",
+        "expect": "fail",
+        "tests": {
+          "a loop that takes no turn leaves the outer row and its version alone": "expected 2 to be 1"
+        },
+        "reason": "frozen backend: the outer row is saved after the loop whether or not it took a turn"
+      },
+      "java": {
+        "issue": "#8620",
+        "expect": "fail",
+        "tests": {
+          "a loop that takes no turn leaves the outer row and its version alone": "expected 2 to be 1"
+        },
+        "reason": "frozen backend: the outer row is saved after the loop whether or not it took a turn"
+      },
+      "python": {
+        "issue": "#8620",
+        "expect": "fail",
+        "tests": {
+          "a loop that takes no turn leaves the outer row and its version alone": "expected 2 to be 1"
+        },
+        "reason": "frozen backend: the outer row is saved after the loop whether or not it took a turn"
+      },
+      "elixir": {
+        "issue": "#8620",
+        "expect": "fail",
+        "tests": {
+          "a loop that takes no turn leaves the outer row and its version alone": "expected 2 to be 1"
+        },
+        "reason": "frozen backend: the outer row is saved after the loop whether or not it took a turn"
+      }
+    }
+  }
 }
