@@ -47,9 +47,9 @@ const SRC = `system Shop {
 async function routesFile(src: string): Promise<string> {
   const files = await generateSystemFiles(src);
   for (const [path, content] of files) {
-    if (path.endsWith("http/query_projections_routes.py")) return content;
+    if (path.endsWith("http/query_projection_routes.py")) return content;
   }
-  throw new Error("no generated http/query_projections_routes.py");
+  throw new Error("no generated http/query_projection_routes.py");
 }
 
 describe("python grouped aggregation (group by)", () => {

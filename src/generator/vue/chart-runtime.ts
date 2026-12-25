@@ -1,4 +1,4 @@
-// The `Chart` primitive's Vue runtime — `src/components/LoomChart.vue`.
+// The `Chart` primitive's Vue runtime — `src/components/AppChart.vue`.
 //
 // WHY A COMPONENT, AND WHY NO CHARTING LIBRARY
 // --------------------------------------------
@@ -12,7 +12,7 @@
 // It is a COMPONENT rather than markup inlined at the call site because the
 // scale maths needs the whole row set before it can place anything, and a Vue
 // template expression is a poor place to compute a maximum.  The same argument
-// made `LoomChart` a component on HEEx, a widget on Flutter and a `View.chart`
+// made `AppChart` a component on HEEx, a widget on Flutter and a `View.chart`
 // helper on Feliz — four targets, one shape.
 //
 // WHY THE PROP IS A FLAT POINT LIST
@@ -20,23 +20,23 @@
 // `rows` is `{ label, value }[]`, not the projection's own rows plus two key
 // names.  The call site knows the row type and applies the `x:`/`y:` accessors
 // itself (`vueTarget.renderChartData`), which keeps this component free of any
-// per-projection typing — exactly the split Flutter's `LoomChartPoint` draws.
+// per-projection typing — exactly the split Flutter's `AppChartPoint` draws.
 
 import { lines } from "../../util/code-builder.js";
 
-/** `src/components/LoomChart.vue` — emitted only for a ui that charts. */
+/** `src/components/AppChart.vue` — emitted only for a ui that charts. */
 export function renderVueChartRuntime(): string {
   return lines(
     "<!-- Auto-generated.  Do not edit by hand. -->",
     "<script setup lang='ts'>",
     "import { computed } from 'vue';",
     "",
-    "export interface LoomChartPoint {",
+    "export interface AppChartPoint {",
     "  label: string;",
     "  value: number;",
     "}",
     "",
-    "const props = defineProps<{ isBar: boolean; label: string; rows: LoomChartPoint[] }>();",
+    "const props = defineProps<{ isBar: boolean; label: string; rows: AppChartPoint[] }>();",
     "",
     "const WIDTH = 320;",
     "const HEIGHT = 160;",

@@ -309,7 +309,7 @@ const BACKENDS: BackendCensus[] = [
         file: "src/generator/elixir/liveview-emit.ts",
         contains: "defp sort_key(%Decimal{} = v), do: Decimal.to_float(v)",
         reason:
-          "`LoomTable`'s ORDERING key for a client-side table sort — the value is compared and thrown away, never rendered and never serialized, so it is not a read boundary. It exists because Erlang term order compares a %Decimal{}'s `coef` before its `exp` (1.5 above 2); the same class as the `number_of` display helper above, one line down the same module",
+          "`DataTable`'s ORDERING key for a client-side table sort — the value is compared and thrown away, never rendered and never serialized, so it is not a read boundary. It exists because Erlang term order compares a %Decimal{}'s `coef` before its `exp` (1.5 above 2); the same class as the `number_of` display helper above, one line down the same module",
       },
     ],
   },

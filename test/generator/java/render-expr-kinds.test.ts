@@ -518,7 +518,7 @@ describe("java renderJavaExpr — convert / match / list / lambda / object", () 
         },
         { thisName: "this", agg },
       ),
-    ).toBe('LineItem._create(this.id, "ABC", 2)');
+    ).toBe('LineItem._of(this.id, "ABC", 2)');
   });
 });
 
@@ -589,7 +589,7 @@ describe("java renderJavaStatements", () => {
     expect(renderJavaStatements(stmts)).toBe(
       [
         `        this.tags.add("a");`,
-        `        { var __rm = "a"; this.tags.removeIf(__e -> java.util.Objects.equals(__e, __rm)); }`,
+        `        { var __removed = "a"; this.tags.removeIf(__item -> java.util.Objects.equals(__item, __removed)); }`,
       ].join("\n"),
     );
   });
@@ -609,7 +609,7 @@ describe("java renderJavaStatements", () => {
       },
     ];
     expect(renderJavaStatements(stmts)).toBe(
-      `        { var __rm = code; this.codes.removeIf(__e -> java.util.Objects.equals(__e, __rm)); }`,
+      `        { var __removed = code; this.codes.removeIf(__item -> java.util.Objects.equals(__item, __removed)); }`,
     );
   });
 
@@ -632,8 +632,8 @@ describe("java renderJavaStatements", () => {
     ];
     expect(renderJavaStatements(stmts)).toBe(
       [
-        `        { var __rm = p; this.prices.removeIf(__e -> java.util.Objects.equals(__e, __rm)); }`,
-        `        { var __rm = n; this.ids.removeIf(__e -> java.util.Objects.equals(__e, __rm)); }`,
+        `        { var __removed = p; this.prices.removeIf(__item -> java.util.Objects.equals(__item, __removed)); }`,
+        `        { var __removed = n; this.ids.removeIf(__item -> java.util.Objects.equals(__item, __removed)); }`,
       ].join("\n"),
     );
   });
@@ -666,7 +666,9 @@ describe("java renderJavaStatements", () => {
         op: "open",
         eventSourced: true,
       }),
-    ).toBe(`        { var __ev = new Opened(); this._domainEvents.add(__ev); this._apply(__ev); }`);
+    ).toBe(
+      `        { var __event = new Opened(); this._domainEvents.add(__event); this._apply(__event); }`,
+    );
   });
 });
 

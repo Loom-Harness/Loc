@@ -17,19 +17,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:app/pages/product_list_page.dart';
-import 'package:app/reads.dart';
+import 'package:app/providers.dart';
 import 'package:app/models.dart';
 
 void main() {
   testWidgets('sort header and pager drive the query state', (tester) async {
     final container = ProviderContainer(overrides: [
-      productAllProvider.overrideWith(
-        // `LoomPage` carries the whole page-metadata half of the envelope, not
+      productsProvider.overrideWith(
+        // `AppPage` carries the whole page-metadata half of the envelope, not
         // just the count the pager needs — a member it doesn't decode is one the
         // DSL can't reach (M-T1.3 Defect B).  All five are required for the same
         // reason: a construction site that omits a count would report a wrong
         // one silently.
-        (ref, q) async => const LoomPage<Product>(
+        (ref, query) async => const AppPage<Product>(
           // `price` is a `money` field, which is the WIRE STRING in Dart
           // (`'1.0000'` — the fixed-scale decimal every backend serves), not a
           // number: money is `NUMERIC(19,4)` and a Dart `double` cannot hold

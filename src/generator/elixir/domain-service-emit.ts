@@ -191,7 +191,7 @@ end
 /** A single-context `reading`-tier op rendered as a CONTEXT FUNCTION: identical
  *  to the pure module-fn shape (`@spec` + `def <op>(params) do … end`), but its
  *  body's `repo-read` arms render against the ambient `Repo` via the sibling
- *  context-facade find fns (`get_<agg>` / `<find>_<agg>`).  4-space indented to
+ *  context-facade find fns (`get_<agg>` / `contextFindFn`).  4-space indented to
  *  sit inside the context module's `defmodule`. */
 function renderReadingServiceContextFn(
   svc: DomainServiceIR,
@@ -229,6 +229,7 @@ function renderOperation(
     thisName: "record",
     contextModule,
     typesModule,
+    boundedContext: ctx,
     ...ctxOverride,
   };
   // A standalone `Domain.Services` module carries no `__ref_id_list/1`; a

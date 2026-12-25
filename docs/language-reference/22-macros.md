@@ -194,7 +194,7 @@ The capability's `isDeleted` / `deletedAt` fields and its `!this.isDeleted` read
 == node
 ```ts
 // <context>/order.repository.ts — every read carries the capability filter
-const rootRows = await this.db.select().from(schema.orders)
+const orderRows = await this.db.select().from(schema.orders)
   .where(not(eq(schema.orders.isDeleted, true)))
   .orderBy(orderBy).limit(pageSize).offset(offset);
 ```
@@ -418,7 +418,7 @@ route GET "/tickets/{id}/can_close" send Support.CanCloseTicketQuery
 // http/deskApi-routes.ts — GET /tickets/{id}/can_close
 const tickets = new TicketRepository(db, events);
 const ticket = await tickets.getById(id);
-return httpCtx.json(({ allowed: ((!ticket.closed)) }) as unknown, 200);
+return c.json(({ allowed: ((!ticket.closed)) }) as unknown, 200);
 ```
 ::: end
 
@@ -471,7 +471,7 @@ route GET "/products/projections/cheapest" send Catalog.ListProductByCheapestQue
 // controls; the route's `sort` defaults to "", i.e. the declared order
 request: { query: z.object({ needle: z.string(), page: …, pageSize: …, sort: z.string().default(""), dir: z.string().default("asc") }) },
 …
-const queryParams = httpCtx.req.valid("query");
+const queryParams = c.req.valid("query");
 const query = { needle: queryParams.needle };
 if (!(currentUser.role === "staff")) throw new ForbiddenError("Forbidden: Staff()");
 const products = new ProductRepository(db, events);

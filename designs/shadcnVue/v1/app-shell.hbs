@@ -17,7 +17,7 @@ const currentUser = (useSession().user.value ?? {}) as Record<string, any>;
 // Mobile sidebar toggle — hidden below the `sm` breakpoint until the
 // burger opens it; auto-closes after a route change so tapping a nav
 // link doesn't leave the menu covering the destination page.
-const opened = ref(false);
+const menuOpen = ref(false);
 
 // App-level error capture — a render-time crash in any page lands
 // here instead of blanking the whole shell.  Reset navigates home,
@@ -36,7 +36,7 @@ const route = useRoute();
 watch(
   () => route.path,
   () => {
-    opened.value = false;
+    menuOpen.value = false;
   },
 );
 function isActive(path: string, opts?: { exact?: boolean }): boolean {
@@ -49,7 +49,7 @@ function isActive(path: string, opts?: { exact?: boolean }): boolean {
   <div class="flex min-h-screen flex-col">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:border focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium">{{{skipToContentText}}}</a>
     <header class="sticky top-0 z-40 flex h-14 items-center gap-4 border-b bg-background px-4 lg:px-6">
-      <Button variant="ghost" size="icon" class="sm:hidden" data-testid="nav-burger" {{{toggleNavAria}}} @click="opened = !opened">
+      <Button variant="ghost" size="icon" class="sm:hidden" data-testid="nav-burger" {{{toggleNavAria}}} @click="menuOpen = !menuOpen">
         <Menu class="h-5 w-5" />
       </Button>
       <router-link to="/" class="flex items-center gap-2">
@@ -60,7 +60,7 @@ function isActive(path: string, opts?: { exact?: boolean }): boolean {
 {{/if}}{{#if authUi}}      <Button variant="outline" size="sm"{{#unless localeSwitchable}} class="ml-auto"{{/unless}} data-testid="sign-out" @click="signOut">{{{chrome "signOut"}}}</Button>
 {{/if}}    </header>
     <div class="flex flex-1">
-      <nav data-testid="nav-sidebar" {{{primaryNavAria}}} :class="['w-60 shrink-0 border-r bg-background p-4 sm:block', opened ? 'block' : 'hidden']">
+      <nav data-testid="nav-sidebar" {{{primaryNavAria}}} :class="['w-60 shrink-0 border-r bg-background p-4 sm:block', menuOpen ? 'block' : 'hidden']">
         <div class="flex flex-col gap-1">
 {{#each navSections}}          <p class="mt-2 mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{{{labelText}}}</p>
 {{#each entries}}{{#if external}}          <a :href="'{{href}}'" target="_blank" rel="noreferrer" data-testid="{{testId}}" class="rounded-md px-3 py-2 text-sm font-medium transition-colors text-muted-foreground hover:bg-accent hover:text-accent-foreground">{{{labelText}}}</a>
@@ -83,8 +83,8 @@ function isActive(path: string, opts?: { exact?: boolean }): boolean {
     </div>
 {{#if hasRealtimeHandlers}}    <RealtimeHandlers />
 {{/if}}{{#if hasToastHost}}    <div class="fixed bottom-4 right-4 z-50 flex w-80 flex-col gap-2" data-testid="channel-toast-host">
-      <Alert v-for="t in toastQueue.items" :key="t.id" data-testid="channel-toast">
-        <AlertDescription>\{{ t.message }}</AlertDescription>
+      <Alert v-for="toast in toastQueue.items" :key="toast.id" data-testid="channel-toast">
+        <AlertDescription>\{{ toast.message }}</AlertDescription>
       </Alert>
     </div>
 {{/if}}  </div>

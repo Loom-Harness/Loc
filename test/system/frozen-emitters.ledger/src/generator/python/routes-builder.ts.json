@@ -1,6 +1,6 @@
 {
-  "kind": "byte-identical",
-  "why": "The derived operation list moves to ir/util/derived-operations.ts; only import paths change (frozen-output lock unchanged)",
-  "reviewUntil": "2027-01-23",
-  "hash": "926a7a8d0c0843f788288bc988ff197a4bdb653e5babce2c18875aa0cae45b2f"
+  "kind": "flow-through",
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
+  "reviewUntil": "2027-01-24",
+  "hash": "636aae704b3b8b0ca30bfc042ec1af4699dd5417db292e4a0022144a0e579d52"
 }

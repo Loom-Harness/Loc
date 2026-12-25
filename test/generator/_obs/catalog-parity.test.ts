@@ -8,7 +8,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 // ---------------------------------------------------------------------------
 // Cross-backend catalog-coupling guard for the two backends whose log
 // emitters DON'T import `log-events.ts` at generate time — Java (a
-// hand-rolled `CatalogLog.event("…")` writer) and Python (a `log("level",
+// hand-rolled `StructuredLog.event("…")` writer) and Python (a `log("level",
 // "event", …)` facade inside template strings).  The Hono / .NET / Phoenix
 // renderers read the catalog directly, so a typo there is a typecheck
 // error; Java + Python re-spell the event names by hand and, before this
@@ -80,9 +80,9 @@ function sourceFor(files: Map<string, string>, ext: string): string {
 }
 
 describe("log-event catalog — Java emission parity", () => {
-  it('every CatalogLog.event("…") name is a known catalog event', async () => {
+  it('every StructuredLog.event("…") name is a known catalog event', async () => {
     const java = sourceFor(await generateSystemFiles(JAVA_SYSTEM), ".java");
-    const emitted = [...java.matchAll(/CatalogLog\.event\(\s*"([a-z][a-z0-9_]*)"/g)].map(
+    const emitted = [...java.matchAll(/StructuredLog\.event\(\s*"([a-z][a-z0-9_]*)"/g)].map(
       (m) => m[1]!,
     );
     expect(emitted.length, "expected the Java backend to emit catalog events").toBeGreaterThan(0);
@@ -90,7 +90,7 @@ describe("log-event catalog — Java emission parity", () => {
     expect(unknown, `Java emits events absent from src/generator/_obs/log-events.ts`).toEqual([]);
   });
 
-  it("every CatalogLog.event call passes a level that agrees with the catalog", async () => {
+  it("every StructuredLog.event call passes a level that agrees with the catalog", async () => {
     // The unified channel takes (name, level, …); the level must match the
     // catalog so a `jq 'select(.level=="error")'` query is the same shape on
     // every backend.  trace folds to debug (Java has no trace level), so the
@@ -98,22 +98,24 @@ describe("log-event catalog — Java emission parity", () => {
     const java = sourceFor(await generateSystemFiles(JAVA_SYSTEM), ".java");
     const calls = [
       ...java.matchAll(
-        /CatalogLog\.event\(\s*"([a-z][a-z0-9_]*)"\s*,\s*"(trace|debug|info|warn|error)"/g,
+        /StructuredLog\.event\(\s*"([a-z][a-z0-9_]*)"\s*,\s*"(trace|debug|info|warn|error)"/g,
       ),
     ].map((m) => ({ event: m[1]!, level: m[2]! as LogLevel }));
-    expect(calls.length, "expected leveled CatalogLog.event calls").toBeGreaterThan(0);
+    expect(calls.length, "expected leveled StructuredLog.event calls").toBeGreaterThan(0);
     const fold = (l: LogLevel): LogLevel => (l === "trace" ? "debug" : l);
     const mismatch = calls
       .filter((c) => CATALOG_LEVEL.has(c.event) && fold(CATALOG_LEVEL.get(c.event)!) !== c.level)
       .map((c) => `${c.event}: emitted ${c.level}, catalog ${CATALOG_LEVEL.get(c.event)}`);
-    expect([...new Set(mismatch)], "Java CatalogLog level disagrees with the catalog").toEqual([]);
+    expect([...new Set(mismatch)], "Java StructuredLog level disagrees with the catalog").toEqual(
+      [],
+    );
   });
 
-  it("routes domain log lines through CatalogLog — no off-catalog slf4j survives", async () => {
+  it("routes domain log lines through StructuredLog — no off-catalog slf4j survives", async () => {
     // Before unification, domain lines went through plain-text slf4j
     // (log.info/warn/error("<event> …")) — not JSON, not the envelope, some
     // off-catalog.  Every such line must now either be gone (routed through
-    // CatalogLog) or, if any slf4j survives, name a known catalog event.
+    // StructuredLog) or, if any slf4j survives, name a known catalog event.
     const java = sourceFor(await generateSystemFiles(JAVA_SYSTEM), ".java");
     const slf4j = [
       ...java.matchAll(/\blog\.(?:info|warn|error|debug)\(\s*"([a-z][a-z0-9_]*)/g),
@@ -121,21 +123,23 @@ describe("log-event catalog — Java emission parity", () => {
     const offCatalog = [...new Set(slf4j)].filter((name) => !CATALOG_LEVEL.has(name));
     expect(
       offCatalog,
-      "Java still logs off-catalog domain events via slf4j (route them through CatalogLog)",
+      "Java still logs off-catalog domain events via slf4j (route them through StructuredLog)",
     ).toEqual([]);
   });
 
-  it("the CatalogLog envelope leads every line with the ts + level keys", async () => {
+  it("the StructuredLog envelope leads every line with the ts + level keys", async () => {
     // The cross-backend envelope is { ts, level, event, request_id, … }.  Java
     // logs through SLF4J: `level` + `event` are structured key/value pairs, `ts`
     // is the timestamp provider in logback.xml, and emission gates on LOG_LEVEL.
     const files = await generateSystemFiles(JAVA_SYSTEM);
     const java = sourceFor(files, ".java");
-    expect(java, "CatalogLog must emit a level key/value").toContain('.addKeyValue("level", lvl)');
-    expect(java, "CatalogLog must emit an event key/value").toContain(
+    expect(java, "StructuredLog must emit a level key/value").toContain(
+      '.addKeyValue("level", severity)',
+    );
+    expect(java, "StructuredLog must emit an event key/value").toContain(
       '.addKeyValue("event", name)',
     );
-    expect(java, "CatalogLog must gate emission on LOG_LEVEL").toContain(
+    expect(java, "StructuredLog must gate emission on LOG_LEVEL").toContain(
       'System.getenv("LOG_LEVEL")',
     );
     const logback = files.get(
