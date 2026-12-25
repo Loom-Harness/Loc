@@ -738,6 +738,9 @@ describe("the attack sweep", () => {
   // longer shows; this holds the list itself.  Lower a ceiling with the entry
   // you remove; raising one is a leak shipped on purpose.
   it.each([
+    // One of the 28 is the row an observer appends (`observe-gated`): the append is
+    // the model's own act, and its author wrote `isSystem` into the line's create
+    // gate, so a user who may not create a line can cause one (D-GATED-WRITES).
     { list: "known-leaks.json", leaks: 0, declared: 28 },
     { list: "known-leaks.mikroorm.json", leaks: 0, declared: 19 },
   ])("$list may only shrink, and every leak in it names its issue", ({ list, ...ceiling }) => {
