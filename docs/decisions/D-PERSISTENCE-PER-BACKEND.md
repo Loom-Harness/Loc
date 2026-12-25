@@ -1,5 +1,7 @@
 # D-PERSISTENCE-PER-BACKEND — persistence emission stays per-backend; only the seed spine and the existing substrate are shared
 
+**Reference:** none — internal generator architecture
+
 **Status:** concluded design audit (all five backends).
 
 **Decision.** The shared persistence layer is the seed spine

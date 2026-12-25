@@ -1,5 +1,7 @@
 # D-TYPED-EXITS — on node, a handler route answers only serialized values and scalars
 
+**Reference:** none — the layout of the generated node serializers; what a response carries does not change
+
 **Status:** PINNED (node).
 
 **Decision.** In a generated node app each aggregate has one serializer module,

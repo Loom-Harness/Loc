@@ -1,5 +1,7 @@
 # D-REFCOLL-SET — `X id[]` is a set: membership only, no stored order, no ordinal on the join table
 
+**Reference:** [ch 04 § Collections](../language-reference/04-type-system.md#collections--t)
+
 **Status:** owner ruling ("ordered `X id[]`" is a non-feature).
 
 **Decision.** An `X id[]` reference collection is contractually a SET. Its
