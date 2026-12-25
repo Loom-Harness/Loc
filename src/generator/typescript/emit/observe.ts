@@ -190,38 +190,60 @@ export function observerStep(
 export const appendsMayRaise = (agg: AggregateIR): boolean =>
   observerAppendTargets(agg).some((t) => t !== AUDIT_ENTRY_AGGREGATE);
 
-/** `_writeAppended` on the repository of `agg`.  Audit entries go in one INSERT, any
- *  other row as an insert of its own repository.  Empty when no observer appends. */
-export function writeAppendedMethodLines(
-  agg: AggregateIR,
+/** The statements that write `rows` (`appendedRowType`) on `work`, both locals: each row
+ *  is created through its aggregate's gated function as the system, which `why` names,
+ *  and inserted as the work's own caller.  Audit entries go in one INSERT, any other row
+ *  as an insert of its own repository. */
+export function appendedWriteLines(
+  targets: readonly string[],
   ctx: EnrichedBoundedContextIR,
+  why: string,
+  rowsLocal = "rows",
 ): string[] {
-  const targets = observerAppendTargets(agg);
-  if (targets.length === 0) return [];
   const tenanted = ctx.aggregates.some(isTenantedAuditStore);
   const write = (t: string): string[] => {
     const target = ctx.aggregates.find((a) => a.name === t)!;
     const create = ref(tsNamed(aggregateGatesModule(t), gateNames(target, ctx).create));
     const store = openOnWork(ref(tsNamed(repositoryModule(t), `${t}Repository`)));
     const rows =
-      targets.length === 1 ? "rows" : `rows.filter((r) => r.into === ${JSON.stringify(t)})`;
+      targets.length === 1
+        ? rowsLocal
+        : `${rowsLocal}.filter((r) => r.into === ${JSON.stringify(t)})`;
     if (t !== AUDIT_ENTRY_AGGREGATE)
       return [
-        `    for (const { input } of ${rows}) await ${store}.insert(await ${create}(system, input));`,
+        `for (const { input } of ${rows}) await ${store}.insert(await ${create}(system, input));`,
       ];
     const tenant = tenanted ? ", tenant" : "";
     return [
-      "    const entries = [];",
-      `    for (const { input${tenant} } of ${rows}) entries.push({ row: await ${create}(system, input)${tenant} });`,
-      `    await ${store}.insertAll(entries);`,
+      "const entries = [];",
+      `for (const { input${tenant} } of ${rows}) entries.push({ row: await ${create}(system, input)${tenant} });`,
+      `await ${store}.insertAll(entries);`,
     ];
   };
   return [
+    `const system = work.as(${ref(tsNamed(authModule("callers"), "systemFor"))}(work.caller, ${JSON.stringify(why)}));`,
+    ...targets.flatMap(write),
+  ];
+}
+
+/** The element type of the rows the observers of `ctx` leave for `targets`. */
+export const appendedRowsType = (
+  targets: readonly string[],
+  ctx: BoundedContextIR,
+): string | undefined => appendedRowType(targets, ctx.aggregates.some(isTenantedAuditStore));
+
+/** `_writeAppended` on the repository of `agg`.  Empty when no observer appends. */
+export function writeAppendedMethodLines(
+  agg: AggregateIR,
+  ctx: EnrichedBoundedContextIR,
+): string[] {
+  const targets = observerAppendTargets(agg);
+  if (targets.length === 0) return [];
+  return [
     "  /** @internal What the observers append, on the observed write's transaction.  The",
     "   *  system creates it, not the user whose write it follows; its stamps name them. */",
-    `  private async _writeAppended(rows: readonly ${appendedRowType(targets, tenanted)}[], work: ${STORE_WORK}): Promise<void> {`,
-    `    const system = work.as(${ref(tsNamed(authModule("callers"), "systemFor"))}(work.caller, ${JSON.stringify(`observer of ${agg.name}`)}));`,
-    ...targets.flatMap(write),
+    `  private async _writeAppended(rows: readonly ${appendedRowsType(targets, ctx)}[], work: ${STORE_WORK}): Promise<void> {`,
+    ...appendedWriteLines(targets, ctx, `observer of ${agg.name}`).map((l) => `    ${l}`),
     "  }",
     "",
   ];

@@ -1,7 +1,6 @@
 import { hasSavePreconditions, observerAppendTargets, observesAt } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
-import { hasReadObservers } from "../../ir/plan/read-observers.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -12,7 +11,6 @@ import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
-import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { lines } from "../../util/code-builder.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { spellMarkers } from "../_imports/symbol.js";
@@ -25,7 +23,6 @@ import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./
 import { insertAllMember, markedWrites, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, raiseLine, workMember } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
-import { appendAllMethodLines } from "./read-record.js";
 import { admittedTargets, type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
 import {
   contextFilterPredicate,
@@ -226,9 +223,6 @@ export function buildRepositoryFile(
     saveM,
     "",
     ...writeAppendedMethodLines(agg, ctx),
-    ...(agg.name === AUDIT_ENTRY_AGGREGATE && hasReadObservers(ctx)
-      ? appendAllMethodLines(rootProjection(agg, "entry", ctx), `schema.${repoTableName(agg, ctx)}`)
-      : []),
     ...(deleteM ? [deleteM, ""] : []),
     markedWrites(agg, ctx),
     ...insertAllMember(

@@ -69,9 +69,9 @@ describe("the table", () => {
       line: 'import { unboundedWork } from "../platform/work";',
       admits: ["platform/ambient-work.ts"],
     },
-    "only a store creates a row of its own accord": {
+    "only a store, or the recorder of a context's reads": {
       line: 'import { systemFor } from "../platform/auth/callers";',
-      admits: ["sales/order.repository.ts", "sales/history.store.ts"],
+      admits: ["sales/order.repository.ts", "sales/history.store.ts", "sales/read-recorder.ts"],
     },
     "only a store or a gates module": {
       line: 'import { own } from "../platform/work";',

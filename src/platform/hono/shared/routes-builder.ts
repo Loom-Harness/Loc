@@ -32,7 +32,8 @@ import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
   answerHeld,
   recordedAnswer,
-  recordsRow,
+  recordsHistory,
+  workParam,
 } from "../../../generator/typescript/read-record.js";
 import {
   domainTypeRef,
@@ -210,7 +211,7 @@ function emitHistoryRoute(
   // so its 404 carries the same sentence.
   out.push(`    if (!__entries) ${tsNotFoundThrow(agg.name, "id")}`);
   const entries = recorded
-    ? recordedAnswer(answerHeld("__entries"), `${agg.name}.history`, "request")
+    ? recordedAnswer(answerHeld("__entries"), `${agg.name}.history`, "handed")
     : "__entries";
   out.push(`    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${entries}, 200);`);
   out.push(`  },`);
@@ -600,8 +601,9 @@ export function buildRoutesFile(
       ? `repo: ${refType(repositorySymbol(agg.name))}, db: ${dbType}, events: ${TT.DomainEventDispatcher}`
       : `repo: ${refType(repositorySymbol(agg.name))}`;
   const takesDb = routerParams.includes(", db: ");
+  const recorded = recordsHistory(agg, ctx) ? workParam() : "";
   lines.push(
-    `export function ${lowerFirst(agg.name)}Routes(${database !== undefined && takesDb ? routerParams.replace(", db: ", ", __given: ") : routerParams}): ${T.OpenAPIHono} {`,
+    `export function ${lowerFirst(agg.name)}Routes(${database !== undefined && takesDb ? routerParams.replace(", db: ", ", __given: ") : routerParams}${recorded}): ${T.OpenAPIHono} {`,
   );
   if (database !== undefined && takesDb)
     lines.push(`  const db = ${ownHandle(database, "__given")};`);
@@ -619,9 +621,12 @@ export function buildRoutesFile(
     servesDerivedRoute(ctx, "get", `${API_BASE_PATH}/${routeSegmentFor(agg.name)}/{id}/history`)
   ) {
     lines.push(
-      ...emitHistoryRoute(agg, historyFind, ctx.structuralErrorStatuses, recordsRow(agg, ctx)).map(
-        (l) => `  ${l}`,
-      ),
+      ...emitHistoryRoute(
+        agg,
+        historyFind,
+        ctx.structuralErrorStatuses,
+        recordsHistory(agg, ctx),
+      ).map((l) => `  ${l}`),
     );
     lines.push("");
   }

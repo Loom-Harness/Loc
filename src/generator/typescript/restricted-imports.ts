@@ -73,6 +73,8 @@ const KINDS = {
   hostApp: (path) => path === NODE_FILES.hostApp,
   /** `<context>/history.store.ts`: what happened to the context's rows. */
   historyStore: (path) => base(path) === "history.store.ts",
+  /** `<context>/read-recorder.ts`: writes what the read observers leave. */
+  readRecorder: (path) => base(path) === "read-recorder.ts",
   /** Runs a request, or a delivered event, as one unit of work. */
   settles: (path) => path === NODE_FILES.hostApp || path === NODE_FILES.workflows,
   /** Starts work: a request, a tick, a delivered event. */
@@ -188,8 +190,8 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     // override.
     from: callersModule,
     names: ["systemFor"],
-    only: ["store"],
-    why: "only a store creates a row of its own accord",
+    only: ["store", "readRecorder"],
+    why: "only a store, or the recorder of a context's reads, creates a row of its own accord",
   },
   {
     from: callersModule,

@@ -142,7 +142,7 @@ describe("the shrinking list of modules on the bridge", async () => {
   );
 
   it("is this long, and only gets shorter", () => {
-    expect(ON_THE_BRIDGE).toHaveLength(11);
+    expect(ON_THE_BRIDGE).toHaveLength(10);
   });
 
   it.each(

@@ -33,13 +33,14 @@
 //
 //   4. `loom.observe-gate-unsatisfiable` (error) — a row an observer appends is
 //      created by the same principal, so a gate that can never admit it would
-//      refuse every write the observer follows.
+//      refuse every write, or every read, the observer follows.
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { membershipEraseWorkflow } from "../../../util/principal.js";
 import { bodyGatePlan, callGates, createLadder, ladderGates } from "../../plan/gate-ladder.js";
 import { observerAppendTargets } from "../../plan/observers.js";
+import { declaredReadObservers, readObserverAppendTargets } from "../../plan/read-observers.js";
 import { sentBody } from "../../plan/route-handler.js";
 import { workflowBodyReads } from "../../plan/tenant-scope.js";
 import {
@@ -147,21 +148,35 @@ export function validateSeedGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]
 }
 
 export function validateObserverGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  for (const agg of ctx.aggregates) {
-    for (const name of observerAppendTargets(agg)) {
+  const observing = [
+    ...ctx.aggregates.map((agg) => ({
+      where: agg.name,
+      origin: agg.origin,
+      targets: observerAppendTargets(agg),
+    })),
+    ...declaredReadObservers(ctx).map(({ observer, aggregate }) => ({
+      where: aggregate?.name ?? ctx.name,
+      origin: observer.origin ?? aggregate?.origin ?? ctx.origin,
+      targets: readObserverAppendTargets(observer),
+    })),
+  ];
+  const seen = new Set<string>();
+  for (const { where, origin, targets } of observing) {
+    for (const name of targets) {
       const target = ctx.aggregates.find((a) => a.name === name);
       const refused = target && createRefusingSystem(target);
-      if (!refused) continue;
+      if (!refused || seen.has(`${where}/${name}`)) continue;
+      seen.add(`${where}/${name}`);
       diags.push({
         severity: "error",
         code: "loom.observe-gate-unsatisfiable",
         message: diagMessage("loom.observe-gate-unsatisfiable", {
-          aggregate: agg.name,
+          aggregate: where,
           target: name,
           gate: refused.source,
         }),
-        source: `${ctx.name}/${agg.name}`,
-        origin: agg.origin,
+        source: `${ctx.name}/${where}`,
+        origin,
       });
     }
   }

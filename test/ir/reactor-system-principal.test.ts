@@ -119,7 +119,11 @@ language Domain { term Rule { plural: Rules } term Book { plural: Books } }
 
 describe("loom.observe-gate-unsatisfiable", () => {
   /** Two observers that append a row whose create is behind `gate`. */
-  const observed = (gate: string) => `
+  const observed = (
+    gate: string,
+    observers = `observe onUpdate { Line.create(note: title) }
+        observe onDelete { Line.create(note: title) }`,
+  ) => `
 system S {
   user { id: guid  permissions: string[] }
   subdomain D {
@@ -128,8 +132,7 @@ system S {
       aggregate Line is appendOnly { note: string  create(note: string) requires ${gate} { } }
       aggregate Order has crud {
         title: string
-        observe onUpdate { Line.create(note: title) }
-        observe onDelete { Line.create(note: title) }
+        ${observers}
       }
     }
   }
@@ -139,8 +142,8 @@ system S {
 }
 language Domain { term Line { plural: Lines } term Order { plural: Orders } }
 `;
-  const hits = async (gate: string) => {
-    const { ast, ir } = await diags(observed(gate));
+  const hits = async (gate: string, observers?: string) => {
+    const { ast, ir } = await diags(observed(gate, observers));
     expect(ast).toEqual([]);
     return ir.filter((d) => d.code === "loom.observe-gate-unsatisfiable");
   };
@@ -149,6 +152,12 @@ language Domain { term Line { plural: Lines } term Order { plural: Orders } }
     const found = await hits(CLAIMS_GATE);
     expect(found.map((d) => d.severity)).toEqual(["error"]);
     expect(found[0]!.message).toContain(`requires currentUser.isSystem || ${CLAIMS_GATE}`);
+  });
+
+  it("refuses a read observer the same way: every read of the row would fail", async () => {
+    const reads = "observe onRead { Line.create(note: served.id) }";
+    expect(await hits(CLAIMS_GATE, reads)).toHaveLength(1);
+    expect(await hits(`currentUser.isSystem || ${CLAIMS_GATE}`, reads)).toEqual([]);
   });
 
   it("takes a gate that admits the system, for some rows or for all", async () => {

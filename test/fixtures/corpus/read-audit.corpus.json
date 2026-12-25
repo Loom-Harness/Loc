@@ -33,6 +33,7 @@
       "route:GET /api/openings/{id}": "getById",
       "route:GET /api/patients/{id}": "getById",
       "route:GET /api/projections/admissions": "autoFindAll",
+      "route:GET /api/projections/visit_totals": "autoFindAll",
       "route:GET /api/referrals": "autoFindAll",
       "route:GET /api/workflows/stay/instances": "autoFindAll",
       "route:POST /api/openings": "create"

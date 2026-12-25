@@ -5,6 +5,7 @@
 // not compile, and one whose record fails does not answer.
 
 import type { Wire } from "./wire";
+import type { Work } from "./work";
 
 /** A tagged field whose mask let the caller read it, with whose data it is.
  *  An empty one counts: that there is nothing is a fact about the person. */
@@ -27,13 +28,9 @@ export interface ServedRow {
   readonly tenant?: string;
 }
 
-/** What a record is written on: the database handle and the events of the
- *  request, or of the transaction the read runs in.  Only a recorder looks
- *  inside. */
-export interface ReadsAt {
-  readonly db: object;
-  readonly events: object;
-}
+/** What a record is written on: the work of the request, or of the transaction the
+ *  read runs in. */
+export type ReadsAt = Work<unknown>;
 
 /** Writes what a context's observers record of `rows`, the rows one answer
  *  serves.  `name` is the read that served them. */
