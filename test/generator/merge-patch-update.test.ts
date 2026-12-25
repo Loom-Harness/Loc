@@ -115,15 +115,15 @@ describe("merge-patch update — node (Hono)", () => {
   it("makes every key optional and merges absent keys from the loaded aggregate", async () => {
     const files = await filesFor("node");
     const routes = fileEndingWith(files, "/memo.routes.ts");
-    const dispatch = fileEndingWith(files, "desk/dispatch.ts");
+    const gates = fileEndingWith(files, "desk/memo.gates.ts");
     const schema = routes.slice(routes.indexOf("const UpdateMemoRequest"));
     expect(schema).toMatch(/title: z\.string\(\)[^\n]*\.optional\(\),/);
     expect(schema).toMatch(/note: z\.string\(\)\.nullish\(\),/);
     expect(schema).toContain(
       "data.minPages === undefined || data.pages === undefined || (data.minPages <= data.pages)",
     );
-    expect(dispatch).toContain("(cmd.title === undefined ? memo.title : cmd.title)");
-    expect(dispatch).toContain("(cmd.note === undefined ? memo.note : cmd.note)");
+    expect(gates).toContain("patch.title === undefined ? writable(memo).title : patch.title;");
+    expect(gates).toContain("patch.note === undefined ? writable(memo).note : patch.note;");
   });
 
   it("answers a refused null with the missing-field sentence", async () => {

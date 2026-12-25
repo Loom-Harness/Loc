@@ -28,7 +28,7 @@ import {
   type AnnouncingSave,
   announcementPlan,
 } from "../../../ir/plan/after-save.js";
-import { gateReadsParam, type HoistedGate } from "../../../ir/plan/gate-ladder.js";
+import { gatesReadParam, type HoistedGate } from "../../../ir/plan/gate-ladder.js";
 import { lookupOp } from "../../../ir/plan/operation-lookup.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
@@ -363,7 +363,7 @@ export function bodyActs(env: ActEnv): BodyActs {
     return {
       name: n.operation.get(call.op)!.may,
       gates,
-      takesParams: gates.some(gateReadsParam),
+      takesParams: gatesReadParam(gates),
     };
   }
 }

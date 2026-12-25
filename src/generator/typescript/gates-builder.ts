@@ -25,7 +25,7 @@ import {
   createLadder,
   destroyLadder,
   type GateCheck,
-  gateReadsParam,
+  gatesReadParam,
   ladderGates,
   operationLadder,
 } from "../../ir/plan/gate-ladder.js";
@@ -326,7 +326,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const carried = patch ? provenancedPatchFields(op) : [];
     const params = op.params.map((p) => `${local(p.name)}: ${renderTsType(p.type)}`);
     const entry = operationEntryGates(op);
-    early(own.may, entry, entry.some(gateReadsParam) ? params : []);
+    early(own.may, entry, gatesReadParam(entry) ? params : []);
     if (patch) {
       body.push(
         "",

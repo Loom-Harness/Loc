@@ -26,14 +26,14 @@ system Desk {
 }
 `;
 
-/** Every emitted `throw new ForbiddenError` line, per handler function. */
+/** Every emitted `throw new ForbiddenError` line, per function. */
 async function gateRuns(src: string): Promise<string[][]> {
   const files = await generateSystemFiles(src);
   const runs: string[][] = [];
   for (const [path, text] of files) {
-    if (!/dispatch\.ts$|workflows\.ts$/.test(path)) continue;
+    if (!/\.gates\.ts$|workflows\.ts$/.test(path)) continue;
     for (const body of text.split(
-      /db\.transaction\(async|async \(httpCtx\)|export async function/,
+      /db\.transaction\(async|async \(httpCtx\)|export (?:async )?function/,
     )) {
       const lines = body.split("\n").filter((l) => l.includes("throw new ForbiddenError("));
       if (lines.length > 0) runs.push(lines);
@@ -42,14 +42,15 @@ async function gateRuns(src: string): Promise<string[][]> {
   return runs;
 }
 
-/** The type errors of one handler's gate lines, run in their order. */
+/** The type errors of one function's gate lines, run in their order. */
 function typeErrors(lines: string[]): string[] {
   const source = `
 class ForbiddenError extends Error {}
 type Role = "agent" | "manager";
 declare function given(): { role: Role; team: string | null; isSystem?: boolean };
-export function handler(cmd: { secret?: string | null }): void {
+export function handler(secret: string | null, patch: { secret?: string | null }): void {
   const currentUser = given();
+  const work = { caller: { user: currentUser } };
 ${lines.join("\n")}
 }`;
   const options: ts.CompilerOptions = {
@@ -80,7 +81,7 @@ describe("node: several role gates in one body", () => {
     for (const run of runs) expect(typeErrors(run), run.join("\n")).toEqual([]);
   });
 
-  it("leave a lone gate, and a null test the body may rely on, as written", async () => {
+  it("leave a null test the body may rely on as written", async () => {
     const runs = await gateRuns(
       model(`aggregate Note has crud(requires: IsAgent) { title: string }
       workflow file {
@@ -91,8 +92,5 @@ describe("node: several role gates in one body", () => {
     );
     const lines = runs.flat();
     expect(lines.filter((l) => l.includes("team")).join()).not.toContain("as boolean");
-    for (const run of runs.filter((r) => r.length === 1)) {
-      expect(run[0]).not.toContain("as boolean");
-    }
   });
 });

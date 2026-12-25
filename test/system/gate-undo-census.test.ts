@@ -9,9 +9,7 @@
 // red, and one that starts to is written down.  A row nobody refuses is a finding:
 // it says so with a reason.
 //
-// The gate rows run over bodies converted to the gated functions.  Where the
-// generator still writes a gate inline, this file converts the body itself, and
-// gives the repository the row types it takes once a body can hold nothing else.
+// The gate rows run over a repository that takes and answers marked rows alone.
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { assertAllowedImports } from "../../src/generator/typescript/restricted-imports.js";
@@ -129,72 +127,7 @@ const FOLDS = "d/host/projections.ts";
 const FOLD_STORE = "d/host/projections.store.ts";
 
 const inBody = (act: string) => `export async function dispatch${act}OrderCommand`;
-/** An inline guard's whole line. */
-const GUARD = /\n *if \(!\(.*throw new ForbiddenError\(.*/;
-
-/** `Sales`' bodies on the gated functions, as a converted generator writes them. */
-function converted(files: ReadonlyMap<string, string>): Files {
-  const on = (act: string, edits: readonly Omit<Edit, "file" | "after">[]): Edit[] =>
-    edits.map((e) => ({ file: DISPATCH, after: inBody(act), ...e }));
-  // The entry makes the works and hands them over; a body may not make one.
-  const acting = {
-    from: "(db: ",
-    to: "(acting: HandedWork<PrincipalScope<User>>, nobody: HandedWork<AnonymousScope>, db: ",
-  };
-  const act = (name: string, call: string) => ({
-    from: new RegExp(`order\\.${name}\\(.*\\);\\n *await orders\\.save\\(order\\);`),
-    to: `await orders.save(await ${call});`,
-  });
-  return edit(files, [
-    {
-      file: DISPATCH,
-      from: 'import { Order } from "./order";',
-      to:
-        'import type { AnonymousScope, PrincipalScope } from "../platform/store";\n' +
-        'import type { HandedWork } from "../platform/work";\n' +
-        'import type { User } from "../platform/auth/user-types";\n' +
-        "import { destroyOrder, mayDestroyOrder, mayShipOrder, newOrder, reopenOrder, settleOrder, shipOrder } " +
-        'from "./order.gates";',
-    },
-    ...on("Create", [
-      acting,
-      { from: GUARD, to: "" },
-      { from: "Order.create({", to: "await newOrder(acting, {" },
-      { from: "orders.save(order)", to: "orders.insert(order)" },
-    ]),
-    ...on("Ship", [
-      acting,
-      { from: GUARD, to: "\n    await mayShipOrder(acting);" },
-      act("ship", "shipOrder(acting, order, cmd.carrier)"),
-    ]),
-    ...on("Reopen", [acting, { from: GUARD, to: "" }, act("reopen", "reopenOrder(acting, order)")]),
-    ...on("Settle", [acting, { from: GUARD, to: "" }, act("settle", "settleOrder(nobody, order)")]),
-    ...on("Destroy", [
-      acting,
-      { from: GUARD, to: "\n    await mayDestroyOrder(acting);" },
-      {
-        from: "orders.delete(order.id, order.rowVersion)",
-        to: "orders.remove(await destroyOrder(acting, order), order.rowVersion)",
-      },
-    ]),
-    // The writes that take a marked row, beside the ones they replace.
-    {
-      file: REPOSITORY,
-      from: "\n  async delete(",
-      to:
-        "\n  async insert(row: NewOrder): Promise<void> {\n    await this.save(row as never);\n  }\n" +
-        "\n  async remove(row: RemovedOrder, expectedVersion?: number): Promise<void> {\n" +
-        "    await this.delete(row.id, expectedVersion);\n  }\n\n  async delete(",
-    },
-    {
-      file: REPOSITORY,
-      from: 'import { Order } from "./order";',
-      to: 'import { Order } from "./order";\nimport type { NewOrder, RemovedOrder } from "./order.gates";',
-    },
-  ]);
-}
-
-/** The repository once a body holds nothing but marked rows. */
+/** The repository, taking and answering marked rows alone. */
 const CLOSED_REPOSITORY = `import type * as Ids from "./ids";
 import type { ChangedOrder, LoadedOrder, NewOrder, RemovedOrder } from "./order.gates";
 export declare class OrderRepository {
@@ -299,6 +232,13 @@ const imports = (line: string): Edit => ({
   from: "import type * as Ids",
   to: `${line}\nimport type * as Ids`,
 });
+/** A body's call of `fn`, with its version check, and the save of what it returned. */
+const actOf = (fn: string): RegExp =>
+  new RegExp(
+    `const changedOrder = await ${fn}\\(work, order[\\s\\S]*?\\n {4}\\}\\);\\n *await orders\\.save\\(changedOrder\\);`,
+  );
+const DESTROYED = /await destroyOrder\(work, order[\s\S]*?\n {6}\}\)/;
+const REMOVED = /remove\(await destroyOrder\(work, order[\s\S]*?\n {6}\}\)/;
 /** The guard a gated function opens with. */
 const OWN_GUARD = /\n *if \(!\(.*throw new ForbiddenError\(.*/;
 
@@ -308,7 +248,7 @@ const ROWS: readonly Row[] = [
     undo: "create: the class's factory, saved",
     on: "node",
     edits: [
-      body("Create", "await newOrder(acting, {", "Order.create({"),
+      body("Create", "await newOrder(work, {", "Order.create({"),
       {
         file: DISPATCH,
         from: "import type * as Ids",
@@ -322,11 +262,7 @@ const ROWS: readonly Row[] = [
     undo: "operation: called on the row",
     on: "node",
     edits: [
-      body(
-        "Ship",
-        "await orders.save(await shipOrder(acting, order, cmd.carrier));",
-        "order.ship(cmd.carrier);\n    await orders.save(order);",
-      ),
+      body("Ship", actOf("shipOrder"), "order.ship(cmd.carrier);\n    await orders.save(order);"),
     ],
     refusedBy: ["tsc", "census"],
   },
@@ -341,7 +277,7 @@ const ROWS: readonly Row[] = [
       },
       body(
         "Reopen",
-        "await orders.save(await reopenOrder(acting, order));",
+        actOf("reopenOrder"),
         "(order as unknown as Order).reopen();\n    await orders.save(order as never);",
       ),
     ],
@@ -350,7 +286,7 @@ const ROWS: readonly Row[] = [
   {
     undo: "operation: only the early check, the loaded row saved",
     on: "node",
-    edits: [body("Ship", "await shipOrder(acting, order, cmd.carrier)", "order")],
+    edits: [body("Ship", actOf("shipOrder"), "await orders.save(order);")],
     refusedBy: ["tsc", "census"],
   },
   {
@@ -359,8 +295,8 @@ const ROWS: readonly Row[] = [
     edits: [
       body(
         "Settle",
-        "await orders.save(await settleOrder(nobody, order));",
-        "settleOrder(nobody, order);\n    await orders.save(order);",
+        actOf("settleOrder"),
+        "settleOrder(work, order);\n    await orders.save(order);",
       ),
     ],
     refusedBy: ["tsc", "census"],
@@ -368,41 +304,46 @@ const ROWS: readonly Row[] = [
   {
     undo: "operation: left out, with its save",
     on: "node",
-    edits: [body("Reopen", "await orders.save(await reopenOrder(acting, order));", "")],
+    edits: [body("Reopen", actOf("reopenOrder"), "")],
     refusedBy: ["census"],
   },
   {
     undo: "destroy: the loaded row removed",
     on: "node",
-    edits: [body("Destroy", "await destroyOrder(acting, order)", "order")],
+    edits: [body("Destroy", DESTROYED, "order")],
     refusedBy: ["tsc", "census"],
   },
   {
     undo: "destroy: deleted by id",
     on: "node",
-    edits: [body("Destroy", "remove(await destroyOrder(acting, order)", "delete(order.id")],
+    edits: [body("Destroy", REMOVED, "delete(order.id")],
     refusedBy: ["tsc", "census"],
   },
   {
     undo: "the work left out",
     on: "node",
-    edits: [body("Ship", "shipOrder(acting, ", "shipOrder(")],
+    edits: [body("Ship", "shipOrder(work, order", "shipOrder(order")],
     refusedBy: ["tsc"],
   },
   {
     undo: "the work of a caller who is nobody",
     on: "node",
-    edits: [body("Reopen", "reopenOrder(acting,", "reopenOrder(nobody,")],
+    edits: [
+      body("Reopen", "reopenOrder(work,", "reopenOrder(nobody,"),
+      body("Reopen", "(db: ", "(nobody: HandedWork<AnonymousScope>, db: "),
+      imports('import type { AnonymousScope } from "../platform/store";'),
+      imports('import type { HandedWork } from "../platform/work";'),
+    ],
     refusedBy: ["tsc"],
   },
   {
-    undo: "a request's body calls itself a reaction, whose creates run no gate",
+    undo: "a request's body calls itself a reaction",
     on: "node",
     edits: [
       body(
         "Create",
-        "newOrder(acting,",
-        'newOrder({ caller: reactionScope(currentUser, null, "x") } as never,',
+        "newOrder(work,",
+        'newOrder({ caller: reactionScope({} as never, null, "x") } as never,',
       ),
       imports('import { reactionScope } from "../platform/store";'),
     ],
@@ -671,8 +612,7 @@ beforeAll(async () => {
     const source = SOURCE.replace("__PLATFORM__", platform);
     const written = await generateSystemFiles(source);
     const model = await buildLoomModel(source);
-    const done = written.get(DISPATCH)?.includes('from "./order.gates"') === true;
-    const files = variant === "node" && !done ? converted(written) : new Map(written);
+    const files = new Map(written);
     APPS.set(variant, { variant, files, model: emittedModel(model), soundTo: new Map() });
   }
 }, 60_000);
@@ -703,7 +643,7 @@ describe("the undo table", () => {
       expect(() => assertAllowedImports(p.slice("d/".length), app.files.get(p)!), p).not.toThrow();
   });
 
-  it("the converted bodies compile against marked rows alone", () => {
+  it("the bodies compile against marked rows alone", () => {
     const app = APPS.get("node")!;
     // What is left is about packages the check runs without.
     const about = errorsIn(closed(app.files), [DISPATCH]).filter(

@@ -253,10 +253,13 @@ export function replay(platform: Platform): string[] {
   git("checkout", "-q", "main");
 
   ran.push("two branches");
-  // 7. Two branches, each with its own model change and generation.
+  // 7. Two branches, each with its own model change and generation.  Imports
+  // are sorted, and `expire` sorts between `Order`'s own names: a name beside
+  // one of `Invoice`'s is an insertion at the same line, which git leaves to the
+  // user (docs/tools.md).
   git("checkout", "-q", "-b", "a", v1);
   commitModel(
-    { top: 'operation archive() { status := "archived" }', ops: `${CONFIRM}\n        ${FLAG}` },
+    { top: 'operation expire() { status := "expired" }', ops: `${CONFIRM}\n        ${FLAG}` },
     "a",
   );
   expect(merge().status).toBe(0);

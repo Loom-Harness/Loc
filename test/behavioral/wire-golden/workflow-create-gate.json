@@ -250,12 +250,12 @@
     {
       "seq": 20,
       "method": "POST",
-      "path": "/api/spend-some",
+      "path": "/api/budgets/spend-some",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/spend-some",
+        "instance": "/api/budgets/spend-some",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -264,12 +264,12 @@
     {
       "seq": 21,
       "method": "POST",
-      "path": "/api/spend-some",
+      "path": "/api/budgets/spend-some",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/spend-some",
+        "instance": "/api/budgets/spend-some",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -278,12 +278,12 @@
     {
       "seq": 22,
       "method": "POST",
-      "path": "/api/spend-some",
+      "path": "/api/budgets/spend-some",
       "status": 422,
       "body": {
         "code": "problem.domain-floor",
         "detail": "Business rule violated",
-        "instance": "/api/spend-some",
+        "instance": "/api/budgets/spend-some",
         "status": 422,
         "title": "Unprocessable Entity",
         "type": "about:blank"
@@ -292,7 +292,7 @@
     {
       "seq": 23,
       "method": "POST",
-      "path": "/api/spend-some",
+      "path": "/api/budgets/spend-some",
       "status": 204,
       "body": ""
     },

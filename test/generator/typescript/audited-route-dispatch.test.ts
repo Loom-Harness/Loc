@@ -59,9 +59,9 @@ describe("audited routes defer dispatch past their own transaction", () => {
     );
     // The repo inside the tx gets the DEFERRING dispatcher, never the root one.
     expect(src).toContain("const deferredEvents = deferredDispatcher(events);");
-    expect(src).toContain("new ParcelRepository(ambientWork(tx, deferredEvents))");
+    expect(src).toContain("const work = ambientWork(tx, deferredEvents);");
     expect(src, "a repo built on tx must never receive the root dispatcher").not.toContain(
-      "new ParcelRepository(ambientWork(tx, events))",
+      "ambientWork(tx, events)",
     );
     // And the buffer is flushed — a deferral that never flushes would silently
     // drop every event instead of deadlocking, which is worse.

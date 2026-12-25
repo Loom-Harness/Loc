@@ -50,8 +50,9 @@ describe("node delete of a versioned aggregate", () => {
       expect(body, name).toContain(".rowVersion, expectedVersion)");
       expect(body, name).toContain("throw new ConcurrencyError(");
     }
-    const all = [...files.values()].join("\n");
-    expect(all).toMatch(/docs\.delete\(\w+\.id, \w+\.rowVersion\)/);
+    expect(file(files, "docs/doc.repository.ts")).toContain(
+      "await this.delete(row.id, expectedVersion ?? row.rowVersion);",
+    );
   });
 
   it("carries it in the MikroORM delete, root before children", async () => {

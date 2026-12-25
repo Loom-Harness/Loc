@@ -38,9 +38,9 @@ describe("enum-typed user claim (node)", () => {
     expect(file(files, "platform/auth/user-types.ts")).toContain(
       'import type { Tier } from "../../host/value-objects";',
     );
-    const dispatch = file(files, "/c/dispatch.ts");
-    expect(dispatch).toContain("Tier.Gold");
-    expect(dispatch).toMatch(/import \{[^}]*\bTier\b[^}]*\} from "\.\/value-objects";/);
+    const gates = file(files, ".gates.ts");
+    expect(gates).toContain("Tier.Gold");
+    expect(gates).toMatch(/import \{[^}]*\bTier\b[^}]*\} from "\.\/value-objects";/);
   });
 
   it("casts the empty enum claim to the claim type", async () => {

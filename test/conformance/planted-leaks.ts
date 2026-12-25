@@ -50,9 +50,10 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     rule: 'requires: Invoice.writeOff requires currentUser.role == "agent"',
     edits: [
       {
-        file: "billing/dispatch.ts",
-        find: 'new InvoiceRepository(ambientWork(tx, deferredEvents));\n    if (!((!currentUser.isSystem) && (currentUser.role === "agent")))',
-        replace: "new InvoiceRepository(ambientWork(tx, deferredEvents));\n    if (false)",
+        file: "billing/invoice.gates.ts",
+        find: 'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "agent")) as boolean))',
+        replace: "if (false)",
+        everywhere: true,
       },
     ],
   },
@@ -86,9 +87,10 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     sweep: "gate write Ticket DELETE /api/tickets/{id}",
     edits: [
       {
-        file: "billing/dispatch.ts",
-        find: 'await tickets.getById(cmd.id);\n    if (!(((!currentUser.isSystem) && (currentUser.role === "agent")) as boolean))',
-        replace: "await tickets.getById(cmd.id);\n    if (false)",
+        file: "billing/ticket.gates.ts",
+        find: 'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "agent")) as boolean))',
+        replace: "if (false)",
+        everywhere: true,
       },
     ],
   },
@@ -140,9 +142,10 @@ export const MEMBER_PLANTED_LEAKS: readonly PlantedLeak[] = [
     rule: 'requires: Member.rename requires currentUser.role == "admin"',
     edits: [
       {
-        file: "people/dispatch.ts",
-        find: 'if (!(((!currentUser.isSystem) && (currentUser.role === "admin")) as boolean)) throw new ForbiddenError("Forbidden: currentUser.role',
-        replace: 'if (false) throw new ForbiddenError("Forbidden: currentUser.role',
+        file: "people/member.gates.ts",
+        find: 'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "admin")) as boolean))',
+        replace: "if (false)",
+        everywhere: true,
       },
     ],
   },
@@ -154,8 +157,8 @@ export const MEMBER_PLANTED_LEAKS: readonly PlantedLeak[] = [
     rule: "requires: Member create requires currentUser.isSystem || currentUser.permissions.contains(membersManage) && (currentUser.isSystem || currentUser.role == admin || (role != admin))",
     edits: [
       {
-        file: "people/dispatch.ts",
-        find: '((currentUser.isSystem === true) || (currentUser.permissions).includes("core.membersManage")) && ',
+        file: "people/member.gates.ts",
+        find: '((work.caller.user.isSystem === true) || (work.caller.user.permissions).includes("core.membersManage")) && ',
         replace: "(true) && ",
         everywhere: true,
       },

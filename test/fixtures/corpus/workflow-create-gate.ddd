@@ -92,7 +92,7 @@ system WorkflowCreateGate {
   }
 
   api DeskApi has routes(of: Core) {
-    route POST "/spend-some" send Desk.SpendSome
+    route POST "/budgets/spend-some" send Desk.SpendSome
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }

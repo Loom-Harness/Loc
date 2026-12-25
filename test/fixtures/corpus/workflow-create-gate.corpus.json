@@ -64,7 +64,7 @@
     "explicitHandler POST /api/budgets/{id}/update": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "explicitHandler POST /api/requests/{id}/submit": "sharedTenancyIdentity",
-    "explicitHandler POST /api/spend-some": "sharedTenancyIdentity",
+    "explicitHandler POST /api/budgets/spend-some": "sharedTenancyIdentity",
     "find GET /api/badges": "sharedTenancyIdentity",
     "find GET /api/budgets": "sharedTenancyIdentity",
     "find GET /api/grants": "sharedTenancyIdentity",

@@ -56,7 +56,7 @@ describe("Hono domain metrics (M-T7.1)", () => {
     expect(routes).toContain('import { recordDomainFault } from "../platform/obs/metrics"');
     expect(routes).not.toContain("recordDomainOperation");
     // Operation invoked → operation counter (op name), create → op="create".
-    expect(dispatch).toContain('recordDomainOperation("Order", "confirm")');
+    expect(get(files, "/order.gates.ts")).toContain('recordDomainOperation("Order", "confirm")');
     expect(dispatch).toContain('recordDomainOperation("Order", "create")');
     // Faults in onError → fault counter, keyed by the catalog kind only.
     expect(routes).toContain('recordDomainFault("forbidden")');
