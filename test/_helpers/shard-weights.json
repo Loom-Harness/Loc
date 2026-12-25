@@ -2351,7 +2351,6 @@
  "test/system/process-env-census.test.ts": 4.3,
  "test/system/consumer-inbox-census.test.ts": 7.9,
  "test/system/projection-param-threading.test.ts": 0.2,
- "test/system/projection-params-census.test.ts": 0.1,
  "test/system/prometheus-collector.test.ts": 0.2,
  "test/system/promise-register.test.ts": 0.7,
  "test/system/published-part-census.test.ts": 0.1,
