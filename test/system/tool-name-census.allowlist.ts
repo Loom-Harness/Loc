@@ -45,12 +45,6 @@ export type ToolNameEntry = (
 export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
   // ── wire ────────────────────────────────────────────────────────
   {
-    name: "loomDemoTenant",
-    group: "wire",
-    step: 3,
-    note: "browser storage / cookie key, seed dataset name",
-  },
-  {
     name: "loom.session",
     group: "wire",
     step: 3,
@@ -72,8 +66,6 @@ export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
   { name: "loomV", group: "helper", step: 4 },
   { name: "loomL", group: "helper", step: 4 },
   { name: "loomR", group: "helper", step: 4 },
-  { name: "seed_loom_demo_tenant", group: "helper", step: 4 },
-  { name: "seedLoomDemoTenant", group: "helper", step: 4 },
 
   // ── file ────────────────────────────────────────────────────────
   { name: "path:com/loom", group: "file", step: 3, note: "Java base package directory" },
@@ -91,18 +83,6 @@ export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
 
   // ── pending ─────────────────────────────────────────────────────
   {
-    name: "x-loom",
-    group: "pending",
-    step: "pending-design",
-    note: "AsyncAPI extension key in contracts/asyncapi.yaml — #5993",
-  },
-  {
-    name: "loom-std",
-    group: "pending",
-    step: "pending-design",
-    note: "stdlib pseudo-source URI in debug/sourcemap.json — #5993",
-  },
-  {
     name: "loomignore",
     group: "user",
     step: "standing",
@@ -116,18 +96,6 @@ export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
   },
   {
     name: "loom:sourcemap-end",
-    group: "pending",
-    step: "pending-design",
-    note: "tool marker / .loom/ reference — removed by #5993 (no read-back)",
-  },
-  {
-    name: "codegen:unrendered",
-    group: "pending",
-    step: "pending-design",
-    note: "tool marker / .loom/ reference — removed by #5993 (no read-back)",
-  },
-  {
-    name: "loom.<diagnostic-code>",
     group: "pending",
     step: "pending-design",
     note: "tool marker / .loom/ reference — removed by #5993 (no read-back)",
