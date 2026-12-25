@@ -236,7 +236,7 @@ language Domain { term Order { plural: Orders } }
 `;
   const EITHER = "api/c/either-handler-impl.ts";
   const DATED = "api/c/dated-handler-impl.ts";
-  const ROUTES = "api/api/routes.ts";
+  const DISPATCH = "api/c/dispatch.ts";
   /** `path`'s errors with `text` in it, beside those the stubs have. */
   const refused = async (path: string, text: string, at = path): Promise<string[]> => {
     const files = await generateSystemFiles(RESULTS);
@@ -269,15 +269,15 @@ export async function ${name.toLowerCase()}Impl(request: ${name}Request, ctx: ${
     expect(old.join("\n")).toContain("TS2322 Type 'string' is not assignable to type 'Date'");
   });
 
-  it("a body that declares its own result type, where the route takes it", async () => {
+  it("a body that declares its own result type, where the dispatch takes it", async () => {
     const own = `import type { DatedCtx, DatedRequest } from "./dated-handler-contract";
 export async function datedImpl(_request: DatedRequest, _ctx: DatedCtx): Promise<{ at: string }> {
   return { at: "1970-01-01T00:00:00Z" };
 }
 `;
     expect(await refused(DATED, own)).toEqual([]);
-    const route = await refused(DATED, own, ROUTES);
-    expect(route.join("\n")).toMatch(
+    const dispatch = await refused(DATED, own, DISPATCH);
+    expect(dispatch.join("\n")).toMatch(
       /TS2322 .*'\{ at: string; \}'.*'Slip'[\s\S]*await datedImpl\(/,
     );
   });
