@@ -265,6 +265,7 @@ system ReadAuditSys {
     let v = api.visits.create({ patient: ada.id, relative: bob.id, notes: "a", ward: "west" })
     // Counting the cards answers none of them.
     expect(api.wards.cardCount()).toBeGreaterThanOrEqual(1)
+    expect(api.wards.getVisitTotals().visits).toBeGreaterThanOrEqual(1)
     as { id: "ann", role: "auditor" }
     expect(api.wards.trail(v.id).total).toBe(0)
 
