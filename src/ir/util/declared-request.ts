@@ -15,6 +15,7 @@
 // together.
 
 import { upperFirst } from "../../util/naming.js";
+import { type OpIdTokens, opOperation } from "../../util/openapi-ids.js";
 import type { AggregateIR, PayloadIR } from "../types/loom-ir.js";
 import type { ApiOperationIR } from "./api-surface.js";
 import { emitsRestCreate } from "./canonical-lifecycle.js";
@@ -66,6 +67,30 @@ function shortOperationCommand(
       p.fields[0]!.type.kind === "id" &&
       p.fields[0]!.type.targetName === agg.name,
   );
+}
+
+/** The name an operation goes by, as its declared record states it: `AddLine`
+ *  for a short-named record, else `<Op><Agg>`. */
+export function operationNameOf(
+  payloads: readonly PayloadIR[],
+  agg: AggregateIR,
+  opName: string,
+): string {
+  return (
+    declaredOperationCommandFor(payloads, agg, opName)?.name ?? `${upperFirst(opName)}${agg.name}`
+  );
+}
+
+/** The operationId tokens of an operation's route, spelled as `operationNameOf`
+ *  names it. */
+export function operationIdOf(
+  payloads: readonly PayloadIR[],
+  agg: AggregateIR,
+  opName: string,
+): OpIdTokens {
+  return operationNameOf(payloads, agg, opName) === upperFirst(opName)
+    ? [opName]
+    : opOperation(agg.name, opName);
 }
 
 /** The declared record carrying a derived operation's request, or undefined

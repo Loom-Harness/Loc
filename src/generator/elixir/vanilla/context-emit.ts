@@ -31,6 +31,7 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { stmtUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
+import { operationIdOf } from "../../../ir/util/declared-request.js";
 import {
   createBodyParams,
   createBodyStatements,
@@ -2200,7 +2201,7 @@ function renderNamedOpFunction(
       txTail.push(
         auditRecordCall({
           appModule,
-          operationId: camelId(opOperation(agg.name, op.name)),
+          operationId: camelId(operationIdOf(ctx.payloads, agg, op.name)),
           action: op.name,
           targetType: aggPascalName,
           targetId: "saved.id",
@@ -2329,7 +2330,9 @@ ${dispatchBlock}
               ctx.aggregates,
             )}}`,
         );
-      const tail = staging ? stagedApplyTail(op, rc, hasDispatcher, channels) : "    {:ok, record}";
+      const tail = staging
+        ? stagedApplyTail(op, rc, hasDispatcher, channels, undefined, ctx.payloads)
+        : "    {:ok, record}";
       return { bodyLines, persist: [...refLines, tail].join("\n") };
     }
     return { bodyLines, persist };

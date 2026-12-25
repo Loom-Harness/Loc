@@ -20,6 +20,7 @@ import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import type { ApiOperationIR } from "../../../ir/util/api-surface.js";
 import { apiStatusContext, isAllFind, relativeOpPath } from "../../../ir/util/api-surface.js";
 import { commandBodyOptional } from "../../../ir/util/command-body.js";
+import { operationIdOf, operationNameOf } from "../../../ir/util/declared-request.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../../ir/util/denial-detail.js";
 import { deriveAggregateOperations } from "../../../ir/util/derived-operations.js";
 import { valueObjectPool } from "../../../ir/util/reachable-types.js";
@@ -39,6 +40,7 @@ import {
 } from "../../../ir/util/wire-policy.js";
 import { lines } from "../../../util/code-builder.js";
 import { plural, upperFirst } from "../../../util/naming.js";
+import { camelId } from "../../../util/openapi-ids.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { javaProjectRef, javaRef } from "../../_imports/java.js";
 import { javaLogEvent } from "../../_obs/render-java.js";
@@ -160,8 +162,16 @@ export function renderJavaController(
   // genuinely java's: DTO/record names, service calls, handler bodies, the
   // union ProblemDetail arms, and the entity-history route (notLifted).
   const derivedOps = ctx.boundedContext
-    ? deriveAggregateOperations(agg, repo, apiStatusContext(ctx.boundedContext))
+    ? deriveAggregateOperations(
+        agg,
+        repo,
+        apiStatusContext(ctx.boundedContext),
+        ctx.boundedContext.payloads,
+      )
     : deriveAggregateOperations(agg, repo);
+  /** An operation's controller method, which is also its operationId. */
+  const methodName = (op: { name: string }): string =>
+    camelId(operationIdOf(ctx.boundedContext?.payloads ?? [], agg, op.name));
   const opEntries = derivedOps.filter((o) => o.kind === "operation");
   const probeByOp = new Map<unknown, ApiOperationIR>(
     derivedOps.filter((o) => o.kind === "gateProbe").map((o) => [o.operation, o]),
@@ -302,7 +312,7 @@ export function renderJavaController(
     const opMapping = `    @PostMapping("${relativeOpPath(entry)}")`;
     {
       const hasParams = op.params.length > 0;
-      const reqType = `${upperFirst(op.name)}${agg.name}Request`;
+      const reqType = `${operationNameOf(ctx.boundedContext?.payloads ?? [], agg, op.name)}Request`;
       const spec = ctx.boundedContext ? returnUnionSpec(op, ctx.boundedContext) : undefined;
       if (spec) {
         // Exception-less return: switch the tagged domain union — error
@@ -367,8 +377,8 @@ export function renderJavaController(
             { errorExtensions: unionErrorExtensions(split, dtoPkg) },
           ),
           hasParams
-            ? `    public ResponseEntity<?> ${op.name}${agg.name}(@PathVariable ${idJava} id, @${VALID} @RequestBody ${reqType} request${ifMatchHeaderParam(op)}) {`
-            : `    public ResponseEntity<?> ${op.name}${agg.name}(@PathVariable ${idJava} id${ifMatchHeaderParam(op)}) {`,
+            ? `    public ResponseEntity<?> ${methodName(op)}(@PathVariable ${idJava} id, @${VALID} @RequestBody ${reqType} request${ifMatchHeaderParam(op)}) {`
+            : `    public ResponseEntity<?> ${methodName(op)}(@PathVariable ${idJava} id${ifMatchHeaderParam(op)}) {`,
           `        StructuredLog.event(${javaLogEvent("operationInvoked")}, "aggregate", "${agg.name}", "op", "${op.name}", "id", id);`,
           `        httpMetrics.recordDomainOperation("${agg.name}", "${op.name}");`,
           hasParams
@@ -398,8 +408,8 @@ export function renderJavaController(
           opMapping,
           ...doc(entry, { status: 200 }),
           hasParams
-            ? `    public ResponseEntity<${wireRet}> ${op.name}${agg.name}(@PathVariable ${idJava} id, @${VALID} @RequestBody ${reqType} request${ifMatchHeaderParam(op)}) {`
-            : `    public ResponseEntity<${wireRet}> ${op.name}${agg.name}(@PathVariable ${idJava} id${ifMatchHeaderParam(op)}) {`,
+            ? `    public ResponseEntity<${wireRet}> ${methodName(op)}(@PathVariable ${idJava} id, @${VALID} @RequestBody ${reqType} request${ifMatchHeaderParam(op)}) {`
+            : `    public ResponseEntity<${wireRet}> ${methodName(op)}(@PathVariable ${idJava} id${ifMatchHeaderParam(op)}) {`,
           `        StructuredLog.event(${javaLogEvent("operationInvoked")}, "aggregate", "${agg.name}", "op", "${op.name}", "id", id);`,
           `        httpMetrics.recordDomainOperation("${agg.name}", "${op.name}");`,
           hasParams
@@ -416,8 +426,8 @@ export function renderJavaController(
         ...doc(entry, { status: 204 }),
         `    @ResponseStatus(HttpStatus.NO_CONTENT)`,
         hasParams
-          ? `    public void ${op.name}${agg.name}(@PathVariable ${idJava} id, @${VALID} @RequestBody ${reqType} request${ifMatchHeaderParam(op)}) {`
-          : `    public void ${op.name}${agg.name}(@PathVariable ${idJava} id${ifMatchHeaderParam(op)}) {`,
+          ? `    public void ${methodName(op)}(@PathVariable ${idJava} id, @${VALID} @RequestBody ${reqType} request${ifMatchHeaderParam(op)}) {`
+          : `    public void ${methodName(op)}(@PathVariable ${idJava} id${ifMatchHeaderParam(op)}) {`,
         `        StructuredLog.event(${javaLogEvent("operationInvoked")}, "aggregate", "${agg.name}", "op", "${op.name}", "id", id);`,
         `        httpMetrics.recordDomainOperation("${agg.name}", "${op.name}");`,
         hasParams
@@ -598,7 +608,11 @@ export function renderJavaController(
     cache ? `        this.objectMapper = objectMapper;` : null,
     `    }`,
     ``,
-    ...initBinderLines(agg, ctx.boundedContext ? valueObjectPool(ctx.boundedContext) : []),
+    ...initBinderLines(
+      agg,
+      ctx.boundedContext ? valueObjectPool(ctx.boundedContext) : [],
+      ctx.boundedContext?.payloads,
+    ),
     ...body,
     `}`,
     ``,
@@ -614,8 +628,9 @@ export function renderJavaController(
 function initBinderLines(
   agg: EnrichedAggregateIR,
   vos: readonly import("../../../ir/types/loom-ir.js").ValueObjectIR[],
+  payloads: readonly import("../../../ir/types/loom-ir.js").PayloadIR[] = [],
 ): (string | null)[] {
-  const validators = javaCommandValidatorNames(agg, vos);
+  const validators = javaCommandValidatorNames(agg, vos, payloads);
   if (validators.length === 0) return [];
   return [
     `    @InitBinder`,

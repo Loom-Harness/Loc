@@ -6,6 +6,7 @@ import {
 import type { AggregateIR, RepositoryIR } from "../../../ir/types/loom-ir.js";
 import { type ApiOperationIR, relativeOpPath } from "../../../ir/util/api-surface.js";
 import { canonicalDestroy, emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
+import { operationIdOf, operationNameOf } from "../../../ir/util/declared-request.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../../ir/util/denial-detail.js";
 import { errorStatuses, type OpErrorKind } from "../../../ir/util/openapi-errors.js";
 import {
@@ -146,6 +147,8 @@ export interface ControllerShape {
   destroyApiOp?: ApiOperationIR;
   publicOps: Array<{
     name: string;
+    /** The class of the request body (`AddLineRequest`). */
+    requestName: string;
     routeSlug?: string;
     /** The derived `kind: "operation"` entry this action renders — route
      *  template + declared error statuses come from it. */
@@ -770,7 +773,7 @@ export function renderOperationActionBlock(
     ...responseDecls,
     // An operation that takes a parameter reads a JSON body; one that takes none
     // reads no body and answers any request, whatever its content type.
-    `    public async Task<IActionResult> ${actionName(opOperation(agg.name, op.name))}([FromRoute] ${shape.idClrType} id${op.paramNames.length > 0 ? `, [FromBody] ${upperFirst(op.name)}${agg.name}Request request` : ""})`,
+    `    public async Task<IActionResult> ${actionName(op.apiOp.idTokens)}([FromRoute] ${shape.idClrType} id${op.paramNames.length > 0 ? `, [FromBody] ${op.requestName} request` : ""})`,
     "    {",
     // VO-invariant → 422: validate the wire request before constructing the
     // throwing domain VOs, so a malformed VO field is a 422 not a 400.

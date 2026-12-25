@@ -68,6 +68,7 @@ import type {
   TypeIR,
 } from "../../ir/types/loom-ir.js";
 import { wireTypeInfo } from "../../ir/types/wire-types.js";
+import { operationNameOf } from "../../ir/util/declared-request.js";
 import { domainServicesCalled } from "../../ir/util/domain-service-read-repos.js";
 import { entryResult } from "../../ir/util/entry-result.js";
 import {
@@ -1411,7 +1412,7 @@ export function emitExplicitRouteController(
       const dto =
         slot.kind === "create"
           ? `Create${aggName}Request`
-          : `${DOMAIN_NAMES.csharp.type(slot.operation!.name)}${aggName}Request`;
+          : `${DOMAIN_NAMES.csharp.type(operationNameOf(ctx.payloads, slot.aggregate, slot.operation!.name))}Request`;
       nsUsings.add(`${ns}.${ROLE_ROOT.Application}.${plural(aggName)}.Requests`);
       actionParamParts.push(`[FromBody] ${dto} request`);
     } else if (bodyParams.length > 0) {

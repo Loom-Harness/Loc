@@ -9,6 +9,7 @@ import type {
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import { emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
+import { operationNameOf } from "../../../ir/util/declared-request.js";
 import { aggregateHasFileField } from "../../../ir/util/file-field.js";
 import { type MergePatchField, mergePatchFields } from "../../../ir/util/merge-patch.js";
 import { valueObjectPool } from "../../../ir/util/reachable-types.js";
@@ -377,13 +378,13 @@ export function emitRequestDtos(
   for (const op of agg.operations.filter((o) => o.visibility === "public")) {
     const patch = mergePatchFields(op);
     if (patch) {
-      const name = `${upperFirst(op.name)}${agg.name}Request`;
+      const name = `${operationNameOf(ctx.payloads, agg, op.name)}Request`;
       const decl = renderMergePatchRequest(name, patch, ctx);
       records.push({ name, params: decl, decl });
       continue;
     }
     records.push({
-      name: `${upperFirst(op.name)}${agg.name}Request`,
+      name: `${operationNameOf(ctx.payloads, agg, op.name)}Request`,
       params: op.params
         .map((p) =>
           dtoParam(
@@ -416,7 +417,7 @@ export function emitRequestDtos(
   // each VO-typed request field), run in the controller before the domain VO
   // is constructed.  Emitted only when some request field bears a VO with
   // rules (null → no file, byte-identical for VO-invariant-free aggregates).
-  const requestValidators = renderRequestValidators(agg, valueObjectPool(ctx), ns);
+  const requestValidators = renderRequestValidators(agg, valueObjectPool(ctx), ns, ctx.payloads);
   if (requestValidators) {
     out.set(
       `${ROLE_ROOT.Application}/${aggFolder}/Requests/${agg.name}RequestValidators.cs`,

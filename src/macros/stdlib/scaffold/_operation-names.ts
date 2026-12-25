@@ -4,9 +4,6 @@
 // aggregate qualifies it (`ConfirmOrder`, `AddLineOrder`).  The scope is the
 // whole project because one OpenAPI document can carry several apis, and the
 // handler name is the operationId.
-//
-// A context hosted on a frozen backend keeps `<Op><Agg>`: that backend's
-// emitters spell the name themselves, and a context has one host.
 
 import { type AstNode, AstUtils } from "langium";
 import { contextMembers } from "../../../language/builtin-libraries.js";
@@ -15,13 +12,11 @@ import {
   isAggregate,
   isBoundedContext,
   isCreate,
-  isDeployable,
   isModel,
   isOperation,
   type Model,
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
-import { factsFor } from "../../../platform/metadata.js";
 import { plural, upperFirst } from "../../../util/naming.js";
 
 /** The files a project's names are unique over, per root document. */
@@ -37,22 +32,6 @@ function modelOf(node: AstNode): Model | undefined {
   let at: AstNode | undefined = node;
   while (at && !isModel(at)) at = at.$container;
   return at;
-}
-
-/** Whether a frozen backend hosts the context of `agg`. */
-function hostedOnFrozen(agg: Aggregate): boolean {
-  const root = modelOf(agg);
-  const context = AstUtils.getContainerOfType(agg, isBoundedContext)?.name;
-  if (!root || context === undefined) return false;
-  return (projectRoots.get(root) ?? [root]).some((model) =>
-    AstUtils.streamAllContents(model)
-      .filter(isDeployable)
-      .some(
-        (d) =>
-          factsFor(d.platform)?.frozen === true &&
-          d.contextRefs.some((r) => r.$refText === context),
-      ),
-  );
 }
 
 /** Whether `name` alone identifies the operation `opName` of `agg`. */
@@ -92,6 +71,6 @@ function isFree(name: string, opName: string, agg: Aggregate): boolean {
 
 export function operationBaseName(opName: string, agg: Aggregate): string {
   const short = upperFirst(opName);
-  if (isMultiWord(opName) && !hostedOnFrozen(agg) && isFree(short, opName, agg)) return short;
+  if (isMultiWord(opName) && isFree(short, opName, agg)) return short;
   return `${short}${upperFirst(agg.name)}`;
 }
