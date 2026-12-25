@@ -79,7 +79,9 @@ const KINDS = {
   callers: (path) => path === authFile("callers"),
   /** Opens a `work` for code that is not handed one yet. */
   bridge: (path) => path === NODE_FILES.ambientWork,
-  /** The generated project's own tests. */
+  /** The generated project's own tests.  One runs as the user it names (`runAsUser`), and
+   *  opens its `work` over the bridge for them: it can make no other caller, so no test is
+   *  a way around a gate. */
   test: (path) => path.endsWith(".test.ts"),
   /** Still waits for its store. */
   unconverted: (path) => UNCONVERTED.some((u) => u.file.test(path)),
@@ -162,32 +164,40 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     // gate, or for another tenant's user.
     from: kit("store"),
     names: ["principalScope", "reactionScope", "anonymousScope"],
-    only: ["callers", "bridge", "test", "makesItsCaller"],
+    only: ["callers", "bridge", "makesItsCaller"],
     why: "only `platform/auth/callers.ts` says which user a body runs for",
   },
   {
     // Neither runs for a user, so no gate applies to what they open.
     from: kit("store"),
     names: ["tenantScope", "systemScope"],
-    only: ["entry", "test"],
+    only: ["entry"],
     why: "only a module that starts work opens a store for a tenant or for the system",
+  },
+  {
+    // The system, for a row no body asked for: what an observer appends, the record of an
+    // override.
+    from: callersModule,
+    names: ["systemFor"],
+    only: ["store"],
+    why: "only a store creates a row of its own accord",
   },
   {
     from: callersModule,
     names: ["requestCaller", "reactionTo"],
-    only: ["entry", "test"],
+    only: ["entry"],
     why: "only a module that starts work names its caller",
   },
   {
     from: kit("work"),
     names: ["withWork"],
-    only: ["entry", "test"],
+    only: ["entry"],
     why: "only a module that starts work opens a `work`",
   },
   {
     from: kit("work"),
     names: ["unboundedWork"],
-    only: ["bridge", "test"],
+    only: ["bridge"],
     why: "only the bridge for code without an entry opens a `work` that never ends",
   },
   {

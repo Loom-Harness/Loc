@@ -50,7 +50,7 @@ import {
   obsModule,
   repositoryModule,
 } from "../layout.js";
-import { openRepository } from "../open-repository.js";
+import { openOnWork } from "../open-repository.js";
 import { ownHandle } from "../own-handle.js";
 import { T, TT } from "../ts-symbols.js";
 import { type HistoryPageSpelling, historyCountExpr, historyRowsExpr } from "./audit-history.js";
@@ -91,23 +91,24 @@ function overrideLines(
   usingMikro: boolean,
 ): string[] {
   const command = (name: string): string => ref(tsNamed(obsModule("command"), name));
-  const entry = ref(tsNamed(aggregateModule(AUDIT_ENTRY_AGGREGATE), AUDIT_ENTRY_AGGREGATE));
+  const store = ctx.aggregates.find((a) => a.name === AUDIT_ENTRY_AGGREGATE) as EnrichedAggregateIR;
+  const create = ref(
+    tsNamed(aggregateGatesModule(AUDIT_ENTRY_AGGREGATE), gateNames(store, ctx).create),
+  );
   const repository = ref(
     tsNamed(repositoryModule(AUDIT_ENTRY_AGGREGATE), `${AUDIT_ENTRY_AGGREGATE}Repository`),
   );
   const handle = usingMikro
     ? `${kit("sqlOf")}<${TT.EntityManager}>(db).fork()`
     : `${kit("sqlOf")}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(db)`;
-  const held = ctx.aggregates.some(
-    (a) => a.name === AUDIT_ENTRY_AGGREGATE && a.fields.some((f) => f.name === "tenantId"),
-  );
+  const held = store.fields.some((f) => f.name === "tenantId");
   return [
     "/** Record that the running command entered the tenant of the current frame.  The",
     " *  entry is kept when the command rolls back. */",
     `export function ${RECORD_OVERRIDE}(): void {`,
     `  const tenant = ${ref(tsNamed(authModule("middleware"), "currentEventOrigin"))}()?.tenant ?? "";`,
     `  const { name, id } = ${command("currentCommand")}();`,
-    `  const entry = ${entry}.create({`,
+    `  const input = {`,
     `    ...${command("auditFrame")}(),`,
     `    kind: ${ref(tsNamed(barrel("value-objects"), "AuditKind"))}.${OVERRIDE_KIND},`,
     `    targetType: ${JSON.stringify(registry)},`,
@@ -117,10 +118,13 @@ function overrideLines(
     "    operatingTenant: tenant,",
     `    actor: ${command("currentPrincipalCopy")}(),`,
     "    at: new Date(),",
-    `  })${held ? "._heldBy(tenant)" : ""};`,
-    `  ${ref(tsNamed(NODE_MODULES.settledWrites, "afterSettled"))}((db) =>`,
-    `    ${openRepository(repository, ownHandle(database, handle), T.NoopDomainEventDispatcher)}.save(entry),`,
-    "  );",
+    "  };",
+    `  ${ref(tsNamed(NODE_MODULES.settledWrites, "afterSettled"))}(async (db) => {`,
+    `    const work = ${T.ambientWork}(${ownHandle(database, handle)}, ${T.NoopDomainEventDispatcher});`,
+    `    const system = ${ref(tsNamed(authModule("callers"), "systemFor"))}(work.caller, "override record");`,
+    `    const row = await ${create}(work.as(system), input);`,
+    `    await ${openOnWork(repository)}.insertAll([{ row${held ? ", tenant" : ""} }]);`,
+    "  });",
     "}",
   ];
 }

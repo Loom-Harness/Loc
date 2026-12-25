@@ -1,8 +1,9 @@
 // Context-scoped INTEGRATION test emission (test-placement.md) — the
 // node/Hono backend.  A `test … for <Context>` (or a `context`-nested `test`)
 // runs cross-aggregate behaviour IN-PROCESS against live repositories, no HTTP:
-// a create persists via `repo.save(...)`, an operation mutates-then-saves, a
-// repository find reads back.  The emitted file is provisioning-agnostic — it
+// a create persists via `repo.insert(...)`, an operation mutates-then-saves, a
+// repository find reads back.  Both go through the gated functions, judged for the
+// principal the test runs as, so a test is no way around a gate.  The emitted file is provisioning-agnostic — it
 // reads a `PG_URL` (a Loom app already ships a compose Postgres), applies the
 // generated drizzle migrations, wires the context's repositories, and runs the
 // body.
@@ -29,15 +30,27 @@ import type {
   TestIR,
   TestPrincipalIR,
   TestStmtIR,
+  TypeIR,
 } from "../../../ir/types/loom-ir.js";
+import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
 import { enumPool } from "../../../ir/util/reachable-types.js";
+import { mapExprChildren } from "../../../ir/util/walk.js";
 import { escapeTsIdent, lowerFirst } from "../../../util/naming.js";
 import { repoVerbMethod, repoVerbOpAt } from "../../../util/repository-contract.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
+import { ref } from "../../_imports/symbol.js";
+import { tsNamed } from "../../_imports/ts.js";
 import { coerceTestArgs, testRepoReadParams } from "../../_test/arg-coercion.js";
 import { renderTestPrincipal } from "../../_test/principal-target.js";
-import { aggregateModule, barrel, NODE_FILES, NODE_MODULES, repositoryModule } from "../layout.js";
-import { openRepository } from "../open-repository.js";
+import { gateNames } from "../gates-builder.js";
+import {
+  aggregateGatesModule,
+  barrel,
+  NODE_FILES,
+  NODE_MODULES,
+  repositoryModule,
+} from "../layout.js";
+import { openOnWork } from "../open-repository.js";
 import { renderTsExpr } from "../render-expr.js";
 import { T } from "../ts-symbols.js";
 import {
@@ -127,7 +140,86 @@ function findCallOf(
   };
 }
 
+/** What a body acts with: the `work` its repositories are opened on, and names no `let`
+ *  of the body binds. */
+interface Acting {
+  readonly ctx: BoundedContextIR;
+  readonly work: string;
+  readonly free: () => string;
+}
+
+const gateFn = (agg: AggregateIR, name: string): string =>
+  ref(tsNamed(aggregateGatesModule(agg.name), name));
+
+/** The gated create of a `<Agg>.create(…)`, awaited, or undefined for anything else. */
+function createAct(
+  e: ExprIR,
+  { ctx, work }: Acting,
+): { agg: AggregateIR; act: string } | undefined {
+  const create = createCallOf(e, ctx);
+  if (!create || e.kind !== "method-call") return undefined;
+  const [input] = e.args;
+  if (input && input.kind !== "object") return undefined;
+  const given = input ? renderCreateInput(input, create.agg, ctx) : "{}";
+  const act = `await ${gateFn(create.agg, gateNames(create.agg, ctx).create)}(${work}, ${given})`;
+  return { agg: create.agg, act };
+}
+
+/** The gated call of an operation, awaited, or undefined for anything else.  One that
+ *  `answers` a value gives back `{ row, result }`. */
+function operationAct(
+  e: ExprIR,
+  { ctx, work }: Acting,
+): { agg: AggregateIR; act: string; row: string; answers: TypeIR | undefined } | undefined {
+  if (e.kind !== "method-call" || e.receiverType.kind !== "entity" || e.isCollectionOp) {
+    return undefined;
+  }
+  const { name } = e.receiverType;
+  const agg = ctx.aggregates.find((a) => a.name === name);
+  const op = agg?.operations.find((o) => o.name === e.member);
+  const own = agg && gateNames(agg, ctx).operation.get(e.member);
+  if (!agg || !op || !own) return undefined;
+  const args = coerceTestArgs(op.params, e.args, (a) => renderTestExpr(a, ctx), TS_TEST_LITERAL);
+  const passed = isMergePatchUpdate(op)
+    ? [`{ ${args.map((a, i) => `${op.params[i]!.name}: ${a}`).join(", ")} }`]
+    : args;
+  const row = renderTestExpr(e.receiver, ctx);
+  return {
+    agg,
+    act: `await ${gateFn(agg, own.run)}(${[work, row, ...passed].join(", ")})`,
+    row,
+    answers: op.returnType,
+  };
+}
+
+/** `e` with every act in it done ahead of it, in order: each is awaited on a line of its
+ *  own (`before`) and stands in `e` as the local that holds what it answered. */
+function actsAhead(e: ExprIR, acting: Acting): { before: string[]; expr: ExprIR } {
+  const before: string[] = [];
+  const visit = (x: ExprIR): ExprIR => {
+    const inner = mapExprChildren(x, visit);
+    const create = createAct(inner, acting);
+    const call = create ? undefined : operationAct(inner, acting);
+    if (!create && !call) return inner;
+    const name = acting.free();
+    before.push(
+      call?.answers
+        ? `const { result: ${name} } = ${call.act};`
+        : `const ${name} = ${(create ?? call)!.act};`,
+    );
+    const type: TypeIR | undefined = create
+      ? { kind: "entity", name: create.agg.name, declKind: "aggregate" }
+      : call?.answers;
+    return { kind: "ref", name, refKind: "let", ...(type ? { type } : {}) } as ExprIR;
+  };
+  return { expr: visit(e), before };
+}
+
 const repoHandle = (aggName: string): string => `repos.${lowerFirst(aggName)}`;
+
+/** Every name the body of `t` binds. */
+const letNames = (t: TestIR): Set<string> =>
+  new Set(t.statements.flatMap((s) => (s.kind === "let" ? [s.name] : [])));
 
 /** Names of let-bound aggregates that a later operation mutates — those
  *  bindings are reassigned (reloaded fresh before the op), so they must be
@@ -153,22 +245,21 @@ function reassignedBindings(t: TestIR): Set<string> {
  *  defers to the shared expression / matcher renderers. */
 function renderStmt(
   s: TestStmtIR,
-  ctx: BoundedContextIR,
+  acting: Acting,
   reassigned: Set<string>,
   user: TestPrincipalShape | undefined,
 ): string[] {
+  const { ctx } = acting;
   switch (s.kind) {
     case "let": {
-      const create = createCallOf(s.expr, ctx);
-      if (create && s.expr.kind === "method-call" && s.expr.args[0]?.kind === "object") {
-        const input = renderCreateInput(s.expr.args[0], create.agg, ctx);
+      const create = createAct(s.expr, acting);
+      if (create) {
         // A binding a later op mutates must be `let` — the op reloads it fresh
         // from the repo (so its optimistic-concurrency version matches the DB
         // row) before mutating + re-saving.
         const decl = reassigned.has(s.name) ? "let" : "const";
         return [
-          `${decl} ${escapeTsIdent(s.name)} = ${create.agg.name}.${create.method}(${input});`,
-          `await ${repoHandle(create.agg.name)}.save(${escapeTsIdent(s.name)});`,
+          `${decl} ${escapeTsIdent(s.name)} = await ${repoHandle(create.agg.name)}.insert(${create.act});`,
         ];
       }
       const find = findCallOf(s.expr, ctx);
@@ -185,40 +276,41 @@ function renderStmt(
         const call = find.paged ? `(${read}).items` : read;
         return [`const ${escapeTsIdent(s.name)} = ${find.nullable ? `(${call})!` : call};`];
       }
-      return [`const ${escapeTsIdent(s.name)} = ${renderTsExpr(s.expr)};`];
+      const call = operationAct(s.expr, acting);
+      if (call?.answers) {
+        return [`const { result: ${escapeTsIdent(s.name)} } = ${call.act};`];
+      }
+      const { before, expr } = actsAhead(s.expr, acting);
+      return [...before, `const ${escapeTsIdent(s.name)} = ${renderTsExpr(expr)};`];
     }
     case "expression": {
       // A mutating operation on a let-bound aggregate instance → RELOAD fresh,
       // mutate, then persist (the route handler's load → mutate → save).  The
-      // reload matters: after the create's save the in-memory aggregate's
-      // optimistic-concurrency version is stale (the DB row advanced), so
-      // re-saving the same object would raise a ConcurrencyError.
-      if (
-        s.expr.kind === "method-call" &&
-        s.expr.receiverType.kind === "entity" &&
-        !s.expr.isCollectionOp &&
-        s.expr.receiver.kind === "ref"
-      ) {
-        const aggName = s.expr.receiverType.name;
-        const recv = renderTsExpr(s.expr.receiver);
-        // The unit tier's call renderer: arguments coerced to the declared
-        // parameter types, and a currentUser-reading operation handed
-        // `testPrincipal()`, which this file defines as the bound principal.
+      // reload matters: an earlier save of the same row moved its
+      // optimistic-concurrency version, so acting on the held object would
+      // raise a ConcurrencyError.
+      const call =
+        s.expr.kind === "method-call" && s.expr.receiver.kind === "ref"
+          ? operationAct(s.expr, acting)
+          : undefined;
+      if (call) {
+        const repo = repoHandle(call.agg.name);
         return [
-          `${recv} = (await ${repoHandle(aggName)}.findById(${recv}.id))!;`,
-          `${renderTestExpr(s.expr, ctx)};`,
-          `await ${repoHandle(aggName)}.save(${recv});`,
+          `${call.row} = (await ${repo}.findById(${call.row}.id))!;`,
+          `await ${repo}.save(${call.answers ? `(${call.act}).row` : call.act});`,
         ];
       }
-      return [`${renderTsExpr(s.expr)};`];
+      const { before, expr } = actsAhead(s.expr, acting);
+      return [...before, `${renderTsExpr(expr)};`];
     }
     case "expect": {
-      const explicit = renderExplicitMatcher(s.expr, ctx);
-      if (explicit) return [explicit.trimStart()];
+      const { before, expr } = actsAhead(s.expr, acting);
+      const explicit = renderExplicitMatcher(expr, ctx);
+      if (explicit) return [...before, explicit.trimStart()];
       throw new Error("expect requires a matcher (e.g. expect(x).toBe(y)).");
     }
     case "expect-throws":
-      return [renderRejection(s, ctx)];
+      return [renderRejection(s, ctx, (call) => rejectedActs(call, acting))];
     case "principal":
       // A body `as { … }` line: rebind the ambient frame's principal.
       if (!user) return [];
@@ -228,6 +320,14 @@ function renderStmt(
       // anything else is an IR-validator gap.
       throw new Error(`unsupported integration-test statement '${s.kind}'`);
   }
+}
+
+/** The body of the call a rejection expects to be refused: its acts, then what is left. */
+function rejectedActs(call: ExprIR, acting: Acting): string {
+  const only = createAct(call, acting) ?? operationAct(call, acting);
+  if (only) return `${only.act};`;
+  const { before, expr } = actsAhead(call, acting);
+  return [...before, `${renderTestExpr(expr, acting.ctx)};`].join(" ");
 }
 
 /** One `as { … }` claim value as a TS literal of the claim's declared type:
@@ -248,9 +348,19 @@ function renderTest(
   t: TestIR,
   ctx: BoundedContextIR,
   user: TestPrincipalShape | undefined,
+  work: string,
 ): string[] {
   const reassigned = reassignedBindings(t);
-  const body = t.statements.flatMap((s) => renderStmt(s, ctx, reassigned, user));
+  const bound = letNames(t);
+  let n = 0;
+  const free = (): string => {
+    let name: string;
+    do name = `acted${++n === 1 ? "" : n}`;
+    while (bound.has(name));
+    return name;
+  };
+  const acting: Acting = { ctx, work, free };
+  const body = t.statements.flatMap((s) => renderStmt(s, acting, reassigned, user));
   // Each test runs inside `isolated` (the file's rollback-per-test
   // transaction, `integrationIsolation`).
   if (!user) {
@@ -297,10 +407,12 @@ export function renderContextIntegrationTest(
 ): string | null {
   if (ctx.tests.length === 0) return null;
 
+  let work = "work";
+  while (ctx.tests.some((t) => letNames(t).has(work))) work += "_";
   const body: string[] = [`describe(${JSON.stringify(`${ctx.name} (integration)`)}, () => {`];
   const uses = collectTestHelperUses(() => {
     for (const t of ctx.tests) {
-      body.push(...renderTest(t, ctx, opts.user));
+      body.push(...renderTest(t, ctx, opts.user, work));
       body.push("");
     }
   });
@@ -309,9 +421,10 @@ export function renderContextIntegrationTest(
 
   // Repositories referenced by the body (a create/op/find on the aggregate) →
   // the ones to import + wire.  Narrow so an unused import doesn't trip tsc/biome.
-  const refs = (n: string): boolean => new RegExp(`\\b${n}\\b`).test(bodyStr);
   const usedAggs = ctx.aggregates.filter(
-    (a) => ctx.repositories.some((r) => r.aggregateName === a.name) && refs(a.name),
+    (a) =>
+      ctx.repositories.some((r) => r.aggregateName === a.name) &&
+      bodyStr.includes(`${repoHandle(a.name)}.`),
   );
   // Value objects, enums, `Ids` and `Decimal` the body constructs or names —
   // the same body-derived set the aggregate-level unit tests import.
@@ -340,11 +453,10 @@ export function renderContextIntegrationTest(
     lines.push(`import { NoopDomainEventDispatcher } from "${barrel("events")}";`);
   }
   for (const a of usedAggs) {
-    lines.push(`import { ${a.name} } from "${aggregateModule(a.name)}";`);
     lines.push(`import { ${a.name}Repository } from "${repositoryModule(a.name)}";`);
   }
   lines.push(...value.domain);
-  if (uses.rejection || uses.gate || uses.value) lines.push(...domainRejectionPrelude(uses));
+  if (uses.rejection || uses.gate || uses.value) lines.push(...domainRejectionPrelude(uses, true));
   if (bodyStr.includes(TEST_PRINCIPAL_CALL)) {
     // The principal a currentUser-reading operation takes: the one the test
     // has bound in the ambient frame.
@@ -359,6 +471,9 @@ export function renderContextIntegrationTest(
   lines.push(
     `let repos: { ${usedAggs.map((a) => `${lowerFirst(a.name)}: ${a.name}Repository`).join("; ")} };`,
   );
+  // The work of the running test, for whoever it runs as.
+  const acts = new RegExp(`\\(${work}, `).test(bodyStr);
+  if (acts) lines.push(`let ${work}: ReturnType<typeof ${T.ambientWork}>;`);
   lines.push("");
   // Rollback per test is the one isolation the plan answers; a new answer
   // fails this line at compile time until the emitter renders it.
@@ -386,11 +501,9 @@ export function renderContextIntegrationTest(
     cascade
       ? "      const events = createInProcessDispatcher(scoped);"
       : "      const events = NoopDomainEventDispatcher;",
+    `      ${acts ? "" : "const "}${work} = ${T.ambientWork}(scoped, events);`,
     `      repos = { ${usedAggs
-      .map(
-        (a) =>
-          `${lowerFirst(a.name)}: ${openRepository(`${a.name}Repository`, "scoped", "events")}`,
-      )
+      .map((a) => `${lowerFirst(a.name)}: ${openOnWork(`${a.name}Repository`, work)}`)
       .join(", ")} };`,
     "      await body();",
     "      tx.rollback();",

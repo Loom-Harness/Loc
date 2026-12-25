@@ -29,12 +29,17 @@
 //   3. `loom.seed-gate-unsatisfiable` (error) — a first-boot `seed` row runs as
 //      the same principal and goes through a `create` whose gate can never admit
 //      it, so the app could not start.  A `raw` row bypasses the `create`.
+//
+//   4. `loom.observe-gate-unsatisfiable` (error) — a row an observer appends is
+//      created by the same principal, so a gate that can never admit it would
+//      refuse every write the observer follows.
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { membershipEraseWorkflow } from "../../../util/principal.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
 import { bodyGatePlan, callGates, createLadder, ladderGates } from "../../plan/gate-ladder.js";
+import { observerAppendTargets } from "../../plan/observers.js";
 import { sentBody } from "../../plan/route-handler.js";
 import {
   type AggregateIR,
@@ -58,9 +63,13 @@ function gateExcludesSystem(e: ExprIR): boolean {
   return exprUsesCurrentUser(e) && systemRefuses(e);
 }
 
-/** The `create` a seed row goes through; an event-sourced aggregate's is its first. */
-const seededCreate = (agg: AggregateIR) =>
-  canonicalCreate(agg) ?? (agg.persistedAs === "eventLog" ? agg.creates?.[0] : undefined);
+/** The gate of `agg`'s `create` that never admits the system principal, if any.  An
+ *  event-sourced aggregate's `create` is its first. */
+function createRefusingSystem(agg: AggregateIR): RequiresStmtIR | undefined {
+  const create =
+    canonicalCreate(agg) ?? (agg.persistedAs === "eventLog" ? agg.creates?.[0] : undefined);
+  return ladderGates(createLadder(create), "requires").find((g) => gateExcludesSystem(g.expr));
+}
 
 /** Visit every statement of a reactor body, at any depth. */
 function eachStmt(statements: readonly WorkflowStmtIR[], visit: (s: WorkflowStmtIR) => void) {
@@ -119,8 +128,7 @@ export function validateSeedGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]
       const agg = ctx.aggregates.find((a) => a.name === aggregate);
       if (!agg || seen.has(key)) continue;
       seen.add(key);
-      const gates = ladderGates(createLadder(seededCreate(agg)), "requires");
-      const refused = gates.find((g) => gateExcludesSystem(g.expr));
+      const refused = createRefusingSystem(agg);
       if (!refused) continue;
       diags.push({
         severity: "error",
@@ -132,6 +140,27 @@ export function validateSeedGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]
         }),
         source: `${ctx.name}/seed ${seed.dataset}`,
         origin: ctx.origin,
+      });
+    }
+  }
+}
+
+export function validateObserverGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  for (const agg of ctx.aggregates) {
+    for (const name of observerAppendTargets(agg)) {
+      const target = ctx.aggregates.find((a) => a.name === name);
+      const refused = target && createRefusingSystem(target);
+      if (!refused) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.observe-gate-unsatisfiable",
+        message: diagMessage("loom.observe-gate-unsatisfiable", {
+          aggregate: agg.name,
+          target: name,
+          gate: refused.source,
+        }),
+        source: `${ctx.name}/${agg.name}`,
+        origin: agg.origin,
       });
     }
   }

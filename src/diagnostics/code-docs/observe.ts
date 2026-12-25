@@ -10,6 +10,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.observe-body-effect": OBSERVE,
   "loom.observe-event-log": OBSERVE,
   "loom.observe-frozen-public-only": OBSERVE,
+  "loom.observe-gate-unsatisfiable": OBSERVE,
   "loom.observe-persisted-on-create": OBSERVE,
   "loom.observe-persistence-unsupported": OBSERVE,
   "loom.observe-mixed-join-points": OBSERVE_READS,

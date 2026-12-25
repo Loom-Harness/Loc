@@ -298,6 +298,7 @@ loom.nullable-receiver
 loom.observe-body-effect
 loom.observe-body-statement
 loom.observe-event-log
+loom.observe-gate-unsatisfiable
 loom.observe-persisted-on-create
 loom.observe-persistence-unsupported
 loom.op-form-needs-route-id

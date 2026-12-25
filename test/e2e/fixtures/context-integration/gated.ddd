@@ -1,0 +1,64 @@
+// Context-integration e2e fixture, node only: a generated test runs as its own user, and
+// is no way around a gate (D-GATED-WRITES).  Each create and operation goes through the
+// gated function, judged for the principal the test names.  `shop.ddd` beside it is the
+// round-trip every backend runs.
+system Desk {
+  roles { clerk, chief }
+  user { id: string  role: string }
+  subdomain Money {
+    context Till has handlers {
+      aggregate Slip is attributed, optimisticallyConcurrent {
+        label: string
+        sum: money
+        create(label: string, sum: money) requires currentUser.role == clerk || currentUser.role == chief { }
+        operation relabel(to: string) { label := to }
+        operation pay(n: money): money requires currentUser.role == chief && label != "held" {
+          sum := sum - n
+          return sum
+        }
+        function short(): string = label
+      }
+      test "the chief pays a slip, and the row holds it" as { id: "ada", role: "chief" } {
+        let s = Slip.create(label: "tea", sum: 10.00)
+        s.pay(4.00)
+        let found = Slip.get(s.id)
+        expect(found.sum).toBe(6.00)
+        expect(found.createdBy).toBe("ada")
+      }
+      test "a clerk opens a slip and may not pay it" as { id: "carl", role: "clerk" } {
+        let s = Slip.create(label: "tea", sum: 10.00)
+        s.relabel("cake")
+        expect(s.pay(1.00)).toThrow()
+        let found = Slip.get(s.id)
+        expect(found.short()).toBe("cake")
+        expect(found.sum).toBe(10.00)
+      }
+      test "a gate reads the row too" as { id: "ada", role: "chief" } {
+        let s = Slip.create(label: "held", sum: 10.00)
+        expect(s.pay(1.00)).toThrow()
+        s.relabel("free")
+        expect(s.pay(1.00)).toBe(9.00)
+      }
+      test "a user without the role creates nothing" as { id: "eve", role: "guest" } {
+        expect(Slip.create(label: "tea", sum: 1.00)).toThrow()
+        let all = Slip.all()
+        expect(all.length).toBe(0)
+      }
+      test "the user changes in the middle" as { id: "carl", role: "clerk" } {
+        let work = Slip.create(label: "tea", sum: 10.00)
+        expect(work.pay(1.00)).toThrow()
+        as { id: "ada", role: "chief" }
+        let left = work.pay(3.00)
+        expect(left).toBe(7.00)
+      }
+    }
+  }
+  api DeskApi has routes(of: Money)
+  storage db { type: postgres }
+  resource st { for: Till, kind: state, use: db }
+  deployable api { platform: node contexts: [Till] serves: DeskApi dataSources: [st] port: 8080 auth: required }
+}
+
+language Domain {
+  term Slip { plural: Slips }
+}

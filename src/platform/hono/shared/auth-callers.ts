@@ -6,6 +6,8 @@
 //   reactionTo(origin, why)                the caller of a reaction to an event
 //   inTenant(work, org, …, body)           `with currentTenant = org { … }`
 //   asPrincipal(work, …, body)             `with currentUser = Janitor | cause { … }`
+//   systemFor(caller, why)                 the system, for a row a store creates of its
+//                                          own accord because of what the caller did
 //   raisedBy(caller, events, rowTenant)    the origin each event carries
 //
 // What a frame has to look up before it opens (the caller's role in the tenant,
@@ -32,6 +34,9 @@ export function renderAnonymousCallers(): string {
     "",
     "/** The caller of a reaction, and of the first-boot seed: nobody. */",
     "export const reactionTo = (_origin: null, _why: string): AnonymousScope => anonymousScope();",
+    "",
+    "/** Who a store creates a row of its own accord as: nobody. */",
+    "export const systemFor = (_caller: Anyone, _why: string): AnonymousScope => anonymousScope();",
     "",
     "/** `events`, raised for nobody.  The third argument is the row's tenant in an app that",
     " *  has them. */",
@@ -209,6 +214,12 @@ export function renderCallers(plan: CallersPlan): string {
     "  const origin = identityOf(caller);",
     '  if (caller.kind === "anonymous" || origin === null || origin.tenant === null) return origin;',
     "  return delivered(origin, caller.enteredFrom ?? null, origin.tenant);",
+    "}",
+    "",
+    "/** The system, for a row a store creates of its own accord because of what `caller`",
+    " *  did.  A gate judges it as it does a reaction. */",
+    "export function systemFor(caller: Anyone, why: string): ReactionScope<User> {",
+    "  return reactionTo(originOf(caller), why);",
     "}",
     "",
     "/** `events`, raised by `caller` on a row of `rowTenant`, or into it: a second",

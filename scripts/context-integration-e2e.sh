@@ -38,6 +38,23 @@ case "$BACKEND" in
   node)
     npm install
     TEST_DATABASE_URL="$libpq_url" npx vitest run test/ordering.integration.test.ts
+    # `gated.ddd`: the tests run as their own user, through the gated functions.  Its own
+    # database, because both projects migrate the one they are given.
+    GATED="$(mktemp -d)/proj"
+    node "$REPO_ROOT/bin/cli.js" generate system "$(dirname "$FIXTURE")/gated.ddd" -o "$GATED"
+    cd "$GATED/api"
+    npm install
+    npx tsc --noEmit -p .
+    DATABASE_URL="$libpq_url" node -e '
+      const { Client } = require("pg");
+      (async () => {
+        const c = new Client({ connectionString: process.env.DATABASE_URL });
+        await c.connect();
+        await c.query("DROP DATABASE IF EXISTS gated");
+        await c.query("CREATE DATABASE gated");
+        await c.end();
+      })();'
+    TEST_DATABASE_URL="${libpq_url%/app}/gated" npx vitest run test/till.integration.test.ts
     ;;
   python)
     uv sync

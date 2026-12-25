@@ -117,6 +117,47 @@ language Domain { term Rule { plural: Rules } term Book { plural: Books } }
   });
 });
 
+describe("loom.observe-gate-unsatisfiable", () => {
+  /** Two observers that append a row whose create is behind `gate`. */
+  const observed = (gate: string) => `
+system S {
+  user { id: guid  permissions: string[] }
+  subdomain D {
+    permissions { close }
+    context Ord has handlers {
+      aggregate Line is appendOnly { note: string  create(note: string) requires ${gate} { } }
+      aggregate Order has crud {
+        title: string
+        observe onUpdate { Line.create(note: title) }
+        observe onDelete { Line.create(note: title) }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: Ord, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Ord], dataSources: [st], port: 3000, auth: required, serves: none }
+}
+language Domain { term Line { plural: Lines } term Order { plural: Orders } }
+`;
+  const hits = async (gate: string) => {
+    const { ast, ir } = await diags(observed(gate));
+    expect(ast).toEqual([]);
+    return ir.filter((d) => d.code === "loom.observe-gate-unsatisfiable");
+  };
+
+  it("refuses an observer whose row the system may never create, once per target", async () => {
+    const found = await hits(CLAIMS_GATE);
+    expect(found.map((d) => d.severity)).toEqual(["error"]);
+    expect(found[0]!.message).toContain(`requires currentUser.isSystem || ${CLAIMS_GATE}`);
+  });
+
+  it("takes a gate that admits the system, for some rows or for all", async () => {
+    expect(await hits(`currentUser.isSystem || ${CLAIMS_GATE}`)).toEqual([]);
+    expect(await hits(`(currentUser.isSystem && note != "x") || ${CLAIMS_GATE}`)).toEqual([]);
+    expect(await hits('note != "x"')).toEqual([]);
+  });
+});
+
 describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
   it("warns when an event starter reaches a claims gate with no isSystem disjunct", async () => {
     const { ast, ir } = await diags(reactor(CLAIMS_GATE));
