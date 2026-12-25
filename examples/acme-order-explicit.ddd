@@ -1,18 +1,18 @@
 // Slice B1 — explicit Order DSL.  Same Order aggregate as
-// `examples/acme.ddd`, but with the three scaffold-archetype pages
+// `examples/acme.ddd`, but with the three pages `has pages(of: …)` writes
 // (`OrderList` / `OrderNew` / `OrderDetail`) replaced by explicit
 // `page` declarations composed from walker stdlib primitives only.
 //
 // Round-trip target: each explicit page renders TSX whose testid
-// surface matches the scaffold-emitted page byte-for-byte (modulo
+// surface matches the generated page byte-for-byte (modulo
 // chrome decorations like icons / paper wrappers / loading
 // skeleton structure that the explicit form opts in or out of).
 //
 // What this file is NOT:
 //   - A full mirror of acme.ddd.  Catalog + CustomerMgmt aggregates
-//     stay implicit (scaffold-only) — this file proves only that
+//     stay implicit — this file proves only that
 //     the Order pages are hand-writable.
-//   - A drop-in replacement for the scaffold path.  The point is
+//   - A drop-in replacement for `pages(of: …)`.  The point is
 //     equivalence, not migration.
 
 system AcmeOrderExplicit {
@@ -44,7 +44,7 @@ system AcmeOrderExplicit {
     storage primarySql { type: postgres }
 
     ui WebApp {
-        // OrderList — replaces scaffold's `aggregate-list` archetype.
+        // OrderList — the list page `pages(of: …)` writes, by hand.
         // Composes Phase A primitives: Stack + Breadcrumbs + Toolbar
         // + QueryView (loading/error/empty/data) + Paper + Table with
         // per-row testids and styling toggles; per-cell rendering via
@@ -54,13 +54,13 @@ system AcmeOrderExplicit {
             state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
             body:  Stack {
                 Breadcrumbs {
-                    Anchor { "Home",   to: "/" },
+                    Text { "Home" },
                     Text { "Orders" }
                 },
                 Toolbar {
                     Heading { "Orders", level: 2 },
                     Button {"New order",
-                           to:     "/orders/new",
+                           to:     OrderNew(),
                            testid: "orders-list-create"}
                 },
                 QueryView {
@@ -90,7 +90,7 @@ system AcmeOrderExplicit {
             }
         }
 
-        // OrderNew — replaces scaffold's `aggregate-new` archetype.
+        // OrderNew — the create page, by hand.
         // CreateForm { SalesApi.createOrder } handles all the RHF + zodResolver +
         // useCreate<Aggregate> wiring; the page chrome (breadcrumbs,
         // title, card wrapper) is composed by hand.
@@ -98,8 +98,8 @@ system AcmeOrderExplicit {
             route: "/orders/new"
             body:  Stack {
                 Breadcrumbs {
-                    Anchor { "Home",   to: "/" },
-                    Anchor { "Orders", to: "/orders" },
+                    Text { "Home" },
+                    Anchor { "Orders", to: OrderList() },
                     Text { "New" }
                 },
                 Heading { "Create order", level: 2 },
