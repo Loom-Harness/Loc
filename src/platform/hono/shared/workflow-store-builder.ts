@@ -55,6 +55,7 @@ import type {
   FieldIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
+import { typeIsFile } from "../../../ir/util/file-field.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
@@ -337,8 +338,8 @@ const inBodyType = (f: FieldIR): string =>
 /** A state field whose state type differs from its row type without a
  *  conversion.  A column holds an id (and, on MikroORM, an enum) as a plain
  *  string, where the body hands the value on to a member that takes the named
- *  type; and a nullable column is `T | null` once loaded, never absent.  Each
- *  narrows the row's member by intersection, except an array, which `replaces`
+ *  type; a `File` is an untyped JSON column; and a nullable column is
+ *  `T | null` once loaded, never absent.  Each narrows the row's member by intersection, except an array, which `replaces`
  *  it: an intersection of two array types maps over the column's elements. */
 function typedStateMembers(
   wf: WorkflowIR,
@@ -354,7 +355,7 @@ function typedStateMembers(
     const named =
       item.kind === "id"
         ? `${TT.Ids}.${item.targetName}Id`
-        : item.kind === "enum" && usingMikro
+        : (item.kind === "enum" && usingMikro) || typeIsFile(item)
           ? renderTsType(item)
           : undefined;
     // `json` reads back as `unknown`, which already holds null.

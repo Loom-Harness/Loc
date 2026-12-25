@@ -369,7 +369,7 @@ import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./sche
 import { renderSendResultPurge, renderSendResultStore } from "./send-result-store-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
-import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
+import { answerRecords, resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
 
 /** The member of the principal naming the tenant it works in: the operating
@@ -1722,6 +1722,8 @@ export function generateTypeScriptForContexts(
     return database === undefined ? {} : { database };
   };
   const sentRecords = new Map<string, SentRecord>();
+  /** The contexts with the records their answers are spelled by. */
+  const answerContexts = contexts.map((c) => ({ ...c, payloads: answerRecords(c) }));
   const recordEntry = (
     ctx: EnrichedBoundedContextIR,
     record: string,
@@ -1737,8 +1739,8 @@ export function generateTypeScriptForContexts(
       fields: payload?.fields ?? [],
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
-      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx.payloads) } : {}),
-      ...resultRevival(returnType, contexts),
+      ...(returnType ? { resultTs: structuralResultTs(returnType, answerRecords(ctx)) } : {}),
+      ...resultRevival(returnType, answerContexts),
     });
   };
   // A handler sends queries, so a dispatch entry's body names other entries,
@@ -1793,8 +1795,8 @@ export function generateTypeScriptForContexts(
       ...databaseOfRecord(start.context),
       ...(answer.kind === "result"
         ? {
-            resultTs: structuralResultTs(answer.type, ctx.payloads),
-            ...resultRevival(answer.type, contexts),
+            resultTs: structuralResultTs(answer.type, answerRecords(ctx)),
+            ...resultRevival(answer.type, answerContexts),
           }
         : answer.kind === "instance-id"
           ? { resultTs: renderTsType(answer.type) }

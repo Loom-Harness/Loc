@@ -8,6 +8,7 @@ import { T as TS, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { requiredStateFields, stateZero } from "../../../../ir/plan/index.js";
 import { workflowInstanceRowScope } from "../../../../ir/plan/route-scope.js";
 import type { BoundedContextIR, TypeIR, WorkflowIR } from "../../../../ir/types/loom-ir.js";
+import { typeIsFile } from "../../../../ir/util/file-field.js";
 import { findValueObjectInScope } from "../../../../ir/util/reachable-types.js";
 import { RUN_SCOPE } from "./shared.js";
 
@@ -78,8 +79,9 @@ export function allocateLiteral(
 
 /** A backend-zero literal for a required saga-state field, matching the
  *  in-memory state type: numeric integers and `decimal` → `0`, money → a zero
- *  `Decimal`, bool → `false`, datetime → `new Date()`, json → `{}`, everything
- *  textual (string / guid / id) → `""`, arrays → `[]`.
+ *  `Decimal`, bool → `false`, datetime → `new Date()`, json → `{}`, a file → a
+ *  reference to no upload, everything textual (string / guid / id) → `""`,
+ *  arrays → `[]`.
  *
  *  An ENUM column is the one case `""` gets wrong.  Drizzle types a pg enum as
  *  the literal union of its members, so `""` is not assignable to it and the
@@ -121,6 +123,7 @@ function defaultLiteralFor(t: TypeIR, ctx: BoundedContextIR): string {
       return storedValueObject(vo, z.name, args.join(", "));
     }
     default:
-      return `""`;
+      // A `File` is an object, so its zero is a reference that names no upload.
+      return typeIsFile(t) ? `{ url: "", key: "", contentType: "", size: 0 }` : `""`;
   }
 }

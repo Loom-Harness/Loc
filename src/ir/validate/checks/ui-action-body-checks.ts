@@ -515,11 +515,14 @@ function checkActionPayload(
       });
       return;
     }
-    if (!arg.callArgs) return;
+    // A `Button` hands its action nothing but what the call writes, so an
+    // action referenced by name there takes no parameter.
+    if (!arg.callArgs && !button) return;
+    const given = arg.callArgs?.length ?? 0;
     const reason = !button
       ? `\`${name}(…)\` is called with arguments only as a \`Button\`'s \`onClick:\``
-      : action && action.params.length !== arg.callArgs.length
-        ? `action '${name}' takes ${action.params.length} argument(s), the call gives ${arg.callArgs.length}`
+      : action && action.params.length !== given
+        ? `action '${name}' takes ${action.params.length} argument(s), the call gives ${given}`
         : undefined;
     if (reason) {
       diags.push({

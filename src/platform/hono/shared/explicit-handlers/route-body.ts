@@ -220,7 +220,7 @@ export function routeBody(at: {
     handleOf,
   });
   const answer = branchAnswer(h.statements, h.returnValue);
-  const carried = carriedLetLines(answer, ctx.payloads, "    ");
+  const carried = carriedLetLines(answer, ctx, "    ");
   out.push(...carried.head);
   // A sent query answered whole goes out as its dispatch serialized it.
   const sent = success.body === "value" ? answeredSend(h)?.result.name : undefined;

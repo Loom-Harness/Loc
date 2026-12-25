@@ -53,6 +53,13 @@ export function pagedQueryParse(t: TypeIR, ctx: EnrichedBoundedContextIR): strin
   return t.kind === "enum" ? paramParse(t, ctx) : zodFor(t, "query");
 }
 
+/** One query-string slot: a list arrives as one repeated key
+ *  ({@link pagedQueryParse}), every other value as a path segment does. */
+export function queryParamZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
+  const inner = t.kind === "optional" ? t.inner : t;
+  return inner.kind === "array" ? pagedQueryParse(t, ctx) : pathParamZod(t, ctx);
+}
+
 /** A plain identifier: a wire name spelled bare as an object key or member. */
 export const IDENT = /^[A-Za-z_$][\w$]*$/;
 
