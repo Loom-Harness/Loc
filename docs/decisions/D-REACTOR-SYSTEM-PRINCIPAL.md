@@ -66,8 +66,9 @@ snapshots the raising frame's **event origin** — `{tenant, orgPath, causedBy}`
 - **Delivery:** the relay (per drained row) and the channel consumer (per
   received envelope) open an ambient frame whose principal IS the system
   principal of that origin, so the reactor's gates, tenant filters and stamps —
-  everything reading the ambient principal — see the event's tenant. No origin
-  (an auth-less producer, a timer-raised event) ⇒ the frame is not opened and
+  everything reading the ambient principal — see the event's tenant. A timer tick has no
+  request: the scheduler dispatches it in the system principal's frame with no
+  tenant. No origin (an auth-less producer) ⇒ the frame is not opened and
   the reactor runs tenant-less, exactly as before (fail-closed).
 
 A system principal propagates its own origin, so an event a reactor raises

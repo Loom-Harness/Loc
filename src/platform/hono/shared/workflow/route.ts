@@ -529,7 +529,7 @@ function routeWrites(r: RouteFacts): string[] {
       `${bodyInd}const ${handleOf(repo.repoName)} = ${openRepository(`${repo.aggName}Repository`, on, raises)};`,
     );
   if (corrParam) {
-    const fresh = allocateLiteral(wf, ctx, { keyExpr: corrParam.name, usingMikro });
+    const fresh = allocateLiteral(wf, ctx, { keyExpr: corrParam.name });
     out.push(
       `${bodyInd}const state: ${workflowStateType(wf)} = (await ${run(inTx ? "tx" : "db")}.load(${corrParam.name})) ?? ${fresh};`,
     );

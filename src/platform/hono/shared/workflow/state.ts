@@ -9,7 +9,6 @@ import { requiredStateFields, stateZero } from "../../../../ir/plan/index.js";
 import { workflowInstanceRowScope } from "../../../../ir/plan/route-scope.js";
 import type { BoundedContextIR, TypeIR, WorkflowIR } from "../../../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../../../ir/util/reachable-types.js";
-import { codecStateFields } from "../workflow-store-builder.js";
 import { RUN_SCOPE } from "./shared.js";
 
 /** What started or continued an instance, as its scope states it. */
@@ -56,11 +55,11 @@ export function runScopeLines(
 /** The object literal that allocates a fresh workflow instance: the correlation
  *  key plus a typed default for each required (non-optional) non-key saga state
  *  field, so the literal satisfies the state's type.  An optional field is
- *  omitted (a nullable column), or `null` when the state holds its domain form. */
+ *  `null`. */
 export function allocateLiteral(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
-  opts: { keyExpr?: string; usingMikro?: boolean } = {},
+  opts: { keyExpr?: string } = {},
 ): string {
   const corr = wf.correlationField as string;
   // `__key` on the reactor path (it binds one); the command route allocates
@@ -70,10 +69,8 @@ export function allocateLiteral(
   for (const f of required) {
     parts.push(`${f.name}: ${defaultLiteralFor(f.type, ctx)}`);
   }
-  // An absent value is null in the domain form, and in the row a MikroORM state
-  // is, which has every column.
-  const nullable = opts.usingMikro ? (wf.stateFields ?? []) : codecStateFields(wf, ctx);
-  for (const f of nullable) {
+  // The state type declares its nullable fields (`T | null`).
+  for (const f of wf.stateFields ?? []) {
     if (f.name !== corr && !required.includes(f)) parts.push(`${f.name}: null`);
   }
   return `{ ${parts.join(", ")} }`;

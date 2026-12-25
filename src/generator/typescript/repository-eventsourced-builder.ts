@@ -13,6 +13,7 @@ import type {
   RepositoryIR,
 } from "../../ir/types/loom-ir.js";
 import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
+import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import { lines } from "../../util/code-builder.js";
 import { blankTsLiterals } from "../../util/ts-scan.js";
@@ -104,6 +105,19 @@ export function buildEventSourcedRepositoryFile(
   // Every load is scoped by the generated `<agg>StreamScope` helper
   // (`db/read-scopes.ts`), rendered from the fact's tenancy restrictions.
   const tenancy = streamTenancyFor(agg, ctx.aggregates, { split: true });
+  // `destroy` removes the stream, so an append from a handle folded before the
+  // delete would bring back a tail of it.  It locks the version it was folded
+  // to (the delete locks every row), and is refused when that row is gone.
+  const destroys = !!canonicalDestroy(agg);
+  const headGuard = (db: string): string[] =>
+    destroys
+      ? [
+          `        if (aggregate._streamVersion > 0) {`,
+          `          const head = await ${db}.select({ version: schema.${table}.version }).from(schema.${table}).where(and(eq(schema.${table}.streamType, "${streamType}"), eq(schema.${table}.streamId, aggregate.id as string), eq(schema.${table}.version, aggregate._streamVersion))).for("update");`,
+          `          if (head.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
+          `        }`,
+        ]
+      : [];
   // With a durable channel in the context, the append and the outbox capture
   // share one transaction.  The capture runs in the STREAM's tenant frame, as
   // the dispatch does, so the outbox envelope carries the stream's tenant.
@@ -190,6 +204,18 @@ export function buildEventSourcedRepositoryFile(
     `    return out;`,
     `  }`,
     "",
+    ...(destroys
+      ? [
+          `  async delete(id: ${idVar}): Promise<void> {`,
+          `    const stream = and(eq(schema.${table}.streamType, "${streamType}"), eq(schema.${table}.streamId, id as string));`,
+          // Two statements: the second reads afresh, so it also removes what an
+          // append the lock waited for has added.
+          `    await this.db.select({ version: schema.${table}.version }).from(schema.${table}).where(stream).for("update");`,
+          `    await this.db.delete(schema.${table}).where(stream);`,
+          `  }`,
+          "",
+        ]
+      : []),
     // The unbounded list read: every stream of this aggregate, folded.
     `  async findAll(): Promise<${agg.name}[]> {`,
     ...bindCaller(listFilter),
@@ -243,11 +269,12 @@ export function buildEventSourcedRepositoryFile(
           // outbox rows commit in ONE transaction, so an appended event is
           // always also owed to the relay; only the rest dispatch after.
           `        await this.db.transaction(async (tx) => {`,
+          ...headGuard("tx"),
           `          await tx.insert(schema.${table}).values(rows);`,
           `          dispatchAfterCommit = (await ${captureCall}) ?? pending;`,
           `        });`,
         ]
-      : [`        await this.db.insert(schema.${table}).values(rows);`]),
+      : [...headGuard("this.db"), `        await this.db.insert(schema.${table}).values(rows);`]),
     `      } catch (err) {`,
     `        if (err && typeof err === "object" && ((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "23505") {`,
     `          throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,

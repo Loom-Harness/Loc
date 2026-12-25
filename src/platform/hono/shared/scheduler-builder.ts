@@ -24,9 +24,10 @@
 // reactor fires with no new machinery.  Emitted ONLY when the deployable owns at
 // least one timerSource; a timer-free deployable is byte-identical to before.
 
-import { tsImportSlot } from "../../../generator/_imports/ts.js";
+import { ref } from "../../../generator/_imports/symbol.js";
+import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
-import { barrel, obsModule } from "../../../generator/typescript/layout.js";
+import { authModule, barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { EventIR, FieldIR, TimerSourceIR } from "../../../ir/types/loom-ir.js";
@@ -356,6 +357,9 @@ export function renderTimerScheduler(
   tables: SystemTables,
   /** The model's tests move time: each timer also answers an advance. */
   testClock: boolean,
+  /** The deployable carries auth: a tick has no request, so the dispatch runs as
+   *  the system principal with no tenant (D-REACTOR-SYSTEM-PRINCIPAL). */
+  systemFrame = false,
 ): string {
   const { cron, interval } = partitionByCadence(timers);
 
@@ -368,17 +372,27 @@ export function renderTimerScheduler(
     tsImportSlot(barrel("ids")),
     `import type * as Events from "${barrel("events")}";`,
     `import type { DomainEventDispatcher } from "${barrel("events")}";`,
+    tsImportSlot(authModule("middleware")),
     `import { baseLogger } from "${obsModule("log")}";`,
     "",
     "// Starts every owned timer.  Async: pg-boss boot is async, and the returned",
     "// disposer awaits a clean pg-boss shutdown.",
     "export async function startTimerScheduler(",
     `  db: ${TT.Db},`,
-    `  events: ${TT.DomainEventDispatcher},`,
+    `  ${systemFrame ? "dispatcher" : "events"}: ${TT.DomainEventDispatcher},`,
     '  opts: { infra?: "external" | "in-process" } = {},',
     "): Promise<() => Promise<void>> {",
     "  const disposers: Array<() => void | Promise<void>> = [];",
     `  const rows = ${T.openTimers}(db, ${T.systemScope}("timers"));`,
+    ...(systemFrame
+      ? [
+          "  // A tick is raised by no request: its listeners' reads and gates get the",
+          "  // system principal, with no tenant.",
+          `  const events: ${TT.DomainEventDispatcher} = {`,
+          `    dispatch: (event) => ${ref(tsNamed(authModule("middleware"), "runAsEventOrigin"))}({ tenant: null, causedBy: null }, () => dispatcher.dispatch(event)),`,
+          "  };",
+        ]
+      : []),
     "",
     ...(cron.length > 0 ? cronBlock(cron, eventByName, testClock) : []),
     cron.length > 0 && interval.length > 0 ? "" : false,

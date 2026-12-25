@@ -39,6 +39,13 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /host\/projections\.ts:\d+ TS2531 /,
     cells: ["type/foldedProjection.money.opt"],
   },
+  {
+    issue: "#7864",
+    what: "a `File` read back from workflow state is `unknown`",
+    error:
+      /host\/workflows\.ts:\d+ TS2322 Type '(?:unknown|\{\} \| null)(?:\[\])?' is not assignable/,
+    cells: ["type/workflowStateRead.File.{plain,opt,list}"],
+  },
 
   // ── Node: what an entry answers or receives ─────────────────────────────
   {

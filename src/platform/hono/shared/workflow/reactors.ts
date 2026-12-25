@@ -262,7 +262,7 @@ export function emitHandlerFn(
       `workflow: "${wf.name}", event_type: "${eventName}", key: __key`,
     );
     const legacy = "await __run.predatesTenants(__key)";
-    const fresh = allocateLiteral(wf, ctx, { usingMikro });
+    const fresh = allocateLiteral(wf, ctx);
     const stateType = workflowStateType(wf);
     if (trigger === "create") {
       // Load-or-allocate: a starter creates the instance if its key is new.

@@ -322,7 +322,7 @@ function streamStore(
 // ---------------------------------------------------------------------------
 
 /** The state fields the store converts as it loads and saves a row. */
-export function codecStateFields(wf: WorkflowIR, ctx: BoundedContextIR): FieldIR[] {
+function codecStateFields(wf: WorkflowIR, ctx: BoundedContextIR): FieldIR[] {
   return (wf.stateFields ?? []).filter(
     (f) => f.name !== wf.correlationField && storedUnlikeDomain(f.type, ctx),
   );
@@ -333,6 +333,44 @@ const inBodyType = (f: FieldIR): string =>
   f.type.kind === "optional"
     ? `${renderTsType(f.type.inner)} | null`
     : `${renderTsType(f.type)}${f.optional ? " | null" : ""}`;
+
+/** A state field whose state type differs from its row type without a
+ *  conversion.  A column holds an id (and, on MikroORM, an enum) as a plain
+ *  string, where the body hands the value on to a member that takes the named
+ *  type; and a nullable column is `T | null` once loaded, never absent.  Each
+ *  narrows the row's member by intersection, except an array, which `replaces`
+ *  it: an intersection of two array types maps over the column's elements. */
+function typedStateMembers(
+  wf: WorkflowIR,
+  ctx: BoundedContextIR,
+  usingMikro: boolean,
+  row: string,
+): { name: string; type: string; replaces: boolean }[] {
+  const converted = new Set(codecStateFields(wf, ctx).map((f) => f.name));
+  return (wf.stateFields ?? []).flatMap((f) => {
+    if (converted.has(f.name)) return [];
+    const bare = f.type.kind === "optional" ? f.type.inner : f.type;
+    const item = bare.kind === "array" ? bare.element : bare;
+    const named =
+      item.kind === "id"
+        ? `${TT.Ids}.${item.targetName}Id`
+        : item.kind === "enum" && usingMikro
+          ? renderTsType(item)
+          : undefined;
+    // `json` reads back as `unknown`, which already holds null.
+    const nullable =
+      (!!f.optional || f.type.kind === "optional") &&
+      !(bare.kind === "primitive" && bare.name === "json");
+    if (!named && !nullable) return [];
+    const type = !named
+      ? `NonNullable<${row}[${JSON.stringify(f.name)}]>`
+      : bare.kind === "array"
+        ? `${named}[]`
+        : named;
+    const replaces = bare.kind === "array" && !!named;
+    return [{ name: f.name, type: `${type}${nullable ? " | null" : ""}`, replaces }];
+  });
+}
 
 function rowStore(
   wf: WorkflowIR,
@@ -350,7 +388,17 @@ function rowStore(
   // aggregate's row; the stored leaves of a value object are no state of a body.
   const codec = codecStateFields(wf, ctx);
   const stored = codec.flatMap((f) => projectFieldEntries(f, "state", ctx));
-  const hidden = [...(tenant ? [tenant] : []), ...stored.map((e) => e.fieldName)]
+  const typed = typedStateMembers(
+    wf,
+    ctx,
+    usingMikro,
+    usingMikro ? rowClass : `typeof ${table}.$inferInsert`,
+  );
+  const hidden = [
+    ...(tenant ? [tenant] : []),
+    ...stored.map((e) => e.fieldName),
+    ...typed.filter((f) => f.replaces).map((f) => f.name),
+  ]
     .map((f) => JSON.stringify(f))
     .join(" | ");
   const less = (row: string, names: string): string =>
@@ -360,10 +408,12 @@ function rowStore(
   const inserted = usingMikro
     ? `{ [K in keyof ${rowClass} as null extends ${rowClass}[K] ? never : K]: ${rowClass}[K] } & { [K in keyof ${rowClass} as null extends ${rowClass}[K] ? K : never]?: ${rowClass}[K] }`
     : `typeof ${table}.$inferInsert`;
-  const domain =
-    codec.length > 0 ? ` & { ${codec.map((f) => `${f.name}: ${inBodyType(f)}`).join("; ")} }` : "";
+  const members = [
+    ...codec.map((f) => `${f.name}: ${inBodyType(f)}`),
+    ...typed.map((f) => `${f.name}: ${f.type}`),
+  ];
+  const domain = members.length > 0 ? ` & { ${members.join("; ")} }` : "";
   const own = scope ? [`const { ${tenant}: _tenant, ...own } = row;`] : [];
-  const kept = scope ? "own" : usingMikro ? "{ ...row }" : "row";
 
   const read = (where: string, mikro: string, orderBy = ""): string[] =>
     usingMikro
@@ -383,7 +433,15 @@ function rowStore(
     : `await conn.select().from(${table})${scope ? `.where(${T.inArray}(${table}.${tenant}, tenants))` : ""}`;
   // What every read answers for a `row` it found: the state a body computes with.
   const fromRow = codec.map((f) => `${f.name}: ${hydrateFieldExpr(f, "row", ctx)}`).join(", ");
-  const inState = fromRow === "" ? kept : `{ ...${scope ? "own" : "row"}, ${fromRow} }`;
+  // The row is narrowed before any spread: asserting the whole literal fails
+  // once a value object's leaf columns ride along beside a branded id.
+  const found = scope ? "own" : "row";
+  const narrowed =
+    typed.length === 0
+      ? found
+      : `(${found} as typeof ${found} & Pick<${state}, ${typed.map((f) => JSON.stringify(f.name)).join(" | ")}>)`;
+  const kept = !scope && usingMikro ? `{ ...${narrowed} }` : narrowed;
+  const inState = fromRow === "" ? kept : `{ ...${narrowed}, ${fromRow} }`;
   const instances = !wf.instanceWireShape
     ? []
     : [
