@@ -1399,12 +1399,12 @@ export function queryProjectionReaderName(p: { name: string }): string {
   return `readQuery${N.type(p.name)}`;
 }
 
-/** `readQuery<P>Page` — the reader of one page of a query-time projection's rows. */
 /** The zod schema of one row of a query-time projection. */
 export function queryProjectionRowSchemaName(p: { name: string }): string {
   return `${N.type(p.name)}Row`;
 }
 
+/** `readQuery<P>Page` — the reader of one page of a query-time projection's rows. */
 export function queryProjectionPageReaderName(p: { name: string }): string {
   return `${queryProjectionReaderName(p)}Page`;
 }
