@@ -407,10 +407,10 @@ function hasClaimShape(value: unknown, kind: ClaimKind, optional: boolean): bool
     ? ` *  PREVIEW-ONLY under this system's \`auth { oidc }\` block: \`bootApp\` registers
  *  the OIDC verifier and calls this only under \`verifier: "dev-stub"\`, which
  *  \`index.ts\` never passes, so a running server ignores \`${RUNTIME_HEADERS.devClaims}\`.
- *  The Loom playground preview passes it, because no identity provider is
+ *  The playground preview passes it, because no identity provider is
  *  reachable from its browser worker.  Locally,
  *  sign in through the compose stack's bundled dev IdP.`
-    : ` *  Dev-only: the Loom playground (or curl) can override the claims by sending a
+    : ` *  Dev-only: a playground (or curl) can override the claims by sending a
  *  base64-encoded JSON object in \`${RUNTIME_HEADERS.devClaims}\`; absent the header the
  *  built-in identity is used, and a header that is present but does not decode
  *  to a JSON object is refused with 400.

@@ -192,7 +192,7 @@ export function renderChannelsModule(
       hasFanOut ? tsImportSlot(NODE_MODULES.realtime) : null,
       "",
       "/** CloudEvents 1.0 JSON envelope — the cross-backend wire contract",
-      " * (loom envelope pin, src/util/channels.ts).  `id` doubles as the",
+      " * (one pinned shape on every backend).  `id` doubles as the",
       " * consumer-side idempotency key: relay-published (durable) events carry",
       " * their outbox row id, so saga markers dedup broker redeliveries. */",
       "export interface EventEnvelope {",
