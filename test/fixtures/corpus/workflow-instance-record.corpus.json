@@ -1,11 +1,5 @@
 {
   "title": "a hand-written `<W>Instance` record is all an instance answers, from a handler and from a `create`",
   "doc": "workflow",
-  "backends": ["node"],
-  "apiCaller": {
-    "uncalled": {
-      "allOrder": "autoFindAll",
-      "getOrderById": "getById"
-    }
-  }
+  "backends": ["node"]
 }
