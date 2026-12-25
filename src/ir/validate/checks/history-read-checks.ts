@@ -105,6 +105,11 @@ function projectionReadMisfit(
   return undefined;
 }
 
+/** Every statement of a query handler, nested ones included. */
+function eachQueryStmt(h: QueryHandlerIR, visit: (s: WorkflowStmtIR) => void): void {
+  for (const top of h.statements) walkWorkflowStmtsDeep(top, visit);
+}
+
 type Refusal = Pick<LoomDiagnostic, "code" | "message" | "origin">;
 
 /** The refusals of a handler that reads a whole growing list for anything but
@@ -156,7 +161,7 @@ function unpagedLists(h: QueryHandlerIR, ctx: BoundedContextIR): Refusal[] {
       });
     }
   };
-  for (const top of h.statements) walkWorkflowStmtsDeep(top, visit);
+  eachQueryStmt(h, visit);
   return out;
 }
 
@@ -250,7 +255,7 @@ export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnosti
       });
   }
   for (const h of ctx.queryHandlers ?? []) {
-    each(h.statements, (s) => {
+    eachQueryStmt(h, (s) => {
       if (s.kind !== "history-let") return;
       const repo = ctx.repositories.find((r) => r.name === s.repoName);
       if (repo?.historyFind) return;
@@ -268,7 +273,7 @@ export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnosti
     });
   }
   for (const h of ctx.queryHandlers ?? []) {
-    each(h.statements, (s) => {
+    eachQueryStmt(h, (s) => {
       if (s.kind !== "instance-let") return;
       const wf = ctx.workflows.find((w) => w.name === s.workflowName);
       if (wf?.instanceWireShape) return;
@@ -285,7 +290,7 @@ export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnosti
     });
   }
   for (const h of ctx.queryHandlers ?? []) {
-    each(h.statements, (s) => {
+    eachQueryStmt(h, (s) => {
       if (s.kind !== "projection-let") return;
       const p = (ctx.projections ?? []).find((x) => x.name === s.projectionName);
       const reason = p ? projectionReadMisfit(p, s) : undefined;
