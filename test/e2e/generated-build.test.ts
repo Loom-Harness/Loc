@@ -887,7 +887,7 @@ describe.skipIf(!ENABLED)(
           // stream_type.
           const schema = readGen(proj, "schema.ts");
           expect(schema).toContain("fulfillment_events");
-          const wf = readGen(proj, "host/workflows.ts");
+          const wf = readGen(proj, "host/workflows.store.ts");
           expect(wf).toContain("function foldOrderFulfillment");
           expect(wf).toContain("appendOrderFulfillmentEvents");
           await linkDependencies(proj);
