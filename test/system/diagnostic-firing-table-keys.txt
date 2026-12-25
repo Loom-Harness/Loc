@@ -503,7 +503,6 @@ loom.tenancy-entry-duplicate
 loom.tenancy-entry-kind
 loom.tenancy-entry-unknown-aggregate
 loom.tenancy-filter-bypass
-loom.tenancy-folded-projection-mixed
 loom.tenancy-join-unknown
 loom.tenancy-projection-over-scoped-fold
 loom.tenancy-projection-over-scoped-workflow

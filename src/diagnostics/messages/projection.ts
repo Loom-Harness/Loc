@@ -377,6 +377,25 @@ export const messages = {
     `optional field starts absent, and an absent value has no sum.  Make ` +
     `'${p.field}' required (it then starts at its type's zero), or give it a ` +
     `default.`,
+  "loom.projection-shared-field#both": (p: { name: unknown; field: unknown }) =>
+    `projection '${p.name}' field '${p.field}' is written by a tenant event and by a shared one.  What a ` +
+    `shared event writes is stored once for every tenant, so the field's value would depend on ` +
+    `which event came last.  Give each its own field, and combine them where you read the row.`,
+  "loom.projection-shared-field#read": (p: {
+    name: unknown;
+    param: unknown;
+    event: unknown;
+    field: unknown;
+    reader: unknown;
+    writer: unknown;
+  }) =>
+    `projection '${p.name}' on(${p.param}: ${p.event}) reads '${p.field}', which only ${p.writer} events ` +
+    `write.  '${p.event}' is a ${p.reader} event, and the two are stored apart: a tenant's row, and ` +
+    `one row for every tenant.  Combine the fields where you read the row.`,
+  "loom.projection-shared-field#start": (p: { name: unknown; field: unknown }) =>
+    `projection '${p.name}' field '${p.field}' is filled by shared events, and its default is read from ` +
+    `the clock or the caller.  Until a shared event fills it, each read would answer another ` +
+    `value.  Give it a constant default, or make it optional.`,
   "loom.projection-field-no-start": (p: { name: unknown; field: unknown; type: unknown }) =>
     `projection '${p.name}' field '${p.field}' is required, but a new row has no ` +
     `value to start it at: '${p.type}' has no zero and the field declares no ` +

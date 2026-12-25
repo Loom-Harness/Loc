@@ -1,0 +1,114 @@
+// A folded projection over tenant events AND shared ones (docs/tenancy.md →
+// "Folded projections"): each tenant's row is its own, and what a shared event
+// says is stored once and read beside every tenant's row.
+//
+//   * `Priced` comes from the shared catalogue and carries no tenant;
+//     `Stocked` comes from a tenant's shelf;
+//   * a shared event raised before a tenant had a row is in the row it gets;
+//   * a product only a shared event has touched shows no row to anybody.
+//
+// The deployable platform is substituted per leg.
+system ProjectionSharedEvents {
+  roles { clerk }
+  user { id: string  tenantId: string  role: string  permissions: string[] }
+
+  subdomain Shop {
+    permissions { found catalogue }
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent has crud { name: string }
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+      policy { write Org requires currentUser.permissions.contains(found) }
+    }
+    context Catalogue has handlers {
+      aggregate Product is optimisticallyConcurrent has crud {
+        title: string
+        operation reprice(price: money, note: string?) requires currentUser.permissions.contains(catalogue) {
+          emit Priced { product: id, price: price, note: note }
+        }
+      }
+      published event Priced { product: Product id  price: money  note: string? }
+      policy { write Product requires currentUser.permissions.contains(catalogue) }
+    }
+    context Stock has handlers, multitenancy {
+      aggregate Shelf is optimisticallyConcurrent has crud {
+        product: Catalogue.Product id
+        operation stock(units: int) { emit Stocked { product: product, units: units } }
+      }
+      event Stocked { product: Catalogue.Product id  units: int }
+
+      projection StockBoard keyed by product {
+        product: Catalogue.Product id
+        units: int
+        price: money
+        note: string?
+        changes: int = 1
+        on(e: Stocked) { units += e.units }
+        on(e: Catalogue.Priced) { price := e.price  note := e.note  changes += 1 }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource catalogueState { for: Catalogue, kind: state, use: primary }
+  resource stockState { for: Stock, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Catalogue, Stock]
+    dataSources: [directoryState, catalogueState, stockState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a shared event is in every tenant's row, a tenant event in its own" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: ["shop.catalogue"] }
+    let tea = ShopApi.createProduct(title: "Tea")
+    let jam = ShopApi.createProduct(title: "Jam")
+    let mine = ShopApi.createShelf(product: tea.id)
+    ShopApi.stockShelf(id: mine.id, units: 5)
+    // No shared event yet: the shared fields hold their start.
+    expect(ShopApi.getStockBoard(key: tea.id).units).toBe(5)
+    expect(ShopApi.getStockBoard(key: tea.id).changes).toBe(1)
+    expect(ShopApi.getStockBoard(key: tea.id).note).toBe(null)
+
+    ShopApi.repriceProduct(id: tea.id, price: "4.50", note: "spring")
+    ShopApi.repriceProduct(id: jam.id, price: "9.00")
+    expect(ShopApi.getStockBoard(key: tea.id).price).toBe("4.5000")
+    expect(ShopApi.getStockBoard(key: tea.id).changes).toBe(2)
+    expect(ShopApi.getStockBoard(key: tea.id).units).toBe(5)
+    // Nobody stocks jam: its price alone is no row.
+    expect(ShopApi.getStockBoard(key: jam.id)).toThrow(404)
+    expect(ShopApi.listStockBoard().items.count()).toBe(1)
+
+    // A tenant whose row comes later sees the price raised before it.
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk", permissions: ["shop.catalogue"] }
+    expect(ShopApi.getStockBoard(key: tea.id)).toThrow(404)
+    let theirs = ShopApi.createShelf(product: tea.id)
+    ShopApi.stockShelf(id: theirs.id, units: 7)
+    expect(ShopApi.getStockBoard(key: tea.id).units).toBe(7)
+    expect(ShopApi.getStockBoard(key: tea.id).price).toBe("4.5000")
+    expect(ShopApi.getStockBoard(key: tea.id).note).toBe("spring")
+
+    // The next one reaches both, and no tenant's stock moves.
+    ShopApi.repriceProduct(id: tea.id, price: "5.25")
+    expect(ShopApi.getStockBoard(key: tea.id).price).toBe("5.2500")
+    expect(ShopApi.getStockBoard(key: tea.id).note).toBe(null)
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: [] }
+    expect(ShopApi.getStockBoard(key: tea.id).price).toBe("5.2500")
+    expect(ShopApi.getStockBoard(key: tea.id).changes).toBe(3)
+    expect(ShopApi.getStockBoard(key: tea.id).units).toBe(5)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Product { plural: Products }
+  term Shelf { plural: Shelves }
+  term StockBoard { plural: StockBoards }
+}

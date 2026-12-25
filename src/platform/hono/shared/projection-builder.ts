@@ -33,19 +33,18 @@ import {
   projectionOrderKey,
 } from "../../../ir/plan/delivery.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
+import { foldPartOf } from "../../../ir/plan/fold-parts.js";
 import { ladderPredicates, projectionLadder } from "../../../ir/plan/gate-ladder.js";
 import {
   contextReceivesDurable,
-  type FoldRowSeed,
   type FoldStep,
   foldConsumerKey,
-  foldRowSeeds,
   foldSteps,
   foldsDedupe,
 } from "../../../ir/plan/index.js";
 import { projectionRowMasks } from "../../../ir/plan/mask-points.js";
 import { projectionRouteStatuses } from "../../../ir/plan/read-route-status.js";
-import { isFlattenedValueObject, voLeaves } from "../../../ir/plan/value-object-columns.js";
+import { isFlattenedValueObject } from "../../../ir/plan/value-object-columns.js";
 import type {
   EnrichedBoundedContextIR,
   ProjectionIR,
@@ -67,6 +66,7 @@ import {
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { snake } from "../../../util/naming.js";
 import { noticeType } from "../../../util/read-model-notice.js";
+import { foldSeedLines, toColumn, unwrapOptional, voLeafValues } from "./projection-seed.js";
 import {
   foldIntoProjectionStore,
   openProjectionStore,
@@ -233,6 +233,8 @@ function emitFoldHandler(
   announced = false,
 ): string[] {
   const T = N.type(p.name);
+  // The table this event folds into: the tenant's rows, or the shared ones.
+  const part = foldPartOf(p, h);
   // Key: the `by <expr>` extractor, else the event field name-matching the key.
   const orderKey = projectionOrderKey(p, h);
   const keyExpr =
@@ -244,21 +246,8 @@ function emitFoldHandler(
   // the frame the relay / consumer / stream append opened) — and folds into
   // that tenant's row.  An event with no tenant (raised outside any principal)
   // has no tenant's row to fold into.
-  const scoped = foldTenancyFor(p) !== undefined;
-  // A value-object default is bound once and spread over its leaf columns,
-  // exactly as a fold write of the same field stores it.
-  const seeds = foldRowSeeds(p).map((sd) => {
-    if (sd.kind === "default" && isFlattenedValueObject(sd.field.type, ctxDecls)) {
-      const tmp = `__seed_${sd.field.name}`;
-      return {
-        pre: [`  const ${tmp} = ${renderTsExpr(sd.expr, { thisName: "state" })};`],
-        entries: voLeafValues(sd.field.name, sd.field.type, ctxDecls, tmp).map(
-          (l) => `${l.prop}: ${l.value}`,
-        ),
-      };
-    }
-    return { pre: [] as string[], entries: [`${sd.field.name}: ${tsRowSeed(sd)}`] };
-  });
+  const scoped = foldTenancyFor(part) !== undefined;
+  const seeds = foldSeedLines(part, ctxDecls);
   const seed = seeds.flatMap((sd) => sd.entries).join(", ");
   const event =
     consumerKey === undefined
@@ -278,7 +267,7 @@ function emitFoldHandler(
       : []),
     ...seeds.flatMap((sd) => sd.pre),
     ...(announced ? [`  const __key = ${keyExpr};`] : []),
-    `  ${announced ? "const __saved = " : ""}await ${foldIntoProjectionStore(p, "db", "__tenant", why)}${announced ? "__key" : keyExpr}, ${event}{${seed === "" ? "" : ` ${seed} `}}, (state) => {`,
+    `  ${announced ? "const __saved = " : ""}await ${foldIntoProjectionStore(part, "db", "__tenant", why)}${announced ? "__key" : keyExpr}, ${event}{${seed === "" ? "" : ` ${seed} `}}, (state) => {`,
     ...foldSteps(p, h).map(
       (step) => `  ${renderFoldStep(step, foldContext(p, ctxDecls), ctxDecls)}`,
     ),
@@ -291,31 +280,6 @@ function emitFoldHandler(
       : []),
     `}`,
   ];
-}
-
-/** A fresh row's starting value for one column, in the column's stored
- *  representation (decimal and money columns hold strings). */
-function tsRowSeed(sd: FoldRowSeed): string {
-  if (sd.kind === "default") {
-    return toColumn(sd.field.type, renderTsExpr(sd.expr, { thisName: "state" }));
-  }
-  switch (sd.zero) {
-    case "int":
-      return "0";
-    case "decimal":
-    case "money":
-      return `"0"`;
-    case "bool":
-      return "false";
-    case "string":
-      return `""`;
-    case "list":
-      return "[]";
-    default: {
-      const _exhaustive: never = sd.zero;
-      return _exhaustive;
-    }
-  }
 }
 
 /** One fold step (`foldSteps`) as TypeScript against the loaded row `state`. */
@@ -383,55 +347,6 @@ function renderFoldStep(
   }
 }
 
-/** The leaf columns of a flattened value-object `field` read off the bound
- *  domain value `tmp`, each in its column representation — what a fold write
- *  and a fresh row's seed both store, so the two can never flatten apart. */
-function voLeafValues(
-  field: string,
-  type: TypeIR,
-  voFields: EnrichedBoundedContextIR,
-  tmp: string,
-): { prop: string; value: string }[] {
-  return voLeaves(field, type, voFields).map((l) => {
-    // A leaf under an OPTIONAL ancestor hops with `?.` the whole way (an
-    // absent ancestor makes every descendant absent, not just the first);
-    // a leaf that is merely optional itself sits on a present object and
-    // reads with a plain `.`.
-    const read = `${tmp}${l.path.map((seg) => (l.viaOptional ? `?.${seg}` : `.${seg}`)).join("")}`;
-    const stored = toColumn(l.type, read);
-    // An absent value is stored as `null`, never `undefined`: both ORMs leave an
-    // `undefined` column out of the upsert, so the row would keep the old one.
-    // The conversion runs on a present value only (`(v).toString()` throws).
-    const value =
-      stored !== read
-        ? l.nullable
-          ? `${read} == null ? null : ${stored}`
-          : stored
-        : l.viaOptional
-          ? `${read} ?? null`
-          : stored;
-    return { prop: l.prop, value };
-  });
-}
-
-/** The read-model COLUMN representation of a folded domain value.
- *
- *  A projection state field is a real column and takes the same shape the
- *  aggregate save projection writes (`repository-save-builder.ts`): drizzle
- *  maps `money` to `numeric(19,4)` and `decimal` to `numeric`, and BOTH infer
- *  as `string`, while the domain/event value is a decimal.js `Decimal` (money)
- *  or a `number` (decimal).  The fold used to assign the domain value straight
- *  to the column — TS2322, a generated project that does not compile, on any
- *  projection carrying a money column.  Every other type stores as-is and
- *  renders byte-identically. */
-function toColumn(t: TypeIR | undefined, value: string): string {
-  const p = unwrapOptional(t);
-  if (p?.kind !== "primitive") return value;
-  if (p.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-write", `(${value})`);
-  if (p.name === "decimal") return `String(${value})`;
-  return value;
-}
-
 /** `state.<field> <op>= <value>`, in the column's own representation.  The
  *  column is nullable and a row written before its column was seeded holds
  *  null, so the running total coalesces first.  Money accumulates through decimal.js, never through `+` on the
@@ -452,10 +367,6 @@ function accumulate(t: TypeIR | undefined, field: string, op: "+" | "-", value: 
     return `String(Number(${cur} ?? 0) ${op} ${value})`;
   }
   return `(${cur} ?? 0) ${op} ${value}`;
-}
-
-function unwrapOptional(t: TypeIR | undefined): TypeIR | undefined {
-  return t?.kind === "optional" ? t.inner : t;
 }
 
 /** The written column of a fold assignment target (`this`-rooted path). */

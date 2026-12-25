@@ -112,7 +112,7 @@ import { type BypassRead, synthesizeBypassReadFinds } from "./bypass-read-finds.
 import { applyDefaultDenyReads } from "./default-deny-reads.js";
 import { applyDemoTenantSeed } from "./demo-tenant.js";
 import { applyExistsDerivations } from "./exists-reads.js";
-import { foldTenancyVerdict } from "./fold-tenancy.js";
+import { foldTenancyVerdict, sharedFoldEvents } from "./fold-tenancy.js";
 import { inheritBaseCapabilities } from "./inherited-capabilities.js";
 import { type KeyLookupRead, synthesizeKeyLookupFinds } from "./key-lookup-finds.js";
 import { applyMaskReadGates, applyMaskWriteGates } from "./mask-gates.js";
@@ -625,7 +625,9 @@ function applyFoldTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdom
     contexts: m.contexts.map((c) => ({
       ...c,
       projections: c.projections.map((p) =>
-        foldTenancyVerdict(p, sys) === "scoped" ? { ...p, foldTenantClaim: tenancy.claimField } : p,
+        foldTenancyVerdict(p, sys) === "scoped"
+          ? { ...p, foldTenantClaim: tenancy.claimField, ...sharedFoldEvents(p, sys) }
+          : p,
       ),
     })),
   };

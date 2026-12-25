@@ -80,6 +80,9 @@ const SORTED = [
   /** `snapshot(x)` / `changes(a, b)` (`src/ir/plan/snapshot.ts`): an aggregate's
    *  snapshot record and the field-level difference of two. */
   "expr:snapshot@body",
+  /** A folded projection over shared and tenant events: what the shared ones
+   *  write is kept in a table of its own (`src/ir/plan/fold-parts.ts`). */
+  "fold:sharedEvents@projection",
   /** A command a workflow sends whose handler creates or removes a row behind
    *  the aggregate's own `requires`: the handler, and the route it answers,
    *  run that gate (`callGates` at the `request` door,

@@ -62,6 +62,8 @@ const NO_READER_ALLOWED: Readonly<Record<string, string>> = {
     "consumed in the IR by `inheritBaseCapabilities` (src/ir/enrich/inherited-capabilities.ts): a concrete re-applying its base's capability inherits that capability's save-time preconditions once; no target needs the origin to render the guard",
   sensitivityTags:
     "consumed in the IR by `validateSensitivityCatalogue` (src/ir/validate/checks/sensitivity-checks.ts): a tag the subdomain does not declare is refused as `loom.sensitive-tag-unknown` before any target runs",
+  foldSharedEvents:
+    "read through `foldParts` (src/ir/plan/fold-parts.ts, outside the scanned dirs), which the node schema, entity and store emitters and the migrations builder import",
   foldTenantClaim:
     "read through `foldTenancyFor` in `src/ir/enrich/fold-tenancy.ts` (an enrich helper the scan does not cover), which every backend's projection emitter and the migrations builder import",
   loweringViolations:

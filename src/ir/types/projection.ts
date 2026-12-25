@@ -40,6 +40,11 @@ export interface ProjectionIR extends Sourced, Correlating {
    *  backend emitting one context cannot see; consume it only through
    *  `foldTenancyFor`.  Absent ⇒ the fold is unscoped. */
   foldTenantClaim?: string;
+  /** The events a tenant-scoped fold folds that carry no tenant: what they write
+   *  is stored once for every tenant.  Set with `foldTenantClaim`, for the same
+   *  reason; read only through `src/ir/plan/fold-parts.ts`.  Absent when there
+   *  are none. */
+  foldSharedEvents?: string[];
 }
 
 /** The query-time comprehension clauses of a generalised projection

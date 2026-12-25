@@ -26,6 +26,7 @@ import {
   foldTenancyFor,
   foldTenantColumns,
 } from "../../../ir/enrich/fold-tenancy.js";
+import { foldParts } from "../../../ir/plan/fold-parts.js";
 import { foldRowHoldsValue, inboxClaimSql } from "../../../ir/plan/index.js";
 import { foldReadRungs } from "../../../ir/plan/row-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
@@ -35,6 +36,7 @@ import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { lines } from "../../../util/code-builder.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../../../util/principal.js";
+import { foldRowProps, foldSeedLines } from "./projection-seed.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -132,19 +134,15 @@ function visibleRows(
   return `  const visible = ${across === undefined ? floor : `${across} ? ${usingMikro ? "{}" : "undefined"} : ${floor}`};`;
 }
 
-function renderStore(
+/** How one stored part of a projection is named and typed. */
+function storedPart(
   p: ProjectionIR,
   ctx: EnrichedBoundedContextIR,
-  { usingMikro, tables, dedupe, databaseOf, noticed }: ProjectionStoreArgs,
-): string[] {
+  usingMikro: boolean,
+): { type: string; table: string; rowClass: string; row: string; state: string } {
   const type = N.type(p.name);
   const table = `${TS.schema}.${tsTableConst(p.name)}`;
   const rowClass = ref(tsNamed(barrel("entities"), mikroProjectionRowClass(p)));
-  const corr = p.correlationField;
-  const tenancy = foldTenancyFor(p);
-  const tenantCol = tenancy ? foldTenantColumns(tenancy).tenant.field : undefined;
-  const real = usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
-  const handle = ownHandle(databaseOf(p), `${TS.sqlOf}<${real}>(db)`);
   // A field the fold always holds reads as its declared non-null type, though
   // its column stays nullable.  A value-object field has no column of its own
   // name, so only the fields stored as one column narrow.
@@ -158,35 +156,105 @@ function renderStore(
     held === ""
       ? row
       : `Omit<${row}, ${held}> & { [K in ${held}]${required}: NonNullable<(${row})[K]> }`;
+  return { type, table, rowClass, row: narrowed(stored, ""), state: narrowed(inserted, "-?") };
+}
+
+/** `with<P>Shared`: a projection's own rows with the shared fields beside them,
+ *  read by key.  A key no shared event has touched reads what a fresh row of the
+ *  shared table would hold. */
+function renderSharedRead(
+  p: ProjectionIR,
+  shared: ProjectionIR,
+  ctx: EnrichedBoundedContextIR,
+  usingMikro: boolean,
+): string[] {
+  const type = N.type(p.name);
+  const s = storedPart(shared, ctx, usingMikro);
+  const key = p.correlationField!;
+  const seeds = foldSeedLines(shared, ctx);
+  const entries = seeds.flatMap((sd) => sd.entries);
+  const seeded = new Set(entries.map((e) => e.slice(0, e.indexOf(":"))));
+  const empty = foldRowProps(shared, ctx).filter((name) => !seeded.has(name));
+  const start = `{ ${[...entries, ...empty.map((name) => `${name}: null`)].join(", ")} }`;
+  const keys = `rows.map((row) => row.${key})`;
+  const read = usingMikro
+    ? `await conn.fork({ keepTransactionContext: true }).find(${s.rowClass}, { ${key}: { $in: ${keys} } })`
+    : `await conn.select().from(${s.table}).where(${TS.inArray}(${s.table}.${key}, ${keys}))`;
+  const conn = usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
+  return [
+    `/** \`rows\` with what the shared events of ${p.name} say about each one's key. */`,
+    `async function with${s.type}(conn: ${conn}, rows: readonly ${type}Own[]): Promise<${type}Row[]> {`,
+    "  if (rows.length === 0) return [];",
+    `  const found = ${read};`,
+    `  const shared = new Map(found.map((row) => [row.${key}, row] as const));`,
+    ...seeds.flatMap((sd) => sd.pre),
+    `  const start = ${start};`,
+    `  return rows.map((row) => ({ ...start, ...shared.get(row.${key}), ...row }) as ${type}Row);`,
+    "}",
+    "",
+  ];
+}
+
+function renderStore(
+  p: ProjectionIR,
+  ctx: EnrichedBoundedContextIR,
+  { usingMikro, tables, dedupe, databaseOf, noticed }: ProjectionStoreArgs,
+): string[] {
+  const { own, shared } = foldParts(p);
+  const { type, table, rowClass, row, state } = storedPart(own, ctx, usingMikro);
+  const corr = p.correlationField;
+  const tenancy = foldTenancyFor(own);
+  const real = usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
+  const handle = ownHandle(databaseOf(p), `${TS.sqlOf}<${real}>(db)`);
+  // What a read hands out: the rows as stored, or with the shared fields beside.
+  const answered = (rows: string): string =>
+    shared
+      ? `with${N.type(shared.name)}(conn, ${rows} as ${type}Own[])`
+      : `${rows} as ${type}Row[]`;
+  const wait = shared ? "await " : "";
 
   const scoped = tenancy ? `, within: ${TT.PrincipalScope}<${TT.User}>` : "";
-  const reads = usingMikro
-    ? [
-        `    async all(): Promise<${type}Row[]> {`,
-        `      return (await conn.fork().find(${rowClass}, ${tenancy ? "visible" : "{}"})) as ${type}Row[];`,
-        "    },",
-        `    async get(key: string): Promise<${type}Row | undefined> {`,
-        `      return ((await conn.fork().findOne(${rowClass}, { ${corr}: key${tenancy ? ", ...visible" : ""} })) ?? undefined) as ${type}Row | undefined;`,
-        "    },",
-      ]
+  const all = usingMikro
+    ? `await conn.fork().find(${rowClass}, ${tenancy ? "visible" : "{}"})`
+    : `await conn.select().from(${table})${tenancy ? ".where(visible)" : ""}`;
+  const one = usingMikro
+    ? `await conn.fork().findOne(${rowClass}, { ${corr}: key${tenancy ? ", ...visible" : ""} })`
+    : `await conn.select().from(${table}).where(${
+        tenancy
+          ? `${TS.and}(${TS.eq}(${table}.${corr}, key), visible)`
+          : `${TS.eq}(${table}.${corr}, key)`
+      }).limit(1)`;
+  const get = !shared
+    ? usingMikro
+      ? [`      return ((${one}) ?? undefined) as ${type}Row | undefined;`]
+      : [`      const rows = ${one};`, `      return rows[0] as ${type}Row | undefined;`]
     : [
-        `    async all(): Promise<${type}Row[]> {`,
-        `      return (await conn.select().from(${table})${tenancy ? ".where(visible)" : ""}) as ${type}Row[];`,
-        "    },",
-        `    async get(key: string): Promise<${type}Row | undefined> {`,
-        `      const rows = await conn.select().from(${table}).where(${
-          tenancy
-            ? `${TS.and}(${TS.eq}(${table}.${corr}, key), visible)`
-            : `${TS.eq}(${table}.${corr}, key)`
-        }).limit(1);`,
-        `      return rows[0] as ${type}Row | undefined;`,
-        "    },",
+        ...(usingMikro
+          ? [`      const row = ${one};`, "      const rows = row ? [row] : [];"]
+          : [`      const rows = ${one};`]),
+        `      return (await ${answered("rows")})[0];`,
       ];
+  const reads = [
+    `    async all(): Promise<${type}Row[]> {`,
+    `      return ${answered(`(${all})`)};`,
+    "    },",
+    `    async get(key: string): Promise<${type}Row | undefined> {`,
+    ...get,
+    "    },",
+  ];
+  const s = shared && storedPart(shared, ctx, usingMikro);
 
   return [
-    `export type ${type}Row = ${narrowed(stored, "")};`,
-    `type ${type}State = ${narrowed(inserted, "-?")};`,
+    ...(s
+      ? [
+          `type ${type}Own = ${row};`,
+          `export type ${type}Row = ${type}Own & Omit<${s.row}, ${JSON.stringify(corr)}>;`,
+        ]
+      : [`export type ${type}Row = ${row};`]),
+    `type ${type}State = ${state};`,
+    ...(s ? [`type ${s.type}State = ${s.state};`] : []),
     "",
+    ...(shared ? renderSharedRead(p, shared, ctx, usingMikro) : []),
     `/** The ${p.name} rows${tenancy ? " `within` may read" : ""}. */`,
     `export function ${openName(p)}(db: ${TT.Db}${scoped}) {`,
     `  const conn = ${handle};`,
@@ -200,7 +268,7 @@ function renderStore(
             source: usingMikro ? rowClass : table,
             where: tenancy ? "visible" : undefined,
             order: corr ? [corr] : [],
-            rows: `rows as ${type}Row[]`,
+            rows: `${wait}${answered("rows")}`,
           },
           usingMikro,
         )
@@ -208,21 +276,25 @@ function renderStore(
     "  };",
     "}",
     "",
-    ...(p.handlers.length === 0
-      ? []
-      : renderFold({
-          p,
-          type,
-          table,
-          rowClass,
+    ...[own, ...(shared ? [shared] : [])]
+      .filter((part) => part.handlers.length > 0)
+      .flatMap((part) => {
+        const t = storedPart(part, ctx, usingMikro);
+        const partTenancy = foldTenancyFor(part);
+        return renderFold({
+          p: part,
+          type: t.type,
+          table: t.table,
+          rowClass: t.rowClass,
           corr,
-          tenantCol,
+          tenantCol: partTenancy ? foldTenantColumns(partTenancy).tenant.field : undefined,
           handle,
           usingMikro,
           tables,
           dedupe,
           answers: noticed?.has(p.name) ?? false,
-        })),
+        });
+      }),
   ];
 }
 

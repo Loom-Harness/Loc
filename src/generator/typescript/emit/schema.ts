@@ -10,6 +10,7 @@ import {
   DELIVERY_KEY_INDEX,
   type DeliveryColumn,
 } from "../../../ir/plan/delivery.js";
+import { foldTables } from "../../../ir/plan/fold-parts.js";
 import { eventLogTable, hasDurableEvents, hasStateRow } from "../../../ir/plan/index.js";
 import { eventPayloadMasks } from "../../../ir/plan/mask-points.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
@@ -385,10 +386,9 @@ export function renderSchema(
   // query-time projection is aggregated from its source tables at read time
   // and has no table, exactly as in the migration chain.  Shares the workflow
   // saga schema resolution (a projection is a context member like a workflow).
-  for (const proj of ctx.projections) {
-    if (!isMaterializedProjection(proj)) continue;
+  for (const proj of ctx.projections.filter(isMaterializedProjection)) {
     const projSchema = registerSchema(opts.resolveProjectionSchema?.(proj));
-    tables.push(emitProjectionTable(proj, ctx, projSchema));
+    for (const part of foldTables([proj])) tables.push(emitProjectionTable(part, ctx, projSchema));
   }
   const schemaDecls = schemaNames.map(
     (name) => `export const ${tsPgSchemaConst(name)} = pgSchema("${name}");`,

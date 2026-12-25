@@ -22,7 +22,6 @@ import type {
   SystemIR,
   TypeIR,
 } from "../types/loom-ir.js";
-import { isMaterializedProjection } from "../types/projection.js";
 import { directParentName } from "../util/containment-parent.js";
 import { type FileHolderContext, holdsFiles, typeIsFile } from "../util/file-field.js";
 import { tableOwnerName } from "../util/inheritance.js";
@@ -33,6 +32,7 @@ import {
 } from "../util/resolve-datasource.js";
 import { isValueCollectionType, valueCollectionsFor } from "../util/value-collections.js";
 import { eventLogTable, foldedEventNames, workflowStreamType } from "./event-log.js";
+import { foldTables } from "./fold-parts.js";
 import { raisedBy } from "./row-ruled-events.js";
 import { voLeaves } from "./value-object-columns.js";
 
@@ -359,8 +359,8 @@ export function derivedFileTables(
         ? [{ name: workflowStateTable(w), schema }]
         : [];
     }),
-    ...ctx.projections
-      .filter((p) => isMaterializedProjection(p) && holds(p.stateFields ?? []))
+    ...foldTables(ctx.projections)
+      .filter((p) => holds(p.stateFields ?? []))
       .map((p) => ({ name: projectionTableName(p), schema })),
   ];
 }

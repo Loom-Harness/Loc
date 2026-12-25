@@ -473,17 +473,6 @@ export const messages = {
     `fold's tenant scope, so every tenant would read every other tenant's rows. Read the folded ` +
     `projection itself ('GET /projections/<name>' or a page QueryView over it), which applies ` +
     `the tenant scope, or fold the aggregate values into it directly.`,
-  "loom.tenancy-folded-projection-mixed": (p: {
-    name: unknown;
-    ctxName: unknown;
-    crossTenant: unknown;
-    scoped: unknown;
-  }) =>
-    `Projection '${p.ctxName}.${p.name}' folds the shared event(s) ${p.crossTenant} ` +
-    `and the tenant event(s) ${p.scoped}. A folded projection under a tenancy ` +
-    `keys and reads its rows by the event's tenant, and a shared event carries no tenant, ` +
-    `so the two cannot share one read model. Split it into two projections: one over the ` +
-    `shared events (exempt from tenant scoping) and one over the tenant events.`,
   // A gate on shared data has no tenant to read the caller's role in.
   "loom.tenancy-tenantless-gate": (p: { name: unknown; site: unknown; read: unknown }) =>
     `\`${p.site}\` gates the shared aggregate '${p.name}' on '${p.read}', but '${p.name}' is ` +

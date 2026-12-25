@@ -22,6 +22,7 @@ import {
   SEND_RESULT_PRIMARY_KEY,
 } from "../ir/plan/effect-key.js";
 import { type FileIndex, fileIndexes } from "../ir/plan/file-columns.js";
+import { foldParts, foldTables } from "../ir/plan/fold-parts.js";
 import { keepsHistory } from "../ir/plan/history-tables.js";
 import {
   contextHasOutbox,
@@ -478,8 +479,7 @@ export function schemaFromModule(
     // projections (read-path-architecture.md rev.13) are a LIVE read (source
     // find + join bulk-loads) with no folded read-model table, so they own no
     // physical table on any backend.
-    for (const proj of ctx.projections) {
-      if (!isMaterializedProjection(proj)) continue;
+    for (const proj of foldTables(ctx.projections)) {
       const t = projectionTableShape(proj, module.name, voLookup);
       if (ctxSchema !== undefined) t.schema = ctxSchema;
       tables.push(t);
@@ -608,9 +608,7 @@ function stampDeclarations(module: EnrichedSubdomainIR, tables: TableShape[]): v
     for (const wf of ctx.workflows) {
       if (hasStateRow(wf)) named.set(workflowStateTableName(wf.name), wf.name);
     }
-    for (const proj of ctx.projections) {
-      if (isMaterializedProjection(proj)) named.set(projectionTableName(proj), proj.name);
-    }
+    for (const proj of foldTables(ctx.projections)) named.set(projectionTableName(proj), proj.name);
   }
   for (const t of tables) {
     const declaration = named.get(t.name);
@@ -2185,11 +2183,31 @@ function projectionFillSteps(
   for (const step of created) {
     if (step.op !== "createTable") continue;
     for (const ctx of module.contexts) {
-      const proj = ctx.projections.find(
-        (p) => isMaterializedProjection(p) && projectionTableName(p) === step.table.name,
+      const proj = ctx.projections.find((p) =>
+        foldTables([p]).some((part) => projectionTableName(part) === step.table.name),
       );
       if (!proj) continue;
       const intent = options.projectionFillIntents?.find((i) => i.projection === proj.name);
+      const { shared } = foldParts(proj);
+      if (shared && projectionTableName(shared) === step.table.name) {
+        // A fill copies a tenant's rows, so it never fills the shared table.
+        if (options.requireProjectionFill && (!intent || intent.fill)) {
+          const message = diagMessage("loom.migration-projection-column-start#shared", {
+            name: proj.name,
+            fields: shared.stateFields
+              .map((f) => f.name)
+              .filter((f) => f !== shared.correlationField)
+              .join("', '"),
+          });
+          out.push({ op: "sqlComment", comment: message });
+          options.warnings?.push({
+            code: "loom.migration-projection-column-start",
+            module: module.name,
+            message,
+          });
+        }
+        continue;
+      }
       if (!intent) {
         if (options.requireProjectionFill) throw new MigrationProjectionFillError(proj.name);
         continue;
@@ -2236,7 +2254,8 @@ function projectionColumnSteps(
   );
   const out: MigrationStep[] = [];
   for (const ctx of module.contexts) {
-    for (const proj of ctx.projections.filter(isMaterializedProjection)) {
+    const parts = ctx.projections.flatMap((p) => foldTables([p]).map((part) => [p, part] as const));
+    for (const [declared, proj] of parts) {
       const added = new Map(
         steps.flatMap((s) =>
           s.op === "addColumn" && s.table === projectionTableName(proj)
@@ -2304,10 +2323,11 @@ function projectionColumnSteps(
         if (!computed) fromStart.push(field.name);
       }
       if (fromStart.length > 0) {
-        const message = diagMessage("loom.migration-projection-column-start", {
-          name: proj.name,
-          fields: fromStart.join("', '"),
-        });
+        const what = { name: declared.name, fields: fromStart.join("', '") };
+        const message =
+          proj.name === declared.name
+            ? diagMessage("loom.migration-projection-column-start", what)
+            : diagMessage("loom.migration-projection-column-start#shared", what);
         out.push({ op: "sqlComment", comment: message });
         options.warnings?.push({
           code: "loom.migration-projection-column-start",
@@ -5074,9 +5094,19 @@ function resolveTableRenames(
         const proj = ctx.projections.find((p) => p.name === ri.to)!;
         if (!isMaterializedProjection(proj)) continue; // query-time: no table
         // The old name has no node any more: read the chain.
-        const from = env.recorded(ri.from, oldSpellings(ri.from));
-        const to = projectionTableName(proj);
-        push(from, to, newSchema, isMove ? { fromSchema: oldSchemaFor(from) } : undefined);
+        for (const part of foldTables([proj])) {
+          const was = `${ri.from}${part.name.slice(proj.name.length)}`;
+          const from = env.recorded(was, oldSpellings(was));
+          // The shared table is new when the projection took its first shared event.
+          const held = isMove ? oldSchemaFor(from) : newSchema;
+          if (part.name !== proj.name && !env.inBaseline(held, from)) continue;
+          push(
+            from,
+            projectionTableName(part),
+            newSchema,
+            isMove ? { fromSchema: oldSchemaFor(from) } : undefined,
+          );
+        }
       }
       continue;
     }

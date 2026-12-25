@@ -1,0 +1,6 @@
+{
+  "title": "a folded projection over tenant and shared events: the shared ones are stored once and read beside each tenant's row",
+  "doc": "tenancy",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"]
+}

@@ -591,6 +591,8 @@ function projectionFillProblemText(p: ProjectionFillProblem): string {
       return `field '${p.field}' is selected twice`;
     case "unlisted-field":
       return `field '${p.field}' is not selected: list every field, and write \`${p.field} = null\` for an optional one that starts empty`;
+    case "shared-field":
+      return `field '${p.field}' is filled by shared events and stored once for every tenant, so a fill of tenant rows leaves it out`;
     case "required-null":
       return `field '${p.field}' is required, so it cannot start as \`null\``;
     case "expression":

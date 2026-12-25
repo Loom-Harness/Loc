@@ -194,3 +194,97 @@ describe("a field added to a folded projection a chain already records", () => {
     expect(sql.filter((s) => s.includes('SET "note"'))).toHaveLength(1);
   });
 });
+
+describe("a fold that also takes shared events", () => {
+  const RENAMED = "on(e: Orgs.Renamed) { label := e.label }";
+  const shared = (o: { step?: string; name?: string; events?: string } = {}): string => `
+${o.step ? `migration "add-board" { ${o.step} }` : ""}
+system Shop {
+  user { id: string  tenantId: string }
+  subdomain Core {
+    tenancy using Org
+    context Orgs has handlers {
+      aggregate Org { name: string }
+      published event Renamed { org: Org id  label: string }
+    }
+    context Sales has multitenancy, handlers {
+      event OrderPlaced { org: Orgs.Org id, total: int }
+      aggregate Order { total: int  org: Orgs.Org id }
+      ${
+        o.name === undefined
+          ? ""
+          : `projection ${o.name} keyed by org {
+        org: Orgs.Org id
+        total: int
+        ${o.events === "" ? "" : 'label: string = "none"'}
+        on(e: OrderPlaced) { total := e.total }
+        ${o.events ?? RENAMED}
+      }`
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: Sales, kind: state, use: pg }
+  resource orgs { for: Orgs, kind: state, use: pg }
+  deployable api { platform: node, serves: none, contexts: [Sales, Orgs], dataSources: [st, orgs], tenant: user.tenantId, auth: required, port: 3000 }
+}`;
+  const FILLED = "Board := from Order as o select org = o.org, total = o.total";
+
+  /** What `migrate add` records for `src` after `before`, and what it says. */
+  const step = async (before: string, src: string) => {
+    const warnings: MigrationWarning[] = [];
+    const base = await record(EMPTY_CHAIN, before, "initial");
+    const added = recordPendingMigrations(await buildLoomModel(src), base, {
+      name: "board",
+      now: "20261223000000",
+      allowDestructive: true,
+      warnings,
+    }).flatMap((e) => e.steps);
+    return {
+      created: added.flatMap((s) =>
+        s.op === "createTable" && !s.table.name.startsWith("__") ? [s.table.name] : [],
+      ),
+      renamed: added.flatMap((s) => (s.op === "renameTable" ? [`${s.from} -> ${s.to}`] : [])),
+      sql: added.flatMap((s) => (s.op === "sqlExec" ? [s.sql] : [])),
+      said: warnings.map((w) => w.message),
+    };
+  };
+
+  it("creates both tables, fills the tenants' one and says what the other misses", async () => {
+    const r = await step(shared(), shared({ name: "Board", step: FILLED }));
+    expect(r.created.sort()).toEqual(["board", "board_shared"]);
+    expect(r.sql).toEqual([
+      'INSERT INTO "sales"."board" ("org", "total", "tenant_id") SELECT "org", "total", "tenant_id" FROM "sales"."order"',
+    ]);
+    expect(r.said).toHaveLength(1);
+    expect(r.said[0]).toContain("field(s) 'label' of projection 'Board' are filled by shared");
+  });
+
+  it("says nothing when the projection starts empty on purpose", async () => {
+    const r = await step(shared(), shared({ name: "Board", step: "Board empty" }));
+    expect(r.created.sort()).toEqual(["board", "board_shared"]);
+    expect([r.sql, r.said]).toEqual([[], []]);
+  });
+
+  it("adds the shared table to a fold that holds rows already, and says so", async () => {
+    const r = await step(shared({ name: "Board", events: "" }), shared({ name: "Board" }));
+    expect(r.created).toEqual(["board_shared"]);
+    expect(r.said).toHaveLength(1);
+  });
+
+  it("refuses a fill that names a field its shared events fill", async () => {
+    const src = shared({ name: "Board", step: `${FILLED}, label = o.total` });
+    const said = validateLoomModel(await buildLoomModel(src))
+      .filter((d) => d.code === "loom.projection-fill-invalid")
+      .map((d) => d.message);
+    expect(said.join()).toContain("field 'label' is filled by shared events");
+  });
+
+  it("renames both tables, and only the one that exists", async () => {
+    const to = shared({ name: "Totals", step: "Board -> Totals" });
+    const both = await step(shared({ name: "Board" }), to);
+    expect(both.renamed.sort()).toEqual(["board -> totals", "board_shared -> totals_shared"]);
+    const one = await step(shared({ name: "Board", events: "" }), to);
+    expect([one.renamed, one.created]).toEqual([["board -> totals"], ["totals_shared"]]);
+  });
+});

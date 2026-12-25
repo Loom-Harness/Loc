@@ -32,6 +32,7 @@ import type { TableShape } from "../types/migrations-ir.js";
 import { databaseOf } from "../util/databases.js";
 import { classifyTenantStance, TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
 import { eventLogTable } from "./event-log.js";
+import { foldTables } from "./fold-parts.js";
 import type { ChainHistory } from "./migration-chains.js";
 import { workflowInstanceRowScope } from "./route-scope.js";
 import type { SystemTables } from "./system-tables.js";
@@ -110,7 +111,9 @@ function ownedTables(ctx: BoundedContextIR, sys: Pick<SystemIR, "tenancy">): Set
       .filter((a) => classifyTenantStance(a, sys) === "tenantOwned")
       .map((a) => aggregateTableName(a, ctx.aggregates)),
     ...(logged ? [eventLogTable(ctx.name)] : []),
-    ...ctx.projections.filter((p) => foldTenancyFor(p)).map(projectionTableName),
+    ...foldTables(ctx.projections)
+      .filter((p) => foldTenancyFor(p))
+      .map(projectionTableName),
     ...instances.map(workflowStateTable),
   ]);
 }
@@ -180,7 +183,10 @@ export function tenantPurge(
   const derived = new Map(
     contexts.map((c) => [
       c.name,
-      new Set([...c.projections.map(projectionTableName), ...c.workflows.map(workflowStateTable)]),
+      new Set([
+        ...foldTables(c.projections).map(projectionTableName),
+        ...c.workflows.map(workflowStateTable),
+      ]),
     ]),
   );
   return {

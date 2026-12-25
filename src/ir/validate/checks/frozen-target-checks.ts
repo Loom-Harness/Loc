@@ -41,6 +41,7 @@ import {
   effectivePermissions,
   isPrincipalPermissionsRead,
 } from "../../plan/effective-permissions.js";
+import { foldParts } from "../../plan/fold-parts.js";
 import { withChangeAuditAsAudited } from "../../plan/frozen-change-audit.js";
 import {
   readsEventStream,
@@ -539,6 +540,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return uses;
     },
+  },
+  "fold:sharedEvents@projection": {
+    label: "a folded projection over both shared and tenant events",
+    backend: (ctx) =>
+      ctx.projections
+        .filter((p) => foldParts(p).shared)
+        .map((p) => ({
+          what: `projection '${ctx.name}.${p.name}'`,
+          source: `${ctx.name}/${p.name}`,
+          origin: p.origin,
+        })),
   },
   "gate:lifecycle@sentHandler": {
     label: "a sent command whose handler creates or removes a row behind a `requires` gate",

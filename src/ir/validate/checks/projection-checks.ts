@@ -20,6 +20,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
+import { type FoldSplitProblem, foldSplitProblems } from "../../plan/fold-parts.js";
 import { assignsFoldKey, foldRowUnseeded } from "../../plan/index.js";
 import { isMoneyType } from "../../plan/money-ops.js";
 import { scopeTenant } from "../../plan/tenant-scope.js";
@@ -127,11 +128,46 @@ export function validateProjections(
     // discriminant).
     if (proj.correlationField !== undefined) validateKey(ctx, proj, diags);
     validateHandlers(ctx, proj, diags);
+    validateSharedFields(ctx, proj, diags);
     validateQueryComprehension(ctx, proj, diags);
     validateJoinKeys(ctx, proj, diags, sys);
     validateWorkflowSource(ctx, proj, diags);
     validateProjectionSource(ctx, proj, diags);
   }
+}
+
+/** A fold over shared and tenant events stores the two apart, so each field and
+ *  each handler belongs to one side (`foldSplitProblems`). */
+function validateSharedFields(
+  ctx: BoundedContextIR,
+  proj: ProjectionIR,
+  diags: LoomDiagnostic[],
+): void {
+  const say = (p: FoldSplitProblem): string => {
+    const at = { name: proj.name, field: p.field };
+    switch (p.kind) {
+      case "both":
+        return diagMessage("loom.projection-shared-field#both", at);
+      case "start":
+        return diagMessage("loom.projection-shared-field#start", at);
+      case "read":
+        return diagMessage("loom.projection-shared-field#read", {
+          ...at,
+          param: p.handler.param,
+          event: p.handler.event,
+          reader: p.readsShared ? "tenant" : "shared",
+          writer: p.readsShared ? "shared" : "tenant",
+        });
+    }
+  };
+  for (const p of foldSplitProblems(proj))
+    diags.push({
+      severity: "error",
+      code: "loom.projection-shared-field",
+      message: say(p),
+      source: `${ctx.name}/${proj.name}`,
+      origin: proj.origin,
+    });
 }
 
 /** A `join <Agg> as x on <key>` loads rows by id, so the key is a stored field

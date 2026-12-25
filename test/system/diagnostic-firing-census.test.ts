@@ -5301,37 +5301,6 @@ system S {
   deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
 
-  // A folded projection over a shared event AND a tenant event: the
-  // fold row cannot be both shared and tenant-keyed.
-  "loom.tenancy-folded-projection-mixed": `
-system S {
-  user { id: guid  tenantId: string }
-  subdomain D { tenancy using Org context C has handlers {
-    event Paid is tenantOwned { ref: string, amount: int }
-    event Booked { ref: string, amount: int }
-    aggregate Org has crud { name: string }
-    aggregate Acct is tenantOwned has crud {
-      owner: string
-      operation pay(amount: int) { emit Paid { ref: owner, amount: amount } }
-    }
-    aggregate Ledger has crud {
-      code: string
-      operation book(amount: int) { emit Booked { ref: code, amount: amount } }
-    }
-    projection Totals keyed by ref {
-      ref: string
-      paid: int
-      on(e: Paid) { paid := e.amount }
-      on(e: Booked) { paid := e.amount }
-    }
-    policy { write Org requires currentUser.isSystem }
-  } }
-  api Api has routes(of: D)
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
-}`,
-
   "loom.tenancy-join-unknown":
     "system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org { name: string } } context C has multitenancy(Lab), handlers { aggregate T { name: string } } } }",
   // A query-time projection over a tenant-scoped fold: the raw-table query
