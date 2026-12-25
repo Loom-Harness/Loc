@@ -6,7 +6,7 @@
 // an `on(e)` subscription — has no request principal.  It runs as the SYSTEM
 // principal: `currentUser.isSystem` is true, every claim is absent, and the
 // tenant is the triggering event's.  A gate admits it only through `isSystem`
-// (`systemAdmits`), so two things become statically knowable, and both are
+// (`systemAdmits`), so three things become statically knowable, and all are
 // reported here:
 //
 //   1. `loom.reactor-gate-unsatisfiable` (warning) — a reactor reaches a
@@ -25,20 +25,26 @@
 //      tick has no tenant, so the read's tenant filter matches nothing; the
 //      read must say it is deliberately cross-tenant (`ignoring tenantOwned`
 //      on the inline `Repo.run` / natural-key read).
+//
+//   3. `loom.seed-gate-unsatisfiable` (error) — a first-boot `seed` row runs as
+//      the same principal and goes through a `create` whose gate can never admit
+//      it, so the app could not start.  A `raw` row bypasses the `create`.
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { membershipEraseWorkflow } from "../../../util/principal.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
-import { bodyGatePlan, callGates } from "../../plan/gate-ladder.js";
+import { bodyGatePlan, callGates, createLadder, ladderGates } from "../../plan/gate-ladder.js";
 import { sentBody } from "../../plan/route-handler.js";
 import {
+  type AggregateIR,
   type BoundedContextIR,
   type ExprIR,
   exprUsesCurrentUser,
   type SystemIR,
   type WorkflowStmtIR,
 } from "../../types/loom-ir.js";
+import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { operationGates, type RequiresStmtIR } from "../../util/op-gates.js";
 import { systemRefuses } from "../../util/row-scope.js";
 import { reactorBodies } from "../../util/system-principal.js";
@@ -51,6 +57,10 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 function gateExcludesSystem(e: ExprIR): boolean {
   return exprUsesCurrentUser(e) && systemRefuses(e);
 }
+
+/** The `create` a seed row goes through; an event-sourced aggregate's is its first. */
+const seededCreate = (agg: AggregateIR) =>
+  canonicalCreate(agg) ?? (agg.persistedAs === "eventLog" ? agg.creates?.[0] : undefined);
 
 /** Visit every statement of a reactor body, at any depth. */
 function eachStmt(statements: readonly WorkflowStmtIR[], visit: (s: WorkflowStmtIR) => void) {
@@ -98,6 +108,33 @@ function sentGates(record: string, ctx: BoundedContextIR): RequiresStmtIR[] {
     gates.push(...callGates(s, ctx, "request"));
   });
   return gates;
+}
+
+export function validateSeedGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const seen = new Set<string>();
+  for (const seed of ctx.seeds ?? []) {
+    if (seed.path === "raw") continue;
+    for (const { aggregate } of seed.rows) {
+      const key = `${seed.dataset}/${aggregate}`;
+      const agg = ctx.aggregates.find((a) => a.name === aggregate);
+      if (!agg || seen.has(key)) continue;
+      seen.add(key);
+      const gates = ladderGates(createLadder(seededCreate(agg)), "requires");
+      const refused = gates.find((g) => gateExcludesSystem(g.expr));
+      if (!refused) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.seed-gate-unsatisfiable",
+        message: diagMessage("loom.seed-gate-unsatisfiable", {
+          dataset: seed.dataset,
+          aggregate,
+          gate: refused.source,
+        }),
+        source: `${ctx.name}/seed ${seed.dataset}`,
+        origin: ctx.origin,
+      });
+    }
+  }
 }
 
 /** `membership` is the system's membership aggregate, by name. */
