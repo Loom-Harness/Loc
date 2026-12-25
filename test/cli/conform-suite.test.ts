@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { startIssuer } from "../../src/cli/conform/issuer.js";
 import { mintSuiteTokens } from "../../src/cli/conform/suite.js";
@@ -28,12 +29,12 @@ system H {
   deployable d { platform: node  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required tenant: user.tenantId }
 
   test e2e "a clerk" against d as { role: "clerk" } {
-    let t = api.tickets.create({ title: "a" })
+    let t = A.createTicket(title: "a")
     as { role: "agent", roles: ["x", "y"] }
-    let r = api.tickets.getById(t)
+    let r = A.getTicketById(id: t.id)
   }
   test e2e "a clerk again" against d as { role: "clerk" } {
-    let t = api.tickets.create({ title: "b" })
+    let t = A.createTicket(title: "b")
   }
 }`;
 
@@ -45,6 +46,17 @@ describe("conform --suite: principals", () => {
     const loom = await buildLoomModel(withPlurals(SRC));
     const keys = [...e2ePrincipals(theSystem(loom)).keys()];
     expect(keys).toEqual([`{"role":"clerk"}`, `{"role":"agent","roles":["x","y"]}`]);
+  });
+
+  it("leaves a member's role off the token: the suite seats the member instead", async () => {
+    const source = await readFile(
+      new URL("../fixtures/corpus/test-members.ddd", import.meta.url),
+      "utf8",
+    );
+    const loom = await buildLoomModel(source.replaceAll("__PLATFORM__", "node"));
+    const keys = [...e2ePrincipals(theSystem(loom)).keys()];
+    expect(keys).toContain(`{"id":"cleo","tenantId":"acme"}`);
+    expect(keys.filter((k) => k.includes("role"))).toEqual([]);
   });
 
   it("mints a token carrying the declared claims over the default identity", async () => {

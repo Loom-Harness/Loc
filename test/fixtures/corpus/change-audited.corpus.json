@@ -22,12 +22,6 @@
       }
     }
   },
-  "apiCaller": {
-    "//": "The workflow's run route is the not-lifted workflow-route class.",
-    "unattributed": [
-      "api.restock.run (no such aggregate)"
-    ]
-  },
   "authzLadder": {
     "//": [
       "The trail's read policy admits `ops.manage` only: the unauthorized principal is authenticated but refused on the handler, the list and the by-id read."

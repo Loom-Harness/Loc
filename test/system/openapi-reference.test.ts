@@ -201,9 +201,9 @@ describe("a scaffolded create or operation route", () => {
     }
   });
 
-  // `<Name>Response` of a query-time projection is the list its own route
-  // answers, so a handler's list names the row: a list of lists fails a correct
-  // server under `ddd conform`.
+  // A query-time projection's own route answers a page of rows, and a handler's
+  // list names the row: a list of lists fails a correct server under
+  // `ddd conform`.
   it("spells the rows a handler returns from a query-time projection by the row", async () => {
     const doc = JSON.parse([...(await documents(memberGateSource())).values()][0]!) as Doc;
     const answer = (path: string) =>
@@ -214,9 +214,13 @@ describe("a scaffolded create or operation route", () => {
       },
     });
     expect(answer("/api/projections/my_org")).toEqual({
-      "application/json": { schema: { $ref: "#/components/schemas/MyOrgResponse" } },
+      "application/json": { schema: { $ref: "#/components/schemas/MyOrgPaged" } },
     });
-    expect(doc.components.schemas.MyOrgResponse).toMatchObject({ type: "array" });
+    expect(doc.components.schemas.MyOrgPaged).toMatchObject({
+      properties: {
+        items: { type: "array", items: { $ref: "#/components/schemas/MyOrgRow" } },
+      },
+    });
   });
 });
 

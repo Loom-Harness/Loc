@@ -178,20 +178,26 @@
       "method": "GET",
       "path": "/api/projections/job_readers",
       "status": 200,
-      "body": [
-        {
-          "reader": "name",
-          "title": "Boiler"
-        },
-        {
-          "reader": "name",
-          "title": "Pump"
-        },
-        {
-          "reader": "name",
-          "title": "Boiler"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "reader": "admin",
+            "title": "Boiler"
+          },
+          {
+            "reader": "admin",
+            "title": "Pump"
+          },
+          {
+            "reader": "admin",
+            "title": "Boiler"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
     },
     {
       "seq": 10,
@@ -239,24 +245,10 @@
       "seq": 13,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 401,
-      "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for GET /api/auth/me",
-        "instance": "/api/auth/me",
-        "status": 401,
-        "title": "Unauthorized",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 14,
-      "method": "GET",
-      "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "name": "name"
+        "name": "admin"
       }
     }
   ]

@@ -3,11 +3,6 @@
   "doc": "audit",
   "backends": "ALL",
   "note": "split from `audit-history` (auth-less, so it can pose none of these) rather than widening it, so that golden stays the reviewed answer key it is; the refused side of every gate is AUTHZ_LADDERS[\"audit-history-guarded\"]",
-  "apiCaller": {
-    "unattributed": [
-      "api.promoteIfPresent.run (no such aggregate)"
-    ]
-  },
   "authzGate": {
     "//": "The history read behind its guards.  Employee's reads are UNGATED, so the mask is their only authz surface; its history takes the gate of `read AuditEntry`.  Payslip's gated reads are refused by the ladder; only its by-id read (ungated, masked) is pinned.",
     "find GET /api/employees": "maskIsNotAStatus",
@@ -138,44 +133,29 @@
   "behavioural": {
     "xfail": {
       "dotnet": {
-        "issue": "#7740, #7067",
-        "expect": "fail",
-        "tests": {
-          "history keeps stamps out of the diff and shows the masked field to the principal the mask admits": "expected undefined to be 3"
-        },
-        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference); its entries also carry the declared claims as the actor, not the fixed principalCopy"
+        "issue": "#7067",
+        "expect": "wire",
+        "reason": "a frozen backend's history entries carry the declared claims as the actor, not the fixed principalCopy"
       },
       "dapper": {
-        "issue": "#7740, #7067",
-        "expect": "fail",
-        "tests": {
-          "history keeps stamps out of the diff and shows the masked field to the principal the mask admits": "expected undefined to be 3"
-        },
-        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference); its entries also carry the declared claims as the actor, not the fixed principalCopy"
+        "issue": "#7067",
+        "expect": "wire",
+        "reason": "a frozen backend's history entries carry the declared claims as the actor, not the fixed principalCopy"
       },
       "java": {
-        "issue": "#7740, #7067",
-        "expect": "fail",
-        "tests": {
-          "history keeps stamps out of the diff and shows the masked field to the principal the mask admits": "expected undefined to be 3"
-        },
-        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference); its entries also carry the declared claims as the actor, not the fixed principalCopy"
+        "issue": "#7067",
+        "expect": "wire",
+        "reason": "a frozen backend's history entries carry the declared claims as the actor, not the fixed principalCopy"
       },
       "python": {
-        "issue": "#7740, #7067",
-        "expect": "fail",
-        "tests": {
-          "history keeps stamps out of the diff and shows the masked field to the principal the mask admits": "expected undefined to be 3"
-        },
-        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference); its entries also carry the declared claims as the actor, not the fixed principalCopy"
+        "issue": "#7067",
+        "expect": "wire",
+        "reason": "a frozen backend's history entries carry the declared claims as the actor, not the fixed principalCopy"
       },
       "elixir": {
-        "issue": "#7740, #7067",
-        "expect": "fail",
-        "tests": {
-          "history keeps stamps out of the diff and shows the masked field to the principal the mask admits": "expected undefined to be 3"
-        },
-        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference); its entries also carry the declared claims as the actor, not the fixed principalCopy"
+        "issue": "#7067",
+        "expect": "wire",
+        "reason": "a frozen backend's history entries carry the declared claims as the actor, not the fixed principalCopy"
       },
       "mikroorm": {
         "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",

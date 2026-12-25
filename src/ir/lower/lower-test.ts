@@ -23,6 +23,7 @@ import {
   isLetStmt,
   isListLit,
   isMemberSuffix,
+  isNameRef,
   isPostfixChain,
   isStringLit,
   isTestAdvance,
@@ -41,6 +42,7 @@ import {
   type ValueObject,
 } from "../../language/generated/ast.js";
 import { classifyRepoArg, queryNamesOf } from "../../language/repo-query-arg.js";
+import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { bypassReadMethodName } from "../../util/repository-contract.js";
 import { parseDurationMs } from "../../util/timer.js";
 import type {
@@ -135,7 +137,7 @@ export function lowerTest(block: TestBlock, env: Env): TestIR {
 }
 
 /** Lower an `as { … }` clause to its claim map.  A value that is not a string
- *  literal or a list of string literals is `loom.test-principal-value` at AST
+ *  literal, a list of string literals or a role's bare name is `loom.test-principal-value` at AST
  *  validation, so it is dropped here rather than guessed at. */
 export function lowerTestPrincipal(node: TestPrincipal | undefined): TestPrincipalIR | undefined {
   if (!node) return undefined;
@@ -147,7 +149,7 @@ export function lowerTestPrincipal(node: TestPrincipal | undefined): TestPrincip
     else if (isBoolLit(v)) value = v.value === "true";
     else if (isListLit(v) && v.elements.every(isStringLit)) {
       value = v.elements.map((e) => (isStringLit(e) ? e.value : ""));
-    }
+    } else if (c.name === PRINCIPAL_ROLE && isNameRef(v)) value = v.name;
     if (value === undefined) continue;
     claims.push({ name: c.name, value, origin: originFor(c) });
   }

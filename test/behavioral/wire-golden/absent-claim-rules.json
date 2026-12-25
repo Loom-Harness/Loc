@@ -481,7 +481,7 @@
     {
       "seq": 42,
       "method": "POST",
-      "path": "/api/passes",
+      "path": "/api/clues",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -489,6 +489,114 @@
     },
     {
       "seq": 43,
+      "method": "POST",
+      "path": "/api/hints",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/clues",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "Clue",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/hints",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/clues",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/hints",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "Hint",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/clues",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/hints",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/passes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 51,
       "method": "POST",
       "path": "/api/passes",
       "status": 403,
@@ -502,7 +610,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 52,
       "method": "DELETE",
       "path": "/api/passes/{id}",
       "status": 403,
@@ -516,14 +624,14 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 53,
       "method": "DELETE",
       "path": "/api/passes/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 46,
+      "seq": 54,
       "method": "POST",
       "path": "/api/leads",
       "status": 201,
@@ -532,25 +640,31 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 55,
       "method": "GET",
       "path": "/api/projections/lead_names",
       "status": 200,
-      "body": [
-        {
-          "title": "Ben"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "title": "Ben"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
-      "seq": 48,
+      "seq": 56,
       "method": "POST",
       "path": "/api/workflows/filing",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 49,
+      "seq": 57,
       "method": "GET",
       "path": "/api/projections/lead_names",
       "status": 403,
@@ -564,7 +678,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 58,
       "method": "POST",
       "path": "/api/workflows/filing",
       "status": 403,
@@ -578,7 +692,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 59,
       "method": "POST",
       "path": "/api/cards",
       "status": 201,
@@ -587,7 +701,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 60,
       "method": "GET",
       "path": "/api/cards/{id}",
       "status": 200,
@@ -599,7 +713,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 61,
       "method": "GET",
       "path": "/api/cards/{id}",
       "status": 200,
@@ -611,7 +725,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 62,
       "method": "GET",
       "path": "/api/cards/{id}",
       "status": 200,
@@ -623,7 +737,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 63,
       "method": "POST",
       "path": "/api/cards/{id}/update",
       "status": 403,
@@ -637,7 +751,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 64,
       "method": "GET",
       "path": "/api/cards/{id}",
       "status": 200,
@@ -649,7 +763,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 65,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -663,7 +777,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 66,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -677,7 +791,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 67,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -691,147 +805,41 @@
       }
     },
     {
-      "seq": 60,
-      "method": "GET",
-      "path": "/api/auth/me",
-      "status": 401,
-      "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for GET /api/auth/me",
-        "instance": "/api/auth/me",
-        "status": 401,
-        "title": "Unauthorized",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 61,
+      "seq": 68,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
       "body": {
         "desk": null,
         "id": "<volatile:key>",
-        "role": "agent",
-        "tenantId": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 62,
-      "method": "POST",
-      "path": "/api/orders/{id}/close",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/close",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 63,
-      "method": "POST",
-      "path": "/api/orders/{id}/close",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/close",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 64,
-      "method": "POST",
-      "path": "/api/orders/{id}/close",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/close",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 65,
-      "method": "POST",
-      "path": "/api/orders",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 66,
-      "method": "POST",
-      "path": "/api/orders/{id}/close",
-      "status": 401,
-      "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/orders/{id}/close",
-        "instance": "/api/orders/{id}/close",
-        "status": 401,
-        "title": "Unauthorized",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 67,
-      "method": "POST",
-      "path": "/api/orders/{id}/close",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/close",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 68,
-      "method": "POST",
-      "path": "/api/orders/{id}/close",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/close",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
+        "role": "admin",
+        "tenantId": "<volatile:key>",
+        "trusted": null
       }
     },
     {
       "seq": 69,
       "method": "POST",
-      "path": "/api/orders/{id}/reopen",
-      "status": 401,
+      "path": "/api/orders/{id}/close",
+      "status": 403,
       "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/orders/{id}/reopen",
-        "instance": "/api/orders/{id}/reopen",
-        "status": 401,
-        "title": "Unauthorized",
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/close",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     },
     {
       "seq": 70,
       "method": "POST",
-      "path": "/api/orders/{id}/reopen",
+      "path": "/api/orders/{id}/close",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/orders/{id}/reopen",
+        "instance": "/api/orders/{id}/close",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -840,6 +848,57 @@
     {
       "seq": 71,
       "method": "POST",
+      "path": "/api/orders/{id}/close",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/close",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 72,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 73,
+      "method": "POST",
+      "path": "/api/orders/{id}/close",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/close",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 74,
+      "method": "POST",
+      "path": "/api/orders/{id}/close",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/close",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 75,
+      "method": "POST",
       "path": "/api/orders/{id}/reopen",
       "status": 403,
       "body": {
@@ -852,70 +911,14 @@
       }
     },
     {
-      "seq": 72,
-      "method": "POST",
-      "path": "/api/orders/{id}/rank",
-      "status": 401,
-      "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/orders/{id}/rank",
-        "instance": "/api/orders/{id}/rank",
-        "status": 401,
-        "title": "Unauthorized",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 73,
-      "method": "POST",
-      "path": "/api/orders/{id}/rank",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/rank",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 74,
-      "method": "POST",
-      "path": "/api/orders/{id}/rank",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/rank",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 75,
-      "method": "POST",
-      "path": "/api/orders/{id}/steer",
-      "status": 401,
-      "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/orders/{id}/steer",
-        "instance": "/api/orders/{id}/steer",
-        "status": 401,
-        "title": "Unauthorized",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 76,
       "method": "POST",
-      "path": "/api/orders/{id}/steer",
+      "path": "/api/orders/{id}/reopen",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/orders/{id}/steer",
+        "instance": "/api/orders/{id}/reopen",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -924,6 +927,34 @@
     {
       "seq": 77,
       "method": "POST",
+      "path": "/api/orders/{id}/rank",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/rank",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 78,
+      "method": "POST",
+      "path": "/api/orders/{id}/rank",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/rank",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 79,
+      "method": "POST",
       "path": "/api/orders/{id}/steer",
       "status": 403,
       "body": {
@@ -936,42 +967,14 @@
       }
     },
     {
-      "seq": 78,
-      "method": "POST",
-      "path": "/api/orders/{id}/file",
-      "status": 401,
-      "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/orders/{id}/file",
-        "instance": "/api/orders/{id}/file",
-        "status": 401,
-        "title": "Unauthorized",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 79,
-      "method": "POST",
-      "path": "/api/orders/{id}/file",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/file",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 80,
       "method": "POST",
-      "path": "/api/orders/{id}/file",
+      "path": "/api/orders/{id}/steer",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/orders/{id}/file",
+        "instance": "/api/orders/{id}/steer",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -980,26 +983,26 @@
     {
       "seq": 81,
       "method": "POST",
-      "path": "/api/orders/{id}/pick",
-      "status": 401,
+      "path": "/api/orders/{id}/file",
+      "status": 403,
       "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/orders/{id}/pick",
-        "instance": "/api/orders/{id}/pick",
-        "status": 401,
-        "title": "Unauthorized",
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/file",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     },
     {
       "seq": 82,
       "method": "POST",
-      "path": "/api/orders/{id}/pick",
+      "path": "/api/orders/{id}/file",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/orders/{id}/pick",
+        "instance": "/api/orders/{id}/file",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1022,14 +1025,14 @@
     {
       "seq": 84,
       "method": "POST",
-      "path": "/api/orders/{id}/sign",
-      "status": 401,
+      "path": "/api/orders/{id}/pick",
+      "status": 403,
       "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/orders/{id}/sign",
-        "instance": "/api/orders/{id}/sign",
-        "status": 401,
-        "title": "Unauthorized",
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/pick",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     },
@@ -1065,13 +1068,13 @@
       "seq": 87,
       "method": "POST",
       "path": "/api/orders/{id}/either",
-      "status": 401,
+      "status": 403,
       "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/orders/{id}/either",
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
         "instance": "/api/orders/{id}/either",
-        "status": 401,
-        "title": "Unauthorized",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     },
@@ -1092,12 +1095,12 @@
     {
       "seq": 89,
       "method": "POST",
-      "path": "/api/orders/{id}/either",
+      "path": "/api/orders/stamp",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/orders/{id}/either",
+        "instance": "/api/orders/stamp",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1107,25 +1110,25 @@
       "seq": 90,
       "method": "POST",
       "path": "/api/orders/stamp",
-      "status": 401,
+      "status": 403,
       "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/orders/stamp",
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
         "instance": "/api/orders/stamp",
-        "status": 401,
-        "title": "Unauthorized",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     },
     {
       "seq": 91,
       "method": "POST",
-      "path": "/api/orders/stamp",
+      "path": "/api/passes",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/orders/stamp",
+        "instance": "/api/passes",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1134,12 +1137,12 @@
     {
       "seq": 92,
       "method": "POST",
-      "path": "/api/orders/stamp",
+      "path": "/api/passes",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/orders/stamp",
+        "instance": "/api/passes",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1147,27 +1150,27 @@
     },
     {
       "seq": 93,
-      "method": "POST",
-      "path": "/api/passes",
-      "status": 401,
+      "method": "DELETE",
+      "path": "/api/passes/{id}",
+      "status": 403,
       "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/passes",
-        "instance": "/api/passes",
-        "status": 401,
-        "title": "Unauthorized",
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/passes/{id}",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     },
     {
       "seq": 94,
-      "method": "POST",
-      "path": "/api/passes",
+      "method": "DELETE",
+      "path": "/api/passes/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/passes",
+        "instance": "/api/passes/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1175,13 +1178,13 @@
     },
     {
       "seq": 95,
-      "method": "POST",
-      "path": "/api/passes",
+      "method": "GET",
+      "path": "/api/reports",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/passes",
+        "instance": "/api/reports",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1189,27 +1192,27 @@
     },
     {
       "seq": 96,
-      "method": "DELETE",
-      "path": "/api/passes/{id}",
-      "status": 401,
+      "method": "GET",
+      "path": "/api/reports",
+      "status": 403,
       "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for DELETE /api/passes/{id}",
-        "instance": "/api/passes/{id}",
-        "status": 401,
-        "title": "Unauthorized",
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/reports",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     },
     {
       "seq": 97,
-      "method": "DELETE",
-      "path": "/api/passes/{id}",
+      "method": "GET",
+      "path": "/api/reports/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/passes/{id}",
+        "instance": "/api/reports/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1217,13 +1220,13 @@
     },
     {
       "seq": 98,
-      "method": "DELETE",
-      "path": "/api/passes/{id}",
+      "method": "GET",
+      "path": "/api/reports/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/passes/{id}",
+        "instance": "/api/reports/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1232,26 +1235,26 @@
     {
       "seq": 99,
       "method": "GET",
-      "path": "/api/reports",
-      "status": 401,
+      "path": "/api/projections/lead_names",
+      "status": 403,
       "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for GET /api/reports",
-        "instance": "/api/reports",
-        "status": 401,
-        "title": "Unauthorized",
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/lead_names",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     },
     {
       "seq": 100,
       "method": "GET",
-      "path": "/api/reports",
+      "path": "/api/projections/lead_names",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/reports",
+        "instance": "/api/projections/lead_names",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1259,13 +1262,13 @@
     },
     {
       "seq": 101,
-      "method": "GET",
-      "path": "/api/reports",
+      "method": "POST",
+      "path": "/api/workflows/filing",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/reports",
+        "instance": "/api/workflows/filing",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -1273,132 +1276,20 @@
     },
     {
       "seq": 102,
-      "method": "GET",
-      "path": "/api/reports/{id}",
-      "status": 401,
+      "method": "POST",
+      "path": "/api/workflows/filing",
+      "status": 403,
       "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for GET /api/reports/{id}",
-        "instance": "/api/reports/{id}",
-        "status": 401,
-        "title": "Unauthorized",
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/filing",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     },
     {
       "seq": 103,
-      "method": "GET",
-      "path": "/api/reports/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/reports/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 104,
-      "method": "GET",
-      "path": "/api/reports/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/reports/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 105,
-      "method": "GET",
-      "path": "/api/projections/lead_names",
-      "status": 401,
-      "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for GET /api/projections/lead_names",
-        "instance": "/api/projections/lead_names",
-        "status": 401,
-        "title": "Unauthorized",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 106,
-      "method": "GET",
-      "path": "/api/projections/lead_names",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/projections/lead_names",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 107,
-      "method": "GET",
-      "path": "/api/projections/lead_names",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/projections/lead_names",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 108,
-      "method": "POST",
-      "path": "/api/workflows/filing",
-      "status": 401,
-      "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/workflows/filing",
-        "instance": "/api/workflows/filing",
-        "status": 401,
-        "title": "Unauthorized",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 109,
-      "method": "POST",
-      "path": "/api/workflows/filing",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/workflows/filing",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 110,
-      "method": "POST",
-      "path": "/api/workflows/filing",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/workflows/filing",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 111,
       "method": "POST",
       "path": "/api/cards",
       "status": 201,
@@ -1407,21 +1298,7 @@
       }
     },
     {
-      "seq": 112,
-      "method": "POST",
-      "path": "/api/cards/{id}/update",
-      "status": 401,
-      "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/cards/{id}/update",
-        "instance": "/api/cards/{id}/update",
-        "status": 401,
-        "title": "Unauthorized",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 113,
+      "seq": 104,
       "method": "POST",
       "path": "/api/cards/{id}/update",
       "status": 403,
@@ -1435,7 +1312,7 @@
       }
     },
     {
-      "seq": 114,
+      "seq": 105,
       "method": "POST",
       "path": "/api/cards/{id}/update",
       "status": 403,

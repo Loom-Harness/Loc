@@ -95,106 +95,106 @@ system Sharing {
   test e2e "a share opens its category's products, and revoking it closes them" against d {
     let me = "00000000-0000-0000-0000-000000000001"
     let other = "7b0c1c7e-0000-4000-8000-000000000001"
-    let tools = api.categories.create({ name: "Tools" })
-    let toys = api.categories.create({ name: "Toys" })
-    let hammer = api.products.create({ name: "Hammer", category: tools.id })
-    let ball = api.products.create({ name: "Ball", category: toys.id })
+    let tools = ShopApi.createCategory(name: "Tools")
+    let toys = ShopApi.createCategory(name: "Toys")
+    let hammer = ShopApi.createProduct(name: "Hammer", category: tools.id)
+    let ball = ShopApi.createProduct(name: "Ball", category: toys.id)
 
     // No share yet: the row filter hides every product.
-    expect(api.products.all().total).toBe(0)
-    expect(api.products.getById(hammer)).toThrow(404)
+    expect(ShopApi.listProducts().total).toBe(0)
+    expect(ShopApi.getProductById(id: hammer.id)).toThrow(404)
 
     // A share of Tools to the caller, and one of Toys to somebody else.
-    let mine = api.category_shares.create({ category: tools.id, grantee: me, revoked: false })
-    let theirs = api.category_shares.create({ category: toys.id, grantee: other, revoked: false })
+    let mine = ShopApi.createCategoryShare(category: tools.id, grantee: me, revoked: false)
+    let theirs = ShopApi.createCategoryShare(category: toys.id, grantee: other, revoked: false)
 
     // The correlation: only the Tools product opens.
-    expect(api.products.all().total).toBe(1)
-    expect(api.products.getById(hammer).name).toBe("Hammer")
-    expect(api.products.getById(ball)).toThrow(404)
+    expect(ShopApi.listProducts().total).toBe(1)
+    expect(ShopApi.getProductById(id: hammer.id).name).toBe("Hammer")
+    expect(ShopApi.getProductById(id: ball.id)).toThrow(404)
     // The criterion binds its parameter inside the subquery.
-    expect(api.shop.listSharedWith(me).count()).toBe(1)
-    expect(api.shop.listSharedWith(me).first().name).toBe("Hammer")
+    expect(ShopApi.listSharedWith(g: me).count()).toBe(1)
+    expect(ShopApi.listSharedWith(g: me).first().name).toBe("Hammer")
 
     // Writes load through the same row filter: the shared product updates, the
     // unshared one answers 404 as a missing row would.
-    api.products.update(hammer, { name: "Mallet", category: tools.id })
-    expect(api.products.getById(hammer).name).toBe("Mallet")
-    expect(api.products.update(ball, { name: "Bat", category: toys.id })).toThrow(404)
-    let saw = api.products.create({ name: "Saw", category: tools.id })
-    expect(api.products.all().total).toBe(2)
-    api.products.destroy(saw)
-    expect(api.products.getById(saw)).toThrow(404)
+    ShopApi.updateProduct(id: hammer.id, name: "Mallet", category: tools.id)
+    expect(ShopApi.getProductById(id: hammer.id).name).toBe("Mallet")
+    expect(ShopApi.updateProduct(id: ball.id, name: "Bat", category: toys.id)).toThrow(404)
+    let saw = ShopApi.createProduct(name: "Saw", category: tools.id)
+    expect(ShopApi.listProducts().total).toBe(2)
+    ShopApi.destroyProduct(id: saw.id)
+    expect(ShopApi.getProductById(id: saw.id)).toThrow(404)
 
     // The quantified aggregates themselves are unfiltered by the quantifier.
-    expect(api.categories.getById(tools).name).toBe("Tools")
-    api.categories.update(toys, { name: "Games" })
-    expect(api.categories.all().total).toBe(2)
-    let spare = api.categories.create({ name: "Spare" })
-    api.categories.destroy(spare)
-    expect(api.categories.all().total).toBe(2)
-    expect(api.category_shares.getById(mine).revoked).toBe(false)
-    expect(api.category_shares.all().total).toBe(2)
+    expect(ShopApi.getCategoryById(id: tools.id).name).toBe("Tools")
+    ShopApi.updateCategory(id: toys.id, name: "Games")
+    expect(ShopApi.listCategories().total).toBe(2)
+    let spare = ShopApi.createCategory(name: "Spare")
+    ShopApi.destroyCategory(id: spare.id)
+    expect(ShopApi.listCategories().total).toBe(2)
+    expect(ShopApi.getCategoryShareById(id: mine.id).revoked).toBe(false)
+    expect(ShopApi.listCategoryShares().total).toBe(2)
 
     // The inner read scope: revoking the share closes the product again,
     // though the share row is still in the table.
-    api.category_shares.update(mine, { category: tools.id, grantee: me, revoked: true })
-    expect(api.products.all().total).toBe(0)
-    expect(api.products.getById(hammer)).toThrow(404)
-    expect(api.shop.listSharedWith(me).count()).toBe(0)
+    ShopApi.updateCategoryShare(id: mine.id, category: tools.id, grantee: me, revoked: true)
+    expect(ShopApi.listProducts().total).toBe(0)
+    expect(ShopApi.getProductById(id: hammer.id)).toThrow(404)
+    expect(ShopApi.listSharedWith(g: me).count()).toBe(0)
 
     // The revoked share is out of CategoryShare's own read scope; the other is
     // deleted outright, which leaves nothing readable.
-    api.category_shares.destroy(theirs)
-    expect(api.category_shares.all().total).toBe(0)
+    ShopApi.destroyCategoryShare(id: theirs.id)
+    expect(ShopApi.listCategoryShares().total).toBe(0)
   }
   test e2e "exists in a create gate, an operation gate, an operation when and a destroy gate" against d {
     let me = "00000000-0000-0000-0000-000000000001"
     let other = "7b0c1c7e-0000-4000-8000-000000000001"
-    let books = api.categories.create({ name: "Books" })
+    let books = ShopApi.createCategory(name: "Books")
 
     // The create gate correlates on the create's own `category` argument and
     // on the caller: no share, a share to somebody else, and a REVOKED share
     // to the caller (out of CategoryShare's read scope) all refuse.
-    expect(api.racks.create({ label: "A", category: books.id })).toThrow(403)
-    let theirs = api.category_shares.create({ category: books.id, grantee: other, revoked: false })
-    expect(api.racks.create({ label: "A", category: books.id })).toThrow(403)
-    let stale = api.category_shares.create({ category: books.id, grantee: me, revoked: true })
-    expect(api.racks.create({ label: "A", category: books.id })).toThrow(403)
-    let mine = api.category_shares.create({ category: books.id, grantee: me, revoked: false })
-    let a = api.racks.create({ label: "A", category: books.id })
-    let b = api.racks.create({ label: "B", category: books.id })
+    expect(ShopApi.createRack(label: "A", category: books.id)).toThrow(403)
+    let theirs = ShopApi.createCategoryShare(category: books.id, grantee: other, revoked: false)
+    expect(ShopApi.createRack(label: "A", category: books.id)).toThrow(403)
+    let stale = ShopApi.createCategoryShare(category: books.id, grantee: me, revoked: true)
+    expect(ShopApi.createRack(label: "A", category: books.id)).toThrow(403)
+    let mine = ShopApi.createCategoryShare(category: books.id, grantee: me, revoked: false)
+    let a = ShopApi.createRack(label: "A", category: books.id)
+    let b = ShopApi.createRack(label: "B", category: books.id)
 
     // The operation gate quantifies over Rack itself, with the `to`
     // argument: another rack's label refuses, the rack's own does not.
-    expect(api.racks.relabel(a, { to: "B" })).toThrow(403)
-    api.racks.relabel(a, { to: "A" })
-    api.racks.relabel(a, { to: "C" })
-    expect(api.racks.getById(a).label).toBe("C")
+    expect(ShopApi.relabelRack(id: a.id, to: "B")).toThrow(403)
+    ShopApi.relabelRack(id: a.id, to: "A")
+    ShopApi.relabelRack(id: a.id, to: "C")
+    expect(ShopApi.getRackById(id: a.id).label).toBe("C")
 
     // The `when` reads any live share of the rack's category: with both
     // revoked the operation is not allowed in this state (409), and a new
     // live share to somebody else is enough again.
-    api.category_shares.update(mine, { category: books.id, grantee: me, revoked: true })
-    api.category_shares.update(theirs, { category: books.id, grantee: other, revoked: true })
-    expect(api.racks.relabel(a, { to: "D" })).toThrow(409)
-    expect(api.racks.getById(a).label).toBe("C")
-    let again = api.category_shares.create({ category: books.id, grantee: other, revoked: false })
-    api.racks.relabel(a, { to: "D" })
-    expect(api.racks.getById(a).label).toBe("D")
+    ShopApi.updateCategoryShare(id: mine.id, category: books.id, grantee: me, revoked: true)
+    ShopApi.updateCategoryShare(id: theirs.id, category: books.id, grantee: other, revoked: true)
+    expect(ShopApi.relabelRack(id: a.id, to: "D")).toThrow(409)
+    expect(ShopApi.getRackById(id: a.id).label).toBe("C")
+    let again = ShopApi.createCategoryShare(category: books.id, grantee: other, revoked: false)
+    ShopApi.relabelRack(id: a.id, to: "D")
+    expect(ShopApi.getRackById(id: a.id).label).toBe("D")
 
     // The destroy gate needs a READABLE seal and no WRITABLE one: with no
     // seal it refuses; a write-denied seal is readable but never writable.
-    expect(api.racks.destroy(b)).toThrow(403)
-    let seal = api.seals.create({ category: books.id })
-    expect(api.seals.getById(seal).category).toBe(books.id)
-    api.racks.destroy(b)
-    expect(api.racks.getById(b)).toThrow(404)
+    expect(ShopApi.destroyRack(id: b.id)).toThrow(403)
+    let seal = ShopApi.createSeal(category: books.id)
+    expect(ShopApi.getSealById(id: seal.id).category).toBe(books.id)
+    ShopApi.destroyRack(id: b.id)
+    expect(ShopApi.getRackById(id: b.id)).toThrow(404)
     // The seal itself is out of write reach, as a missing row would be.
-    expect(api.seals.update(seal, { category: books.id })).toThrow(404)
-    expect(api.seals.destroy(seal)).toThrow(404)
-    expect(api.seals.all().total).toBe(1)
-    expect(api.racks.all().total).toBe(1)
+    expect(ShopApi.updateSeal(id: seal.id, category: books.id)).toThrow(404)
+    expect(ShopApi.destroySeal(id: seal.id)).toThrow(404)
+    expect(ShopApi.listSeals().total).toBe(1)
+    expect(ShopApi.listRacks().total).toBe(1)
   }
 }
 

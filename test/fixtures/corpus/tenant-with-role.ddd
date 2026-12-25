@@ -82,29 +82,29 @@ system TenantWithRole {
 
   test e2e "an admin of one tenant has no role inside a tenant they do not belong to" against d {
     as { id: "ann", tenantId: "acme", permissions: [] }
-    expect(api.people.fileByRole({ org: "acme", text: "home" })).toBe(1)
-    expect(api.people.fileByRole({ org: "globex", text: "away" })).toThrow(403)
-    expect(api.directory.searchOrgs({ q: "globex" }).total).toBe(0)
+    expect(PeopleApi.fileByRole(org: "acme", text: "home")).toBe(1)
+    expect(PeopleApi.fileByRole(org: "globex", text: "away")).toThrow(403)
+    expect(PeopleApi.searchOrgs(q: "globex").total).toBe(0)
   }
 
   test e2e "nor that role's grants, nor any other role" against d {
     as { id: "ann", tenantId: "acme", permissions: [] }
-    expect(api.people.fileByGrant({ org: "globex", text: "away" })).toThrow(403)
-    expect(api.people.fileAsClerk({ org: "globex", text: "away" })).toThrow(403)
+    expect(PeopleApi.fileByGrant(org: "globex", text: "away")).toThrow(403)
+    expect(PeopleApi.fileAsClerk(org: "globex", text: "away")).toThrow(403)
   }
 
   test e2e "a member with a lesser role there acts with that role" against d {
     as { id: "kim", tenantId: "acme", permissions: [] }
-    expect(api.people.fileByRole({ org: "globex", text: "no" })).toThrow(403)
-    expect(api.people.fileByGrant({ org: "globex", text: "no" })).toThrow(403)
-    expect(api.people.fileAsClerk({ org: "globex", text: "clerk" })).toBe(1)
+    expect(PeopleApi.fileByRole(org: "globex", text: "no")).toThrow(403)
+    expect(PeopleApi.fileByGrant(org: "globex", text: "no")).toThrow(403)
+    expect(PeopleApi.fileAsClerk(org: "globex", text: "clerk")).toBe(1)
   }
 
   test e2e "a member with a greater role there acts with that role" against d {
     as { id: "gil", tenantId: "acme", permissions: [] }
-    expect(api.people.fileByRole({ org: "acme", text: "no" })).toThrow(403)
-    expect(api.people.fileByRole({ org: "globex", text: "admin" })).toBe(1)
-    expect(api.people.fileByGrant({ org: "globex", text: "granted" })).toBe(1)
+    expect(PeopleApi.fileByRole(org: "acme", text: "no")).toThrow(403)
+    expect(PeopleApi.fileByRole(org: "globex", text: "admin")).toBe(1)
+    expect(PeopleApi.fileByGrant(org: "globex", text: "granted")).toBe(1)
   }
 }
 

@@ -36,21 +36,21 @@ system ExistsGateInTransaction {
   }
 
   test e2e "a gate that reads the database runs inside the handler's transaction" against d {
-    let a = api.seats.create({ name: "A1", taken: false })
+    let a = DesksApi.createSeat(name: "A1", taken: false)
     // The only seat: no other one is free, so the gate refuses.
-    expect(api.desks.takeSeat(a.id)).toThrow(403)
-    let b = api.seats.create({ name: "B1", taken: false })
-    expect(api.desks.takeSeat(a.id).value).toBe("A1")
-    expect(api.seats.getById(a).taken).toBe(true)
-    expect(api.desks.takeSeat(a.id)).toThrow(409)
-    expect(api.desks.takeSeat(b.id)).toThrow(403)
+    expect(DesksApi.takeSeat(seat: a.id)).toThrow(403)
+    let b = DesksApi.createSeat(name: "B1", taken: false)
+    expect(DesksApi.takeSeat(seat: a.id).value).toBe("A1")
+    expect(DesksApi.getSeatById(id: a.id).taken).toBe(true)
+    expect(DesksApi.takeSeat(seat: a.id)).toThrow(409)
+    expect(DesksApi.takeSeat(seat: b.id)).toThrow(403)
     // The same gate behind the operation's own route.
-    expect(api.seats.give(b)).toThrow(403)
-    api.seats.update(a, { name: "A2", taken: false })
-    api.seats.give(b)
-    expect(api.seats.getById(b).taken).toBe(true)
-    api.seats.destroy(a)
-    expect(api.seats.all().total).toBe(1)
+    expect(DesksApi.giveSeat(id: b.id)).toThrow(403)
+    DesksApi.updateSeat(id: a.id, name: "A2", taken: false)
+    DesksApi.giveSeat(id: b.id)
+    expect(DesksApi.getSeatById(id: b.id).taken).toBe(true)
+    DesksApi.destroySeat(id: a.id)
+    expect(DesksApi.listSeats().total).toBe(1)
   }
 }
 

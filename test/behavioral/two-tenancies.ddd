@@ -126,31 +126,31 @@ system TwoTenancies {
   test e2e "a doctor works in the clinic the test names" against clinics {
     as { id: "nora", tenantId: "00000000-0000-4000-8000-00000000c001" }
     in { tenant: south }
-    let v = api.visits.create({ patient: "Eve" })
-    expect(api.visits.getById(v).patient).toBe("Eve")
+    let v = ClinicApi.createVisit(patient: "Eve")
+    expect(ClinicApi.getVisitById(id: v.id).patient).toBe("Eve")
     in { tenant: north }
-    expect(api.visits.getById(v)).toThrow(404)
+    expect(ClinicApi.getVisitById(id: v.id)).toThrow(404)
   }
 
   test e2e "a technician works in a lab" against labs {
     as { id: "lena", tenantId: "00000000-0000-4000-8000-00000000ab01" }
     in { tenant: delta }
-    let s = api.samples.create({ code: "S-9" })
+    let s = LabApi.createSample(code: "S-9")
     settle
-    expect(api.samples.getById(s).code).toBe("S-9")
+    expect(LabApi.getSampleById(id: s.id).code).toBe("S-9")
   }
 
   test e2e "a doctor is refused by the labs" against labs {
     as { id: "nora", tenantId: "00000000-0000-4000-8000-00000000c001" }
-    expect(api.samples.create({ code: "S-10" })).toThrow(403)
+    expect(LabApi.createSample(code: "S-10")).toThrow(403)
     in { tenant: delta }
-    expect(api.samples.create({ code: "S-10" })).toThrow(403)
+    expect(LabApi.createSample(code: "S-10")).toThrow(403)
   }
 
   test e2e "a country has no tenant" against reference {
     as { id: "nora", tenantId: "00000000-0000-4000-8000-00000000c001" }
-    let c = api.countries.create({ code: "FR" })
-    expect(api.countries.getById(c).code).toBe("FR")
+    let c = GeoApi.createCountry(code: "FR")
+    expect(GeoApi.getCountryById(id: c.id).code).toBe("FR")
   }
 }
 

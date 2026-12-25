@@ -20,14 +20,17 @@
 // spelled is the test framework's leaf table
 // (`src/generator/_test/principal-target.ts`).
 
+import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import type {
   EnumIR,
   FieldIR,
   SystemIR,
+  TestPrincipalClaimIR,
   TestPrincipalIR,
   TestStmtIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import { membershipRole } from "./membership-role.js";
 
 /** The fixed identity the default principal carries. */
 const TEST_PRINCIPAL_ID = "00000000-0000-0000-0000-000000000001";
@@ -228,6 +231,19 @@ function e2ePrincipalsOfTest(t: {
   return out;
 }
 
+/** The `role` a principal is seated with, where roles are memberships. */
+export function memberRoleOf(sys: SystemIR, p: TestPrincipalIR): TestPrincipalClaimIR | undefined {
+  if (!membershipRole(sys)) return undefined;
+  return p.claims.find((c) => c.name === PRINCIPAL_ROLE);
+}
+
+/** The principal as its token carries it: without the role a membership gives. */
+export function tokenPrincipal(sys: SystemIR, p: TestPrincipalIR): TestPrincipalIR {
+  return memberRoleOf(sys, p)
+    ? { ...p, claims: p.claims.filter((c) => c.name !== PRINCIPAL_ROLE) }
+    : p;
+}
+
 /** Every distinct principal the system's backend `test e2e` blocks declare,
  *  by `e2ePrincipalKey`, in first-use order.  `ddd conform --suite` mints one
  *  token for each. */
@@ -235,7 +251,8 @@ export function e2ePrincipals(sys: SystemIR): Map<string, TestPrincipalIR> {
   const out = new Map<string, TestPrincipalIR>();
   for (const t of sys.e2eTests) {
     if (t.kind !== "api") continue;
-    for (const p of e2ePrincipalsOfTest(t)) {
+    for (const declared of e2ePrincipalsOfTest(t)) {
+      const p = tokenPrincipal(sys, declared);
       const key = e2ePrincipalKey(p);
       if (!out.has(key)) out.set(key, p);
     }

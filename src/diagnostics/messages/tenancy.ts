@@ -188,6 +188,10 @@ export const messages = {
     `aggregate '${p.name}' is \`shareable\`, but the system declares no \`tenancy using <Registry>\` block: ` +
     `a share names its grantee by registry tenant, and visibility beyond one's tenant needs a tenant to start from.  ` +
     `Declare the tenancy, or drop \`has sharing\`.`,
+  "loom.shareable-no-share": (p: { name: unknown; share: unknown }) =>
+    `aggregate '${p.name}' is \`shareable\`, but its context has no share aggregate '${p.share}' with a \`revoke\` ` +
+    `operation, so nobody can share a row and \`allow share on ${p.name}\` gates nothing.  Write \`has sharing\` ` +
+    `on '${p.name}' to add it, or drop \`is shareable\`.`,
   "loom.share-partners-not-partnership": (p: {
     name: unknown;
     partners: unknown;

@@ -52,48 +52,48 @@ system OperationPatch {
   }
 
   test e2e "a requires on the unfolded update refuses its route" against d {
-    let c = api.cards.create({ title: "one", note: "n" })
-    api.cards.update(c, { note: "n2" })
-    expect(api.cards.getById(c).title).toBe("one")
-    expect(api.cards.getById(c).note).toBe("n2")
-    api.cards.update(c, { note: null })
-    expect(api.cards.getById(c).note).toBeNull()
+    let c = TrackingApi.createCard(title: "one", note: "n")
+    TrackingApi.updateCard(id: c.id, note: "n2")
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("one")
+    expect(TrackingApi.getCardById(id: c.id).note).toBe("n2")
+    TrackingApi.updateCard(id: c.id, note: null)
+    expect(TrackingApi.getCardById(id: c.id).note).toBeNull()
     // The gate reads the merged title, so naming "locked" refuses.
-    expect(api.cards.update(c, { title: "locked" })).toThrow(403)
-    expect(api.cards.getById(c).title).toBe("one")
-    expect(api.tracking.listCards().total).toBe(1)
+    expect(TrackingApi.updateCard(id: c.id, title: "locked")).toThrow(403)
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("one")
+    expect(TrackingApi.listCards().total).toBe(1)
   }
 
   test e2e "a hand-written handler that passes its command whole patches too" against d {
-    let c = api.cards.create({ title: "two", note: "keep" })
-    api.tracking.reviseCard({ card: c.id, title: "renamed" })
-    expect(api.cards.getById(c).title).toBe("renamed")
-    expect(api.cards.getById(c).note).toBe("keep")
-    api.tracking.reviseCard({ card: c.id, note: null })
-    expect(api.cards.getById(c).note).toBeNull()
+    let c = TrackingApi.createCard(title: "two", note: "keep")
+    TrackingApi.reviseCard(card: c.id, title: "renamed")
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("renamed")
+    expect(TrackingApi.getCardById(id: c.id).note).toBe("keep")
+    TrackingApi.reviseCard(card: c.id, note: null)
+    expect(TrackingApi.getCardById(id: c.id).note).toBeNull()
     // The command types `title` as `string?` to say it may be left out; `null`
     // is still refused, the parameter being required.
-    expect(api.tracking.reviseCard({ card: c.id, title: null })).toThrow(422)
-    expect(api.tracking.reviseCard({ card: c.id, title: "locked" })).toThrow(403)
-    expect(api.cards.getById(c).title).toBe("renamed")
+    expect(TrackingApi.reviseCard(card: c.id, title: null)).toThrow(422)
+    expect(TrackingApi.reviseCard(card: c.id, title: "locked")).toThrow(403)
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("renamed")
   }
 
   test e2e "a row patch writes what the command carries and nothing else" against d {
-    let c = api.cards.create({ title: "three", note: "keep" })
-    api.tracking.amendCard({ card: c.id, title: "locked" })
-    expect(api.cards.getById(c).title).toBe("locked")
-    expect(api.cards.getById(c).note).toBe("keep")
-    api.tracking.amendCard({ card: c.id, note: null })
-    expect(api.cards.getById(c).note).toBeNull()
-    expect(api.cards.getById(c).title).toBe("locked")
-    expect(api.tracking.amendCard({ card: c.id, title: null })).toThrow(422)
+    let c = TrackingApi.createCard(title: "three", note: "keep")
+    TrackingApi.amendCard(card: c.id, title: "locked")
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("locked")
+    expect(TrackingApi.getCardById(id: c.id).note).toBe("keep")
+    TrackingApi.amendCard(card: c.id, note: null)
+    expect(TrackingApi.getCardById(id: c.id).note).toBeNull()
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("locked")
+    expect(TrackingApi.amendCard(card: c.id, title: null)).toThrow(422)
   }
 
   test e2e "a plain assigning update clears no required field" against d {
-    let p = api.plains.create({ a: "a", b: "b" })
-    expect(api.plains.update(p, { a: "x", b: null })).toThrow(422)
-    expect(api.plains.getById(p).a).toBe("a")
-    expect(api.tracking.listPlains().total).toBe(1)
+    let p = TrackingApi.createPlain(a: "a", b: "b")
+    expect(TrackingApi.updatePlain(id: p.id, a: "x", b: null)).toThrow(422)
+    expect(TrackingApi.getPlainById(id: p.id).a).toBe("a")
+    expect(TrackingApi.listPlains().total).toBe(1)
   }
 }
 

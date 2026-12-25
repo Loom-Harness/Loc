@@ -544,8 +544,9 @@ answer on the derived routes' wire: a page of the rows, each as `TotalsResponse`
 for an absent key. A workflow's `List<W>Instances` is paged the same way. The key is typed as its declared id, so a malformed key answers
 422.
 
-A query-time projection is read the same way, at its derived path: an unkeyed
-projection answering rows by `List<P>` (`P.all()`), one answering a single
+A query-time projection is read the same way, at its derived path: a
+projection answering rows, `keyed by` or not, by `List<P>` (`P.all()`; a keyed
+query-time projection has no read by key), one answering a single
 aggregate row by `Get<P>` (`P.get()`), and a parameterised one through a
 record named like the handler, carrying its parameters (`P(query.max).all()`).  Its
 parameters must be `string`, `int`, `long`, `bool` or `X id`; a projection with
@@ -998,7 +999,7 @@ context Sales has softDelete(requires: RecordsManager) { … }
 ## `sharing` — row sharing, emitted beside the aggregate
 
 `has sharing` on a `tenantOwned` aggregate X emits its share surface as
-**siblings** of X, into X's context, and tags X `shareable` (what
+**siblings** of X, into X's context, and writes `is shareable` on X (what
 `allow share on X` names). Every emitted name carries X. A plain share names
 one person of the row's tenant; `sharing(partners: P)` adds a tenant grantee,
 typed by the stdlib's grantee-kind enum `ShareGranteeKind`
@@ -1027,8 +1028,9 @@ policy CategorySharedWithMe(x: Category): bool =
   exists CategoryShare as s where s.category == x.id && CategoryGranteeIsMe(s)
 ```
 
-`unfold` keeps the `has sharing` (the tag stays) and prints only what the
-context does not already declare. The semantics are in
+`unfold` replaces the `has sharing` with `is shareable`
+(`aggregate Category is tenantOwned, optimisticallyConcurrent, shareable`) and
+prints only what the context does not already declare. The semantics are in
 [`auth.md`](auth.md#sharing--shareable).
 
 ## Authoring a macro

@@ -61,7 +61,6 @@ const LEFT_TO_MIGRATE: Readonly<Record<string, number>> = {
   "src/ir/validate/checks/context-filter-checks.ts": 4,
   "src/ir/validate/checks/datasource-checks.ts": 4,
   "src/ir/validate/checks/default-deny-checks.ts": 3,
-  "src/ir/validate/checks/e2e-route-checks.ts": 3,
   "src/ir/validate/checks/event-stream-checks.ts": 4,
   "src/ir/validate/checks/exists-checks.ts": 6,
   "src/ir/validate/checks/frozen-target-checks.ts": 15,

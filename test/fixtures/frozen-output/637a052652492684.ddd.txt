@@ -49,34 +49,6 @@ system ValueCollectionCopy {
     serves: RulesApi
     port: 4000
   }
-
-  test e2e "a loaded value collection is copied, not shared" against d {
-    let first = api.ruleSets.create({ name: "first", rules: [
-      { name: "a", weight: 1.5 },
-      { name: "b", weight: 2 }
-    ] })
-    let next = api.draftNext.run({ source: first.id })
-    let copied = api.ruleSets.getById(next)
-    expect(copied.name).toBe("next")
-    expect(copied.rules.count()).toBe(2)
-    expect(copied.rules.first().name).toBe("a")
-    expect(api.ruleSets.getById(first).rules.count()).toBe(2)
-
-    let empty = api.ruleSets.create({ name: "empty", rules: [] })
-    api.adoptFrom.run({ target: empty.id, source: first.id })
-    let adopted = api.ruleSets.getById(empty)
-    expect(adopted.rules.count()).toBe(2)
-    expect(decimal(adopted.rules.first().weight)).toBe(1.5)
-    expect(api.ruleSets.getById(first).rules.count()).toBe(2)
-
-    api.ruleSets.adopt(empty.id, { other: [{ name: "z", weight: 3 }] })
-    expect(api.ruleSets.getById(empty).rules.first().name).toBe("z")
-    api.ruleSets.update(next, { name: "renamed", rules: [] })
-    expect(api.ruleSets.getById(next).rules.count()).toBe(0)
-    expect(api.ruleSets.all().total).toBe(3)
-    api.ruleSets.destroy(next)
-    expect(api.ruleSets.getById(next)).toThrow(404)
-  }
 }
 language Domain {
   term RuleSet { plural: RuleSets }

@@ -36,6 +36,7 @@ system D { subdomain M { context C {
         "softDeletable",
         "tenantOwned",
         "tenantRegistry",
+        "shareable",
         "optimisticallyConcurrent",
         "appendOnly",
         "changeAudited",

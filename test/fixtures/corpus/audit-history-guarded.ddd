@@ -120,50 +120,50 @@ system AuditHistoryGuarded {
   }
 
   test e2e "the guarded aggregates answer the principal every guard admits" against d {
-    let e = api.employees.create({ name: "Ada", salary: 1000 })
-    api.employees.rename(e, { name: "Ada L" })
-    api.employees.raise(e, { amount: 50 })
+    let e = OpsApi.createEmployee(name: "Ada", salary: 1000)
+    OpsApi.renameEmployee(id: e.id, name: "Ada L")
+    OpsApi.raiseEmployee(id: e.id, amount: 50)
 
     // The entity read shows the counter the trail leaves out.
-    let read = api.employees.getById(e)
+    let read = OpsApi.getEmployeeById(id: e.id)
     expect(read.name).toBe("Ada L")
     expect(read.salary).toBe(1050)
     expect(read.grade).toBe(1)
     expect(read.rowVersion).toBe(3)
-    let staff = api.employees.all()
+    let staff = OpsApi.listEmployees()
     expect(staff.total).toBe(1)
     expect(staff.items.first().salary).toBe(1050)
 
     // The gated reads, for the principal the gate names.
-    let p = api.payslips.create({ period: "2026-10", amount: 3000 })
-    let allSlips = api.payslips.all()
+    let p = OpsApi.createPayslip(period: "2026-10", amount: 3000)
+    let allSlips = OpsApi.listPayslips()
     expect(allSlips.total).toBe(1)
-    expect(api.payslips.getById(p).amount).toBe(3000)
+    expect(OpsApi.getPayslipById(id: p.id).amount).toBe(3000)
 
     // The gated `promote`, called from a workflow's `if let` branch: the gate
     // admits this principal and the row moves.
-    api.promoteIfPresent.run({ employee: e.id })
-    expect(api.employees.getById(e).grade).toBe(2)
+    OpsApi.startPromoteIfPresent(employee: e.id)
+    expect(OpsApi.getEmployeeById(id: e.id).grade).toBe(2)
     // …and through its own route, which renders the same gate.
-    api.employees.promote(e)
-    expect(api.employees.getById(e).grade).toBe(3)
+    OpsApi.promoteEmployee(id: e.id)
+    expect(OpsApi.getEmployeeById(id: e.id).grade).toBe(3)
     // …and through a routed command handler.
-    api.staff.promoteNow(e)
-    expect(api.employees.getById(e).grade).toBe(4)
+    OpsApi.promoteNow(employee: e.id)
+    expect(OpsApi.getEmployeeById(id: e.id).grade).toBe(4)
 
     // The unaudited sibling round-trips like any aggregate; its (absent)
     // history route is probed by the authz ladder.
-    let d = api.desks.create({ label: "D-1" })
-    expect(api.desks.getById(d).label).toBe("D-1")
-    let desks = api.desks.all()
+    let d = OpsApi.createDesk(label: "D-1")
+    expect(OpsApi.getDeskById(id: d.id).label).toBe("D-1")
+    let desks = OpsApi.listDesks()
     expect(desks.total).toBe(1)
   }
 
   test e2e "history keeps stamps out of the diff and shows the masked field to the principal the mask admits" against d {
-    let e = api.employees.create({ name: "Ada", salary: 1000 })
-    api.employees.rename(e, { name: "Ada L" })
-    api.employees.raise(e, { amount: 50 })
-    let trail = api.employees.history(e)
+    let e = OpsApi.createEmployee(name: "Ada", salary: 1000)
+    OpsApi.renameEmployee(id: e.id, name: "Ada L")
+    OpsApi.raiseEmployee(id: e.id, amount: 50)
+    let trail = OpsApi.getEmployeeHistory(id: e.id)
     expect(trail.total).toBe(3)
 
     // create: every diffable field, null → value — and none of `createdAt`,
@@ -199,8 +199,8 @@ system AuditHistoryGuarded {
     expect(raised.changes.first().after).toBe(1050)
 
     // The gated history, for the principal the gate names.
-    let p = api.payslips.create({ period: "2026-10", amount: 3000 })
-    let slips = api.payslips.history(p)
+    let p = OpsApi.createPayslip(period: "2026-10", amount: 3000)
+    let slips = OpsApi.getPayslipHistory(id: p.id)
     expect(slips.total).toBe(1)
     expect(slips.items.first().changes.count).toBe(2)
     expect(slips.items.first().changes.where(c => c.field == "amount").first().after).toBe(3000)

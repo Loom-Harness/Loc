@@ -64,9 +64,6 @@
     }
   },
   "apiCaller": {
-    "unattributed": [
-      "api.recount.run (no such aggregate)"
-    ],
     "uncalled": {
       "route:GET /api/workflows/archive/instances/{id}": "getById"
     }

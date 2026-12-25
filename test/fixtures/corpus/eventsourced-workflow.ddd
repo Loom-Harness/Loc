@@ -85,9 +85,9 @@ system FulfillmentSys {
   // M-T9.12 follow-up. This asserts the observable: the order round-trips and
   // the saga ran without error.)
   test e2e "placing an order drives the self-folding fulfillment saga without error" against d {
-    let o = api.orders.create({ status: "Draft" })
-    api.orders.place(o)
-    let read = api.orders.getById(o)
+    let o = FulfillmentApi.createOrder(status: "Draft")
+    FulfillmentApi.placeOrder(id: o.id)
+    let read = FulfillmentApi.getOrderById(id: o.id)
     expect(read.status).toBe("Placed")
 
     // The root LIST route.  `Order` here is an ORDINARY relational aggregate
@@ -96,7 +96,7 @@ system FulfillmentSys {
     // note calls for indirectly: a backend whose saga wrote a second Order row
     // (a create-handler mis-keyed to the aggregate rather than the workflow
     // instance) shows up as `total: 2` here, invisible to the by-id read.
-    let listed = api.orders.all()
+    let listed = FulfillmentApi.listOrders()
     expect(listed.items.length).toBe(1)
     expect(listed.total).toBe(1)
 
@@ -106,19 +106,19 @@ system FulfillmentSys {
     // by-key folds one, so the instance these routes answer is the fold of
     // the events the placement set off — the starter's PaymentRegistered
     // (amount 0) and the reactor's FulfillmentCancelled.
-    let running = api.orderFulfillment.instances()
-    expect(running.count()).toBe(1)
-    let inst = api.orderFulfillment.instance(o)
+    let running = FulfillmentApi.listOrderFulfillmentInstances()
+    expect(running.items.count()).toBe(1)
+    let inst = FulfillmentApi.getOrderFulfillmentInstance(id: o.id)
     expect(inst.paid).toBe(0)
     expect(inst.cancelled).toBe(true)
 
     // The starter guard: the first archive() STARTS the tracker's stream, the
     // second is routed to the reactor — one fold each, never two.
-    api.orders.archive(o)
-    expect(api.archiveTracker.instance(o).archivedCount).toBe(1)
-    api.orders.archive(o)
-    expect(api.archiveTracker.instance(o).archivedCount).toBe(2)
-    expect(api.archiveTracker.instances().count()).toBe(1)
+    FulfillmentApi.archiveOrder(id: o.id)
+    expect(FulfillmentApi.getArchiveTrackerInstance(id: o.id).archivedCount).toBe(1)
+    FulfillmentApi.archiveOrder(id: o.id)
+    expect(FulfillmentApi.getArchiveTrackerInstance(id: o.id).archivedCount).toBe(2)
+    expect(FulfillmentApi.listArchiveTrackerInstances().items.count()).toBe(1)
   }
 }
 

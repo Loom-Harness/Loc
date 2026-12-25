@@ -22,6 +22,7 @@ d: invariant on POST /api/orgs/{id}/update :: the deployable names its tenant by
 d: leak-scan on GET /api/me/memberships :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: leak-scan on GET /api/orgs/search :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: leak-scan on GET /api/projections/my_org :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
+d: leak-scan on GET /api/projections/my_org :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: leak-scan on GET /api/projections/note_touches :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: leak-scan on GET /api/projections/note_touches :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: leak-scan on GET /api/projections/note_touches/{key} :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
@@ -60,6 +61,7 @@ d: requires on GET /api/notes/{id} :: the deployable names its tenant by header 
 d: requires on GET /api/orgs :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: requires on GET /api/orgs/search :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: requires on GET /api/orgs/{id} :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
+d: requires on GET /api/projections/my_org :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: requires on GET /api/projections/my_org :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: requires on GET /api/projections/note_touches :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: requires on GET /api/projections/note_touches :: the deployable names its tenant by header and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet

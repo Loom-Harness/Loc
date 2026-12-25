@@ -236,15 +236,16 @@ describe("entry-surface census", () => {
     );
     // `info` and the upload cleanup are a live backend's only; a frozen one has
     // no such entry.
-    // A live host serves a workflow's instance reads and a materialised
-    // projection's reads, and an audited aggregate's history, as explicit
-    // `route:` operations (scaffolded query handlers), so those five derived
-    // entries exist only on a frozen host.
+    // A live host serves a workflow's instance reads, a projection's reads and
+    // an audited aggregate's history as explicit `route:` operations
+    // (scaffolded query handlers), so those derived entries exist only on a
+    // frozen host.
     const DERIVED_ON_FROZEN: readonly EntryKind[] = [
       "workflowInstances",
       "workflowInstance",
       "projectionList",
       "projectionGet",
+      "queryProjection",
       "history",
     ];
     const servedOn = (b: MountedBackend, k: EntryKind) =>
@@ -252,7 +253,8 @@ describe("entry-surface census", () => {
       k === "uploadCleanup" ||
       k === "testClock" ||
       k === "testSettle" ||
-      k === "testFailSend"
+      k === "testFailSend" ||
+      k === "testMember"
         ? factsFor(b)?.frozen === false
         : !(DERIVED_ON_FROZEN.includes(k) && factsFor(b)?.frozen === false);
     const missing = BACKENDS.flatMap((b) =>

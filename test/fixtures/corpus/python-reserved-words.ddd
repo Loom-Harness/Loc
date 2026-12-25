@@ -89,58 +89,54 @@ system PythonReservedWords {
   // the wire spelling survived the escape — so each assertion reads a key
   // back off the wire.
   test e2e "python-reserved-word members round-trip with the declared wire keys" against d {
-    let a = api.things.create({
-      def: "d1",
+    let a = SalesApi.createThing(def: "d1",
       lambda: 3,
       pass: true,
       assertInvariants: "ai",
-      mode: "lambda",
+      mode: lambda,
       span: { yield: 7, label: "s" },
-      label: "alpha"
-    })
+      label: "alpha")
 
-    let readBack = api.things.getById(a)
+    let readBack = SalesApi.getThingById(id: a.id)
     expect(readBack.def).toBe("d1")
     expect(readBack.lambda).toBe(3)
     expect(readBack.pass).toBe(true)
     expect(readBack.assertInvariants).toBe("ai")
-    expect(readBack.mode).toBe("lambda")
+    expect(readBack.mode).toBe(lambda)
     expect(readBack.span.yield).toBe(7)
     expect(readBack.raise).toBe(4)
 
     // The operation named `class`, with a keyword parameter, runs the helper
     // function AND the invariant check (the helper a member used to shadow).
-    api.things.class(a, { except: 4 })
-    expect(api.things.getById(a).lambda).toBe(7)
+    SalesApi.classThing(id: a.id, except: 4)
+    expect(SalesApi.getThingById(id: a.id).lambda).toBe(7)
 
-    api.things.update(a, {
-      def: "d2",
+    SalesApi.updateThing(id: a.id, def: "d2",
       lambda: 9,
       pass: false,
       assertInvariants: "ai2",
-      mode: "plain",
+      mode: plain,
       span: { yield: 8, label: "s2" },
-      label: "beta"
-    })
-    let updated = api.things.getById(a)
+      label: "beta")
+    let updated = SalesApi.getThingById(id: a.id)
     expect(updated.def).toBe("d2")
     expect(updated.pass).toBe(false)
-    expect(updated.mode).toBe("plain")
+    expect(updated.mode).toBe(plain)
     expect(updated.span.yield).toBe(8)
     expect(updated.raise).toBe(10)
 
     // The find's query-parameter names are the `.ddd` spellings.
-    let found = api.things.listThingsByDef("d2", 1)
+    let found = SalesApi.listThingsByDef(def: "d2", elif: 1)
     expect(found.count()).toBe(1)
     expect(found.first().label).toBe("beta")
 
     // The LIST read sorted by a keyword column: `?sort=` is the wire key.
-    let sorted = api.things.all({ sort: "lambda", dir: "desc" })
+    let sorted = SalesApi.listThings(sortKey: "lambda", sortDir: "desc")
     expect(sorted.total).toBe(1)
     expect(sorted.items.first().lambda).toBe(9)
 
-    api.things.destroy(a)
-    expect(api.things.getById(a)).toThrow(404)
+    SalesApi.destroyThing(id: a.id)
+    expect(SalesApi.getThingById(id: a.id)).toThrow(404)
   }
 }
 

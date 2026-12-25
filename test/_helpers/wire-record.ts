@@ -428,10 +428,14 @@ export interface RecordDivergence {
 /** The derived list reads of a workflow's instances and a projection's rows. */
 const LIST_READ_PATH = /\/(workflows\/[^/]+\/instances|projections\/[^/?]+)(\?.*)?$/;
 
+/** The read of one row's audit history, oldest first on every backend. */
+const HISTORY_PATH = /\/history(\?.*)?$/;
+
 /** The golden as a FROZEN backend answers it: node answers the list reads of
  *  `LIST_READ_PATH` a page at a time in key order, a frozen backend the whole
  *  list in no stated order, so its body is compared with the rows of the
- *  golden's page.  The rows and every other response stay compared as recorded. */
+ *  golden's page.  A row's history is the whole trail there, in the stated order.
+ *  The rows and every other response stay compared as recorded. */
 export function goldenForFrozenLists(
   golden: readonly WireEntry[],
   actual: readonly WireEntry[],
@@ -440,11 +444,11 @@ export function goldenForFrozenLists(
     const page = g.body as { items?: Json; totalPages?: Json } | null;
     const list = actual[i]?.body;
     return g.method === "GET" &&
-      LIST_READ_PATH.test(g.path) &&
+      (LIST_READ_PATH.test(g.path) || HISTORY_PATH.test(g.path)) &&
       Array.isArray(page?.items) &&
       page.totalPages !== undefined &&
       Array.isArray(list)
-      ? { ...g, body: inOrderOf(page.items, list) }
+      ? { ...g, body: HISTORY_PATH.test(g.path) ? page.items : inOrderOf(page.items, list) }
       : g;
   });
 }

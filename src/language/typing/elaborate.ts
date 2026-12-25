@@ -14,7 +14,7 @@
 
 import { type AstNode, AstUtils } from "langium";
 import type { DataSourceKind, PrimitiveName } from "../../ir/types/loom-ir.js";
-import { AUDIT_ENTRY_TYPE, AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
+import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { CURRENCY } from "../../util/builtin-type-names.js";
 import { collectionOp, isCollectionOp } from "../../util/collection-ops.js";
 import { EVENT_STREAM_META_FIELDS, eventStreamUnionName } from "../../util/event-stream.js";
@@ -199,17 +199,12 @@ import {
   type PayloadDecl,
   type SendRhs,
 } from "../generated/ast.js";
+import { originOf } from "../macro-origin.js";
 import { resolvePageLink } from "../page-link.js";
 import { sendAnswer } from "../send-result.js";
 import { stdFunction } from "../stdlib.js";
 import type { DeclIndex } from "./decl-index.js";
-import {
-  AUDIT_ENTRY,
-  AUDIT_FIELD_CHANGE,
-  CALL_OPTIONS,
-  LIST_QUERY,
-  provenanceLineage,
-} from "./e2e-wire.js";
+import { AUDIT_ENTRY, AUDIT_FIELD_CHANGE, provenanceLineage } from "./e2e-wire.js";
 import { primitiveFieldType } from "./primitive-fields.js";
 import { astProjectionReadShape } from "./projection-shape.js";
 import { qualifiedOutOfScopePolicyCall } from "./qualified-policy.js";
@@ -334,8 +329,7 @@ const SERVED_TY: Ty = Ty.record({
 
 /** The two generated `test e2e` clients: the HTTP client and the Playwright
  *  page objects. */
-type E2eClient = "api" | "ui";
-const isE2eClient = (name: string): name is E2eClient => name === "api" || name === "ui";
+const isE2eClient = (name: string): boolean => name === "ui";
 
 /** The handle `ui.workflows.<wf>(…)` reserves for the workflow forms. */
 const UI_WORKFLOWS_HANDLE = "workflows";
@@ -430,16 +424,13 @@ export class Elaborator {
       this.lvalueChains.set(lv, steps);
       if (!lv.call) this.types.set(lv, steps[steps.length - 1]!);
       else {
-        // `api.<handle>.<verb>(…)` as a statement: its body arguments fill
-        // the request they are sent as.
+        // `SalesApi.shipOrder(…)` / `ui.<handle>.<verb>(…)` as a statement:
+        // its arguments fill the request, or the form, they are sent as.
+        const args = lv.args;
         if (inner.frame.e2e && isE2eClient(lv.head) && lv.tail.length === 2)
-          this.typeE2eArgs(
-            lv.head,
-            String(lv.tail[0]),
-            String(lv.tail[1]),
-            lv.args.map((a) => a.value),
-            inner,
-          );
+          this.typeE2eUiArgs(String(lv.tail[0]), String(lv.tail[1]), args, inner);
+        const api = lv.tail.length === 1 ? this.e2eApiNamed(lv.head, inner) : undefined;
+        if (api) this.typeE2eApiArgs(api, String(lv.tail[0]), args, inner);
         // `Api.Agg.create.mutate({ … })` in a ui body sends the create's request.
         if (
           inner.frame.ui &&
@@ -1060,7 +1051,7 @@ export class Elaborator {
     if (local) return local.ty;
     // A `test e2e` client root is typed with its `<handle>.<verb>(…)` call
     // (`e2eApiCall` / `e2eUiCall`); bare, it is no value.
-    if (f.e2e && isE2eClient(name)) return Ty.unknown("no-rule");
+    if (f.e2e && (isE2eClient(name) || this.e2eApiNamed(name, scope))) return Ty.unknown("no-rule");
     const member = f.owner ? this.ownerMember(f.owner, name, scope) : undefined;
     if (member) return member;
     // An ambient resource handle serving this context: an outer name, so a
@@ -1079,7 +1070,7 @@ export class Elaborator {
       return Ty.prim("bool");
     }
     if (f.selectAggregates && name === "count") return Ty.prim("int");
-    if ((f.ctx || f.ui) && !f.e2e) {
+    if (f.ctx || f.ui || f.e2e) {
       const enums = this.index.enumsDeclaringValue(name, node);
       const e = enums[0];
       if (e)
@@ -1515,78 +1506,77 @@ export class Elaborator {
     return undefined;
   }
 
-  /** A `test e2e` `api.<handle>.<verb>(…)` call: the generated test client's
-   *  CRUD verbs over the aggregate (or projection) the handle names. */
-
-  /** A `test e2e` `api.<handle>.<verb>(…)` call: what the generated client
-   *  hands back, resolved in the client's own precedence (`e2e-render.ts`) —
-   *  a projection read, an aggregate's route, a workflow accessor, then a
-   *  routed handler.  The values are what the backend SENDS (`wireOf`): the
-   *  create `{ id }` envelope (RS-13), records read member by member as JSON,
-   *  an `or`-union result tagged. */
-  private e2eApiCall(handle: string, verb: string, scope: Scope, _node: AstNode): Ty | undefined {
-    const named = this.index.e2eHandle(handle);
-    if (named.projection && (verb === "list" || verb === "byKey")) {
-      const p = named.projection;
-      const row = Ty.record({ of: "projection", ref: p });
-      if (verb === "byKey") return wireOf(row);
-      return wireOf(astProjectionReadShape(p) === "one" ? row : Ty.array(row));
-    }
-    const target = named.aggregate;
-    if (target) {
-      const row = Ty.record({ of: "aggregate", ref: target });
-      if (verb === "create") return Ty.record({ of: "created", ref: target });
-      if (verb === "getById") return wireOf(row);
-      if (verb === "all" || verb === "list") {
-        return wireOf(
-          implicitAllPaged(target) ? { kind: "generic", ctor: "paged", arg: row } : Ty.array(row),
-        );
-      }
-      if (verb === "destroy") return Ty.never;
-      if (verb === AUDIT_HISTORY_FIND) {
-        // Where a handler answers the history, the read is a page of entries.
-        // A context a frozen target serves keeps the list on the wire (a listed
-        // known difference); its test reads the page form and fails there.
-        const handled = AstUtils.getContainerOfType(target, isBoundedContext)?.members.some(
-          (m) => isQueryHandler(m) && m.name === `Get${target.name}History`,
-        );
-        return handled
-          ? { kind: "generic", ctor: "paged", arg: AUDIT_ENTRY }
-          : Ty.array(AUDIT_ENTRY);
-      }
-      // A public operation: no declared result answers 204 with no body.
-      const op = publicOperation(target, verb);
-      if (op)
-        return op.returnType ? this.e2eResult(this.resolveType(op.returnType, scope)) : Ty.never;
-      // Not a verb of the aggregate: a routed handler whose CONTEXT slugs the
-      // same way may answer it (the client's last resort).
-      return this.e2eRoutedHandler(handle, verb, scope);
-    }
-    const wf = named.workflow;
-    if (wf) {
-      const row = Ty.record({ of: "workflow", ref: wf });
-      if (verb === "instance") return wireOf(row);
-      if (verb === "instances") return wireOf(Ty.array(row));
-      if (verb === "run") {
-        const result = wf.members.find(
-          (m): m is WorkflowCreateDecl => isWorkflowCreateDecl(m) && m.returnType !== undefined,
-        )?.returnType;
-        // No declared result: the command answers 204 with no body.
-        return result ? this.e2eResult(this.resolveType(result, scope)) : Ty.never;
-      }
-      return undefined;
-    }
-    return this.e2eRoutedHandler(handle, verb, scope);
+  /** The api a `test e2e` body calls by name (`SalesApi.shipOrder(…)`). */
+  private e2eApiNamed(name: string, scope: Scope): Api | undefined {
+    return scope.frame.e2e && !scope.lookup(name)
+      ? this.index.apis.find((a) => a.name === name)
+      : undefined;
   }
 
-  /** `api.<contextSlug>.<handler>(…)`: the routed handler's declared result,
-   *  or nothing (204) when it declares none. */
-  private e2eRoutedHandler(handle: string, verb: string, scope: Scope): Ty | undefined {
-    const handler = this.index.routedHandler(handle, verb);
-    if (!handler) return undefined;
-    return handler.returnType
-      ? this.e2eResult(this.resolveType(handler.returnType, scope))
-      : Ty.never;
+  /** What `<Api>.<operation>(…)` hands a `test e2e` body: the value the backend
+   *  SENDS (`wireOf`).  A handler's `X id` arrives as the `{ id }` envelope, an
+   *  `or`-union tagged, any other result as its JSON; no declared result
+   *  answers 204 with no body. */
+  private e2eApiCall(api: Api, operation: string, scope: Scope): Ty | undefined {
+    const op = this.index.routedOperation(api, operation);
+    if (op) {
+      if (!op.decl.returnType) return Ty.never;
+      const t = this.pageOfWholeList(op.decl, this.resolveType(op.decl.returnType, scope));
+      return t.kind === "id" && !op.own && isAggregate(t.target)
+        ? Ty.record({ of: "created", ref: t.target })
+        : this.e2eResult(this.responseRow(t));
+    }
+    return undefined;
+  }
+
+  /** Where a frozen target serves or shows the context, `has handlers` answers
+   *  an instance, projection or history read as the whole list; the test client
+   *  hands it over as the page a live target answers (`rowsOnly`,
+   *  `ir/plan/e2e-calls.ts`).  An aggregate's own list stays what it is. */
+  private pageOfWholeList(decl: AstNode, t: Ty): Ty {
+    if (t.kind !== "array" || originOf(decl)?.macroName !== "handlers") return t;
+    const row = this.responseRow(t.element);
+    const ofAggregate = row.kind === "record" && row.shape.of === "aggregate";
+    return ofAggregate ? t : { kind: "generic", ctor: "paged", arg: t.element };
+  }
+
+  /** `<Agg>Response` as the aggregate it reads: the record leaves the row's
+   *  `id` out. */
+  private responseRow(t: Ty): Ty {
+    if (t.kind === "union") return { ...t, variants: t.variants.map((v) => this.responseRow(v)) };
+    if (t.kind !== "record" || t.shape.of !== "payload") return t;
+    const { ref } = t.shape;
+    const agg = ref.name.endsWith("Response")
+      ? this.index.find("aggregate", ref.name.slice(0, -"Response".length), ref)
+      : undefined;
+    return agg ? Ty.record({ of: "aggregate", ref: agg }) : t;
+  }
+
+  /** The value `<Api>.<operation>(<name>: …)` sends, when the operation
+   *  declares it: a handler parameter, or a field of its request record. */
+  private e2eApiArgType(api: Api, operation: string, name: string, scope: Scope): Ty | undefined {
+    const op = this.index.routedOperation(api, operation);
+    for (const p of op?.decl.params ?? []) {
+      const t = this.resolveType(p.type, scope);
+      if (t.kind === "record" && t.shape.of === "payload") {
+        const f = t.shape.ref.fields.find((x) => x.name === name);
+        if (f) return wireOf(this.resolveType(f.type, scope));
+      }
+      if (p.name === name) return wireOf(t);
+    }
+    return undefined;
+  }
+
+  private typeE2eApiArgs(
+    api: Api,
+    operation: string,
+    args: readonly { name?: string; value: Expression }[],
+    scope: Scope,
+  ): void {
+    for (const a of args) {
+      const want = a.name ? this.e2eApiArgType(api, operation, a.name, scope) : undefined;
+      if (want) this.synthAgainst(a.value, scope, want);
+    }
   }
 
   /** A `test e2e` `ui.<handle>.<verb>(…)` call: what the Playwright page
@@ -1611,65 +1601,28 @@ export class Elaborator {
     return t.kind === "union" ? Ty.record({ of: "tagged", ref: t }) : wireOf(t);
   }
 
-  /** The value the argument at `index` of `<client>.<handle>.<verb>(…)`
-   *  sends, when the client defines it: a request body (the canonical
-   *  `create`, a public operation after the id, a workflow's `create`), a list
-   *  read's query, a write's options. */
-  private e2eArgType(
-    client: E2eClient,
+  /** Type the record an e2e `ui.<handle>.<verb>(…)` call fills a form with:
+   *  the canonical `create`, a public operation's parameters after the row, a
+   *  workflow's `create`. */
+  private typeE2eUiArgs(
     handle: string,
     verb: string,
-    index: number,
-    scope: Scope,
-  ): Ty | undefined {
-    const req = (d: Create | Operation | WorkflowCreateDecl | undefined) =>
-      d && Ty.record({ of: "request", ref: d });
-    if (client === "ui") {
-      // `ui.workflows.<wf>(…)` fills the workflow's form: its `create`.
-      if (handle === UI_WORKFLOWS_HANDLE) {
-        const wf = this.index.e2eHandle(verb).workflow;
-        return index === 0 ? req(wf?.members.find(isWorkflowCreateDecl)) : undefined;
-      }
-      // The ui client reaches no projection; a workflow only through the
-      // reserved handle above.
-      if (!this.index.e2eHandle(handle).aggregate) return undefined;
-    }
-    const named = this.index.e2eHandle(handle);
-    if (named.projection && (verb === "list" || verb === "byKey")) return undefined;
-    const agg = named.aggregate;
-    if (agg) {
-      if (verb === "create") return index === 0 ? req(restCreate(agg)) : undefined;
-      if (client === "api" && verb === "all") return index === 0 ? LIST_QUERY : undefined;
-      if (client === "api" && verb === "destroy") return index === 1 ? CALL_OPTIONS : undefined;
-      const op = publicOperation(agg, verb);
-      if (op) {
-        if (index === 1) return req(op);
-        return client === "api" && index === 2 ? CALL_OPTIONS : undefined;
-      }
-    } else if (client === "api" && named.workflow && verb === "run") {
-      if (index === 0) return req(named.workflow.members.find(isWorkflowCreateDecl));
-      return index === 1 ? CALL_OPTIONS : undefined;
-    }
-    // A routed handler takes its params positionally, each as its JSON.
-    const handler = client === "api" ? this.index.routedHandler(handle, verb) : undefined;
-    const param = handler?.params[index];
-    return param ? wireOf(this.resolveType(param.type, scope)) : undefined;
-  }
-
-  /** Type the body arguments of an e2e api call against the request each
-   *  fills — before the arguments' own elaboration, which then reads the
-   *  recorded types. */
-  private typeE2eArgs(
-    client: E2eClient,
-    handle: string,
-    verb: string,
-    args: readonly Expression[],
+    args: readonly { name?: string; value: Expression }[],
     scope: Scope,
   ): void {
-    args.forEach((a, i) => {
-      const want = this.e2eArgType(client, handle, verb, i, scope);
-      if (want) this.synthAgainst(a, scope, want);
-    });
+    const agg = this.index.e2eHandle(handle).aggregate;
+    let form: Create | Operation | WorkflowCreateDecl | undefined;
+    let at = 0;
+    if (handle === UI_WORKFLOWS_HANDLE) {
+      form = this.index.e2eHandle(verb).workflow?.members.find(isWorkflowCreateDecl);
+    } else if (agg && verb === "create") {
+      form = restCreate(agg);
+    } else if (agg) {
+      form = publicOperation(agg, verb);
+      at = 1;
+    }
+    const arg = args[at];
+    if (form && arg) this.synthAgainst(arg.value, scope, Ty.record({ of: "request", ref: form }));
   }
 
   /** Elaborate `e` where the client sends a value of `expected`: a record
@@ -1709,6 +1662,10 @@ export class Elaborator {
     }
     if (shape.of !== "wire") return undefined;
     const base = shape.ref;
+    if (base.kind === "record" && base.shape.of === "payload") {
+      const f = base.shape.ref.fields.find((x) => x.name === name);
+      return f && wireOf(this.resolveType(f.type, scope));
+    }
     const owner =
       base.kind === "valueobject"
         ? base.ref
@@ -1988,28 +1945,30 @@ export class Elaborator {
       this.synthArgs(ms.args, scope);
       return { t: Ty.prim("bool"), consumed: 1 };
     }
-    // `test e2e`: `api.<handle>.<verb>(…)` calls the target deployable's
-    // generated test client, `ui.<handle>.<verb>(…)` its Playwright page
-    // objects (cutover family 3f).
+    // `test e2e`: `<Api>.<operation>(…)` calls the tested deployable,
+    // `ui.<handle>.<verb>(…)` its Playwright page objects.
     if (scope.frame.e2e && isE2eClient(name)) {
       const call = e.suffixes[1];
       if (!ms.call && call && isMemberSuffix(call) && call.call) {
         const handle = String(ms.member);
         const verb = String(call.member);
-        this.typeE2eArgs(
-          name,
-          handle,
-          verb,
-          call.args.map((a) => a.value),
-          scope,
-        );
+        this.typeE2eUiArgs(handle, verb, call.args, scope);
         this.synthArgs(call.args, scope);
-        const t =
-          name === "api"
-            ? this.e2eApiCall(handle, verb, scope, node)
-            : this.e2eUiCall(handle, verb);
-        return { t: t ?? Ty.unknown("unresolved-member"), consumed: 2 };
+        return {
+          t: this.e2eUiCall(handle, verb) ?? Ty.unknown("unresolved-member"),
+          consumed: 2,
+        };
       }
+    }
+    const tested = ms.call ? this.e2eApiNamed(name, scope) : undefined;
+    if (tested) {
+      const op = String(ms.member);
+      this.typeE2eApiArgs(tested, op, ms.args, scope);
+      this.synthArgs(ms.args, scope);
+      return {
+        t: this.e2eApiCall(tested, op, scope) ?? Ty.unknown("unresolved-member"),
+        consumed: 1,
+      };
     }
     const readHead =
       // `SalesApi.Order.all`, the aggregate-shaped read a frozen target renders;
@@ -2769,7 +2728,7 @@ interface LValueNode extends AstNode {
   head: string;
   tail: string[];
   call?: boolean;
-  args: { value: Expression }[];
+  args: { name?: string; value: Expression }[];
 }
 
 /** True inside a `ui` or a `component` — the frontend subtree, where a field

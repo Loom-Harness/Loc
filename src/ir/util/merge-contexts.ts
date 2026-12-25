@@ -187,8 +187,16 @@ function mergeErrorStatusOverrides(
 function mergeDerivedSurface(
   contexts: readonly EnrichedBoundedContextIR[],
 ): EnrichedBoundedContextIR["derivedSurface"] {
-  const mounted = contexts.find((c) => typeof c.derivedSurface === "object");
-  if (mounted) return mounted.derivedSurface;
+  const mounted = contexts.flatMap((c) =>
+    typeof c.derivedSurface === "object" ? [c.derivedSurface] : [],
+  );
+  if (mounted.length > 0) {
+    // Every member's written starts stay mounted, not the first member's alone.
+    const starts = mounted.flatMap((s) => s.writtenRoutes ?? []);
+    return mounted.some((s) => s.writtenRoutes !== undefined)
+      ? { ...mounted[0]!, writtenRoutes: [...new Set(starts)] }
+      : mounted[0];
+  }
   return contexts.length > 0 && contexts.every((c) => c.derivedSurface === "unmounted")
     ? "unmounted"
     : undefined;

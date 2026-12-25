@@ -118,43 +118,43 @@ system ReadGates {
   // as always-deny fails HERE while a backend that emitted it as a no-op fails
   // in the ladder.  Together they pin the guard to the predicate.
   test e2e "the gated read surfaces are reachable by the principal the gate names" against d {
-    let a = api.orders.create({ code: "O-1", total: money("10.00"), open: true })
-    let b = api.orders.create({ code: "O-2", total: money("30.00"), open: true })
-    api.orders.place(b)
+    let a = SalesApi.createOrder(code: "O-1", total: money("10.00"), open: true)
+    let b = SalesApi.createOrder(code: "O-2", total: money("30.00"), open: true)
+    SalesApi.placeOrder(id: b.id)
 
     // (1) the gated LIST read
-    let listed = api.orders.all()
+    let listed = SalesApi.listOrders()
     expect(listed.total).toBe(2)
 
     // (2) the gated FOLDED projection — `place()` folded exactly one row
-    let folded = api.orderBook.byKey(b)
+    let folded = SalesApi.getOrderBook(key: b.id)
     expect(folded.code).toBe("O-2")
-    expect(api.orderBook.list().count()).toBe(1)
+    expect(SalesApi.listOrderBook().items.count()).toBe(1)
 
     // (3) the gated QUERY-TIME projection — `place()` closed O-2, so only the
     // untouched O-1 is still open
-    let open = api.openOrders.list()
-    expect(open.length).toBe(1)
-    api.orders.place(a)
-    let none = api.openOrders.list()
-    expect(none.length).toBe(0)
+    let open = SalesApi.listOpenOrders()
+    expect(open.items.length).toBe(1)
+    SalesApi.placeOrder(id: a.id)
+    let none = SalesApi.listOpenOrders()
+    expect(none.items.length).toBe(0)
 
     // (4) the gated BY-ID read — and, beside it, the UNGATED crud writes.
     // Neither write carries a `requires`, so the same principal must reach
     // both — the control that says the 403s the ladder asserts come from the
     // declared gates and not from a guard applied aggregate-wide.
-    let read = api.orders.getById(a)
+    let read = SalesApi.getOrderById(id: a.id)
     expect(read.code).toBe("O-1")
-    api.orders.update(a, { code: "O-1b", total: money("10.00"), open: true })
-    let updated = api.orders.getById(a)
+    SalesApi.updateOrder(id: a.id, code: "O-1b", total: money("10.00"), open: true)
+    let updated = SalesApi.getOrderById(id: a.id)
     expect(updated.code).toBe("O-1b")
-    api.orders.destroy(a)
-    expect(api.orders.getById(a)).toThrow(404)
-    let remaining = api.orders.all()
+    SalesApi.destroyOrder(id: a.id)
+    expect(SalesApi.getOrderById(id: a.id)).toThrow(404)
+    let remaining = SalesApi.listOrders()
     expect(remaining.total).toBe(1)
     // The placed order is closed, so `when !open` admits `reopen()`.
-    api.orders.reopen(b)
-    expect(api.orders.getById(b).open).toBe(true)
+    SalesApi.reopenOrder(id: b.id)
+    expect(SalesApi.getOrderById(id: b.id).open).toBe(true)
   }
 }
 
