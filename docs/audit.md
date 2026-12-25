@@ -307,7 +307,7 @@ refused, since the client hook would never have been emitted.
 
 #### The scaffolded History section
 
-`has scaffold(...)` grows an audited aggregate's **Detail** page a History
+`has pages(of: …)` grows an audited aggregate's **Detail** page a History
 section — a framed `Timeline` over `history(id)`, wrapped in a `QueryView` so
 the trail gets the same loading / error / empty arms every other scaffolded read
 has (an audit trail that silently renders nothing while in flight reads as

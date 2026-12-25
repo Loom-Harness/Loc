@@ -543,14 +543,15 @@ Framework: 'react' | 'svelte' | 'vue' | 'angular' | 'feliz' | 'flutter' | 'phoen
 The frontend-only platforms are `web`, `feliz` and `flutter`. `web` is the static-bundle SPA: it renders the framework its bound ui names — `react` (the default when the ui states none), `vue`, `svelte` or `angular` — so the framework is chosen once, on the `ui`, never on the deployable. Frontends own no server logic or database; a frontend deployable **`targets:` a backend** and renders pages against that backend's wire shape. Every frontend deployable must mount a `ui:` (or `hosts:`) — one without is rejected with `loom.web-deployable-missing-ui` / `loom.feliz-deployable-missing-ui` / `loom.flutter-deployable-missing-ui`.
 
 ```ddd
-ui Admin has scaffold(subdomains: [Sales]) {
+ui Admin {
   framework: vue            // the ui picks the framework
+  page Home { route: "/" body: Heading { "Admin", level: 1 } }
 }
 
 deployable webVue {
   platform: web
   targets: apiNode
-  ui: Admin { OrdersApi: apiNode }
+  ui: Admin
   design: vuetify
 }
 
