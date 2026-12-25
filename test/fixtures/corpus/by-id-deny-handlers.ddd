@@ -61,22 +61,22 @@ system ByIdDenyHandlers {
   }
 
   test e2e "a closed by-id read is refused through a query handler as through the derived route" against d {
-    let s = api.secrets.create({ body: "S-1" })
+    let s = StoreApi.createSecret(body: "S-1")
     // The derived by-id read is refused …
-    expect(api.secrets.getById(s)).toThrow(403)
+    expect(StoreApi.getSecretById(id: s.id)).toThrow(403)
     // … and so does the query handler that loads the same row.
-    expect(api.store.fetchSecret(s)).toThrow(403)
+    expect(StoreApi.fetchSecret(id: s.id)).toThrow(403)
     // A missing id is refused alike: the gate runs before the load.
-    expect(api.store.fetchSecret("00000000-0000-4000-8000-0000000000d1")).toThrow(403)
+    expect(StoreApi.fetchSecret(id: "00000000-0000-4000-8000-0000000000d1")).toThrow(403)
 
     // The derived list read is refused too.
-    expect(api.secrets.all()).toThrow(403)
+    expect(StoreApi.listSecrets()).toThrow(403)
 
     // The READ control: a read policy the caller holds opens the by-id read.
-    let n = api.notes.create({ text: "N-1" })
-    expect(api.store.fetchNote(n).text).toBe("N-1")
-    expect(api.notes.getById(n).text).toBe("N-1")
-    expect(api.notes.all().total).toBe(1)
+    let n = StoreApi.createNote(text: "N-1")
+    expect(StoreApi.fetchNote(id: n.id).text).toBe("N-1")
+    expect(StoreApi.getNoteById(id: n.id).text).toBe("N-1")
+    expect(StoreApi.listNotes().total).toBe(1)
   }
 
   api StoreApi has routes(of: Ops) {

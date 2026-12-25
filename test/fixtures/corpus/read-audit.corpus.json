@@ -24,15 +24,12 @@
   },
   "apiCaller": {
     "//": "The reads and writes this fixture does not call are other fixtures' subject.",
-    "unattributed": [
-      "api.visitCity.list (no such aggregate)",
-      "api.visitHome.list (no such aggregate)"
-    ],
     "uncalled": {
       "route:GET /api/boxes": "autoFindAll",
       "route:GET /api/openings/{id}": "getById",
       "route:GET /api/patients/{id}": "getById",
       "route:GET /api/projections/admissions": "autoFindAll",
+      "route:GET /api/projections/visit_card": "autoFindAll",
       "route:GET /api/referrals": "autoFindAll",
       "route:GET /api/workflows/stay/instances": "autoFindAll",
       "route:POST /api/openings": "create"

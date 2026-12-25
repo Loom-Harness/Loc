@@ -84,92 +84,92 @@ system RateLimited {
 
   test e2e "a refused caller uses no quota and each key has its own bucket" against d {
     as { id: "vic", role: "visitor" }
-    expect(api.desk.importNotes({ key: "a", n: 1 })).toThrow(403)
-    expect(api.desk.importNotes({ key: "a", n: 1 })).toThrow(403)
-    expect(api.desk.importNotes({ key: "a", n: 1 })).toThrow(403)
+    expect(DeskApi.importNotes(key: "a", n: 1)).toThrow(403)
+    expect(DeskApi.importNotes(key: "a", n: 1)).toThrow(403)
+    expect(DeskApi.importNotes(key: "a", n: 1)).toThrow(403)
     as { id: "ann", role: "agent" }
-    api.desk.importNotes({ key: "a", n: 1 })
-    api.desk.importNotes({ key: "a", n: 1 })
-    expect(api.desk.importNotes({ key: "a", n: 1 })).toThrow(429)
-    api.desk.importNotes({ key: "b", n: 1 })
-    expect(api.notes.all().total).toBe(3)
+    DeskApi.importNotes(key: "a", n: 1)
+    DeskApi.importNotes(key: "a", n: 1)
+    expect(DeskApi.importNotes(key: "a", n: 1)).toThrow(429)
+    DeskApi.importNotes(key: "b", n: 1)
+    expect(DeskApi.listNotes().total).toBe(3)
   }
 
   test e2e "a call whose body fails is counted, and writes nothing" against d {
-    expect(api.desk.importNotes({ key: "c", n: 0 })).toThrow(422)
-    expect(api.desk.importNotes({ key: "c", n: 0 })).toThrow(422)
-    expect(api.desk.importNotes({ key: "c", n: 1 })).toThrow(429)
+    expect(DeskApi.importNotes(key: "c", n: 0)).toThrow(422)
+    expect(DeskApi.importNotes(key: "c", n: 0)).toThrow(422)
+    expect(DeskApi.importNotes(key: "c", n: 1)).toThrow(429)
   }
 
   test e2e "a call that answers a declared error is counted" against d {
-    expect(api.desk.settleNotes({ key: "s", open: false })).toThrow(409)
-    expect(api.desk.settleNotes({ key: "s", open: true })).toThrow(429)
+    expect(DeskApi.settleNotes(key: "s", open: false)).toThrow(409)
+    expect(DeskApi.settleNotes(key: "s", open: true)).toThrow(429)
   }
 
   test e2e "a hand-written handler is counted after its gates" against d {
     as { id: "vic", role: "visitor" }
-    expect(api.desk.stampNote({ key: "h" })).toThrow(403)
+    expect(DeskApi.stampNote(key: "h")).toThrow(403)
     as { id: "ann", role: "agent" }
-    expect(api.desk.stampNote({ key: "h" })).toBe("stamped h")
-    expect(api.desk.stampNote({ key: "h" })).toThrow(429)
+    expect(DeskApi.stampNote(key: "h")).toBe("stamped h")
+    expect(DeskApi.stampNote(key: "h")).toThrow(429)
   }
 
   test e2e "a workflow start is counted after its gates" against d {
     as { id: "vic", role: "visitor" }
-    expect(api.submit.run({ key: "w" })).toThrow(403)
+    expect(DeskApi.startSubmit(key: "w")).toThrow(403)
     as { id: "ann", role: "agent" }
-    api.submit.run({ key: "w" })
-    expect(api.submit.run({ key: "w" })).toThrow(429)
-    api.submit.run({ key: "v" })
+    DeskApi.startSubmit(key: "w")
+    expect(DeskApi.startSubmit(key: "w")).toThrow(429)
+    DeskApi.startSubmit(key: "v")
   }
 
   test e2e "a handler a workflow sends to is not counted" against d {
-    api.bulk.run({ key: "m" })
-    api.bulk.run({ key: "m" })
-    api.bulk.run({ key: "m" })
-    api.desk.importNotes({ key: "m", n: 1 })
+    DeskApi.startBulk(key: "m")
+    DeskApi.startBulk(key: "m")
+    DeskApi.startBulk(key: "m")
+    DeskApi.importNotes(key: "m", n: 1)
   }
 
   test e2e "an aggregate's operations share its quota, and a refused caller uses none" against d {
     as { id: "ada", role: "visitor" }
-    let r = api.reports.create({ title: "one" })
-    expect(api.reports.rename(r, { to: "x" })).toThrow(403)
-    expect(api.reports.rename(r, { to: "x" })).toThrow(403)
-    expect(api.reports.rename(r, { to: "x" })).toThrow(403)
+    let r = DeskApi.createReport(title: "one")
+    expect(DeskApi.renameReport(id: r.id, to: "x")).toThrow(403)
+    expect(DeskApi.renameReport(id: r.id, to: "x")).toThrow(403)
+    expect(DeskApi.renameReport(id: r.id, to: "x")).toThrow(403)
     as { id: "ada", role: "agent" }
-    api.reports.rename(r, { to: "two" })
-    api.reports.retitle(r, { to: "three" })
-    expect(api.reports.retitle(r, { to: "four" })).toThrow(429)
-    expect(api.reports.rename(r, { to: "four" })).toThrow(429)
-    expect(api.reports.getById(r).title).toBe("three")
-    expect(api.reports.all().total).toBe(1)
+    DeskApi.renameReport(id: r.id, to: "two")
+    DeskApi.retitleReport(id: r.id, to: "three")
+    expect(DeskApi.retitleReport(id: r.id, to: "four")).toThrow(429)
+    expect(DeskApi.renameReport(id: r.id, to: "four")).toThrow(429)
+    expect(DeskApi.getReportById(id: r.id).title).toBe("three")
+    expect(DeskApi.listReports().total).toBe(1)
   }
 
   test e2e "an operation with its own clause has its own bucket" against d {
     as { id: "bea", role: "agent" }
-    let r = api.reports.create({ title: "one" })
-    api.reports.close(r, { final: "done" })
-    expect(api.reports.close(r, { final: "done" })).toThrow(429)
-    api.reports.retitle(r, { to: "two" })
-    api.reports.retitle(r, { to: "three" })
-    expect(api.reports.retitle(r, { to: "four" })).toThrow(429)
+    let r = DeskApi.createReport(title: "one")
+    DeskApi.closeReport(id: r.id, final: "done")
+    expect(DeskApi.closeReport(id: r.id, final: "done")).toThrow(429)
+    DeskApi.retitleReport(id: r.id, to: "two")
+    DeskApi.retitleReport(id: r.id, to: "three")
+    expect(DeskApi.retitleReport(id: r.id, to: "four")).toThrow(429)
   }
 
   test e2e "a route with no clause has no limit" against d {
-    let n = api.notes.create({ text: "one" })
-    api.notes.update(n, { text: "two" })
-    api.notes.update(n, { text: "three" })
-    expect(api.notes.getById(n).text).toBe("three")
-    api.notes.destroy(n)
-    expect(api.notes.getById(n)).toThrow(404)
+    let n = DeskApi.createNote(text: "one")
+    DeskApi.updateNote(id: n.id, text: "two")
+    DeskApi.updateNote(id: n.id, text: "three")
+    expect(DeskApi.getNoteById(id: n.id).text).toBe("three")
+    DeskApi.destroyNote(id: n.id)
+    expect(DeskApi.getNoteById(id: n.id)).toThrow(404)
   }
 
   test e2e "each caller has its own quota" against d {
     as { id: "ann", role: "agent" }
-    expect(api.desk.pingDesk({ key: "x" })).toBe("x")
-    expect(api.desk.pingDesk({ key: "y" })).toThrow(429)
+    expect(DeskApi.pingDesk(key: "x")).toBe("x")
+    expect(DeskApi.pingDesk(key: "y")).toThrow(429)
     as { id: "ben", role: "agent" }
-    expect(api.desk.pingDesk({ key: "z" })).toBe("z")
+    expect(DeskApi.pingDesk(key: "z")).toBe("z")
   }
 }
 

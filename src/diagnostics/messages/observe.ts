@@ -22,6 +22,8 @@ export const messages = {
     `${p.aggregate}: an \`observe\` body may only append to an append-only aggregate, one that refuses every update and delete (\`is appendOnly\`); '${p.target}' accepts them.`,
   "loom.observe-body-effect#append-observed": (p: { aggregate: unknown; target: unknown }) =>
     `${p.aggregate}: an \`observe\` body may not append to '${p.target}', which has observers of its own: an appended row runs no observer.`,
+  "loom.observe-gate-unsatisfiable": (p: { aggregate: unknown; target: unknown; gate: unknown }) =>
+    `${p.aggregate}: its observer appends a '${p.target}' through its \`create\`, which is gated by \`requires ${p.gate}\`. An appended row is created by the system principal (every claim is absent, \`currentUser.isSystem\` is true), and the gate never admits that one, so every write or read the observer follows would fail. Admit it in the gate: \`requires currentUser.isSystem || ${p.gate}\`.`,
   "loom.observe-frozen-public-only": (p: {
     aggregate: unknown;
     deployable: unknown;
@@ -46,6 +48,8 @@ export const messages = {
     `Projection ${p.projection} answers ${p.field} in '${p.members}', in a row that sums up many, so no disclosure can name a row or a person for it. Leave the field out of the \`select\` and the \`group by\`, or read the rows themselves.`,
   "loom.disclosure-unnamed#copy": (p: { unit: unknown; field: unknown }) =>
     `${p.unit} answers ${p.field} as a value of its own, and a disclosure is recorded for a row. Answer the row that holds it, which redacts it and records it.`,
+  "loom.disclosure-unnamed#instance": (p: { record: unknown; workflow: unknown; key: unknown }) =>
+    `response '${p.record}' leaves out '${p.key}', the key of workflow ${p.workflow}, whose reads are recorded: an instance answered without its key has nothing for the read record to name. Add '${p.key}' to '${p.record}'.`,
   "loom.disclosure-unnamed#part": (p: {
     handler: unknown;
     part: unknown;

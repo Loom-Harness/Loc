@@ -61,35 +61,35 @@ system EventOrg {
 
   test e2e "a tenant event raised on shared data folds under the raiser's tenant" against d {
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    let inv = api.invoices.create({ number: "A-1" })
-    let basic = api.plans.create({ code: "basic" })
-    api.plans.note(basic)
-    api.plans.note(basic)
-    expect(api.notes.byKey(basic.id).count).toBe(2)
+    let inv = CoreApi.createInvoice(number: "A-1")
+    let basic = CoreApi.createPlan(code: "basic")
+    CoreApi.notePlan(id: basic.id)
+    CoreApi.notePlan(id: basic.id)
+    expect(CoreApi.getNotes(key: basic.id).count).toBe(2)
 
     // Another tenant: the invoice is invisible, the shared plan is not.
     as { id: "bob", tenantId: "globex", role: "clerk" }
-    expect(api.invoices.all().total).toBe(0)
-    expect(api.invoices.getById(inv)).toThrow(404)
-    expect(api.plans.all().total).toBe(1)
-    expect(api.plans.getById(basic).code).toBe("basic")
+    expect(CoreApi.listInvoices().total).toBe(0)
+    expect(CoreApi.getInvoiceById(id: inv.id)).toThrow(404)
+    expect(CoreApi.listPlans().total).toBe(1)
+    expect(CoreApi.getPlanById(id: basic.id).code).toBe("basic")
     // The fold row of acme's notes is acme's: globex has none until it notes.
-    expect(api.notes.list().length).toBe(0)
-    expect(api.notes.byKey(basic.id)).toThrow(404)
-    api.plans.note(basic)
-    expect(api.notes.byKey(basic.id).count).toBe(1)
+    expect(CoreApi.listNotes().items.length).toBe(0)
+    expect(CoreApi.getNotes(key: basic.id)).toThrow(404)
+    CoreApi.notePlan(id: basic.id)
+    expect(CoreApi.getNotes(key: basic.id).count).toBe(1)
 
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    expect(api.notes.byKey(basic.id).count).toBe(2)
-    expect(api.notes.list().length).toBe(1)
-    expect(api.invoices.getById(inv).number).toBe("A-1")
-    api.invoices.update(inv, { number: "A-1b" })
-    expect(api.invoices.all().total).toBe(1)
-    api.invoices.destroy(inv)
-    expect(api.invoices.getById(inv)).toThrow(404)
-    api.plans.update(basic, { code: "basic-2" })
-    api.plans.destroy(basic)
-    expect(api.plans.getById(basic)).toThrow(404)
+    expect(CoreApi.getNotes(key: basic.id).count).toBe(2)
+    expect(CoreApi.listNotes().items.length).toBe(1)
+    expect(CoreApi.getInvoiceById(id: inv.id).number).toBe("A-1")
+    CoreApi.updateInvoice(id: inv.id, number: "A-1b")
+    expect(CoreApi.listInvoices().total).toBe(1)
+    CoreApi.destroyInvoice(id: inv.id)
+    expect(CoreApi.getInvoiceById(id: inv.id)).toThrow(404)
+    CoreApi.updatePlan(id: basic.id, code: "basic-2")
+    CoreApi.destroyPlan(id: basic.id)
+    expect(CoreApi.getPlanById(id: basic.id)).toThrow(404)
   }
 }
 

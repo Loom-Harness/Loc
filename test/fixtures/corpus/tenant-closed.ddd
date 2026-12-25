@@ -84,38 +84,38 @@ system TenantClosed {
 
   test e2e "a closed tenant refuses every request of its callers and leaves other tenants alone" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
-    let i = api.invoices.create({ number: "A-1" })
-    expect(api.invoices.getById(i).number).toBe("A-1")
-    api.orgs.close("00000000-0000-4000-8000-0000000000a1")
-    expect(api.invoices.getById(i)).toThrow(403)
-    expect(api.invoices.all()).toThrow(403)
-    expect(api.invoices.create({ number: "A-2" })).toThrow(403)
-    expect(api.orgs.all()).toThrow(403)
-    expect(api.notices.all()).toThrow(403)
+    let i = CoreApi.createInvoice(number: "A-1")
+    expect(CoreApi.getInvoiceById(id: i.id).number).toBe("A-1")
+    CoreApi.closeOrg(id: "00000000-0000-4000-8000-0000000000a1")
+    expect(CoreApi.getInvoiceById(id: i.id)).toThrow(403)
+    expect(CoreApi.listInvoices()).toThrow(403)
+    expect(CoreApi.createInvoice(number: "A-2")).toThrow(403)
+    expect(CoreApi.listOrgs()).toThrow(403)
+    expect(CoreApi.listNotices()).toThrow(403)
     as { id: "gil", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin" }
-    let g = api.invoices.create({ number: "G-1" })
-    expect(api.invoices.getById(g).number).toBe("G-1")
+    let g = CoreApi.createInvoice(number: "G-1")
+    expect(CoreApi.getInvoiceById(id: g.id).number).toBe("G-1")
   }
 
   test e2e "a with block does not enter a closed tenant" against d {
     as { id: "gil", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin" }
-    expect(api.billing.billOrgHandler({ org: "00000000-0000-4000-8000-0000000000c3", number: "W-1" })).toBe(1)
+    expect(CoreApi.billOrgHandler(org: "00000000-0000-4000-8000-0000000000c3", number: "W-1")).toBe(1)
     as { id: "ian", tenantId: "00000000-0000-4000-8000-0000000000c3", role: "admin" }
-    expect(api.invoices.all().total).toBe(1)
-    api.orgs.close("00000000-0000-4000-8000-0000000000c3")
+    expect(CoreApi.listInvoices().total).toBe(1)
+    CoreApi.closeOrg(id: "00000000-0000-4000-8000-0000000000c3")
     as { id: "gil", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin" }
-    expect(api.billing.billOrgHandler({ org: "00000000-0000-4000-8000-0000000000c3", number: "W-2" })).toThrow(403)
+    expect(CoreApi.billOrgHandler(org: "00000000-0000-4000-8000-0000000000c3", number: "W-2")).toThrow(403)
   }
 
   test e2e "delivery drops a closed tenant's events" against d {
     as { id: "hal", tenantId: "00000000-0000-4000-8000-0000000000d4", role: "admin" }
-    api.orgs.ping("00000000-0000-4000-8000-0000000000d4")
+    CoreApi.pingOrg(id: "00000000-0000-4000-8000-0000000000d4")
     settle
-    expect(api.notices.all().total).toBe(1)
-    api.orgs.close("00000000-0000-4000-8000-0000000000d4")
+    expect(CoreApi.listNotices().total).toBe(1)
+    CoreApi.closeOrg(id: "00000000-0000-4000-8000-0000000000d4")
     settle
     as { id: "gil", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin" }
-    expect(api.notices.all().total).toBe(1)
+    expect(CoreApi.listNotices().total).toBe(1)
   }
 }
 

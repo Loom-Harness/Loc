@@ -321,6 +321,15 @@ like any other claim test. A gate that should admit a reactor says so —
 reactor reaching a gate that reads `currentUser` and that no data lets the
 system principal pass is warned at compile time (`loom.reactor-gate-unsatisfiable`).
 `isSystem` / `causedBy` are reserved claim names (`loom.user-reserved-field`).
+A first-boot [`seed`](language-reference/23-domain-services-and-seeds.md) row that
+goes through a `create` runs as the same principal, with no tenant and no
+`causedBy`; one whose gate can never admit it does not compile
+(`loom.seed-gate-unsatisfiable`).
+A row an
+[observer](language-reference/11-capabilities-filters-stamps.md#observe--a-post-write-observer)
+appends is created by the same principal, with the user whose write it follows as
+`causedBy`; the row's stamps name that user. A gate that can never admit it does not
+compile (`loom.observe-gate-unsatisfiable`).
 The request principal's wire shape (`/auth/me`) is unchanged. Per-backend
 emission: [`language-reference/17-auth.md` § Reactors](language-reference/17-auth.md#reactors--the-system-principal-currentuserissystem).
 
@@ -1522,7 +1531,7 @@ in phase ⑦:
 | Sink | What happens |
 | --- | --- |
 | a `derived` that reads a masked field (directly, through another derived, or through a `function` it calls) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
-| the `params` of a broken invariant or `precondition` that reads a masked field or derived | on node, the key is left out for a caller the mask refuses (and when there is no caller), whatever the value; the refusal itself is unchanged |
+| the `params` of a broken invariant or `precondition` that reads a masked field or derived | on node, the key is left out for a caller the mask refuses (and when there is no caller), whatever the value; the refusal itself is unchanged.  The caller is the one the answer goes to: a rule that breaks inside `with currentUser = Janitor { … }` is judged for the caller of the request, not for `Janitor`.  Inside `with currentTenant = x { … }` the caller must satisfy the mask with their own role and with the one they hold in `x`: somebody who is `hr` at home and a clerk in `x` is answered no value of `x`.  Where a service principal enters `x`, nobody is |
 | a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls or answers with, an `exists` over the masked aggregate in any of these (from another aggregate or another context), or a capability `filter` the read, or such an `exists`, runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
 | a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or accept the one answer with `exposed(…)`.  The value is followed through `let`, functions, domain services and called operations |
 | an argument computed from a masked field, passed to an operation, or to the constructor of a value object, whose named rule reads it | refused (`loom.mask-flow`): the rule's refusal would answer it in `params` |

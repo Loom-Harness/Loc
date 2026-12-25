@@ -2250,7 +2250,7 @@ export function generateTypeScriptForContexts(
     // No-op (byte-identical) for a context with none.
     emitExternHandlerImpls(ctx, out, hatchHost);
     // What the context's read observers write for a served row.
-    const recorder = renderReadRecorder(ctx, authRequired, databaseOfContext(ctx.name));
+    const recorder = renderReadRecorder(ctx, authRequired);
     if (recorder) out.set(contextFiles(ctx.name).readRecorder, recorder);
     // The serializers of the records the context's handlers answer.
     const recordWires = contextRecordWires(ctx, callerTenant);
@@ -2528,7 +2528,7 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "domain-aggregate",
         base.name,
-        buildBaseUnionFile(base, concretes),
+        buildBaseUnionFile(base, concretes, ctx),
         base.origin,
         baseConstruct,
       );
@@ -2577,7 +2577,7 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "domain-aggregate",
         base.name,
-        buildBaseUnionFile(base, concretes, "ownTable"),
+        buildBaseUnionFile(base, concretes, ctx, "ownTable"),
         base.origin,
         baseConstruct,
       );

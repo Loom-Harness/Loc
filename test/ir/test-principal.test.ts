@@ -60,9 +60,9 @@ const VALID = principalSys({
       expect(r).toBeNull()
     }`,
   e2e: `  test e2e "second principal" against d as { role: "agent" } {
-    let n = api.notes.create({ text: "a" })
+    let n = A.createNote(text: "a")
     as { role: "viewer", tags: [], nick: "bob" }
-    let r = api.notes.getById(n)
+    let r = A.getNoteById(id: n.id)
     expect(r.text).toBe("a")
   }`,
 });
@@ -181,13 +181,13 @@ describe("test principal: negative gates", () => {
     [
       "loom.e2e-principal-claim-not-carried",
       principalSys({
-        e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001" } { let n = api.notes.create({ text: "a" }) }`,
+        e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001" } { let n = A.createNote(text: "a") }`,
       }),
     ],
     [
       "loom.e2e-principal-claim-not-carried",
       principalSys({
-        e2e: `  test e2e "e" against d { let n = api.notes.create({ text: "a" })  as { org: "00000000-0000-0000-0000-000000000001" } }`,
+        e2e: `  test e2e "e" against d { let n = A.createNote(text: "a")  as { org: "00000000-0000-0000-0000-000000000001" } }`,
       }),
     ],
     [

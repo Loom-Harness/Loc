@@ -1,0 +1,3 @@
+{
+  "test/behavioral/seed-refused.ddd :: unknown{no-rule}": {"n": 4, "why": "the four seed rows (`Slot`): the pass has no rule for a seed row", "issue": "#6425"}
+}

@@ -25,6 +25,7 @@
       "route:GET /api/workflows/receipt_on_submit/instances": "autoFindAll",
       "route:GET /api/workflows/receipt_on_submit/instances/{id}": "getById",
       "route:POST /api/budgets/{id}/assign": "domainOp",
+      "route:POST /api/budgets/{id}/keep": "domainOp",
       "route:POST /api/budgets/{id}/label": "domainOp",
       "route:POST /api/budgets/{id}/spend": "domainOp",
       "route:POST /api/budgets/{id}/take": "domainOp",
@@ -32,12 +33,7 @@
       "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
       "route:POST /api/receipts": "create"
     },
-    "unattributed": [
-      "api.badging.run (no such aggregate)",
-      "api.both.run (no such aggregate)",
-      "api.granting.run (no such aggregate)"
-    ],
-    "//": "The registry's derived routes are unreachable for the harness principal; the three workflow starts are the subject and are not a lifted route class."
+    "//": "The registry's routes are unreachable for the harness principal."
   },
   "authzGate": {
     "//": "Tenant-floored surfaces; the two harness identities share the tenant, so neither is refused by the floor.  The refusals that matter here are the fixture's own `test e2e` arms.",
@@ -64,6 +60,7 @@
     "explicitHandler GET /api/requests": "sharedTenancyIdentity",
     "explicitHandler GET /api/requests/{id}": "sharedTenancyIdentity",
     "explicitHandler POST /api/budgets/{id}/assign": "sharedTenancyIdentity",
+    "explicitHandler POST /api/budgets/{id}/keep": "sharedTenancyIdentity",
     "explicitHandler POST /api/budgets/{id}/label": "sharedTenancyIdentity",
     "explicitHandler POST /api/budgets/{id}/spend": "sharedTenancyIdentity",
     "explicitHandler POST /api/budgets/{id}/take": "sharedTenancyIdentity",
@@ -87,6 +84,7 @@
     "getById GET /api/receipts/{id}": "sharedTenancyIdentity",
     "getById GET /api/requests/{id}": "sharedTenancyIdentity",
     "operation POST /api/budgets/{id}/assign": "sharedTenancyIdentity",
+    "operation POST /api/budgets/{id}/keep": "sharedTenancyIdentity",
     "operation POST /api/budgets/{id}/label": "sharedTenancyIdentity",
     "operation POST /api/budgets/{id}/spend": "sharedTenancyIdentity",
     "operation POST /api/budgets/{id}/take": "sharedTenancyIdentity",
@@ -97,7 +95,7 @@
   },
   "typing": {
     "ir-differs": {
-      "n": 1,
+      "n": 3,
       "why": "a bare `null` literal: the pass types it never?, the IR's untyped null literal carries the string placeholder"
     }
   }

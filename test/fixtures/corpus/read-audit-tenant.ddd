@@ -96,47 +96,47 @@ system ReadAuditTenant {
 
   test e2e "a block run as a service principal reads for the person who asked" against d {
     as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
-    let o = api.orders.create({ title: "Desk" })
-    expect(api.sales.peekAsJanitor({ order: o.id })).toBe(1)
+    let o = ShopApi.createOrder(title: "Desk")
+    expect(ShopApi.peekAsJanitor(order: o.id)).toBe(1)
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
-    expect(api.sales.trail(o.id).total).toBe(1)
+    expect(ShopApi.trail(row: o.id).total).toBe(1)
   }
 
   test e2e "an entry belongs to the tenant of the row it is about" against d {
     as { id: "gil", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
-    let o = api.orders.create({ title: "Lamp" })
+    let o = ShopApi.createOrder(title: "Lamp")
     as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
-    expect(api.sales.peekIntoOrg({ org: "00000000-0000-4000-8000-0000000000b2", order: o.id })).toBe(1)
+    expect(ShopApi.peekIntoOrg(org: "00000000-0000-4000-8000-0000000000b2", order: o.id)).toBe(1)
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
-    expect(api.sales.trail(o.id).total).toBe(0)
+    expect(ShopApi.trail(row: o.id).total).toBe(0)
     as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "auditor" }
-    expect(api.sales.trail(o.id).total).toBe(1)
+    expect(ShopApi.trail(row: o.id).total).toBe(1)
 
     // The same without entering Globex: the row decides, not where Cleo stands.
     as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
-    expect(api.sales.orderAnywhere("Lamp").title).toBe("Lamp")
+    expect(ShopApi.orderAnywhere(title: "Lamp").title).toBe("Lamp")
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
-    expect(api.sales.trail(o.id).total).toBe(0)
+    expect(ShopApi.trail(row: o.id).total).toBe(0)
     as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "auditor" }
-    expect(api.sales.trail(o.id).total).toBe(2)
+    expect(ShopApi.trail(row: o.id).total).toBe(2)
   }
 
   test e2e "an instance's entry is in the trail of the tenant that started it" against d {
     as { id: "gil", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
-    let o = api.orders.create({ title: "Shelf" })
-    api.orders.pack(o)
+    let o = ShopApi.createOrder(title: "Shelf")
+    ShopApi.packOrder(id: o.id)
     as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
-    expect(api.orders.pack(o)).toThrow(404)
-    expect(api.shipment.instance(o)).toThrow(404)
-    expect(api.shipment.instances().count).toBe(0)
+    expect(ShopApi.packOrder(id: o.id)).toThrow(404)
+    expect(ShopApi.getShipmentInstance(id: o.id)).toThrow(404)
+    expect(ShopApi.listShipmentInstances().items.count).toBe(0)
     as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "auditor" }
-    expect(api.sales.trail(o.id).total).toBe(0)
-    expect(api.shipment.instance(o).orderId).toBe(o.id)
-    expect(api.sales.trail(o.id).total).toBe(1)
-    expect(api.sales.shipmentPage().items.first().orderId).toBe(o.id)
-    expect(api.sales.trail(o.id).total).toBe(2)
+    expect(ShopApi.trail(row: o.id).total).toBe(0)
+    expect(ShopApi.getShipmentInstance(id: o.id).orderId).toBe(o.id)
+    expect(ShopApi.trail(row: o.id).total).toBe(1)
+    expect(ShopApi.shipmentPage().items.first().orderId).toBe(o.id)
+    expect(ShopApi.trail(row: o.id).total).toBe(2)
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
-    expect(api.sales.trail(o.id).total).toBe(0)
+    expect(ShopApi.trail(row: o.id).total).toBe(0)
   }
 }
 

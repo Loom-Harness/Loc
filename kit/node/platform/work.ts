@@ -52,6 +52,8 @@ interface Unit {
   /** The database it is on; undefined in an app with one, and in an entry with
    *  several until a store or a body says which (`on`). */
   readonly database: string | undefined;
+  /** Its open transaction, or its connection; undefined while no database is named. */
+  db: Db | undefined;
   /** Undefined outside a transaction; its isolation level, or null for the default. */
   readonly level: string | null | undefined;
   /** The unit this one runs beside: on another database, or apart. */
@@ -71,8 +73,14 @@ interface Apart {
   readonly write: () => Promise<void>;
 }
 
-const unit = (database: string | undefined, level?: string | null, beside?: Unit): Unit => ({
+const unit = (
+  database: string | undefined,
+  db: Db | undefined,
+  level?: string | null,
+  beside?: Unit,
+): Unit => ({
   database,
+  db,
   level,
   beside,
   others: new Map(),
@@ -97,17 +105,24 @@ class Handed<out Caller> {
   }
 }
 
+/** `within`, and every unit it runs beside: when one of them has ended, so has it. */
+function* standing(within: Unit): Generator<Unit> {
+  for (let u: Unit | undefined = within; u; u = u.beside) yield u;
+}
+
+const over = (within: Unit): Error | undefined =>
+  [...standing(within)].some((u) => u.ended)
+    ? new Error("a store was used after the work it was opened for ended")
+    : undefined;
+
 class Work<out Caller> extends Handed<Caller> {
   readonly #connections: Connections;
-  /** The open transaction, or the connection of `#unit`'s database. */
-  readonly #db: Db | undefined;
   readonly #unit: Unit;
   readonly #delivery: Delivery;
 
-  constructor(connections: Connections, db: Db | undefined, caller: Caller, delivery: Delivery, within: Unit) {
+  constructor(connections: Connections, caller: Caller, delivery: Delivery, within: Unit) {
     super(caller);
     this.#connections = connections;
-    this.#db = db;
     this.#delivery = delivery;
     this.#unit = within;
   }
@@ -116,15 +131,14 @@ class Work<out Caller> extends Handed<Caller> {
    *  to everyone else. */
   run<T>(body: (db: Db) => Promise<T>): Promise<T> {
     const within = this.#unit;
-    for (let u: Unit | undefined = within; u; u = u.beside)
-      if (u.ended) return Promise.reject(new Error("a store was used after the work it was opened for ended"));
+    const ended = over(within);
+    if (ended) return Promise.reject(ended);
     if (within.busy)
       return Promise.reject(new Error("a transaction is open: use the `work` it hands its body, not the outer one"));
-    if (this.#db === undefined)
+    if (within.db === undefined)
       return Promise.reject(new Error("this app has several databases: say which database with `work.on(…)`"));
-    const units: Unit[] = [];
-    for (let u: Unit | undefined = within; u; u = u.beside) units.push(u);
-    const call: Promise<T> = body(this.#db).finally(() => units.forEach((u) => u.calls.delete(call)));
+    const units = [...standing(within)];
+    const call: Promise<T> = body(within.db).finally(() => units.forEach((u) => u.calls.delete(call)));
     for (const u of units) u.calls.add(call);
     return call;
   }
@@ -142,13 +156,14 @@ class Work<out Caller> extends Handed<Caller> {
     const nested = outer.level !== undefined;
     if (nested && level !== undefined && level !== outer.level)
       throw new Error(`a transaction at ${level} cannot open inside one at ${outer.level ?? "the default level"}`);
-    const inner = unit(outer.database, nested ? outer.level : (level ?? null), outer.beside);
+    const inner = unit(outer.database, undefined, nested ? outer.level : (level ?? null), outer.beside);
     const running = this.run((db) => {
       outer.busy = true;
       return begin(db, nested ? undefined : level, async (tx) => {
+        inner.db = tx;
         let answer: T;
         try {
-          answer = await body(new Work(this.#connections, tx, this.caller, this.#delivery, inner));
+          answer = await body(new Work(this.#connections, this.caller, this.#delivery, inner));
         } catch (err) {
           // The body's own error is the answer, whatever is still running.
           await settle(inner);
@@ -218,12 +233,14 @@ class Work<out Caller> extends Handed<Caller> {
   /** The same work for another caller.  Making a caller is what is restricted:
    *  only the entry modules and the auth module may import the makers. */
   as<Other>(caller: Other): Work<Other> {
-    return new Work(this.#connections, this.#db, caller, this.#delivery, this.#unit);
+    return new Work(this.#connections, caller, this.#delivery, this.#unit);
   }
 
   /** The same work on database `name`: a store, and a body of a context, says
-   *  where it lives.  On the database of the open transaction that is the
-   *  transaction itself.  On another one it is that database's connection, and what
+   *  where it lives.  On a database whose transaction is open, here or in a body this
+   *  one runs beside, that is the transaction itself: a second connection would not see
+   *  its rows, and asking for one while holding the first can hang the pool.  On another
+   *  database it is that one's connection, and what
    *  is written there **commits by itself**: a transaction never spans two
    *  databases, and a later rollback here does not undo it.
    *
@@ -232,11 +249,13 @@ class Work<out Caller> extends Handed<Caller> {
   on(name: string): Work<Caller> {
     const within = this.#unit;
     if (within.database === name) return this;
+    for (const u of standing(within))
+      if (u.database === name) return new Work(this.#connections, this.caller, this.#delivery, u);
     const db = this.#connections instanceof Map ? this.#connections.get(name) : undefined;
     if (db === undefined) throw new Error(`no database '${name}'`);
     let there = within.others.get(name);
-    if (there === undefined) within.others.set(name, (there = unit(name, undefined, within)));
-    return new Work(this.#connections, db, this.caller, this.#delivery, there);
+    if (there === undefined) within.others.set(name, (there = unit(name, db, undefined, within)));
+    return new Work(this.#connections, this.caller, this.#delivery, there);
   }
 
   /** Write a platform row that must stay when the request is rolled back.  It is
@@ -263,15 +282,16 @@ class Work<out Caller> extends Handed<Caller> {
         ? this.#connections.get(database ?? "")
         : (this.#connections as Db);
     const write = async (): Promise<void> => {
-      const own = unit(database);
+      const own = unit(database, db);
       try {
-        await body(new Work(this.#connections, db, caller, this.#delivery, own));
+        await body(new Work(this.#connections, caller, this.#delivery, own));
       } finally {
         own.ended = true;
       }
     };
+    const ended = over(within);
+    if (ended) throw ended;
     if (within.level === undefined) return write();
-    if (within.ended) throw new Error("a store was used after the work it was opened for ended");
     within.apart.push({ caller, write });
   }
 }
@@ -292,10 +312,9 @@ export async function withWork<Caller, T>(
   delivery: Delivery,
   body: (work: Work<Caller>) => Promise<T>,
 ): Promise<T> {
-  const within = unit(undefined);
-  const db = connections instanceof Map ? undefined : (connections as Db);
+  const within = unit(undefined, connections instanceof Map ? undefined : (connections as Db));
   try {
-    return await body(new Work(connections, db, caller, delivery, within));
+    return await body(new Work(connections, caller, delivery, within));
   } finally {
     within.ended = true;
   }
@@ -359,9 +378,9 @@ class Unbounded<out Caller> extends Work<Caller> {
     own?: (name: string) => Db,
   ) {
     const db = connections instanceof Map ? undefined : (connections as Db);
-    super(connections, db, undefined as Caller, delivery, unit(undefined));
+    super(connections, undefined as Caller, delivery, unit(undefined, db));
     this.#caller = caller;
-    this.#open = (caller) => new Work(connections, db, caller, delivery, unit(undefined));
+    this.#open = (caller) => new Work(connections, caller, delivery, unit(undefined, db));
     this.#on = (name) =>
       own === undefined
         ? this.#open(caller()).on(name)

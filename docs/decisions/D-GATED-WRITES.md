@@ -1,6 +1,6 @@
 # D-GATED-WRITES — on node, a row changes only through a generated function that checks the gate
 
-**Reference:** [ch 17 § `requires` — the authorization gate (HTTP 403)](../language-reference/17-auth.md#requires--the-authorization-gate-http-403)
+**Reference:** [ch 17 § `requires`](../language-reference/17-auth.md#requires--the-authorization-gate-http-403), [ch 11 § `observe`](../language-reference/11-capabilities-filters-stamps.md#observe--a-post-write-observer)
 
 **Status:** PINNED (owner ruling, 2026-12-23).
 
@@ -18,6 +18,17 @@ change a row:
 - Every operation gets a function, gated or not.
 - Every act is awaited, because a gate may ask the database. `save` refuses a
   row an act is still running on.
+- `insert` only inserts and `save` only updates. A `save` that finds its row gone, because
+  another request removed it, answers 404 (409 for a row with a version) and brings
+  nothing back.
+- The gates module also records at run time what each row has passed (`kit/node/platform/gate.ts`),
+  and `insert`, `save` and `remove` refuse a row without that record. An alias, an `any` or
+  an array of a wider type compiles, and gets nothing stored.
+- A row whose operation failed partway is not stored any more, since some of its fields may
+  be assigned already: load it again. A refusal by the gate leaves the row as it was.
+- The repository class itself takes and answers these types, so nothing gets a row
+  another way by naming the class. The class instance stays inside the store and the gates
+  module.
 - The generic update is gated by its own `requires`, judged on the merged
   values. A caller who sends a field they cannot read is refused
   ([masked fields](../auth.md#masked-fields-and-the-generated-update)).
@@ -33,6 +44,14 @@ change a row:
   load, so 403 still comes before that statement's 422.
 - A body never spells an act's gate itself: a copy could drift from the one that
   protects the row.
+- A row an observer appends, and the record of an override, are created as the system
+  principal, caused by the caller of the write (`systemFor`). Only the create is
+  the system's: the row is inserted on the `work` of the save it follows, so its
+  stamps name that save's user.
+- The tenant of an `AuditEntry` is not part of its create input, so no body can name
+  one. Its repository sets it (`insertAll`).
+- A generated context test acts through the same functions, judged for the user it
+  names with `as { … }`. A test is no way around a gate.
 - "Operation invoked" is logged and counted inside the function, after the
   gates: a refused act was not invoked.
 - A body holds its repository as `Handed<Aggregate>Repository`
@@ -83,4 +102,4 @@ and changes the row.
   would need a proof.
 - *The gate inside `save`.* `save` cannot know which operations ran.
 
-**Enforced by:** `test/generator/typescript/gates-builder.test.ts`, `test/kit/node-row.test.ts`, `test/system/gate-undo-census.test.ts`
+**Enforced by:** `test/generator/typescript/gates-builder.test.ts`, `test/fixtures/corpus/observe-gated.ddd`, `scripts/context-integration-e2e.sh`, `test/kit/node-row.test.ts`, `test/system/gate-undo-census.test.ts`

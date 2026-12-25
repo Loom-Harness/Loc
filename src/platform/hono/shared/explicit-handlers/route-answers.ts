@@ -111,14 +111,20 @@ export function planRouteAnswers(at: {
           return !!norm && norm.kind !== "union" && wireTypeInfo(norm, "response").isCollection;
         })()
       : false;
-  // A workflow instance read answers its instance rows: the 200 names the
+  // A workflow instance read answers its instance rows, and a create that returns
+  // its own workflow the instance it started: the 200 names the
   // `<Wf>InstanceResponse` the derived instance routes declare.
   const instanceRead = returnedInstanceRead(h);
-  const instanceResp = instanceRead
-    ? ref(tsNamed(NODE_MODULES.workflows, SCHEMA_NAMES.instanceResponse(instanceRead.workflowName)))
+  const started =
+    h.returnType?.kind === "entity" && h.returnType.declKind === "workflow"
+      ? h.returnType.name
+      : undefined;
+  const instanceOf = instanceRead?.workflowName ?? started;
+  const instanceResp = instanceOf
+    ? ref(tsNamed(NODE_MODULES.workflows, SCHEMA_NAMES.instanceResponse(instanceOf)))
     : undefined;
   const instanceSchema =
-    instanceResp && (instanceRead!.read.op === "all" ? `z.array(${instanceResp})` : instanceResp);
+    instanceResp && (instanceRead?.read.op === "all" ? `z.array(${instanceResp})` : instanceResp);
   const looseList = `z.array(z.unknown())${h.returnType?.kind === "optional" ? ".nullable()" : ""}`;
   const looseBodySchema = instanceSchema ?? (answersList ? looseList : "z.unknown()");
   return {

@@ -40,7 +40,7 @@ import {
 import { storedValueObject } from "./emit/value-objects.js";
 import { inMemoryRunMethod, type RunLocals } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
-import { markedWrites, markLoaded, saveOpening, storedRowType } from "./marked-rows.js";
+import { markLoaded, removeMethod, saveOpening, storedRowType } from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { queryMember, WORK_USER, workMember } from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
@@ -60,7 +60,6 @@ import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import {
   applySavedVersion,
   rowGone,
-  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -216,8 +215,7 @@ export function buildDocumentRepositoryFile(
         ]
       : []),
     ...saveTransaction(agg, [
-      `      const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-      `      if (existing.length === 0 && !${T.isStored}(aggregate)) {`,
+      `      if (isNew) {`,
       // The `onCreate` stamps (`timestamped` / `attributed`, `tenantOwned`'s tenantId, a
       // hand-written `stamp onCreate`) land HERE, on the doc payload, exactly as
       // the relational path lands them on the row (`.values(stampInsert(row))`,
@@ -244,13 +242,13 @@ export function buildDocumentRepositoryFile(
             savedVersionOnUpdate("        "),
           ]
         : [
+            `        const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
             `        const updated = await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(eq(schema.${tableName}.id, aggregate.id)).returning({ id: schema.${tableName}.id });`,
             rowGone("        ", "updated.length === 0", agg.name),
           ]),
       `      }`,
     ]),
     versioned && applySavedVersion("    "),
-    rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `  }`,
     "",
@@ -261,13 +259,13 @@ export function buildDocumentRepositoryFile(
       ? deletesByRowVersion(agg)
         ? [...rowVersionDeleteMethod(agg, { idType: idVar, tableName }), ""]
         : [
-            `  async delete(id: ${idVar}): Promise<void> {`,
+            `  async #delete(id: ${idVar}): Promise<void> {`,
             `    await this.#query((__conn) => __conn.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id)));`,
             `  }`,
             "",
           ]
       : []),
-    markedWrites(agg, ctx),
+    removeMethod(agg, ctx),
     "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
@@ -516,6 +514,8 @@ export function pagedReturnType(row: string): string {
  *  not match the route built for it). */
 export function inMemoryPagedTailLines(
   agg: EnrichedAggregateIR,
+  /** The type of a row in the list. */
+  row: string,
   L: InMemoryPagedLocals,
   find: FindIR,
 ): string[] {
@@ -528,13 +528,13 @@ export function inMemoryPagedTailLines(
   // declared order (`defaultSortOrder`), term by term.
   const declared = defaultSortOrder(find.defaultSort);
   const declaredCmp = declared
-    ? `(a: ${agg.name}, b: ${agg.name}) => ${declared
+    ? `(a: ${row}, b: ${row}) => ${declared
         .map((t) => `${t.direction === "desc" ? "-" : ""}(${inMemoryFieldCompare(agg, t.field)})`)
         .join(" || ")}`
     : undefined;
-  const clientCmp = `(dir === "desc" ? (a: ${agg.name}, b: ${agg.name}) => -${L.__base}(a, b) : ${L.__base})`;
+  const clientCmp = `(dir === "desc" ? (a: ${row}, b: ${row}) => -${L.__base}(a, b) : ${L.__base})`;
   return [
-    `    const ${L.__cmps}: Record<string, (a: ${agg.name}, b: ${agg.name}) => number> = { ${cmpEntries.join(", ")} };`,
+    `    const ${L.__cmps}: Record<string, (a: ${row}, b: ${row}) => number> = { ${cmpEntries.join(", ")} };`,
     `    const ${L.__base} = ${L.__cmps}[sort] ?? ${L.__cmps}["id"]!;`,
     declaredCmp
       ? `    const ${L.__cmp} = Object.hasOwn(${L.__cmps}, sort) ? ${clientCmp} : ${declaredCmp};`
@@ -660,7 +660,7 @@ function documentFindMethod(
       `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(storedRowType(agg, ctx))}> {`,
       ...loadLines,
       `    const ${L.matched} = ${pred ? `${allExpr}.filter(${pred})` : allExpr};`,
-      ...inMemoryPagedTailLines(agg, L, find),
+      ...inMemoryPagedTailLines(agg, storedRowType(agg, ctx), L, find),
       `  }`,
     );
   }
@@ -753,7 +753,7 @@ export function entityFromDocFn(
   const root = isRoot ? (entity as EnrichedAggregateIR) : undefined;
   return lines(
     `function ${fnName}(d: ${docType(entity.name)}${versionedRoot ? ", rowVersion: number" : ""}): ${root ? storedRowType(root, ctx) : entity.name} {`,
-    `  return ${root ? markLoaded(root, ctx, `${T.storedRow}(${instance})`) : instance};`,
+    `  return ${root ? markLoaded(root, ctx, instance) : instance};`,
     `}`,
   );
 }

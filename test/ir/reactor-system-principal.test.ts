@@ -68,6 +68,105 @@ language Domain { term Order { plural: Orders } term Box { plural: Boxes } }
 
 const CLAIMS_GATE = "currentUser.permissions.contains(permissions.close)";
 
+describe("loom.seed-gate-unsatisfiable", () => {
+  /** A state-based create and an event-sourced one behind `gate`, seeded. */
+  const seeded = (gate: string, raw = "") => `
+system S {
+  user { id: guid  permissions: string[] }
+  subdomain D {
+    permissions { close }
+    context Ord has handlers {
+      aggregate Rule { name: string  create(name: string) requires ${gate} { name := name } }
+      event Opened { book: Book id, owner: string }
+      aggregate Book persistedAs: eventLog {
+        owner: string
+        create open(owner: string) requires ${gate} { emit Opened { book: id, owner: owner } }
+        apply(e: Opened) { owner := e.owner }
+      }
+      seed default ${raw} { Rule { ${raw && `id: "11111111-1111-1111-1111-111111111111", `}name: "a" } }
+      ${raw ? "" : 'seed default { Rule { name: "b" }  Book { owner: "o" } }'}
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: Ord, kind: state, use: primary }
+  resource lg { for: Ord, kind: eventLog, use: primary }
+  deployable api { platform: node, contexts: [Ord], dataSources: [st, lg], port: 3000, auth: required, serves: none }
+}
+language Domain { term Rule { plural: Rules } term Book { plural: Books } }
+`;
+  const hits = async (source: string) => {
+    const { ast, ir } = await diags(source);
+    expect(ast).toEqual([]);
+    return ir.filter((d) => d.code === "loom.seed-gate-unsatisfiable");
+  };
+
+  it("refuses a seed behind a gate the system principal never passes, once per aggregate", async () => {
+    const found = await hits(seeded(CLAIMS_GATE));
+    expect(found.map((d) => d.severity)).toEqual(["error", "error"]);
+    expect(found.map((d) => /'(\w+)' is created/.exec(d.message)?.[1])).toEqual(["Rule", "Book"]);
+    // Both ways out.
+    expect(found[0]!.message).toContain(`requires currentUser.isSystem || ${CLAIMS_GATE}`);
+    expect(found[0]!.message).toContain("seed … raw");
+  });
+
+  it("takes either way out, and leaves a gate that depends on the row to run time", async () => {
+    expect(await hits(seeded(`currentUser.isSystem || ${CLAIMS_GATE}`))).toEqual([]);
+    expect(await hits(seeded(CLAIMS_GATE, "raw"))).toEqual([]);
+    const taken = 'currentUser.isSystem && !exists Rule as r where r.name == "a"';
+    expect(await hits(seeded(taken))).toEqual([]);
+  });
+});
+
+describe("loom.observe-gate-unsatisfiable", () => {
+  /** Two observers that append a row whose create is behind `gate`. */
+  const observed = (
+    gate: string,
+    observers = `observe onUpdate { Line.create(note: title) }
+        observe onDelete { Line.create(note: title) }`,
+  ) => `
+system S {
+  user { id: guid  permissions: string[] }
+  subdomain D {
+    permissions { close }
+    context Ord has handlers {
+      aggregate Line is appendOnly { note: string  create(note: string) requires ${gate} { } }
+      aggregate Order has crud {
+        title: string
+        ${observers}
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: Ord, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Ord], dataSources: [st], port: 3000, auth: required, serves: none }
+}
+language Domain { term Line { plural: Lines } term Order { plural: Orders } }
+`;
+  const hits = async (gate: string, observers?: string) => {
+    const { ast, ir } = await diags(observed(gate, observers));
+    expect(ast).toEqual([]);
+    return ir.filter((d) => d.code === "loom.observe-gate-unsatisfiable");
+  };
+
+  it("refuses an observer whose row the system may never create, once per target", async () => {
+    const found = await hits(CLAIMS_GATE);
+    expect(found.map((d) => d.severity)).toEqual(["error"]);
+    expect(found[0]!.message).toContain(`requires currentUser.isSystem || ${CLAIMS_GATE}`);
+  });
+
+  it("refuses a read observer the same way: every read of the row would fail", async () => {
+    const reads = "observe onRead { Line.create(note: served.id) }";
+    expect(await hits(CLAIMS_GATE, reads)).toHaveLength(1);
+    expect(await hits(`currentUser.isSystem || ${CLAIMS_GATE}`, reads)).toEqual([]);
+  });
+
+  it("takes a gate that admits the system, for some rows or for all", async () => {
+    expect(await hits(`currentUser.isSystem || ${CLAIMS_GATE}`)).toEqual([]);
+    expect(await hits(`(currentUser.isSystem && note != "x") || ${CLAIMS_GATE}`)).toEqual([]);
+    expect(await hits('note != "x"')).toEqual([]);
+  });
+});
+
 describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
   it("warns when an event starter reaches a claims gate with no isSystem disjunct", async () => {
     const { ast, ir } = await diags(reactor(CLAIMS_GATE));

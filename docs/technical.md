@@ -872,7 +872,7 @@ emitters that the registered package calls.
 | `generator/typescript/emit/routes.ts` | `host/app.ts` composer (CORS + sub-router mount + `/openapi.json`). |
 | `generator/typescript/emit/tests.ts` | Per-aggregate vitest spec when `test` blocks present. |
 | `generator/typescript/emit/migrations.ts` | Per-module Drizzle SQL migration file from the `MigrationsIR` slice. |
-| `generator/typescript/repository-builder.ts` | Per-aggregate repository — find-by-id (load + hydrate), get-by-id (throws), save (upsert + diff-sync + dispatch), find-all + user finds (with Drizzle `where`-clause lowering). Its `toWire` / `toWireMasked` methods call the serializer module. |
+| `generator/typescript/repository-builder.ts` | Per-aggregate repository — find-by-id (load + hydrate), get-by-id (throws), insert and save (one write, for a new row or a stored one: root + diff-sync + dispatch), remove, find-all + user finds (with Drizzle `where`-clause lowering). Its `toWire` / `toWireMasked` methods call the serializer module. |
 | `generator/typescript/aggregate-wire.ts` | `<context>/<agg>.wire.ts` — the aggregate's pure serializers ([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)). |
 | `platform/hono/shared/*-store-builder.ts` | Store modules (`*.store.ts`) for rows that are not an aggregate's: folded projections, files, and the platform tables. |
 | `generator/typescript/restricted-imports.ts` | Which generated modules may import the serializer marks, the database handle and the tables. |
@@ -1121,10 +1121,10 @@ calls.  Per-call dispatch:
 
 | DSL form (api) | Lowered to (vitest+fetch) |
 | --- | --- |
-| `api.<aggregate>.create({...})` | `post(\`${base}/api/<plural>\`, {...})` |
-| `api.<aggregate>.getById(idExpr)` | `get(\`${base}/api/<plural>/${idExpr}.id\`)` (`.id` auto-appended for known let-bindings) |
-| `api.<aggregate>.<op>(idExpr, body?)` | `post(\`${base}/api/<plural>/${idExpr}.id/<op_snake>\`, body ?? {})` |
-| `api.<aggregate>.<find>(args)` | `getQuery(\`${base}/api/<plural>/<find_snake>\`, args)` |
+| `SalesApi.createOrder(…)` | `post(\`${base}/api/orders\`, {…})` |
+| `SalesApi.getOrderById(id: o.id)` | `get(\`${base}/api/orders/${o.id}\`)` |
+| `SalesApi.confirmOrder(id: o.id)` | `post(\`${base}/api/orders/${o.id}/confirm\`, {})` |
+| `SalesApi.<handler>(…)` | `route("<METHOD>", …)`, on the path the api writes |
 
 | DSL form (ui — target is react) | Lowered to (Playwright via page objects) |
 | --- | --- |

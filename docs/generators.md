@@ -163,7 +163,8 @@ A context's derived routes live in the first served api that exposes it; a
 deployable that serves no api puts them in `api/`.  The layout is decided in
 one module, `src/generator/typescript/layout.ts`.
 
-- `save(aggregate)` — upsert root, diff-sync each contained collection
+- `insert(row)` and `save(row)` — insert the root of a new row, or update that of a
+  stored one (a save never inserts), diff-sync each contained collection
   (insert new + update existing + delete removed) **and each
   reference-collection join table** (delete removed pairs; upsert
   current pairs carrying their `ordinal` position so reorders persist)
@@ -1480,10 +1481,10 @@ A `test e2e "name" against <deployable> { … }` block lowers via
 
 | DSL form | Lowered to |
 | --- | --- |
-| `api.<aggregate>.create({ … })` | `post(\`${base}/<plural>\`, {…})` |
-| `api.<aggregate>.getById(idExpr)` | `get(\`${base}/<plural>/${idExpr}.id\`)` (`.id` auto-appended for known `let`-bindings) |
-| `api.<aggregate>.<op>(idExpr, body?)` | `post(\`${base}/<plural>/${idExpr}.id/<op_snake>\`, body ?? {})` |
-| `api.<aggregate>.<find>(args)` | `getQuery(\`${base}/<plural>/<find_snake>\`, args)` |
+| `SalesApi.createOrder(…)` | `post(\`${base}/orders\`, {…})` |
+| `SalesApi.getOrderById(id: o.id)` | `get(\`${base}/orders/${o.id}\`)` |
+| `SalesApi.confirmOrder(id: o.id)` | `post(\`${base}/orders/${o.id}/confirm\`, {})` |
+| `SalesApi.<handler>(…)` | `route("<METHOD>", …)`, on the path the api writes |
 
 `expect(<x>).<matcher>(…)` lowers to the native matcher;
 `expect(<call>).toThrow()` becomes

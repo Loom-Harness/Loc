@@ -1,7 +1,6 @@
 import { hasSavePreconditions, observerAppendTargets, observesAt } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
-import { hasReadObservers } from "../../ir/plan/read-observers.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -12,7 +11,6 @@ import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
-import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { lines } from "../../util/code-builder.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { spellMarkers } from "../_imports/symbol.js";
@@ -22,10 +20,9 @@ import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { aggregateIsAudited, stampImportLine } from "./emit/audit-stamp.js";
 import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
-import { markedWrites, storedRowType } from "./marked-rows.js";
+import { insertAllMember, removeMethod, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, raiseLine, workMember } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
-import { appendAllMethodLines } from "./read-record.js";
 import { admittedTargets, type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
 import {
   contextFilterPredicate,
@@ -49,7 +46,7 @@ import {
 } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { implementedPorts, repoPortImportSlot } from "./repository-port-builder.js";
-import { insertedRow, saveMethod } from "./repository-save-builder.js";
+import { rootProjection, saveMethod } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { rowTenantOf } from "./row-tenant.js";
 import { DB, T, TT, TX } from "./ts-symbols.js";
@@ -225,12 +222,15 @@ export function buildRepositoryFile(
     "",
     saveM,
     "",
-    ...writeAppendedMethodLines(agg),
-    ...(agg.name === AUDIT_ENTRY_AGGREGATE && hasReadObservers(ctx)
-      ? appendAllMethodLines(insertedRow(agg, "entry", ctx), `schema.${repoTableName(agg, ctx)}`)
-      : []),
+    ...writeAppendedMethodLines(agg, ctx),
     ...(deleteM ? [deleteM, ""] : []),
-    markedWrites(agg, ctx),
+    removeMethod(agg, ctx),
+    ...insertAllMember(
+      agg,
+      ctx,
+      `this.work.run((handle) => ${T.sqlOf}<${DB}>(handle).insert(schema.${repoTableName(agg, ctx)}).values(ROWS))`,
+      rootProjection(agg, "entry", ctx),
+    ),
     "",
     ...findMs.flatMap((m) => [m, ""]),
     ...viewFindMs.flatMap((m) => [m, ""]),
@@ -380,7 +380,7 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
     );
   }
   return lines(
-    `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+    `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
     ...(observe?.before ?? []),
     ...onHandle(observe, [`    await tx.delete(schema.${tableName}).where(${filter});`]),
     `  }`,
@@ -394,20 +394,25 @@ function deleteObserve(agg: EnrichedAggregateIR): DeleteObserve | undefined {
   if (!observesAt(agg, "delete")) return undefined;
   const principal = `${T.userOf}(this.work.caller)`;
   return {
-    before: [`    const persisted = await this.findById(id);`],
+    before: [
+      // The observers run on the class: a store may, on a row nobody else holds.
+      `    const persisted = (await this.findById(id)) as unknown as ${agg.name} | null;`,
+    ],
     inTx: [
       `      if (persisted !== null) {`,
       ...(observerAppendTargets(agg, "delete").length > 0
         ? [
             `        const appended = ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal).slice(0, -1)};`,
             `        const pendingEvents = persisted.pullEvents();`,
-            `        await this._writeAppended(appended, pendingEvents, work);`,
           ]
         : [
             `        ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal)}`,
             `        const pendingEvents = persisted.pullEvents();`,
           ]),
       `        ${raiseLine(agg, rowTenantOf(agg, PERSISTED_NAME), "pendingEvents", "id as string")}`,
+      ...(observerAppendTargets(agg, "delete").length > 0
+        ? [`        await this._writeAppended(appended, work);`]
+        : []),
       `      }`,
     ],
   };

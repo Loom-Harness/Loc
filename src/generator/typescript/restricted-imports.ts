@@ -46,6 +46,7 @@ const ENTRIES: ReadonlySet<string> = new Set([
   NODE_FILES.purgeTenant,
   NODE_FILES.rateLimit,
   NODE_FILES.scheduler,
+  NODE_FILES.seed,
   NODE_FILES.sendOnce,
   NODE_FILES.sendResultPurge,
   NODE_FILES.uploadCleanup,
@@ -75,6 +76,8 @@ const KINDS = {
   hostApp: (path) => path === NODE_FILES.hostApp,
   /** `<context>/history.store.ts`: what happened to the context's rows. */
   historyStore: (path) => base(path) === "history.store.ts",
+  /** `<context>/read-recorder.ts`: writes what the read observers leave. */
+  readRecorder: (path) => base(path) === "read-recorder.ts",
   /** Runs a request, or a delivered event, as one unit of work. */
   settles: (path) => path === NODE_FILES.hostApp || path === NODE_FILES.workflows,
   /** Starts work: a request, a tick, a delivered event. */
@@ -85,7 +88,9 @@ const KINDS = {
   idempotencyStore: (path) => path === NODE_FILES.idempotencyStore,
   /** Opens a `work` for code that is not handed one yet. */
   bridge: (path) => path === NODE_FILES.ambientWork,
-  /** The generated project's own tests. */
+  /** The generated project's own tests.  One runs as the user it names (`runAsUser`), and
+   *  opens its `work` over the bridge for them: it can make no other caller, so no test is
+   *  a way around a gate. */
   test: (path) => path.endsWith(".test.ts"),
   /** Still waits for its store. */
   unconverted: (path) => UNCONVERTED.some((u) => u.file.test(path)),
@@ -178,9 +183,9 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a store module (`*.store.ts`, `*.repository.ts`) opens the database handle",
   },
   {
-    // Marks a row as busy until its act settles; `save` refuses it until then.
+    // Records what a row has passed; a store takes it by that record.
     from: kit("gate"),
-    names: ["gatedAsync"],
+    names: ["gatedAsync", "pass", "change"],
     only: ["gates"],
     why: "only a gates module (`*.gates.ts`) acts on an aggregate's row",
   },
@@ -189,32 +194,40 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     // gate, or for another tenant's user.
     from: kit("store"),
     names: ["principalScope", "reactionScope", "anonymousScope"],
-    only: ["callers", "bridge", "test", "makesItsCaller"],
+    only: ["callers", "bridge", "makesItsCaller"],
     why: "only `platform/auth/callers.ts` says which user a body runs for",
   },
   {
     // Neither runs for a user, so no gate applies to what they open.
     from: kit("store"),
     names: ["tenantScope", "systemScope"],
-    only: ["entry", "test"],
+    only: ["entry"],
     why: "only a module that starts work opens a store for a tenant or for the system",
+  },
+  {
+    // The system, for a row no body asked for: what an observer appends, the record of an
+    // override.
+    from: callersModule,
+    names: ["systemFor"],
+    only: ["store", "readRecorder"],
+    why: "only a store, or the recorder of a context's reads, creates a row of its own accord",
   },
   {
     from: callersModule,
     names: ["requestCaller", "reactionTo"],
-    only: ["entry", "test"],
+    only: ["entry"],
     why: "only a module that starts work names its caller",
   },
   {
     from: kit("work"),
     names: ["withWork"],
-    only: ["entry", "test"],
+    only: ["entry"],
     why: "only a module that starts work opens a `work`",
   },
   {
     from: kit("work"),
     names: ["unboundedWork"],
-    only: ["bridge", "test"],
+    only: ["bridge"],
     why: "only the bridge for code without an entry opens a `work` that never ends",
   },
   {
@@ -229,13 +242,6 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["own"],
     only: ["store", "gates"],
     why: "only a store or a gates module takes the whole `work` back",
-  },
-  {
-    // What a store knows about a row it holds; a body asks the store instead.
-    from: kit("row"),
-    names: ["storedRow", "isStored"],
-    only: ["store"],
-    why: "only a store module (`*.store.ts`, `*.repository.ts`) says whether a row is stored",
   },
   {
     // Its write survives a rollback, the one way around all-or-nothing.
