@@ -1097,10 +1097,8 @@ function __distinct(v: unknown): unknown {
   },
   {
     name: "__contains",
-    src: `// Membership over a wire value — arrays and strings both answer \`contains\` in
-// the DSL, and an e2e body cannot tell them apart at generation time (every
-// expression there is placeholder-typed).  JS spells both \`includes\`, so the
-// dispatch is only about the receiver's runtime shape.
+    src: `// Membership over a wire value — arrays and strings both answer it, and
+// the value's runtime shape decides which one this is.
 function __contains(haystack: unknown, needle: unknown): boolean {
   if (typeof haystack === "string") return haystack.includes(String(needle));
   if (Array.isArray(haystack)) return haystack.includes(needle);
@@ -1109,17 +1107,8 @@ function __contains(haystack: unknown, needle: unknown): boolean {
   },
   {
     name: "__instant",
-    src: `// Canonical instant for a wire timestamp — what \`datetime(x)\` renders to.
-//
-// The five backends do NOT agree on the SPELLING of an instant: node emits
-// \`2026-08-01T00:00:00.000Z\` (\`Date#toISOString\`), and the others have each
-// carried a different fractional width at some point
-// (\`…00Z\`, \`…000000Z\`, \`…0000000Z\`).  The goldens normalize timestamps away, so
-// a test that pins one backend's spelling is pinning the wrong thing — the
-// contract an e2e body means to assert is the INSTANT.  Comparing through this
-// makes the assertion portable without weakening it: a wrong instant still
-// fails, and a wrong FORMAT is a separate (open) question the fixture comments
-// name rather than smuggle into an equality.
+    src: `// A wire timestamp as one canonical instant.  Two spellings of the same moment
+// (\`…00Z\` and \`…00.000Z\`) are equal; two different moments are not.
 function __instant(v: unknown): string {
   const d = new Date(String(v));
   if (Number.isNaN(d.getTime())) throw new Error(\`not a timestamp: \${JSON.stringify(v)}\`);
@@ -1130,18 +1119,8 @@ function __instant(v: unknown): string {
     // Emitted on demand (like the wire helpers above) so a suite that never
     // deletes carries no dead symbol for `test:biome-gen` to flag.
     name: "__delete",
-    src: `// Canonical destroy — \`DELETE /api/<aggs>/{id}\`.
-//
-// Unlike \`__post\` / \`__get\` this asserts the SUCCESS status, not just \`response.ok\`.
-// The derivation declares destroy with NO response type, and
-// \`test/ir/api-surface-parity.test.ts\` reads shape "none" (204, empty body) off
-// all five backends' own routers — Hono's \`204: { description: "No Content" }\`,
-// FastAPI's \`status_code=204\` with no \`response_model\`, Spring's \`void\`,
-// ASP.NET's bare \`[ProducesResponseType(204)]\`, Phoenix's
-// \`send_resp(conn, 204, "")\`.  A backend that answers 200-with-a-body still
-// satisfies \`response.ok\`, which is exactly how the canonical \`update\` route shipped a
-// 200 against a declared 204 (#2342) with every spec-vs-spec gate green.  So the
-// declared contract is checked here, where a real request can see it.
+    src: `// \`DELETE /api/<aggs>/{id}\`.  Checks for exactly 204 with an empty body, not
+// just \`response.ok\`: that is the declared answer of a delete.
 async function __delete(url: string, version?: unknown): Promise<__WireBody> {
   const response = await fetch(url, {
     method: "DELETE",
@@ -1424,7 +1403,7 @@ type __Parked = { type: string; destination: string | null; error: string | null
 
 async function __settle(): Promise<__Parked[]> {
   const parked: __Parked[] = [];
-  // Twice over every backend: one's listener may raise work for another.
+  // Two passes: one service's listener may raise work for another.
   for (let pass = 0; pass < 2; pass++) {
     for (const answer of await __hook(${JSON.stringify(TEST_SETTLE_PATH)}, "\`settle\`", {})) {
       const { settled, parked: rows } = answer as { settled: boolean; parked: __Parked[] };
@@ -1677,16 +1656,9 @@ async function __ensureBearer(): Promise<void> {
 }
 
 const E2E_HELPERS = `
-// The parsed JSON body of one generated call.  A generated assertion reads
-// DECLARED wire fields straight off it (\`read.code\`, \`page.items[0].total\`),
-// and this project has no DTO types to import — the wire schemas live inside
-// the backend project, which the suite deliberately does not depend on (it
-// talks HTTP to a RUNNING service, possibly a different backend than the one
-// the types would come from).  So the JSON boundary is typed once, here, with
-// a name that says what it is.  Typing it \`unknown\` instead made EVERY emitted
-// assertion a \`TS18046: 'x' is of type 'unknown'\` error — the emitted \`e2e/\`
-// project did not type-check for any system, which nothing noticed because
-// nothing compiled it.
+// The parsed JSON body of one call.  Tests read wire fields straight off it
+// (\`read.code\`, \`page.items[0].total\`).  It is untyped because the suite talks
+// HTTP to a running service and does not import the backend's types.
 // biome-ignore lint/suspicious/noExplicitAny: the boundary of an untyped JSON wire; narrowing it would require importing the backend's DTOs, which is exactly the coupling this suite avoids.
 type __WireBody = any;
 
@@ -1694,12 +1666,11 @@ type __WireBody = any;
 // or the backend rejects it 401 before the assertion's real path
 // (create/validation/not-found) is ever reached.  The harness stays
 // provider-agnostic and supports both auth modes:
-//   • OIDC systems — forward a JWT from \`E2E_BEARER_TOKEN\` (the runner mints it).
+//   • OIDC systems — forward a JWT from \`E2E_BEARER_TOKEN\` (the runner supplies it).
 //   • dev-stub systems (no \`auth {}\` block) — inject \`${RUNTIME_HEADERS.devClaims}\`, a
 //     base64-encoded JSON of principal claims (keyed by declared \`user\` field,
-//     e.g. \`{"tenantId":"acme","role":"agent"}\`), which every backend's dev-stub
-//     verifier merges over its built-in identity.  This is the exact mechanism
-//     the tenancy-e2e isolation harness uses.  \`E2E_DEV_CLAIMS\` is the raw JSON;
+//     e.g. \`{"tenantId":"acme","role":"agent"}\`), which the backend's dev-stub
+//     verifier merges over its built-in identity.  \`E2E_DEV_CLAIMS\` is the raw JSON;
 //     an unset/empty value sends no header (auth-less systems ignore it anyway).
 function __authHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
@@ -1763,20 +1734,9 @@ const __resetUnavailable = new Set<string>();
 // Whether the "no reset token, shared state" warning has printed.
 let __resetTokenWarned = false;
 
-/** Print a warning without ever being the reason a suite fails.
- *
- *  Two hosts, two different gaps, both measured:
- *
- *    • under vitest, \`console\` output from a PASSING test is swallowed by the
- *      default reporter — and this warning prints exactly when the suite goes
- *      on to pass — so \`process.stderr\` is tried first;
- *    • under a harness that evaluates this file with a partial \`process\` shim,
- *      \`process.stderr\` is UNDEFINED, and reaching for \`.write\` on it threw
- *      "Cannot read properties of undefined" out of the reset and took 59 cases
- *      down with it.
- *
- *  So: try stderr, fall back to console, and swallow anything either throws.
- *  A diagnostic must never become the fault it was describing. */
+/** Prints a warning, and never fails the suite.  \`process.stderr\` comes first
+ *  because vitest hides the \`console\` output of a passing test; a host without
+ *  it gets \`console.warn\`. */
 function __warnOnce(message: string): void {
   try {
     const err = typeof process !== "undefined" ? process.stderr : undefined;

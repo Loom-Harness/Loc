@@ -265,8 +265,7 @@ function cronBlock(
   return [
     "  // ── cron timers: pg-boss (durable, retried, single-fire across replicas) ──",
     '  // `infra: "in-process"` swaps in the in-memory stand-in: pg-boss',
-    "  // opens its own Postgres connection, which a host without one (the browser",
-    "  // playground's PGlite) cannot give it.",
+    "  // opens its own Postgres connection, which not every host has.",
     `  const boss: ${TT.CronBoss} =`,
     '    opts.infra === "in-process"',
     `      ? ${T.createInProcessCronBoss}()`,
@@ -360,9 +359,8 @@ export function renderTimerScheduler(
   const { cron, interval } = partitionByCadence(timers);
 
   return lines(
-    "// Auto-generated — durable timer scheduler (scheduling.md).",
+    "// Auto-generated — durable timer scheduler.",
     "// cron: → pg-boss (durable, retried, single-fire); every: → in-process.",
-    "// Emitted only when this deployable owns timerSources.",
     tsImportSlot("pg-boss"),
     tsImportSlot("cron-parser"),
     tsImportSlot(barrel("ids")),
