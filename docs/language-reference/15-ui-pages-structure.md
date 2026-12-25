@@ -56,7 +56,7 @@ system Frontends {
 }
 ```
 
-The `framework:` key on the ui block sets its framework independently of the host (`ui Ops { framework: vue }` on a `platform: web` host) — the four static-bundle frameworks (react/vue/svelte/angular) all run on any static-bundle host, and a `platform: elixir` deployable hosts `phoenixLiveView` *plus* all four static bundles under `/app`. `feliz` and `flutter` host only themselves (their builds are `dotnet fable`+vite and the Flutter SDK, not the shared vite pipeline). `loom.ui-framework-unhostable` rejects a host/ui contradiction.
+The `framework:` key on the ui block sets its framework independently of the host (`ui Ops { framework: vue }` on a `platform: web` host) — the four static-bundle frameworks (react/vue/svelte/angular) all run on any static-bundle host, and a `platform: elixir` deployable hosts `phoenixLiveView` *plus* all four static bundles under `/app`. `feliz` and `flutter` host only themselves (their builds are `dotnet fable`+vite and the Flutter SDK, not the shared vite pipeline). `loom.ui-framework-unhostable` rejects a host/ui contradiction. Two deployables may mount one ui only if both render it in the same framework (`loom.ui-several-frameworks`); for a second framework, declare a second ui and share file-level components.
 
 ## `page` — route, title, body
 

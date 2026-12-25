@@ -1,6 +1,6 @@
 {
-  "kind": "refusal",
-  "why": "workflow steps (step, undo, final) are refused as loom.workflow-steps-later-version and a command create that sends a command must be transactional, so the frozen emitters drop the step runner, undo stack and per-send commit and render a send only inside the body's transaction",
-  "reviewUntil": "2027-01-14",
-  "hash": "89ee94f76f4ecf5eeaf7dbe093dab8e268eed86b4218a0be619619297c84c601"
+  "kind": "byte-identical",
+  "why": "The derived operation list moves to ir/util/derived-operations.ts; only import paths change (frozen-output lock unchanged)",
+  "reviewUntil": "2027-01-23",
+  "hash": "697fc5d37887a7c3ce3712556cada956a2071e4ac699684cef57564aa22f6f43"
 }

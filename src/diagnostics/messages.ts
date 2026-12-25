@@ -46,9 +46,11 @@ import * as backends from "./messages/backends.js";
 import * as behavior from "./messages/behavior.js";
 import * as bytes from "./messages/bytes.js";
 import * as core from "./messages/core.js";
+import * as e2e from "./messages/e2e.js";
 import * as eventing from "./messages/eventing.js";
 import * as frame from "./messages/frame.js";
 import * as frontends from "./messages/frontends.js";
+import * as gateway from "./messages/gateway.js";
 import * as hosted from "./messages/hosted.js";
 import * as intrinsics from "./messages/intrinsics.js";
 import * as lifecycle from "./messages/lifecycle.js";
@@ -58,6 +60,7 @@ import * as model from "./messages/model.js";
 import * as names from "./messages/names.js";
 import * as observe from "./messages/observe.js";
 import * as page from "./messages/page.js";
+import * as parts from "./messages/parts.js";
 import * as persistence from "./messages/persistence.js";
 import * as port from "./messages/port.js";
 import * as projection from "./messages/projection.js";
@@ -80,12 +83,14 @@ import * as workflow from "./messages/workflow.js";
  *  in `test/system/diagnostic-catalog.test.ts` both read this list. */
 export const MESSAGE_FAMILIES = {
   core,
+  e2e,
   behavior,
   types,
   bytes,
   port,
   hosted,
   model,
+  parts,
   names,
   workflow,
   transaction,
@@ -111,6 +116,7 @@ export const MESSAGE_FAMILIES = {
   intrinsics,
   ui,
   frame,
+  gateway,
   page,
   requirements,
   testing,
@@ -118,12 +124,14 @@ export const MESSAGE_FAMILIES = {
 
 export const DIAGNOSTIC_MESSAGES = {
   ...core.messages,
+  ...e2e.messages,
   ...behavior.messages,
   ...types.messages,
   ...bytes.messages,
   ...port.messages,
   ...hosted.messages,
   ...model.messages,
+  ...parts.messages,
   ...names.messages,
   ...workflow.messages,
   ...transaction.messages,
@@ -149,6 +157,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...intrinsics.messages,
   ...ui.messages,
   ...frame.messages,
+  ...gateway.messages,
   ...page.messages,
   ...requirements.messages,
   ...testing.messages,

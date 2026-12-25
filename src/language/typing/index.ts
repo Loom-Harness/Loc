@@ -5,7 +5,7 @@
 // docs/technical.md § "The single typing pass".
 
 import type { AstNode } from "langium";
-import type { Aggregate, BinaryChain, Model, TypeRef } from "../generated/ast.js";
+import type { Aggregate, Api, BinaryChain, Model, TypeRef } from "../generated/ast.js";
 import { DeclIndex } from "./decl-index.js";
 import { Elaborator, type Fold, type Scope } from "./elaborate.js";
 import type { Ty } from "./ty.js";
@@ -37,6 +37,8 @@ export interface TypingSession {
   lvalueStepsAt(lv: AstNode): readonly Ty[] | undefined;
   /** What a call target (`a.withdraw(amt)` as a statement) returns. */
   lvalueCallResultAt(lv: AstNode): Ty | undefined;
+  /** Does an api's operation act on one row, named by its first argument? */
+  apiRowOperation(api: Api, opId: string): boolean;
   /** `synthAt` for a node inside a CONTEXT-level `filter` / `stamp`, typed
    *  against the aggregate `host` it lands on; undefined elsewhere. */
   synthAtFor(node: AstNode, host: Aggregate): Ty | undefined;
@@ -58,6 +60,7 @@ export function typingSession(
     scopeAt: (node) => elab.scopes.get(node),
     lvalueStepsAt: (lv) => elab.lvalueChains.get(lv),
     lvalueCallResultAt: (lv) => elab.lvalueCallResults.get(lv),
+    apiRowOperation: (api, opId) => elab.apiRowOperation(api, opId),
     synthAtFor: (node, host) => {
       for (let n: AstNode | undefined = node; n; n = n.$container) {
         const hosts = elab.perHost.get(n);

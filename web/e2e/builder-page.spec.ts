@@ -338,20 +338,56 @@ test("surfaces body LSP diagnostics on the canvas", async ({ page }) => {
   await expect(page.locator('[data-testid="c4node-Match"][data-diag="1"]')).toBeVisible();
 });
 
+const PLACEHOLDER_SOURCE = `system S {
+  ui U {
+    page P {
+      body: Stack {
+        Heading { "Title" },
+        Text { "Hello, \${name}" }
+      }
+    }
+  }
+}`;
+
 test("diagnostics that arrive mid-edit keep the edit and the selection", async ({ page }) => {
+  // Hold the language server's findings back until the edit is made, so the
+  // order this is about does not hang on how fast the server answers.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __releaseDiagnostics?: () => void };
+    const held: (() => void)[] = [];
+    let holding = true;
+    w.__releaseDiagnostics = () => {
+      holding = false;
+      for (const deliver of held.splice(0)) deliver();
+    };
+    const Native = window.Worker;
+    window.Worker = class extends Native {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        // Registered first, so it runs before the client's own listener.
+        this.addEventListener("message", (e: MessageEvent) => {
+          const found = e.data?.method === "textDocument/publishDiagnostics" && e.data.params.diagnostics.length > 0;
+          if (!holding || !found) return;
+          e.stopImmediatePropagation();
+          held.push(() => this.dispatchEvent(new MessageEvent("message", { data: e.data })));
+        });
+      }
+    };
+  });
   await page.goto("/");
   await waitForPlaygroundReady(page);
-  await selectExample(page, /Components storybook/);
+  await setSource(page, PLACEHOLDER_SOURCE);
 
-  // The storybook body carries two LSP warnings, which reach the builder a
-  // moment after the canvas does.  Edit first, then let them land.
   await page.getByTestId("doc-tab-builder").click();
-  await page.getByTestId("c4node-Heading").filter({ hasText: "Loom UI Storybook" }).first().click();
-  await page.getByTestId("c4builder-prop-text").fill("Edited before the warnings");
-  await expect(page.locator('[data-testid^="c4node-"][data-diag="1"]').first()).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("c4node-Heading").first().click();
+  await page.getByTestId("c4builder-prop-text").fill("Edited before the warning");
+  await expect(page.getByTestId("c4builder-diagnostics")).toHaveCount(0);
 
-  await expect(page.getByTestId("c4builder-canvas")).toContainText("Edited before the warnings");
-  await expect(page.getByTestId("c4builder-prop-text")).toHaveValue("Edited before the warnings");
+  await page.evaluate(() => (window as unknown as { __releaseDiagnostics: () => void }).__releaseDiagnostics());
+  await expect(page.locator('[data-testid="c4node-Text"][data-diag="1"]')).toBeVisible();
+
+  await expect(page.getByTestId("c4builder-canvas")).toContainText("Edited before the warning");
+  await expect(page.getByTestId("c4builder-prop-text")).toHaveValue("Edited before the warning");
   await expect(page.getByTestId("c4builder-dirty")).toBeVisible();
 });
 

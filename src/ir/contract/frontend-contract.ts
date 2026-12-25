@@ -21,13 +21,14 @@
 // its own `JSON.parse(JSON.stringify(…))`.
 
 import { isBuiltinShared } from "../../util/builtin-type-names.js";
-import { snake } from "../../util/naming.js";
+import { inLanguageOf, snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { createRequestRecord } from "../plan/create-request.js";
 import { instanceReadsOf } from "../plan/instance-view.js";
 import { linkOnlyRoutes } from "../plan/link-tenant.js";
 import { membershipRole } from "../plan/membership-role.js";
 import { type OrgSwitchFacts, orgSwitchCallsOf, orgSwitchFacts } from "../plan/org-switch.js";
+import { routedApiOperations } from "../plan/routed-api-operations.js";
 import { createWireInvariants, operationWireInvariants } from "../plan/wire-invariants.js";
 import { workflowRequestParams } from "../plan/workflow-request.js";
 import { pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
@@ -54,9 +55,7 @@ import type { LoweredEventIR, LoweredFieldIR, LoweredPayloadIR } from "../types/
 import {
   type ApiOperationIR,
   type ApiOperationParamIR,
-  deriveContextOperations,
   operationCallName,
-  routeSlot,
 } from "../util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import {
@@ -72,7 +71,6 @@ import { clientActionGates, maskedPatchParams } from "../util/op-gates.js";
 import { pagedFindRoutes } from "../util/paged-find-routes.js";
 import { isFrontendReadableProjection, projectionReadShape } from "../util/projection-read.js";
 import { requestNamesForContexts } from "../util/request-names.js";
-import { routeOperationsOf } from "../util/route-operations.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
 import { walkExprDeep } from "../util/walk.js";
 import { forApiRead } from "../util/wire-access.js";
@@ -562,6 +560,23 @@ export function buildFrontendContract(
   model: EnrichedLoomModel,
   sys: EnrichedSystemIR,
   reads?: ReadonlySet<string>,
+  /** The aggregate operations of a context; by default the ones the written
+   *  routes serve.  A frozen frontend's caller hands the list its output is
+   *  locked to. */
+  operationsOf: (ctx: EnrichedBoundedContextIR) => readonly ApiOperationIR[] = (ctx) =>
+    routedApiOperations(
+      sys.apis.flatMap((a) => a.routes),
+      ctx,
+    ),
+): FrontendContract {
+  return inLanguageOf(model, () => buildFrontendContractIn(model, sys, reads, operationsOf));
+}
+
+function buildFrontendContractIn(
+  model: EnrichedLoomModel,
+  sys: EnrichedSystemIR,
+  reads: ReadonlySet<string> | undefined,
+  operationsOf: (ctx: EnrichedBoundedContextIR) => readonly ApiOperationIR[],
 ): FrontendContract {
   const at = `system ${sys.name}`;
   const served = exposedContexts(sys);
@@ -594,7 +609,7 @@ export function buildFrontendContract(
         responses.push(as(responseRule, r, `${at}.responses.${r.name}`));
       }
     }
-    operations.push(...contractOperations(ctx, at, serverOnlyRole, servedBy(sys, ctx)));
+    operations.push(...contractOperations(ctx, operationsOf(ctx), at, serverOnlyRole));
     for (const agg of ctx.aggregates) {
       const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
       aggregates.push(
@@ -968,47 +983,28 @@ export function renderFrontendContract(contract: FrontendContract): string {
   return `${JSON.stringify(contract, null, 2)}\n`;
 }
 
-/** Which operations of `ctx` the model's apis serve.  Where apis write routes
- *  into the context and none says `has routes(of: …)` of its subdomain, only
- *  the ones a written route names at their own method and path; a context no
- *  api mentions keeps every declared one. */
-function servedBy(
-  sys: EnrichedSystemIR,
-  ctx: EnrichedBoundedContextIR,
-): (op: ApiOperationIR) => boolean {
-  const subdomain = sys.subdomains.find((s) => s.contexts.some((c) => c.name === ctx.name));
-  const covered = sys.apis.some((a) => a.sourceModule === subdomain?.name);
-  const written = sys.apis.some((a) => a.routes.some((r) => r.binding.context === ctx.name));
-  if (covered || !written) return () => true;
-  const named = new Set(
-    sys.apis.flatMap((a) =>
-      routeOperationsOf(a.routes, [ctx]).map((r) => `${r.id} ${routeSlot(r.method, r.path)}`),
-    ),
-  );
-  return (op) => named.has(`${operationCallName(op)} ${routeSlot(op.method, op.path)}`);
-}
-
-/** The operations `ctx` declares, as the contract carries them. */
+/** `ops` of `ctx`, as the contract carries them. */
 export function contractOperations(
   ctx: EnrichedBoundedContextIR,
+  ops: readonly ApiOperationIR[],
   at = `context ${ctx.name}`,
   serverOnlyRole = false,
-  served: (op: ApiOperationIR) => boolean = () => true,
 ): ContractOperation[] {
-  return deriveContextOperations(ctx)
-    .filter(served)
-    .map((op) => {
-      const agg = ctx.aggregates.find((a) => a.name === op.aggregate);
-      return as<ContractOperation>(
-        operationRule,
-        {
-          ...op,
-          ...operationFacts(op, agg, serverOnlyRole),
-          ...(agg ? createFacts(op, ctx, agg) : {}),
-        },
-        `${at}.operations.${op.id}`,
-      );
-    });
+  return ops.map((op) => {
+    const agg = ctx.aggregates.find((a) => a.name === op.aggregate);
+    return as<ContractOperation>(
+      operationRule,
+      {
+        ...op,
+        // The name a caller writes (`listOrders`); the list read's emitted
+        // token (`allOrder`) stays in the frozen emitters.
+        id: operationCallName(op),
+        ...operationFacts(op, agg, serverOnlyRole),
+        ...(agg ? createFacts(op, ctx, agg) : {}),
+      },
+      `${at}.operations.${op.id}`,
+    );
+  });
 }
 
 /** What a client needs about the domain operation behind `op`. */

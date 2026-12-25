@@ -45,6 +45,8 @@ const ALLOWED: Record<string, string> = {
     "the head's `typeOf` or the previous suffix's `suffixType` — both the pass's",
   "src/language/validators/statements.ts:lvalueType":
     "`typingFor(lv).lvalueStepsAt(lv)`; reports the unresolved segment the pass left `unknown`",
+  "src/language/validators/value-sites.ts:resourceHandle":
+    "the pass's own `resourcesFor` index, for the head of a call statement (an `LValue`, not an expression)",
   "src/ir/lower/lower-expr.ts:passSynth":
     "`typingFor(node).synthAt(node)` — or `synthAtFor(node, host)` in a context-level filter / stamp",
   "src/ir/lower/lower-expr.ts:passTargetSteps":

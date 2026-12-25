@@ -400,6 +400,7 @@ const RESERVED: Record<IdentTarget, ReadonlySet<string>> = {
     "static",
     "struct",
     "then",
+    "toString",
     "to",
     "true",
     "try",
@@ -610,7 +611,16 @@ export function pythonBuiltins(): readonly string[] {
  *  repo.getById(...)` resolves to whatever `then` does (TS1320).  Escaped
  *  with a trailing underscore at the member declaration and every use. */
 const RESERVED_MEMBERS: Partial<Record<IdentTarget, ReadonlySet<string>>> = {
-  ts: new Set(["constructor", "then"]),
+  /** Also the public methods a generated entity class declares itself: those its
+   *  repository drains, and the `toString` that answers `inspect`. */
+  ts: new Set([
+    "constructor",
+    "drainLineage",
+    "pullEvents",
+    "pullRuntimeEffect",
+    "then",
+    "toString",
+  ]),
   /** Dart: the members every class inherits from `Object`.  `toString` /
    *  `noSuchMethod` are METHODS (a field of that name is
    *  `conflicting_field_and_method`), `runtimeType` is a `Type` getter and
@@ -630,7 +640,7 @@ export function escapeTargetMember(target: IdentTarget, name: string): string {
  *  `.constructor` is the class anyway.  Only the class-member spelling is
  *  escaped — the wire key, column name and plain-object keys stay as declared. */
 const RESERVED_FIELD_MEMBERS: Partial<Record<IdentTarget, ReadonlySet<string>>> = {
-  ts: new Set(["constructor"]),
+  ts: new Set(["constructor", "drainLineage", "pullEvents", "pullRuntimeEffect", "toString"]),
 };
 
 /** `name` as the instance-member (getter / read) spelling of a field in `target`. */

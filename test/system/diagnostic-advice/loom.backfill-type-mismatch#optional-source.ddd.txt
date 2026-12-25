@@ -1,0 +1,11 @@
+// advice: := 
+migration "b" { P.t := name ?? "x" }
+system S {
+  subdomain M { context C has handlers {
+aggregate P has crud { name: string?  t: string }
+  } }
+  
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
+}

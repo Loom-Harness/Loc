@@ -1,0 +1,8 @@
+// advice: (...) requires <expr> { ... }
+system S { user { id: guid  role: string } roles { admin } auth { enforcement: denyByDefault oidc { issuer: "https://i" clientId: "a" audience: "x" } } subdomain D { context C has handlers {
+  aggregate T { n: int  create(n: int) requires true {} }
+ policy { read T requires true }
+} }
+ api A has routes(of: D) 
+ storage pg { type: postgres } resource st { for: C, kind: state, use: pg } 
+ deployable d { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: A, auth: required } }

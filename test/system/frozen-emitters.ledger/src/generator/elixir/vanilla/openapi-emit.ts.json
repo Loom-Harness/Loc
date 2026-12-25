@@ -1,6 +1,6 @@
 {
-  "kind": "flow-through",
-  "why": "reads a field's mask through ir/util/mask-of (wireMask / wireMaskable / seenWhen); same object, same output",
-  "reviewUntil": "2027-01-23",
-  "hash": "9db7e769aa5db682f1129d49ae631634b6a57f43264c6ab795252334314ce499"
+  "kind": "byte-identical",
+  "why": "main's derived-operations import move merged with reading audited and field masks through ir/util accessors; same output",
+  "reviewUntil": "2027-01-24",
+  "hash": "19d239ab02823c707a592efe7a81d67f7a13f880eb5da2f86f00abeca9bdfd7b"
 }

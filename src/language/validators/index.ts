@@ -17,6 +17,7 @@ export {
   checkRecordTypeCalls,
 } from "./builder-call.js";
 export { checkBypassPlacement } from "./bypass-placement.js";
+export { checkCallStatements } from "./call-statement.js";
 export { checkCallableBodies } from "./callable-bodies.js";
 export { checkCallableSites } from "./callable-sites.js";
 export { checkCanExprs } from "./can-expr.js";
@@ -36,7 +37,11 @@ export {
 export { checkDuplicateNames } from "./duplicates.js";
 export { checkEventStreamNames } from "./event-stream.js";
 export { checkFailStatements } from "./fail-statement.js";
-export { checkForeignNames } from "./foreign-names.js";
+export {
+  checkForeignNames,
+  checkHostedSubscriptionNameClashes,
+  checkSubscriptionNameClashes,
+} from "./foreign-names.js";
 export { checkFrames } from "./frame.js";
 export { checkGenericCarriers, checkSelfType } from "./generics.js";
 export { checkHandlerBodies } from "./handlers.js";
@@ -48,6 +53,7 @@ export { checkMacroExpansion } from "./macros.js";
 export {
   checkExpectMatcher,
   checkMatchExpressions,
+  checkMatcherArgTypes,
   checkMatcherArity,
   checkMatchesCalls,
   checkThrowKindPlacement,
@@ -63,6 +69,7 @@ export { checkPayloads } from "./payload.js";
 export { checkPermissionImplies } from "./permissions.js";
 export { checkPolicyFns } from "./policy-fn.js";
 export { checkPortOperationKinds } from "./port.js";
+export { checkPrimitiveTargets } from "./primitive-target.js";
 export { checkForeignInternal, checkPublished } from "./published.js";
 export { checkQueueStatsName } from "./queue-stats.js";
 export { checkRateLimits } from "./rate-limit.js";
@@ -79,14 +86,12 @@ export { checkRoles } from "./roles.js";
 export { checkSavePreconditions } from "./save-precondition.js";
 export { checkSeeds } from "./seed.js";
 export { checkSensitivitySubjects } from "./sensitivity-subject.js";
+export { checkStampFields } from "./stamp-fields.js";
 export {
   checkAssignOrCall,
   checkCallStmt,
   checkComponentPropTypes,
-  checkConstructionArgTypes,
-  checkEmit,
   checkOperation,
-  checkPredicateSlotArgs,
   checkStatement,
   checkStoreActionCallArgs,
   checkTestBodyCallArgs,
@@ -146,8 +151,11 @@ export {
   checkTheme,
   checkUi,
 } from "./ui.js";
+export { checkUiAggregateCalls } from "./ui-aggregate-calls.js";
 export { checkUnhandledResults } from "./unhandled-result.js";
 export { checkUnions } from "./unions.js";
 export { checkUseHandles } from "./use-handle.js";
 export { checkValueMenus } from "./value-menus.js";
+export { checkValueObjectCycles } from "./value-object-cycle.js";
+export { checkValueSites } from "./value-sites.js";
 export { checkWorkflowExplicitSave } from "./workflow-explicit-save.js";

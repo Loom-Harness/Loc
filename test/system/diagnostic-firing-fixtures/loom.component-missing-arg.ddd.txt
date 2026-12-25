@@ -1,0 +1,6 @@
+system S { subdomain D { context C { aggregate Order is optimisticallyConcurrent { n: int } } }
+  ui W {
+    component Tag(label: string, count: int) { body: Text { label } }
+    page P { route: "/p"  body: Tag { label: "a" } }
+  }
+}

@@ -503,9 +503,13 @@ describe("loom.frontend-collection-op-unsupported — store surfaces", () => {
   });
 
   it("keeps refusing the REPRESENTATION-divergent ops in a store action", async () => {
-    for (const op of ["tags.first", "tags.distinct.count", "tags.sum(t => 1)"]) {
+    for (const [type, op] of [
+      ['string = ""', "tags.first"],
+      ["int = 0", "tags.distinct.count"],
+      ["int = 0", "tags.sum(t => 1)"],
+    ]) {
       expect(
-        await codes(storeUi(`state { n: int = 0 }  action tidy() { n := ${op} }`)),
+        await codes(storeUi(`state { n: ${type} }  action tidy() { n := ${op} }`)),
         `expected ${op} to be gated in a store action`,
       ).toContain(CODE);
     }

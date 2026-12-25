@@ -43,7 +43,6 @@ import {
 import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
-import { inRowTenant } from "../row-tenant.js";
 import {
   applySavedVersion,
   rowGone,
@@ -60,7 +59,7 @@ import {
   stampImportLine,
   stampInsertCall,
 } from "./audit-stamp.js";
-import { mikroSaveTxLines } from "./mikroorm-config.js";
+import { mikroSaveDispatchLines, mikroSaveTxLines } from "./mikroorm-config.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
 import { mikroRowVersionDeleteMethod } from "./mikroorm-guarded-write.js";
@@ -306,15 +305,15 @@ export function renderMikroDocumentRepository(
       : `  async save(aggregate: ${agg.name}): Promise<void> {`,
     ...attach,
     versioned && savedVersionDecl("    "),
-    ...mikroSaveTxLines([`    const data = ${N.stem(agg.name)}ToDoc(aggregate);`, ...saveLines]),
+    ...mikroSaveTxLines(agg, [
+      `    const data = ${N.stem(agg.name)}ToDoc(aggregate);`,
+      ...saveLines,
+    ]),
     versioned && applySavedVersion("    "),
     rowSaved("    "),
     `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     "",
-    `    for (const event of aggregate.pullEvents()) {`,
-    `      requestLog().info({ event: "event_dispatched", event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string });`,
-    `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
-    `    }`,
+    ...mikroSaveDispatchLines(agg),
     `  }`,
     deleteMethod ? "" : null,
     deleteMethod || null,

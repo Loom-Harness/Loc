@@ -95,6 +95,8 @@ export interface ConstructUse {
   readonly what: string;
   readonly source: string;
   readonly origin?: OriginRef;
+  /** A reference probe of a system without tenancy checks existence only. */
+  readonly untenanted?: boolean;
 }
 
 type UiDetector = (ui: UiIR, sys: SystemIR) => ConstructUse[];
@@ -264,6 +266,7 @@ function tenantOwnedReferenceUses(
         .join(", ")}`,
       source: `${ctx.name}/aggregate ${agg.name}`,
       origin: agg.origin,
+      untenanted: sys !== undefined && !sys.tenancy,
     }));
 }
 
@@ -901,6 +904,7 @@ function refuse(
           what: use.what,
           dName,
           target: t,
+          untenanted: use.untenanted,
         }),
         use,
       );

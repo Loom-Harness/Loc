@@ -37,10 +37,11 @@ import {
   aggregatesNeedConcurrency,
 } from "../../ir/util/aggregate-flags.js";
 import { apiResourceBindings } from "../../ir/util/api-resource-binding.js";
-import { contextStaticSubpathRoutes, deriveContextOperations } from "../../ir/util/api-surface.js";
+import { contextStaticSubpathRoutes } from "../../ir/util/api-surface.js";
 import { realtimeEventTypes } from "../../ir/util/channels.js";
 import { tenantContextPlan } from "../../ir/util/current-tenant.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../ir/util/denial-detail.js";
+import { deriveContextOperations } from "../../ir/util/derived-operations.js";
 import { entryResult } from "../../ir/util/entry-result.js";
 import { aggregateHasFileField } from "../../ir/util/file-field.js";
 import {

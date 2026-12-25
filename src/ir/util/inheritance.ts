@@ -278,3 +278,13 @@ export function uniqueKeyIndex(
     discriminator: agg.name,
   };
 }
+
+/** The aggregates whose tables hold `agg`'s fields: a `sharedTable` hierarchy
+ *  keeps every subtype's rows in its root's table, an `ownTable` abstract base
+ *  has no table and each concrete subtype carries its fields, and any other
+ *  aggregate holds its own. */
+export function storingAggregates(agg: AggregateIR, pool: AggPool): AggregateIR[] {
+  const inherits = agg.isAbstract || !!baseOf(agg, pool);
+  if (inherits && effectiveLayout(agg, pool) === "sharedTable") return [rootBaseOf(agg, pool)];
+  return agg.isAbstract ? tpcConcretesOf(agg, pool) : [agg];
+}

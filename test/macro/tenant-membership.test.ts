@@ -330,7 +330,7 @@ system Mem {
       aggregate Member is tenantOwned { }
       policy {
         read Org requires !currentUser.isSystem
-        read Member requires !currentUser.isSystem
+        read Member requires currentUser.isSystem || currentUser.permissions.contains(membersManage)
       }
     }
   }
@@ -349,6 +349,24 @@ describe("`membership using` under denyByDefault", () => {
     expect(
       diags.filter((d) => d.source?.startsWith("People/MemberErasure")).map((d) => d.code),
     ).toEqual(["loom.default-deny-by-id-ungated", "loom.default-deny-list-ungated"]);
+  });
+
+  // The job runs as the system principal, so a gate that refuses it would leave
+  // the person's rows in place with nothing but a log line.
+  it.each([
+    ["a read gate", "read Member requires currentUser.isSystem || ", "read Member requires "],
+    [
+      "an authored erase()",
+      "aggregate Member is tenantOwned { }",
+      "aggregate Member is tenantOwned { operation erase() requires currentUser.role == owner { status := MemberStatus.erased } }",
+    ],
+  ])("refuses %s that stops the erase-everywhere job", async (_name, from, to) => {
+    expect(DENY_BY_DEFAULT).toContain(from);
+    const loom = await buildLoomModel(withPlurals(DENY_BY_DEFAULT.replace(from, to)));
+    const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
+    expect(errors.map((d) => [d.code, d.source])).toEqual([
+      ["loom.tenant-membership-erase-gate", "People/MemberEraseEverywhere"],
+    ]);
   });
 
   it("answers the own-memberships feed and the registry search to signed-in callers only", async () => {

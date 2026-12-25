@@ -2,11 +2,16 @@
 //
 // A top-level function — declared at file root or inside a `system { }`,
 // visible workspace-wide — INLINES its expression body at every call site
-// during lowering (`inlineTopLevelFn`).  Two gates follow from that:
+// during lowering (`inlineTopLevelFn`).  The gates:
 //
+//   loom.duplicate-toplevel-function — a call inlines one body, so a name is
+//       declared once in the project.
 //   loom.function-toplevel-block — only the expression form (`= <expr>`) is
 //       inlinable; a block-form (`{ … }`) top-level function has no emission
 //       home yet (deferred), so it is rejected.
+//   loom.currentuser-not-in-request-scope — a function is a pure calculation
+//       over its parameters, so its body reads no `currentUser`, even though
+//       the call sites it would be inlined at may.
 //   loom.function-recursive — inlining must terminate, so a top-level
 //       function must not call itself directly or through a mutual cycle.
 //
@@ -15,6 +20,7 @@
 
 import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { composedFor } from "../composed-roots.js";
 import {
   type FunctionDecl,
   isFunctionDecl,
@@ -26,23 +32,35 @@ import { envForNode, isAssignable, resolveTypeRef, typeToString } from "../type-
 import { canPromoteLiteralTo } from "./_shared.js";
 import { misfit } from "./branch-values.js";
 
-/** Top-level (file-root or system-level) FunctionDecls, name → decl.  First
- *  declaration wins on a name collision (the duplicate is a separate check). */
-function topLevelFunctions(model: Model): Map<string, FunctionDecl> {
-  const out = new Map<string, FunctionDecl>();
-  const add = (m: { $type: string; name?: string }): void => {
-    if (isFunctionDecl(m) && !out.has(m.name)) out.set(m.name, m);
-  };
-  for (const m of model.members) {
-    add(m);
-    if (isSystem(m)) for (const sm of m.members) add(sm);
-  }
-  return out;
+/** Top-level (file-root or system-level) FunctionDecls of one file. */
+function topLevelFunctions(model: Model): FunctionDecl[] {
+  return model.members
+    .flatMap((m) => [m, ...(isSystem(m) ? m.members : [])])
+    .filter(isFunctionDecl);
 }
 
 export function checkTopLevelFunctions(model: Model, accept: ValidationAcceptor): void {
-  const fns = topLevelFunctions(model);
-  if (fns.size === 0) return;
+  const declared = topLevelFunctions(model);
+  if (declared.length === 0) return;
+
+  // One name, one body, across every file of the project.  Within a file the
+  // later declaration is the duplicate; between files each one is.
+  const elsewhere = new Set(
+    composedFor(model)
+      .flatMap(topLevelFunctions)
+      .map((f) => f.name),
+  );
+  const fns = new Map<string, FunctionDecl>();
+  for (const fn of declared) {
+    if (fns.has(fn.name) || elsewhere.has(fn.name)) {
+      accept("error", diagMessage("loom.duplicate-toplevel-function", { name: fn.name }), {
+        node: fn,
+        property: "name",
+        code: "loom.duplicate-toplevel-function",
+      });
+    }
+    if (!fns.has(fn.name)) fns.set(fn.name, fn);
+  }
 
   // (1) Block-form top-level functions have no emission home — reject.
   //     Expression-form: check the body types to the declared return (the
@@ -56,6 +74,16 @@ export function checkTopLevelFunctions(model: Model, accept: ValidationAcceptor)
         code: "loom.function-toplevel-block",
       });
       continue;
+    }
+    const user = [fn.body, ...AstUtils.streamAllContents(fn.body)].find(
+      (n) => isNameRef(n) && n.name === "currentUser",
+    );
+    if (user) {
+      accept(
+        "error",
+        diagMessage("loom.currentuser-not-in-request-scope#function", { name: fn.name }),
+        { node: user, code: "loom.currentuser-not-in-request-scope" },
+      );
     }
     const declared = resolveTypeRef(fn.returnType);
     const bad =

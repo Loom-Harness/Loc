@@ -37,13 +37,14 @@ import type {
   TypeIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import { deriveContextOperations } from "../util/api-surface.js";
-import { declaredRequestFor } from "../util/declared-request.js";
+import { emitsRestCreate } from "../util/canonical-lifecycle.js";
+import { declaredOperationCommandFor } from "../util/declared-request.js";
 import { requestRecordFor } from "../util/handler-contracts.js";
 import { mergePatchFields } from "../util/merge-patch.js";
 import { maskWritePresenceParam, type RequiresStmtIR } from "../util/op-gates.js";
 import { routedParamSource } from "../util/routed-handler.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
+import { createRequestRecord } from "./create-request.js";
 
 /** What a request record is the request of. */
 export interface RequestSlot {
@@ -54,15 +55,22 @@ export interface RequestSlot {
   readonly record: PayloadIR;
 }
 
-/** The derived slot `record` declares the request of, or undefined for a
- *  record no derived route carries (a hand-written command, a query). */
+/** The create or operation slot `record` declares the request of, or undefined
+ *  for a record that is neither (a hand-written command, a query). */
 export function requestSlotOf(ctx: BoundedContextIR, record: PayloadIR): RequestSlot | undefined {
-  for (const op of deriveContextOperations(ctx)) {
-    if (op.kind !== "create" && op.kind !== "operation") continue;
-    if (declaredRequestFor(ctx.payloads, ctx.aggregates, op) !== record) continue;
-    const aggregate = ctx.aggregates.find((a) => a.name === op.aggregate);
-    if (!aggregate) continue;
-    return { kind: op.kind, aggregate, operation: op.operation, record };
+  for (const aggregate of ctx.aggregates) {
+    // An abstract base has no request of its own.
+    if (aggregate.isAbstract) continue;
+    if (emitsRestCreate(aggregate) && createRequestRecord(ctx.payloads, aggregate) === record) {
+      return { kind: "create", aggregate, operation: undefined, record };
+    }
+    const operation = aggregate.operations.find(
+      (op) =>
+        !op.canonical &&
+        op.visibility === "public" &&
+        declaredOperationCommandFor(ctx.payloads, aggregate, op.name) === record,
+    );
+    if (operation) return { kind: "operation", aggregate, operation, record };
   }
   return undefined;
 }
